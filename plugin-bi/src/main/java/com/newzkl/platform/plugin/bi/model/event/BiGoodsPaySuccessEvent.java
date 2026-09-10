@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * 商品订单支付成功事件
@@ -30,4 +31,7 @@ public class BiGoodsPaySuccessEvent implements Serializable {
 
     /** 支付金额(元) */
     private BigDecimal amount;
+
+    /** 业务真实发生时间(支付成功时刻, 由生产方携带) */
+    private LocalDateTime occurredAt;
 }

@@ -28,6 +28,7 @@ public class GoodsPaySuccessBiConsumer extends AbstractMessageMQPushConsumer<BiG
     public void remoteProcess(BiGoodsPaySuccessEvent message, Map<String, Object> extMap) {
         log.info("BI 商品订单支付成功消费, orderId: {}", message.getOrderId());
         adminEventDomain.onGoodsPaySuccess(AccountEnum.Client.ADMIN,
-                message.getUserId(), message.getStoreId(), message.getGoodsId(), message.getAmount());
+                message.getUserId(), message.getStoreId(), message.getGoodsId(), message.getAmount(),
+                message.getOccurredAt());
     }
 }

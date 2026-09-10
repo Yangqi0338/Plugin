@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.time.LocalDateTime;
 
 /**
  * 支付成功事件
@@ -17,4 +18,7 @@ public class BiPaySuccessEvent implements Serializable {
 
     /** 交易ID */
     private Long orderId;
+
+    /** 业务真实发生时间(支付成功时刻, 由生产方携带) */
+    private LocalDateTime occurredAt;
 }

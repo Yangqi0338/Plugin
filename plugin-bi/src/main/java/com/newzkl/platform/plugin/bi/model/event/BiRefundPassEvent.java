@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 /**
  * 退款通过事件
@@ -27,4 +28,7 @@ public class BiRefundPassEvent implements Serializable {
 
     /** 退款金额(元) */
     private BigDecimal refundAmount;
+
+    /** 业务真实发生时间(退款通过时刻, 由生产方携带) */
+    private LocalDateTime occurredAt;
 }

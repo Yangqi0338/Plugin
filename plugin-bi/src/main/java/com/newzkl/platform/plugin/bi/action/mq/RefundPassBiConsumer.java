@@ -26,6 +26,7 @@ public class RefundPassBiConsumer extends AbstractMessageMQPushConsumer<BiRefund
     @Override
     public void remoteProcess(BiRefundPassEvent message, Map<String, Object> extMap) {
         log.info("BI 退款通过消费, orderId: {}, refundAmount: {}", message.getOrderId(), message.getRefundAmount());
-        adminEventDomain.onRefundPass(AccountEnum.Client.ADMIN, null, message.getRefundAmount());
+        adminEventDomain.onRefundPass(AccountEnum.Client.ADMIN, null, message.getRefundAmount(),
+                message.getOccurredAt());
     }
 }
