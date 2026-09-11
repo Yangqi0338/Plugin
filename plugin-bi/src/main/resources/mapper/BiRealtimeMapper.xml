@@ -35,6 +35,14 @@
         SELECT * FROM ${tableName}
     </select>
 
+    <!-- 归档: 按 eventTime 分批查询待归档记录(event_time < cutoff) -->
+    <select id="selectByEventTimeBefore" parameterType="map" resultType="map">
+        SELECT * FROM ${tableName}
+        WHERE event_time &lt; #{cutoff}
+        ORDER BY event_time, id
+        LIMIT #{limit}
+    </select>
+
     <!-- 行数 -->
     <select id="count" parameterType="map" resultType="java.lang.Integer">
         SELECT COUNT(*) FROM ${tableName}
@@ -43,6 +51,15 @@
     <!-- 清空表 -->
     <delete id="deleteAll" parameterType="map">
         DELETE FROM ${tableName}
+    </delete>
+
+    <!-- 归档: 按主键精确删除本批次已归档记录 -->
+    <delete id="deleteByIds" parameterType="map">
+        DELETE FROM ${tableName}
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
     </delete>
 
 </mapper>

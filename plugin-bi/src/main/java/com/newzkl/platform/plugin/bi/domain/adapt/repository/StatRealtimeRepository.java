@@ -8,6 +8,9 @@ import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCount
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 /**
  * 实时宽表仓储
  *
@@ -26,12 +29,40 @@ public interface StatRealtimeRepository {
                                             AbstractWrapper<?, ?, ?> queryWrapper,
                                             QuerySupport querySupport);
     
-    /** 查询全部行(供归档) */
+    /**
+     * 查询全部行(供归档)
+     *
+     * @deprecated 归档已改为 {@link #selectByEventTimeBefore(Class, LocalDateTime, int)} 按 eventTime 分批筛选
+     */
+    @Deprecated
     java.util.List<java.util.Map<String, Object>> selectAll(Class<? extends BIBaseDO> entityClass);
 
     /** COUNT(*) */
     int count(Class<? extends BIBaseDO> entityClass);
 
-    /** 清空表 */
+    /**
+     * 清空表
+     *
+     * @deprecated 归档已改为 {@link #deleteByIds(Class, List)} 按主键精确删除, 避免误删并发写入
+     */
+    @Deprecated
     void deleteAll(Class<? extends BIBaseDO> entityClass);
+
+    /**
+     * 按 eventTime 分批查询待归档记录(event_time &lt; cutoff)
+     *
+     * @param entityClass 实时宽表实体
+     * @param cutoff      归档截止时间(当天 00:00:00), 严格小于
+     * @param limit       单批条数
+     * @return 待归档记录; 无数据返回空集合, 永不为 null
+     */
+    List<BIBaseDO> selectByEventTimeBefore(Class<? extends BIBaseDO> entityClass, LocalDateTime cutoff, int limit);
+
+    /**
+     * 按主键精确删除(归档成功后清理本批次)
+     *
+     * @param entityClass 实时宽表实体
+     * @param ids         本批次已成功写入日表的主键
+     */
+    void deleteByIds(Class<? extends BIBaseDO> entityClass, List<Long> ids);
 }

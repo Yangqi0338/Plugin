@@ -1,9 +1,7 @@
 package com.newzkl.platform.plugin.bi.application.task;
 
-import cn.hutool.core.bean.BeanUtil;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
-import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
-import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
+import com.newzkl.platform.plugin.bi.application.service.DwsDayArchiveService;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.CorrelationDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsCategoryDO;
@@ -30,39 +28,40 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
 
 /**
  * BI 日宽表归档任务
  *
- * <p>每日 00:30 执行: 把实时宽表(当日补偿增量)复制进日宽表(bizDate=昨天), 然后清空实时宽表。
- * 日宽表与实时宽表共享主体(补偿增量), 区别仅时间维度(biz_date)。</p>
+ * <p>每日调度(XXL-JOB {@code biDayArchive}, 建议 cron 00:00): 把实时宽表中业务时间早于
+ * 当天 00:00 的历史增量搬进日宽表({@code biz_date} = 记录自身 eventTime 的日历日), 并删除
+ * 实时表本批次记录; 单表独立事务(在 {@link DwsDayArchiveService} 公开方法上开启),
+ * 某张表失败不影响其余表, 且可在下次执行时补偿。</p>
  *
- * <p>宽表清单随 {@code @BITableName} 实体新增而扩充, 每个实时/日宽表各归档一次。</p>
+ * <p>本类只负责调度, 不承载事务与归档细节。</p>
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class DwsDayArchiveTask {
-    
-    private final StatRealtimeRepository realtimeRepo;
-    private final StatDayRepository dayRepo;
+
+    private final DwsDayArchiveService dwsDayArchiveService;
 
     @XxlJob("biDayArchive")
     @DistributedLock
     public void archive() {
-        LocalDate bizDate = LocalDate.now().minusDays(1);
+        LocalDateTime cutoff = LocalDate.now().atStartOfDay();
         for (Class<? extends BIBaseDO> entityClass : WIDE_TABLES) {
             try {
-                archiveOne(entityClass, bizDate);
+                dwsDayArchiveService.archiveOneTable(entityClass, cutoff);
+                log.info("[BI] 归档完成: {}", entityClass.getSimpleName());
             } catch (Exception e) {
                 log.error("[BI] 归档失败: {}", entityClass.getSimpleName(), e);
             }
         }
     }
-    
+
     /** 全部 admin 宽表实体(实时/日共享结构) */
     private static final List<Class<? extends BIBaseDO>> WIDE_TABLES = List.of(
             OverviewDO.class,
@@ -85,27 +84,4 @@ public class DwsDayArchiveTask {
             ChannelWeekTradeDO.class,
             PartnerHomeDO.class
     );
-    
-    /** 单个实体归档 */
-    private void archiveOne(Class<? extends BIBaseDO> entityClass, LocalDate bizDate) {
-        List<Map<String, Object>> rows = realtimeRepo.selectAll(entityClass);
-        if (rows.isEmpty()) {
-            log.info("[BI] 归档: {} 实时宽表为空, 跳过", entityClass.getSimpleName());
-            return;
-        }
-        
-        // 逐行复制到日表
-        List<BIBaseDO> entityList = new ArrayList<>();
-        for (Map<String, Object> row : rows) {
-            BIBaseDO entity = BeanUtil.toBean(row, entityClass);
-            entityList.add(entity);
-        }
-        for (BIBaseDO entity : entityList) {
-            dayRepo.insert(entity, bizDate);
-        }
-        
-        // 清空实时宽表
-        realtimeRepo.deleteAll(entityClass);
-        log.info("[BI] 归档完成: {} 行数={}, bizDate={}", entityClass.getSimpleName(), rows.size(), bizDate);
-    }
 }

@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Param;
 import org.checkerframework.checker.units.qual.A;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,6 +43,26 @@ public interface RealtimeWideTableDAO {
 
     /** 清空表 */
     void deleteAll(String tableName);
+
+    /**
+     * 按 eventTime 分批查询待归档记录
+     *
+     * <p>归档用: {@code event_time < cutoff} 即"今天 00:00 之前发生"的历史数据;
+     * {@code event_time} 为 NULL 的记录不满足比较条件, 不会被选中(也无法归档)。</p>
+     *
+     * @param tableName 实时宽表名
+     * @param cutoff    归档截止时间(当天 00:00:00), 严格小于
+     * @param limit     单批条数
+     */
+    List<Map<String, Object>> selectByEventTimeBefore(String tableName, LocalDateTime cutoff, int limit);
+
+    /**
+     * 按主键精确删除(归档成功后清理本批次)
+     *
+     * @param tableName 实时宽表名
+     * @param ids       本批次已成功写入日表的主键
+     */
+    void deleteByIds(String tableName, Collection<Long> ids);
 
     /**
      * 实体转列名 Map(列名 -> 非 null 值)

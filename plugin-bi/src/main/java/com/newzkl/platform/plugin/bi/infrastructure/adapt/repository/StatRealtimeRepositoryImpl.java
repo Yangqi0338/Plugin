@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.repository;
 
+import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
 import com.baomidou.mybatisplus.core.toolkit.LambdaUtils;
@@ -16,6 +18,9 @@ import com.newzkl.platform.plugin.bi.infrastructure.dao.TableNameResolver;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -59,6 +64,29 @@ public class StatRealtimeRepositoryImpl implements StatRealtimeRepository {
     @Override
     public void deleteAll(Class<? extends BIBaseDO> entityClass) {
         realtimeDAO.deleteAll(TableNameResolver.realtimeTable(entityClass));
+    }
+
+    @Override
+    public List<BIBaseDO> selectByEventTimeBefore(Class<? extends BIBaseDO> entityClass, LocalDateTime cutoff,
+                                                  int limit) {
+        List<Map<String, Object>> rows = realtimeDAO.selectByEventTimeBefore(
+                TableNameResolver.realtimeTable(entityClass), cutoff, limit);
+        if (CollUtil.isEmpty(rows)) {
+            return new ArrayList<>();
+        }
+        List<BIBaseDO> list = new ArrayList<>(rows.size());
+        for (Map<String, Object> row : rows) {
+            list.add(BeanUtil.toBean(row, entityClass));
+        }
+        return list;
+    }
+
+    @Override
+    public void deleteByIds(Class<? extends BIBaseDO> entityClass, List<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return;
+        }
+        realtimeDAO.deleteByIds(TableNameResolver.realtimeTable(entityClass), ids);
     }
 
     /** SFunction getter 引用 → 蛇形列名(MyBatis-Plus 内置能力) */
