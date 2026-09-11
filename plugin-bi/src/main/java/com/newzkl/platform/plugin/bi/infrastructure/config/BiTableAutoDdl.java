@@ -157,6 +157,9 @@ public class BiTableAutoDdl implements ApplicationRunner {
         sb.append("PRIMARY KEY (`id`)");
         if (isDay) {
             sb.append(", KEY `idx_biz_date` (`biz_date`)");
+        } else {
+            sb.append(", KEY `").append("idx_event_time_id")
+                    .append("` (`event_time`, `id`)");
         }
         sb.append(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='BI 宽表'");
         return sb.toString();
