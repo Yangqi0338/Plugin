@@ -13,12 +13,14 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.PaymentSummaryD
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreRankDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TodoDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
+import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -30,6 +32,9 @@ import java.time.LocalDateTime;
  * <p>{@code eventTime} 语义 = 业务真实发生时间(由事件 {@code occurredAt} 透传), 不再是消费时间。
  * 上游未携带(为 null)时退化为消费时间并告警, 保证 {@code event_time} 不为空
  * (归档按 {@code event_time < cutoff} 筛选, 空值将永远无法归档)。</p>
+ *
+ * <p>写入路由: 按 {@code eventTime} 计算业务日 —— 等于今天写实时宽表; 早于今天直接写对应日期的
+ * 日宽表(迟到数据不污染当天实时口径, 也无需等归档); 晚于今天视为异常, 告警后丢弃。</p>
  */
 @Slf4j
 @Service
@@ -37,6 +42,7 @@ import java.time.LocalDateTime;
 public class AdminEventDomainImpl implements AdminEventDomain {
 
     private final StatRealtimeRepository realtimeRepo;
+    private final StatDayRepository dayRepo;
 
     // ==================== 真实事件(已接 tag) ====================
 
@@ -47,12 +53,12 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         fillBase(overview, client, userId, BiEventType.ORDER_PAY, occurredAt);
         overview.setGmv(amount);
         overview.setPayOrderCount(1);
-        realtimeRepo.insert(overview);
+        writeEntity(overview);
 
         PaymentSummaryDO payment = new PaymentSummaryDO();
         fillBase(payment, client, userId, BiEventType.PAYMENT_PAY, occurredAt);
         payment.setPayAmount(amount);
-        realtimeRepo.insert(payment);
+        writeEntity(payment);
     }
 
     /** 商品订单支付成功: TradeDO + TodoDO + 排行 + CorrelationDO */
@@ -63,13 +69,13 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         fillBase(trade, client, userId, BiEventType.ORDER_PAY, occurredAt);
         trade.setAmount(amount);
         trade.setOnChainCount(0);
-        realtimeRepo.insert(trade);
+        writeEntity(trade);
 
         TodoDO todo = new TodoDO();
         fillBase(todo, client, userId, BiEventType.ORDER_PAY, occurredAt);
         todo.setWaitPayDelta(-1);
         todo.setWaitDeliveryDelta(1);
-        realtimeRepo.insert(todo);
+        writeEntity(todo);
 
         if (goodsId != null) {
             GoodsRankDO rank = new GoodsRankDO();
@@ -77,7 +83,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
             rank.setGoodsId(goodsId);
             rank.setSalesCount(1);
             rank.setSalesAmount(amount);
-            realtimeRepo.insert(rank);
+            writeEntity(rank);
         }
 
         if (storeId != null) {
@@ -85,7 +91,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
             fillBase(storeRank, client, userId, BiEventType.ORDER_PAY, occurredAt);
             storeRank.setStoreId(storeId);
             storeRank.setSalesAmount(amount);
-            realtimeRepo.insert(storeRank);
+            writeEntity(storeRank);
         }
 
         CorrelationDO corr = new CorrelationDO();
@@ -93,7 +99,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         corr.setAmount(amount);
         corr.setOrderCount(1);
         corr.setOnChainCount(0);
-        realtimeRepo.insert(corr);
+        writeEntity(corr);
     }
 
     /** 退款通过: TodoDO(售后中+1) */
@@ -103,7 +109,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         TodoDO todo = new TodoDO();
         fillBase(todo, client, userId, BiEventType.ORDER_REFUND, occurredAt);
         todo.setRefundingDelta(1);
-        realtimeRepo.insert(todo);
+        writeEntity(todo);
         log.info("退款通过: 金额 {}, 售后中+1", refundAmount);
     }
 
@@ -116,7 +122,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         MemberSummaryDO member = new MemberSummaryDO();
         fillBase(member, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt);
         member.setMemberCount(1);
-        realtimeRepo.insert(member);
+        writeEntity(member);
         log.info("[BI] 会员注册: memberId={}, level={}", memberId, level);
     }
 
@@ -127,12 +133,12 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         OverviewDO overview = new OverviewDO();
         fillBase(overview, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt);
         overview.setEvidenceCount(1);
-        realtimeRepo.insert(overview);
+        writeEntity(overview);
 
         TradeDO trade = new TradeDO();
         fillBase(trade, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt);
         trade.setOnChainCount(1);
-        realtimeRepo.insert(trade);
+        writeEntity(trade);
         log.info("[BI] 上链存证: evidenceId={}, userId={}", evidenceId, userId);
     }
 
@@ -147,7 +153,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         } else if ("WARN".equals(status)) {
             todo.setStockWarnDelta(1);
         }
-        realtimeRepo.insert(todo);
+        writeEntity(todo);
         log.info("[BI] 库存变更: goodsId={}, storeId={}, status={}", goodsId, storeId, status);
     }
 
@@ -162,11 +168,39 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         } else if ("OFF_SHELF".equals(status)) {
             goods.setOffShelfCount(1);
         }
-        realtimeRepo.insert(goods);
+        writeEntity(goods);
         log.info("[BI] 商品状态变更: goodsId={}, status={}", goodsId, status);
     }
 
     // ==================== 私有 ====================
+
+    /**
+     * 按业务日路由写入(实时宽表 / 日宽表)
+     *
+     * <p>{@code businessDate} 由记录自身 {@code eventTime} 计算:
+     * 等于今天 → 写实时宽表; 早于今天 → 直接写日宽表(迟到数据落其真实业务日, 不等归档);
+     * 晚于今天 → 可能为服务器时钟不一致, 告警日志后仍写入实时宽表。</p>
+     */
+    private void writeEntity(BIBaseDO entity) {
+        LocalDate businessDate = entity.getEventTime().toLocalDate();
+        LocalDate today = LocalDate.now();
+
+        if (businessDate.equals(today)) {
+            // 当天业务: 写实时宽表(供看板实时口径)
+            realtimeRepo.insert(entity);
+        } else if (businessDate.isBefore(today)) {
+            // 迟到业务: 直接写对应业务日的日宽表, 不改写当天实时口径
+            dayRepo.insert(entity, businessDate);
+            log.info("[BI] 历史事件写入日表: table={}, businessDate={}, userId={}",
+                    entity.getClass().getSimpleName(), businessDate, entity.getUserId());
+        } else {
+            realtimeRepo.insert(entity);
+            // 未来时间: 可能为服务器时钟不一致, 记录告警后仍写入实时宽表
+            log.warn("[BI] 事件 eventTime 为未来时间(可能时钟不一致), 仍写入实时宽表: table={}, eventTime={}, userId={}, eventType={}",
+                    entity.getClass().getSimpleName(), entity.getEventTime(),
+                    entity.getUserId(), entity.getEventType());
+        }
+    }
 
     /**
      * 公共字段填充
