@@ -43,7 +43,7 @@
         DELETE FROM ${tableName}
     </delete>
 
-    <select id="sumMapOne" resultType="com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap">
+    <select id="sumMapOne" resultType="map">
         SELECT ${query.fieldSQL} FROM ${tableName}
             ${ew.customSqlSegment}
             ${query.groupSQL}
