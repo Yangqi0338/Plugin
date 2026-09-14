@@ -22,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 实时宽表仓储实现
@@ -48,6 +49,10 @@ public class StatRealtimeRepositoryImpl implements StatRealtimeRepository {
                                                    AbstractWrapper<?, ?, ?> queryWrapper,
                                                    QuerySupport querySupport) {
         BizCountMap countMap = realtimeDAO.sumMapOne(TableNameResolver.realtimeTable(entityClass), queryWrapper, querySupport);
+        // 空结果 / 整行全 NULL(空表聚合查询) 视为无数据, 返回 null 由调用方判空拦截
+        if (countMap == null || countMap.isEmpty() || countMap.stream().allMatch(Objects::isNull)) {
+            return null;
+        }
         return countMap;
     }
 

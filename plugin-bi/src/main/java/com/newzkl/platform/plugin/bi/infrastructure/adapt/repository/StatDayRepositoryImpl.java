@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * 日宽表仓储实现
@@ -58,6 +59,10 @@ public class StatDayRepositoryImpl implements StatDayRepository {
     @Override
     public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, AbstractWrapper<?, ?, ?> queryWrapper, QuerySupport querySupport) {
         BizCountMap countMap = dayDAO.sumMapOne(TableNameResolver.dayTable(entityClass), queryWrapper, querySupport);
+        // 空结果 / 整行全 NULL(空表聚合查询) 视为无数据, 返回 null 由调用方判空拦截
+        if (countMap == null || countMap.isEmpty() || countMap.stream().allMatch(Objects::isNull)) {
+            return null;
+        }
         return countMap;
     }
 }
