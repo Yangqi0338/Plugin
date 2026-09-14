@@ -38,6 +38,12 @@ public class HuiDingHuoGetExpressFeeReq extends HuiDingHuoBaseReq {
      * 详细地址（可选）
      */
     private String address;
+    
+    /**
+     * 物流名称
+     */
+    @NotBlank(message = "物流名称不能为空")
+    private String shipName;
 
     /**
      * 商品信息列表（必填）

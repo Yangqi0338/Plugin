@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.properties.PalletProperties;
 import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoAreaAddressListReq;
@@ -238,6 +239,17 @@ public class HuiDingHuoApiUtils implements InitializingBean {
     public static HuiDingHuoCreateOrderRes createOrder(HuiDingHuoCreateOrderReq request) {
         ApiMetadata<HuiDingHuoCreateOrderReq, HuiDingHuoCreateOrderRes> metadata = new ApiMetadata<>(ORDER_CREATE_URL,
                 HuiDingHuoCreateOrderReq.class, HuiDingHuoCreateOrderRes.class);
+        // 测试商品收货人名不为空, 且当前订单收件人=测试商品收件人
+        if (StrUtil.isNotBlank(PalletProperties.testSpuShipName) && PalletProperties.testSpuShipName.equals(request.getName())) {
+            request.getSkuList().forEach(sku -> {
+                sku.setItemId(null);
+                sku.setItemCode(HuiDingHuoApiUtils.PROD_ITEM_CODE);
+                sku.setChannelType("2");
+                sku.setBuyNum(2);
+            });
+            request.setPrice(Money.of("2"));
+            log.info("生产代理商品-" + JSONUtil.toJsonStr(request));
+        }
         // 额外校验：校验skuList中的每个商品参数
         ExtraParamValidator<HuiDingHuoCreateOrderReq> validator = req -> req.getSkuList()
                 .forEach(HuiDingHuoCreateOrderReq.SkuItem::isParamsValid);
@@ -320,6 +332,16 @@ public class HuiDingHuoApiUtils implements InitializingBean {
     public static HuiDingHuoGetExpressFeeRes getExpressFee(HuiDingHuoGetExpressFeeReq request) {
         ApiMetadata<HuiDingHuoGetExpressFeeReq, HuiDingHuoGetExpressFeeRes> metadata = new ApiMetadata<>(
                 GET_EXPRESS_FEE_URL, HuiDingHuoGetExpressFeeReq.class, HuiDingHuoGetExpressFeeRes.class);
+        // 测试商品收货人名不为空, 且当前订单收件人=测试商品收件人
+        if (StrUtil.isNotBlank(PalletProperties.testSpuShipName) && PalletProperties.testSpuShipName.equals(request.getShipName())) {
+            request.getSkuList().forEach(sku -> {
+                sku.setItemId(null);
+                sku.setItemCode(HuiDingHuoApiUtils.PROD_ITEM_CODE);
+                sku.setChannelType("2");
+                sku.setBuyNum(2);
+            });
+            log.info("生产代理商品-" + JSONUtil.toJsonStr(request));
+        }
         // 额外校验：校验skuList中的每个商品参数
         ExtraParamValidator<HuiDingHuoGetExpressFeeReq> validator = req -> req.getSkuList()
                 .forEach(HuiDingHuoGetExpressFeeReq.SkuItem::isParamsValid);

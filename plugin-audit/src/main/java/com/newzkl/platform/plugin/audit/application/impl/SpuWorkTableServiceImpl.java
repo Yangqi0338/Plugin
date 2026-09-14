@@ -4,9 +4,8 @@ import cn.hutool.core.map.MapUtil;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SkuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
-import com.newzkl.platform.base.biz.market.facade.DistributionFacade;
+import com.newzkl.platform.base.biz.market.facade.StoreGoodsFacade;
 import com.newzkl.platform.base.biz.market.facade.model.UpDownReq;
-import com.newzkl.platform.base.biz.market.model.req.distribution.DistributionsBatchUpdateReq;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
@@ -39,7 +38,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
 
     private final SpuWorkTableDomain spuWorkTableDomain;
     private final SpuDomain spuDomain;
-    private final DistributionFacade distributionFacade;
+    private final StoreGoodsFacade distributionFacade;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
