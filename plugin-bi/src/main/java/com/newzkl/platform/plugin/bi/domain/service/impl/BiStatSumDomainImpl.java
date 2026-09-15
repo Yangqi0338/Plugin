@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
@@ -15,6 +16,9 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Map;
 
 /**
@@ -22,6 +26,7 @@ import java.util.Map;
  *
  * <p>范围语义: 实时宽表只保留当天(历史行由 {@code DwsDayArchiveTask} 搬走), 故
  * {@code MONTH}/{@code TOTAL} = 实时表(今天) + 日表(按范围), 两份结果逐字段相加。
+ * 显式区间(趋势类指标按调用方给的起止日取数)与 {@link BiStatRange} 走同一条主流程, 只是边界来源不同。
  * 过滤条件用非 lambda 的 {@link QueryWrapper} 组装: 基类 {@link BIBaseDO} 是抽象实体,
  * MyBatis-Plus 的 lambda 列解析需要实体 TableInfo, 抽象基类不满足</p>
  */
@@ -36,18 +41,44 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     @Override
     public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, BiStatRange range,
                                                 QuerySupport query) {
-        BizCountMap realtimeMap = realtimeRepo.sum(entityClass, subjectWrapper(userId), query);
+        LocalDate today = LocalDate.now();
         if (BiStatRange.TODAY == range) {
-            return realtimeMap;
+            // 今日指标只需实时表, 日表恒没有今天的数据
+            return doSum(entityClass, userId, today, today, false, query);
         }
-        BizCountMap dayMap = dayRepo.sum(entityClass, dayWrapper(userId, range), query);
-        return merge(realtimeMap, dayMap);
+        if (BiStatRange.MONTH == range) {
+            return doSum(entityClass, userId, today.withDayOfMonth(1), today, true, query);
+        }
+        return doSum(entityClass, userId, null, null, true, query);
+    }
+
+    @Override
+    public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, DateTime startTime, DateTime endTime,
+                                                QuerySupport query) {
+        return doSum(entityClass, userId, toLocalDate(startTime), toLocalDate(endTime), true, query);
     }
 
     // ==================== 私有 ====================
 
     /**
-     * 主体过滤条件(实时表: 历史行已归档, 表内即当天)
+     * 范围聚合主流程: 实时表按事件时间过滤, 日表按业务日期过滤, 两份结果合并
+     *
+     * @param from       开始日(含), null 表示该端不限
+     * @param to         结束日(含), null 表示该端不限
+     * @param includeDay 是否叠加日表(仅"今日"类指标不需要)
+     */
+    private <T extends BIBaseDO> BizCountMap doSum(Class<T> entityClass, Long userId, LocalDate from, LocalDate to,
+                                                   boolean includeDay, QuerySupport query) {
+        BizCountMap realtimeMap = realtimeRepo.sum(entityClass, realtimeWrapper(userId, from, to), query);
+        if (!includeDay) {
+            return realtimeMap;
+        }
+        BizCountMap dayMap = dayRepo.sum(entityClass, dayWrapper(userId, from, to), query);
+        return merge(realtimeMap, dayMap);
+    }
+
+    /**
+     * 主体过滤条件
      */
     private <T extends BIBaseDO> QueryWrapper<T> subjectWrapper(Long userId) {
         QueryWrapper<T> wrapper = new QueryWrapper<>();
@@ -56,22 +87,47 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     }
 
     /**
-     * 日表过滤条件: 主体 + 业务日期范围
+     * 实时表过滤条件: 主体 + 事件时间落在 [from 00:00:00, to 23:59:59]
+     *
+     * <p>实时表内只有当天数据, 但查询区间不含今天(如查某个历史月)时必须靠本条件把当天行排除掉</p>
      */
-    private <T extends BIBaseDO> QueryWrapper<T> dayWrapper(Long userId, BiStatRange range) {
+    private <T extends BIBaseDO> QueryWrapper<T> realtimeWrapper(Long userId, LocalDate from, LocalDate to) {
         QueryWrapper<T> wrapper = subjectWrapper(userId);
-        if (BiStatRange.MONTH == range) {
-            LocalDate today = LocalDate.now();
-            wrapper.between("biz_date", today.withDayOfMonth(1), today);
-        }
+        wrapper.ge(from != null, "event_time", from == null ? null : from.atStartOfDay());
+        wrapper.le(to != null, "event_time", to == null ? null : to.atTime(LocalTime.MAX));
         return wrapper;
+    }
+
+    /**
+     * 日表过滤条件: 主体 + 业务日期落在 [from, to]
+     *
+     * <p>{@code biz_date} = 记录自身 eventTime 的日历日(归档任务据此写入), 与实时表的 event_time
+     * 过滤口径一致</p>
+     */
+    private <T extends BIBaseDO> QueryWrapper<T> dayWrapper(Long userId, LocalDate from, LocalDate to) {
+        QueryWrapper<T> wrapper = subjectWrapper(userId);
+        wrapper.ge(from != null, "biz_date", from);
+        wrapper.le(to != null, "biz_date", to);
+        return wrapper;
+    }
+
+    /**
+     * hutool DateTime → 业务日期(null 透传, 表示该端不限)
+     */
+    private LocalDate toLocalDate(DateTime dateTime) {
+        if (dateTime == null) {
+            return null;
+        }
+        return LocalDateTime.ofInstant(dateTime.toInstant(), ZoneId.systemDefault()).toLocalDate();
     }
 
     /**
      * 合并实时表与日表的聚合结果
      *
-     * <p>只支持非分组聚合(结果恒为单行): 分组类查询的合并需要按分组键对齐, 不在本服务范围,
-     * 遇到多行时告警并退化为"仅实时表"</p>
+     * <p>非分组聚合(单行)逐字段相加; 分组聚合按"分组键"对齐后相加 —— 分组键取该行的全部
+     * **非数值字段**(分组列及其别名), 数值字段是聚合结果只参与累加。日表独有的分组(如某月只
+     * 出现在历史行)在实时结果里匹配不到, 直接追加。两份来源的排序互不相干, 分组查询的最终顺序
+     * 由调用方重排</p>
      */
     private BizCountMap merge(BizCountMap realtimeMap, BizCountMap dayMap) {
         if (CollUtil.isEmpty(realtimeMap)) {
@@ -80,13 +136,57 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
         if (CollUtil.isEmpty(dayMap)) {
             return realtimeMap;
         }
-        if (realtimeMap.size() > 1 || dayMap.size() > 1) {
-            log.warn("[BI] 范围聚合只支持非分组查询, 已退化为仅实时表: realtimeRows={}, dayRows={}",
-                    realtimeMap.size(), dayMap.size());
+        if (realtimeMap.size() == 1 && dayMap.size() == 1) {
+            addInto(realtimeMap.get(0), dayMap.get(0));
             return realtimeMap;
         }
-        Map<String, Object> target = realtimeMap.get(0);
-        dayMap.get(0).forEach((key, value) -> {
+        for (Map<String, Object> dayRow : dayMap) {
+            Map<String, Object> target = matchGroupRow(realtimeMap, dayRow);
+            if (target == null) {
+                realtimeMap.add(dayRow);
+            } else {
+                addInto(target, dayRow);
+            }
+        }
+        return realtimeMap;
+    }
+
+    /**
+     * 在实时结果里按分组键找同组行
+     *
+     * @return 同组行; 没有同组返回 null
+     */
+    private Map<String, Object> matchGroupRow(BizCountMap realtimeMap, Map<String, Object> dayRow) {
+        for (Map<String, Object> row : realtimeMap) {
+            if (sameGroupKey(row, dayRow)) {
+                return row;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 判断两行是否同一分组: 以 dayRow 的非数值字段为分组键逐项比对
+     */
+    private boolean sameGroupKey(Map<String, Object> row, Map<String, Object> dayRow) {
+        for (Map.Entry<String, Object> entry : dayRow.entrySet()) {
+            if (entry.getValue() instanceof Number) {
+                // 数值字段是聚合结果, 不参与分组键
+                continue;
+            }
+            Object exists = row.get(entry.getKey());
+            if (exists == null || !String.valueOf(exists).equals(String.valueOf(entry.getValue()))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * 把 source 的数值字段累加进 target(缺失键直接放入)
+     */
+    private void addInto(Map<String, Object> target, Map<String, Object> source) {
+        source.forEach((key, value) -> {
             if (value == null) {
                 return;
             }
@@ -97,6 +197,5 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
                 target.put(key, new BigDecimal(exists.toString()).add(new BigDecimal(value.toString())));
             }
         });
-        return realtimeMap;
     }
 }

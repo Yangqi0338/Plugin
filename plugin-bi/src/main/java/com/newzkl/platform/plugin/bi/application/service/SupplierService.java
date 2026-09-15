@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.application.service;
 
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierSettleTrendReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
 
@@ -8,6 +9,6 @@ import java.util.List;
 public interface SupplierService {
 	HomeOverviewRes supplierHome();
 	
-	/** 供应商供货结算趋势(万元), 独立接口 */
-	List<SettleTrendItemRes> supplierSettleTrend();
+	/** 供应商供货结算趋势(万元), 独立接口; 区间取请求值, 缺省由本层装配(近 12 个自然月) */
+	List<SettleTrendItemRes> supplierSettleTrend(SupplierSettleTrendReq req);
 }

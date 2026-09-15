@@ -1,10 +1,8 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
-import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
@@ -18,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -30,7 +29,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SupplierStatDomainImpl implements SupplierStatDomain {
 
-    private final StatRealtimeRepository realtimeRepo;
     private final BiStatSumDomain statSumDomain;
 
     /**
@@ -79,24 +77,37 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         return res;
     }
 
-    /** 供应商供货结算趋势(按月份) */
+    /**
+     * 供应商供货结算趋势(按月份, 万元)
+     *
+     * <p>只统计 {@code query.startTime ~ endTime}(闭区间整天)内的结算行, 且按当前供应商账号隔离:
+     * 区间内的历史月落在日表、今天落在实时表 → 走统一范围聚合的显式区间重载。两份来源合并后
+     * 顺序不再可靠, 故按月份键重排({@code yyyy-MM} 的字符串序即时间序)</p>
+     */
     @Override
     public List<SettleTrendItemRes> settleTrend(SupplierHomeQuery query) {
+        Long supplierId = query.getUserId();
+        if (supplierId == null) {
+            log.warn("[BI][supplier] 结算趋势查询缺少供应商账号(userId), 拒绝跨供应商聚合");
+            return new ArrayList<>();
+        }
         query.addField("month");
         query.addSumField("amount");
         query.addGroupField("month");
-        query.initSortField("month", false);
-        BizCountMap countMap = realtimeRepo.sum(SupplierSettleTrendDO.class, new LambdaQueryWrapper<>(), query);
+        BizCountMap countMap = statSumDomain.sum(SupplierSettleTrendDO.class, supplierId,
+                query.getStartTime(), query.getEndTime(), query);
         List<SettleTrendItemRes> list = new ArrayList<>();
-        if (countMap != null) {
-            List<SupplierSettleTrendDO> rows = countMap.camelKeyCountMap().toList(SupplierSettleTrendDO.class);
-            for (SupplierSettleTrendDO row : rows) {
-                SettleTrendItemRes item = new SettleTrendItemRes();
-                item.setMonth(row.getMonth());
-                item.setAmount(row.getAmount());
-                list.add(item);
-            }
+        if (countMap == null) {
+            return list;
         }
+        for (SupplierSettleTrendDO row : countMap.camelKeyCountMap().toList(SupplierSettleTrendDO.class)) {
+            SettleTrendItemRes item = new SettleTrendItemRes();
+            item.setMonth(row.getMonth());
+            item.setAmount(row.getAmount());
+            list.add(item);
+        }
+        list.sort(Comparator.comparing(SettleTrendItemRes::getMonth,
+                Comparator.nullsLast(Comparator.naturalOrder())));
         return list;
     }
 }

@@ -16,7 +16,7 @@ import java.math.BigDecimal;
 @BITableName(client = AccountEnum.Client.SUPPLIER)
 public class SupplierSettleTrendDO extends BIBaseDO {
 
-    /** 月份(如 3月) */
+    /** 月份(yyyy-MM。跨年同月分属不同行, 不要用中文"3月") */
     private String month;
 
     /** 结算金额(万元) */

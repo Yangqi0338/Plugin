@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 @Data
 public class SettleTrendItemRes implements Serializable {
 
-    /** 月份(3月) */
+    /** 月份(yyyy-MM, 前端按视图需要自行组装展示文案) */
     private String month;
 
     /** 结算金额(万元) */

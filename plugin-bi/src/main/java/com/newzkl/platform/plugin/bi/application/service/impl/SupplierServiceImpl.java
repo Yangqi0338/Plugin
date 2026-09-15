@@ -1,9 +1,14 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
+import cn.hutool.core.date.DateField;
+import cn.hutool.core.date.DateTime;
+import cn.hutool.core.date.DateUtil;
+import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierSettleTrendReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +42,56 @@ public class SupplierServiceImpl implements SupplierService {
 
     /** 供应商供货结算趋势(万元), 独立接口 */
     @Override
-    public List<SettleTrendItemRes> supplierSettleTrend() {
-        return supplierStatDomain.settleTrend(new SupplierHomeQuery());
+    public List<SettleTrendItemRes> supplierSettleTrend(SupplierSettleTrendReq req) {
+        SupplierHomeQuery query = new SupplierHomeQuery();
+        // 数据隔离: 只统计当前登录供应商自己的结算趋势
+        query.setUserId(SecurityUtils.getAccountId());
+        fillRange(query, req);
+        return supplierStatDomain.settleTrend(query);
+    }
+
+    // ==================== 私有 ====================
+
+    /**
+     * 装配趋势查询区间(闭区间整天): 缺省取"近 12 个自然月"(本月往前 11 个月的月初 ~ 今天)
+     *
+     * <p>请求传的是 {@code yyyy-MM-dd} 字符串, 解析与缺省都放在应用层 —— domain 只认边界。
+     * 起止颠倒时纠正并告警, 避免静默变成"永远查空"</p>
+     */
+    private void fillRange(SupplierHomeQuery query, SupplierSettleTrendReq req) {
+        DateTime startTime = parseDate(req == null ? null : req.getStartTime(), "startTime");
+        DateTime endTime = parseDate(req == null ? null : req.getEndTime(), "endTime");
+        DateTime now = DateUtil.date();
+        if (startTime == null) {
+            startTime = DateUtil.beginOfMonth(DateUtil.offset(now, DateField.MONTH, -11));
+        }
+        if (endTime == null) {
+            endTime = now;
+        }
+        if (startTime.isAfter(endTime)) {
+            log.warn("[BI][supplier] 结算趋势区间起止颠倒, 已自动纠正: startTime={}, endTime={}", startTime, endTime);
+            DateTime swap = startTime;
+            startTime = endTime;
+            endTime = swap;
+        }
+        query.setStartTime(DateUtil.beginOfDay(startTime));
+        query.setEndTime(DateUtil.endOfDay(endTime));
+    }
+
+    /**
+     * 解析 {@code yyyy-MM-dd} 日期
+     *
+     * @return 解析结果; 空值或不可解析返回 null(由调用方按缺省处理)
+     */
+    private DateTime parseDate(String text, String field) {
+        if (StrUtil.isBlank(text)) {
+            return null;
+        }
+        try {
+            return DateUtil.parse(text.trim());
+        } catch (Exception e) {
+            log.warn("[BI][supplier] 结算趋势区间字段无法解析, 按缺省处理: {}={}", field, text);
+            return null;
+        }
     }
 }

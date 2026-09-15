@@ -10,6 +10,6 @@ public interface SupplierStatDomain {
 	/** 供应商 HOME 总览(实时 SUM) */
 	HomeOverviewRes home(SupplierHomeQuery query);
 	
-	/** 供应商供货结算趋势(按月份) */
+	/** 供应商供货结算趋势(按月份; 只统计 query.startTime~endTime 闭区间整天内的结算行) */
 	List<SettleTrendItemRes> settleTrend(SupplierHomeQuery query);
 }

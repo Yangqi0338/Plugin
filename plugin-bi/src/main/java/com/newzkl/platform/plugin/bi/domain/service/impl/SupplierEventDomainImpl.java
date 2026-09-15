@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,6 +13,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
@@ -28,6 +30,9 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class SupplierEventDomainImpl implements SupplierEventDomain {
+
+    /** 趋势月份键格式: 跨年不合并, 且字符串序 = 时间序(查询侧可直接排序) */
+    private static final DateTimeFormatter MONTH_KEY_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM");
 
     private final BiEventWriteDomain eventWriteDomain;
 
@@ -80,8 +85,17 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         entity.setMonthSettleAmount(BigDecimal.valueOf(settleCent).movePointLeft(2));
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
                 BiEventType.SUPPLIER_SETTLE_DONE, occurredAt);
-        log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleCent={}, settleYuan={}",
-                supplierId, settleRecordId, settleCent, entity.getMonthSettleAmount());
+
+        // 供货结算趋势(按结算月, 万元): 同一事件再写一行趋势记录, 供按月曲线聚合
+        SupplierSettleTrendDO trend = new SupplierSettleTrendDO();
+        trend.setMonth(settleMonth(occurredAt));
+        trend.setAmount(BigDecimal.valueOf(settleCent).movePointLeft(6));
+        eventWriteDomain.write(trend, AccountEnum.Client.SUPPLIER, supplierId,
+                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt);
+
+        log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleCent={}, "
+                        + "settleYuan={}, settleMonth={}",
+                supplierId, settleRecordId, settleCent, entity.getMonthSettleAmount(), trend.getMonth());
     }
 
     // ==================== 私有 ====================
@@ -110,6 +124,17 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt);
         log.info("[BI][supplier] 在架供货SKU 变更: supplierId={}, spuId={}, eventType={}, delta={}",
                 accountId, spuId, eventType, delta);
+    }
+
+    /**
+     * 结算月键(如 "2026-03")
+     *
+     * <p>用 {@code yyyy-MM} 而非中文"3月": 跨年同月不会合并成一行; 与写入层的 occurredAt 缺失
+     * 退化保持一致 —— 未携带业务时间时取当前时间</p>
+     */
+    private String settleMonth(LocalDateTime occurredAt) {
+        LocalDateTime time = occurredAt != null ? occurredAt : LocalDateTime.now();
+        return time.format(MONTH_KEY_FORMATTER);
     }
 
     /**
