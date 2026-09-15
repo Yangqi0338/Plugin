@@ -7,9 +7,12 @@
 -->
 <mapper namespace="com.newzkl.platform.plugin.bi.infrastructure.dao.DayWideTableDAO">
 
-    <!-- 动态列插入: biz_date 固定在前, 其余字段动态拼接 -->
+    <!--
+        动态列插入: biz_date 固定在前, 其余字段动态拼接。
+        INSERT IGNORE: event_id 唯一索引命中(同一事件重复投递/重复归档)时静默跳过, 返回影响行数 0
+    -->
     <insert id="insert" parameterType="map">
-        INSERT INTO ${tableName} (biz_date
+        INSERT IGNORE INTO ${tableName} (biz_date
         <foreach collection="columns" item="col" open="," separator="," close=")">
             ${col}
         </foreach>

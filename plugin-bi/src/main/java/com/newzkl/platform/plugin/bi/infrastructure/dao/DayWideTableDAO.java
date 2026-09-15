@@ -24,8 +24,12 @@ import java.util.Set;
 @Repository
 public interface DayWideTableDAO {
 
-    /** 动态列插入(biz_date 固定前置) */
-    void insert(String tableName, Set<String> columns, Collection<Object> values, LocalDate bizDate);
+    /**
+     * 动态列插入(biz_date 固定前置, INSERT IGNORE)
+     *
+     * @return 影响行数; 0 表示 event_id 唯一索引命中(同一事件重复投递), 调用方据此打幂等告警
+     */
+    int insert(String tableName, Set<String> columns, Collection<Object> values, LocalDate bizDate);
 
     /** SUM(指定字段) 按日期范围 */
     Money sumField(String tableName, DateTime from, DateTime to, String fieldName);

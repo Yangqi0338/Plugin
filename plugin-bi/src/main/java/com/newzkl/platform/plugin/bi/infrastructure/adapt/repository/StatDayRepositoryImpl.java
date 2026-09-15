@@ -29,9 +29,9 @@ public class StatDayRepositoryImpl implements StatDayRepository {
     private final DayWideTableDAO dayDAO;
 
     @Override
-    public void insert(BIBaseDO entity, LocalDate bizDate) {
+    public int insert(BIBaseDO entity, LocalDate bizDate) {
         Map<String, Object> cols = RealtimeWideTableDAO.entityColumns(entity);
-        dayDAO.insert(TableNameResolver.dayTable(entity.getClass()), cols.keySet(), cols.values(), bizDate);
+        return dayDAO.insert(TableNameResolver.dayTable(entity.getClass()), cols.keySet(), cols.values(), bizDate);
     }
 
     @Override

@@ -29,6 +29,6 @@ public class GoodsPaySuccessBiConsumer extends AbstractMessageMQPushConsumer<BiG
         log.info("BI 商品订单支付成功消费, orderId: {}", message.getOrderId());
         adminEventDomain.onGoodsPaySuccess(AccountEnum.Client.ADMIN,
                 message.getUserId(), message.getStoreId(), message.getGoodsId(), message.getAmount(),
-                message.getOccurredAt());
+                message.getOccurredAt(), BiMessageExtUtils.eventId(extMap));
     }
 }

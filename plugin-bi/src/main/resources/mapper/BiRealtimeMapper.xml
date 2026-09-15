@@ -7,9 +7,12 @@
 -->
 <mapper namespace="com.newzkl.platform.plugin.bi.infrastructure.dao.RealtimeWideTableDAO">
 
-    <!-- 动态列插入: 只插入实体非 null 字段 -->
+    <!--
+        动态列插入: 只插入实体非 null 字段。
+        INSERT IGNORE: event_id 唯一索引命中(同一事件重复投递)时静默跳过, 返回影响行数 0 供调用方告警
+    -->
     <insert id="insert" parameterType="map">
-        INSERT INTO ${tableName}
+        INSERT IGNORE INTO ${tableName}
         <foreach collection="columns" item="col" open="(" separator="," close=")">
             ${col}
         </foreach>

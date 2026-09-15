@@ -141,7 +141,7 @@ public class BiTableAutoDdl implements ApplicationRunner {
         return "VARCHAR(255)";
     }
 
-    /** 拼 CREATE TABLE: day 表额外 biz_date 列 */
+    /** 拼 CREATE TABLE: day 表额外 biz_date 列, 两张表都带事件ID幂等唯一索引 */
     private String buildCreateSql(String tableName, Map<String, String> columns, boolean isDay) {
         StringBuilder sb = new StringBuilder("CREATE TABLE IF NOT EXISTS `").append(tableName).append("` (");
         sb.append("`id` BIGINT NOT NULL COMMENT '主键', ");
@@ -155,6 +155,8 @@ public class BiTableAutoDdl implements ApplicationRunner {
             sb.append("`biz_date` DATE NOT NULL COMMENT '业务日期', ");
         }
         sb.append("PRIMARY KEY (`id`)");
+        // 幂等键: 同一事件只允许落一行
+        sb.append(", UNIQUE KEY `uk_event_id` (`event_id`)");
         if (isDay) {
             sb.append(", KEY `idx_biz_date` (`biz_date`)");
         } else {

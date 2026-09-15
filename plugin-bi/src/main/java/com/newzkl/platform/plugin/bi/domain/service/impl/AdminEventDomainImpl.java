@@ -41,60 +41,61 @@ public class AdminEventDomainImpl implements AdminEventDomain {
 
     /** 支付成功(任何支付): OverviewDO.gmv/payOrderCount + PaymentSummaryDO.payAmount */
     @Override
-    public void onPaySuccess(AccountEnum.Client client, Long userId, BigDecimal amount, LocalDateTime occurredAt) {
+    public void onPaySuccess(AccountEnum.Client client, Long userId, BigDecimal amount, LocalDateTime occurredAt,
+                             String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setGmv(amount);
         overview.setPayOrderCount(1);
-        eventWriteDomain.write(overview, client, userId, BiEventType.ORDER_PAY, occurredAt);
+        eventWriteDomain.write(overview, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
 
         PaymentSummaryDO payment = new PaymentSummaryDO();
         payment.setPayAmount(amount);
-        eventWriteDomain.write(payment, client, userId, BiEventType.PAYMENT_PAY, occurredAt);
+        eventWriteDomain.write(payment, client, userId, BiEventType.PAYMENT_PAY, occurredAt, eventId);
     }
 
     /** 商品订单支付成功: TradeDO + TodoDO + 排行 + CorrelationDO */
     @Override
     public void onGoodsPaySuccess(AccountEnum.Client client, Long userId, Long storeId, Long goodsId,
-                                  BigDecimal amount, LocalDateTime occurredAt) {
+                                  BigDecimal amount, LocalDateTime occurredAt, String eventId) {
         TradeDO trade = new TradeDO();
         trade.setAmount(amount);
         trade.setOnChainCount(0);
-        eventWriteDomain.write(trade, client, userId, BiEventType.ORDER_PAY, occurredAt);
+        eventWriteDomain.write(trade, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
 
         TodoDO todo = new TodoDO();
         todo.setWaitPayDelta(-1);
         todo.setWaitDeliveryDelta(1);
-        eventWriteDomain.write(todo, client, userId, BiEventType.ORDER_PAY, occurredAt);
+        eventWriteDomain.write(todo, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
 
         if (goodsId != null) {
             GoodsRankDO rank = new GoodsRankDO();
             rank.setGoodsId(goodsId);
             rank.setSalesCount(1);
             rank.setSalesAmount(amount);
-            eventWriteDomain.write(rank, client, userId, BiEventType.ORDER_PAY, occurredAt);
+            eventWriteDomain.write(rank, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
         }
 
         if (storeId != null) {
             StoreRankDO storeRank = new StoreRankDO();
             storeRank.setStoreId(storeId);
             storeRank.setSalesAmount(amount);
-            eventWriteDomain.write(storeRank, client, userId, BiEventType.ORDER_PAY, occurredAt);
+            eventWriteDomain.write(storeRank, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
         }
 
         CorrelationDO corr = new CorrelationDO();
         corr.setAmount(amount);
         corr.setOrderCount(1);
         corr.setOnChainCount(0);
-        eventWriteDomain.write(corr, client, userId, BiEventType.ORDER_PAY, occurredAt);
+        eventWriteDomain.write(corr, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
     }
 
     /** 退款通过: TodoDO(售后中+1) */
     @Override
     public void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount,
-                             LocalDateTime occurredAt) {
+                             LocalDateTime occurredAt, String eventId) {
         TodoDO todo = new TodoDO();
         todo.setRefundingDelta(1);
-        eventWriteDomain.write(todo, client, userId, BiEventType.ORDER_REFUND, occurredAt);
+        eventWriteDomain.write(todo, client, userId, BiEventType.ORDER_REFUND, occurredAt, eventId);
         log.info("退款通过: 金额 {}, 售后中+1", refundAmount);
     }
 
@@ -103,52 +104,52 @@ public class AdminEventDomainImpl implements AdminEventDomain {
     /** 会员注册: MemberSummaryDO.memberCount+1 */
     @Override
     public void onMemberRegister(AccountEnum.Client client, Long memberId, String level,
-                                 LocalDateTime occurredAt) {
+                                 LocalDateTime occurredAt, String eventId) {
         MemberSummaryDO member = new MemberSummaryDO();
         member.setMemberCount(1);
-        eventWriteDomain.write(member, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt);
+        eventWriteDomain.write(member, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
         log.info("[BI] 会员注册: memberId={}, level={}", memberId, level);
     }
 
     /** 上链存证: OverviewDO.evidenceCount+1 + TradeDO.onChainCount+1 */
     @Override
     public void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId,
-                                  LocalDateTime occurredAt) {
+                                  LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setEvidenceCount(1);
-        eventWriteDomain.write(overview, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt);
+        eventWriteDomain.write(overview, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
 
         TradeDO trade = new TradeDO();
         trade.setOnChainCount(1);
-        eventWriteDomain.write(trade, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt);
+        eventWriteDomain.write(trade, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
         log.info("[BI] 上链存证: evidenceId={}, userId={}", evidenceId, userId);
     }
 
     /** 库存变更: TodoDO.stockWarnDelta/soldOutDelta(阈值 BiProperties.stockWarnRatio) */
     @Override
     public void onInventoryChange(AccountEnum.Client client, Long goodsId, Long storeId, String status,
-                                  LocalDateTime occurredAt) {
+                                  LocalDateTime occurredAt, String eventId) {
         TodoDO todo = new TodoDO();
         if ("SOLD_OUT".equals(status)) {
             todo.setSoldOutDelta(1);
         } else if ("WARN".equals(status)) {
             todo.setStockWarnDelta(1);
         }
-        eventWriteDomain.write(todo, client, null, BiEventType.INVENTORY_CHANGE, occurredAt);
+        eventWriteDomain.write(todo, client, null, BiEventType.INVENTORY_CHANGE, occurredAt, eventId);
         log.info("[BI] 库存变更: goodsId={}, storeId={}, status={}", goodsId, storeId, status);
     }
 
     /** 商品状态变更: GoodsStatusDO.onShelfCount/offShelfCount */
     @Override
     public void onGoodsStatus(AccountEnum.Client client, Long goodsId, String status,
-                              LocalDateTime occurredAt) {
+                              LocalDateTime occurredAt, String eventId) {
         GoodsStatusDO goods = new GoodsStatusDO();
         if ("ON_SHELF".equals(status)) {
             goods.setOnShelfCount(1);
         } else if ("OFF_SHELF".equals(status)) {
             goods.setOffShelfCount(1);
         }
-        eventWriteDomain.write(goods, client, null, BiEventType.GOODS_ONLINE, occurredAt);
+        eventWriteDomain.write(goods, client, null, BiEventType.GOODS_ONLINE, occurredAt, eventId);
         log.info("[BI] 商品状态变更: goodsId={}, status={}", goodsId, status);
     }
 }

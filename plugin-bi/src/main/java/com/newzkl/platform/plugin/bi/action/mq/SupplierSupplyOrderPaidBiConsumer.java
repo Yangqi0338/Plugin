@@ -28,6 +28,6 @@ public class SupplierSupplyOrderPaidBiConsumer extends AbstractMessageMQPushCons
         log.info("[BI] 供货订单支付成功消费, supplierId: {}, orderId: {}",
                 message.getSupplierId(), message.getOrderId());
         supplierEventDomain.onSupplyOrderPaid(message.getSupplierId(), message.getOrderId(),
-                message.getOccurredAt());
+                message.getOccurredAt(), BiMessageExtUtils.eventId(extMap));
     }
 }

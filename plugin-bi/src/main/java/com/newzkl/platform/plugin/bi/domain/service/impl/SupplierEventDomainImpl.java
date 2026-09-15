@@ -37,27 +37,30 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     @Override
-    public void onSkuAdd(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt) {
-        writeSkuChange(accountId, spuId, CollUtil.size(skuIdList), BiEventType.SUPPLIER_SKU_ADD, occurredAt);
+    public void onSkuAdd(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt,
+                         String eventId) {
+        writeSkuChange(accountId, spuId, CollUtil.size(skuIdList), BiEventType.SUPPLIER_SKU_ADD, occurredAt, eventId);
     }
 
     @Override
-    public void onSkuDelete(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt) {
-        writeSkuChange(accountId, spuId, -CollUtil.size(skuIdList), BiEventType.SUPPLIER_SKU_DELETE, occurredAt);
+    public void onSkuDelete(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt,
+                            String eventId) {
+        writeSkuChange(accountId, spuId, -CollUtil.size(skuIdList), BiEventType.SUPPLIER_SKU_DELETE, occurredAt,
+                eventId);
     }
 
     @Override
-    public void onSpuAuditSubmit(Long accountId, Long spuId, LocalDateTime occurredAt) {
-        writePendingAuditChange(accountId, spuId, 1, BiEventType.SUPPLIER_SPU_AUDIT_SUBMIT, occurredAt);
+    public void onSpuAuditSubmit(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId) {
+        writePendingAuditChange(accountId, spuId, 1, BiEventType.SUPPLIER_SPU_AUDIT_SUBMIT, occurredAt, eventId);
     }
 
     @Override
-    public void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt) {
-        writePendingAuditChange(accountId, spuId, -1, BiEventType.SUPPLIER_SPU_AUDIT_FINISH, occurredAt);
+    public void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId) {
+        writePendingAuditChange(accountId, spuId, -1, BiEventType.SUPPLIER_SPU_AUDIT_FINISH, occurredAt, eventId);
     }
 
     @Override
-    public void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt) {
+    public void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId) {
         if (supplierId == null || orderId == null) {
             log.warn("[BI][supplier] 供货订单事件缺少归属账号, 跳过: supplierId={}, orderId={}", supplierId, orderId);
             return;
@@ -65,12 +68,13 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         SupplierHomeDO entity = new SupplierHomeDO();
         entity.setMonthSupplyOrderCount(1);
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
-                BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt);
+                BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
         log.info("[BI][supplier] 本月供货订单 +1: supplierId={}, orderId={}", supplierId, orderId);
     }
 
     @Override
-    public void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt) {
+    public void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt,
+                             String eventId) {
         if (supplierId == null || settleCent == null) {
             log.warn("[BI][supplier] 结算事件缺少归属账号或金额, 跳过: supplierId={}, settleRecordId={}, settleCent={}",
                     supplierId, settleRecordId, settleCent);
@@ -84,14 +88,14 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         // 事件金额单位为分, 宽表字段为元: movePointLeft(2) 为无损换算(不丢分位)
         entity.setMonthSettleAmount(BigDecimal.valueOf(settleCent).movePointLeft(2));
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
-                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt);
+                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
 
         // 供货结算趋势(按结算月, 万元): 同一事件再写一行趋势记录, 供按月曲线聚合
         SupplierSettleTrendDO trend = new SupplierSettleTrendDO();
         trend.setMonth(settleMonth(occurredAt));
         trend.setAmount(BigDecimal.valueOf(settleCent).movePointLeft(6));
         eventWriteDomain.write(trend, AccountEnum.Client.SUPPLIER, supplierId,
-                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt);
+                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
 
         log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleCent={}, "
                         + "settleYuan={}, settleMonth={}",
@@ -109,7 +113,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
      * @param delta 带符号增量, 新增为正删除为负, 为 0 不落库
      */
     private void writeSkuChange(Long accountId, Long spuId, int delta, BiEventType eventType,
-                                LocalDateTime occurredAt) {
+                                LocalDateTime occurredAt, String eventId) {
         if (delta == 0) {
             log.info("[BI][supplier] SKU 事件增量为 0, 不落库: accountId={}, spuId={}", accountId, spuId);
             return;
@@ -121,7 +125,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierHomeDO entity = new SupplierHomeDO();
         entity.setOnShelfSkuCount(delta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt, eventId);
         log.info("[BI][supplier] 在架供货SKU 变更: supplierId={}, spuId={}, eventType={}, delta={}",
                 accountId, spuId, eventType, delta);
     }
@@ -145,7 +149,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
      * @param delta 带符号增量: 提交 +1, 审核完成 -1
      */
     private void writePendingAuditChange(Long accountId, Long spuId, int delta, BiEventType eventType,
-                                         LocalDateTime occurredAt) {
+                                         LocalDateTime occurredAt, String eventId) {
         if (accountId == null || spuId == null) {
             log.warn("[BI][supplier] 审核事件缺少归属账号, 跳过: accountId={}, spuId={}, eventType={}",
                     accountId, spuId, eventType);
@@ -153,7 +157,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierHomeDO entity = new SupplierHomeDO();
         entity.setPendingAuditCount(delta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt, eventId);
         log.info("[BI][supplier] 待审核变更: supplierId={}, spuId={}, eventType={}, delta={}",
                 accountId, spuId, eventType, delta);
     }

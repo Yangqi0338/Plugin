@@ -27,8 +27,12 @@ import java.util.Set;
 @Repository
 public interface RealtimeWideTableDAO {
 
-    /** 动态列插入 */
-    void insert(String tableName, Set<String> columns, Collection<Object> values);
+    /**
+     * 动态列插入(INSERT IGNORE)
+     *
+     * @return 影响行数; 0 表示 event_id 唯一索引命中(同一事件重复投递), 调用方据此打幂等告警
+     */
+    int insert(String tableName, Set<String> columns, Collection<Object> values);
 
     /** SUM(指定字段), 通用所有数值字段 */
     Money sumField(String tableName, String fieldName);

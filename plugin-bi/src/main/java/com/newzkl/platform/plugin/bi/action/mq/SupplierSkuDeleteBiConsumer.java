@@ -29,6 +29,6 @@ public class SupplierSkuDeleteBiConsumer extends AbstractMessageMQPushConsumer<B
         log.info("[BI] 供应商 SKU 删除消费, accountId: {}, spuId: {}, skuIdList: {}",
                 message.getAccountId(), message.getSpuId(), message.getSkuIdList());
         supplierEventDomain.onSkuDelete(message.getAccountId(), message.getSpuId(), message.getSkuIdList(),
-                message.getOccurredAt());
+                message.getOccurredAt(), BiMessageExtUtils.eventId(extMap));
     }
 }

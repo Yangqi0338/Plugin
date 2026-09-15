@@ -12,6 +12,9 @@ import java.util.List;
  * ④「本月结算金额」消费结算完成事件。
  * 生产端已完成状态判定、归属去重与金额单位处理并随事件带账号, 故本服务不判状态、不反查业务域,
  * 只做增量累加与落库</p>
+ *
+ * <p>各方法末尾的 {@code eventId} 是数据库级幂等键(取生产端本地消息 id): 缺失则告警跳过,
+ * 重复则由宽表 {@code uk_event_id} 挡住 —— 两层都在 {@code BiEventWriteDomain} 一处实现</p>
  */
 public interface SupplierEventDomain {
 
@@ -22,8 +25,9 @@ public interface SupplierEventDomain {
      * @param spuId      SPU 主键
      * @param skuIdList  进入在架集合的 SKU 主键集合
      * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
      */
-    void onSkuAdd(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt);
+    void onSkuAdd(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt, String eventId);
 
     /**
      * SKU 移出在架集合: 在架供货SKU - SKU 个数
@@ -32,8 +36,9 @@ public interface SupplierEventDomain {
      * @param spuId      SPU 主键
      * @param skuIdList  移出在架集合的 SKU 主键集合
      * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
      */
-    void onSkuDelete(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt);
+    void onSkuDelete(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt, String eventId);
 
     /**
      * SPU 提交审核: 待审核 +1
@@ -41,8 +46,9 @@ public interface SupplierEventDomain {
      * @param accountId  归属供应商账号(由生产方携带)
      * @param spuId      SPU 主键
      * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
      */
-    void onSpuAuditSubmit(Long accountId, Long spuId, LocalDateTime occurredAt);
+    void onSpuAuditSubmit(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId);
 
     /**
      * SPU 审核完成(通过/拒绝/终止): 待审核 -1
@@ -50,8 +56,9 @@ public interface SupplierEventDomain {
      * @param accountId  归属供应商账号(由生产方携带)
      * @param spuId      SPU 主键
      * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
      */
-    void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt);
+    void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId);
 
     /**
      * 供货订单支付成功: 本月供货订单 +1
@@ -61,8 +68,9 @@ public interface SupplierEventDomain {
      * @param supplierId 归属供应商账号(由生产方携带)
      * @param orderId    订单主键
      * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
      */
-    void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt);
+    void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId);
 
     /**
      * 结算完成: 本月结算金额 + 结算金额
@@ -73,6 +81,8 @@ public interface SupplierEventDomain {
      * @param settleRecordId 结算单主键
      * @param settleCent     结算金额(分)
      * @param occurredAt     业务真实发生时间(结算单生成时刻), 为 null 时退化为消费时间并告警
+     * @param eventId        事件ID(数据库级幂等键)
      */
-    void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt);
+    void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt,
+                      String eventId);
 }

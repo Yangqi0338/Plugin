@@ -28,6 +28,6 @@ public class SupplierSettleDoneBiConsumer extends AbstractMessageMQPushConsumer<
         log.info("[BI] 结算完成消费, supplierId: {}, settleRecordId: {}, settleCent: {}",
                 message.getSupplierId(), message.getSettleRecordId(), message.getSettleCent());
         supplierEventDomain.onSettleDone(message.getSupplierId(), message.getSettleRecordId(),
-                message.getSettleCent(), message.getOccurredAt());
+                message.getSettleCent(), message.getOccurredAt(), BiMessageExtUtils.eventId(extMap));
     }
 }

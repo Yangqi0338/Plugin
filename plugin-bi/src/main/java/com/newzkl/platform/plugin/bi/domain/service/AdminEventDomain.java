@@ -12,32 +12,39 @@ import java.time.LocalDateTime;
  * 宽表字段 = 查询展示字段, 事件落库时算好, 查询不碰事实表。</p>
  *
  * <p>各方法末尾的 {@code occurredAt} 为业务真实发生时间(如支付成功时刻/退款通过时刻),
- * 写入宽表 {@code eventTime}; 上游未携带(为 null)时退化为消费时间并告警。</p>
+ * 写入宽表 {@code eventTime}; 上游未携带(为 null)时退化为消费时间并告警。
+ * 其后的 {@code eventId} 是数据库级幂等键(取生产端本地消息 id): 缺失则告警跳过, 重复则由宽表
+ * {@code uk_event_id} 挡住 —— 两层都在 {@code BiEventWriteDomain} 一处实现</p>
  */
 public interface AdminEventDomain {
 
     /** 支付成功(任何支付): OverviewDO.gmv/payOrderCount + PaymentSummaryDO.payAmount */
-    void onPaySuccess(AccountEnum.Client client, Long userId, BigDecimal amount, LocalDateTime occurredAt);
+    void onPaySuccess(AccountEnum.Client client, Long userId, BigDecimal amount, LocalDateTime occurredAt,
+                      String eventId);
 
     /** 商品订单支付成功: TradeDO + TodoDO + 排行 + CorrelationDO */
     void onGoodsPaySuccess(AccountEnum.Client client, Long userId, Long storeId, Long goodsId, BigDecimal amount,
-                           LocalDateTime occurredAt);
+                           LocalDateTime occurredAt, String eventId);
 
     /** 退款通过: TodoDO(售后中+1) */
-    void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount, LocalDateTime occurredAt);
+    void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount, LocalDateTime occurredAt,
+                      String eventId);
 
     // ==================== 待接入 tag(事件类已定义, Consumer 待 tag) ====================
 
     /** 会员注册: MemberSummaryDO.memberCount+1 */
-    void onMemberRegister(AccountEnum.Client client, Long memberId, String level, LocalDateTime occurredAt);
+    void onMemberRegister(AccountEnum.Client client, Long memberId, String level, LocalDateTime occurredAt,
+                          String eventId);
 
     /** 上链存证: OverviewDO.evidenceCount+1 + TradeDO.onChainCount+1 */
-    void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId, LocalDateTime occurredAt);
+    void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId, LocalDateTime occurredAt,
+                           String eventId);
 
     /** 库存变更: TodoDO.stockWarnDelta/soldOutDelta(阈值 BiProperties.stockWarnRatio) */
     void onInventoryChange(AccountEnum.Client client, Long goodsId, Long storeId, String status,
-                           LocalDateTime occurredAt);
+                           LocalDateTime occurredAt, String eventId);
 
     /** 商品状态变更: GoodsStatusDO.onShelfCount/offShelfCount */
-    void onGoodsStatus(AccountEnum.Client client, Long goodsId, String status, LocalDateTime occurredAt);
+    void onGoodsStatus(AccountEnum.Client client, Long goodsId, String status, LocalDateTime occurredAt,
+                       String eventId);
 }

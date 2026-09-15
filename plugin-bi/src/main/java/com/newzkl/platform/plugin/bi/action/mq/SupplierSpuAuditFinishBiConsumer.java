@@ -28,6 +28,7 @@ public class SupplierSpuAuditFinishBiConsumer extends AbstractMessageMQPushConsu
     public void remoteProcess(BiSpuAuditEvent message, Map<String, Object> extMap) {
         log.info("[BI] 供应商 SPU 审核完成消费, accountId: {}, spuId: {}, auditState: {}",
                 message.getAccountId(), message.getSpuId(), message.getAuditState());
-        supplierEventDomain.onSpuAuditFinished(message.getAccountId(), message.getSpuId(), message.getOccurredAt());
+        supplierEventDomain.onSpuAuditFinished(message.getAccountId(), message.getSpuId(), message.getOccurredAt(),
+                BiMessageExtUtils.eventId(extMap));
     }
 }

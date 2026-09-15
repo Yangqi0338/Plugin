@@ -29,6 +29,6 @@ public class SupplierSkuAddBiConsumer extends AbstractMessageMQPushConsumer<BiSk
         log.info("[BI] 供应商 SKU 新增消费, accountId: {}, spuId: {}, skuIdList: {}",
                 message.getAccountId(), message.getSpuId(), message.getSkuIdList());
         supplierEventDomain.onSkuAdd(message.getAccountId(), message.getSpuId(), message.getSkuIdList(),
-                message.getOccurredAt());
+                message.getOccurredAt(), BiMessageExtUtils.eventId(extMap));
     }
 }

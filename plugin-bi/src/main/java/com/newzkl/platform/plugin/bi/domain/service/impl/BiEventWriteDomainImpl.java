@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
@@ -28,26 +29,64 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
 
     @Override
     public void write(BIBaseDO entity, AccountEnum.Client client, Long userId, BiEventType eventType,
-                      LocalDateTime occurredAt) {
+                      LocalDateTime occurredAt, String eventId) {
+        // 事件ID 是数据库级幂等键: 缺失时不写(否则重投递必然重复累加 delta, 且事后无法补救)
+        if (StrUtil.isBlank(eventId)) {
+            log.warn("[BI] 事件缺少事件ID(eventId), 拒绝写入以避免无法幂等: table={}, client={}, userId={}, eventType={}",
+                    entity.getClass().getSimpleName(), client, userId, eventType);
+            return;
+        }
         fillBase(entity, client, userId, eventType, occurredAt);
+        entity.setEventId(eventId);
 
         LocalDate businessDate = entity.getEventTime().toLocalDate();
         LocalDate today = LocalDate.now();
         if (businessDate.equals(today)) {
             // 当天业务: 写实时宽表(供看板实时口径)
-            realtimeRepo.insert(entity);
+            insertRealtime(entity);
         } else if (businessDate.isBefore(today)) {
             // 迟到业务: 直接写对应业务日的日宽表, 不改写当天实时口径
-            dayRepo.insert(entity, businessDate);
-            log.info("[BI] 历史事件写入日表: table={}, client={}, businessDate={}, userId={}",
-                    entity.getClass().getSimpleName(), client, businessDate, userId);
+            if (insertDay(entity, businessDate)) {
+                log.info("[BI] 历史事件写入日表: table={}, client={}, businessDate={}, userId={}",
+                        entity.getClass().getSimpleName(), client, businessDate, userId);
+            }
         } else {
             // 未来时间: 可能为服务器时钟不一致, 记录告警后仍写入实时宽表
-            realtimeRepo.insert(entity);
+            insertRealtime(entity);
             log.warn("[BI] 事件 eventTime 为未来时间(可能时钟不一致), 仍写入实时宽表: table={}, client={}, "
                             + "eventTime={}, userId={}, eventType={}",
                     entity.getClass().getSimpleName(), client, entity.getEventTime(), userId, eventType);
         }
+    }
+
+    /**
+     * 实时宽表写入; 影响行数为 0 表示唯一键命中(同一事件已入库)
+     */
+    private void insertRealtime(BIBaseDO entity) {
+        if (realtimeRepo.insert(entity) == 0) {
+            logIdempotentSkip(entity);
+        }
+    }
+
+    /**
+     * 日宽表写入(迟到数据)
+     *
+     * @return 是否真正落库; false = 同一事件已入库(幂等命中)
+     */
+    private boolean insertDay(BIBaseDO entity, LocalDate businessDate) {
+        if (dayRepo.insert(entity, businessDate) == 0) {
+            logIdempotentSkip(entity);
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * 幂等命中告警: 同一事件重复投递, 被 event_id 唯一键挡住(数据未被重复累加, 属预期行为)
+     */
+    private void logIdempotentSkip(BIBaseDO entity) {
+        log.warn("[BI] 幂等跳过(同一事件已入库, event_id 唯一键命中): table={}, eventId={}, userId={}, eventType={}",
+                entity.getClass().getSimpleName(), entity.getEventId(), entity.getUserId(), entity.getEventType());
     }
 
     /**
