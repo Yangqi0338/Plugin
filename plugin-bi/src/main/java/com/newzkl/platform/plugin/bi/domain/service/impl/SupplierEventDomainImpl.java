@@ -6,6 +6,7 @@ import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,7 +70,26 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         entity.setMonthSupplyOrderCount(1);
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
                 BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
-        log.info("[BI][supplier] 本月供货订单 +1: supplierId={}, orderId={}", supplierId, orderId);
+
+        // 同一事件的第二张宽表: 待办「等待发货」+1(粒度同为订单 × 供应商, 生产端已去重)
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setWaitDeliveryCount(1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+                BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
+        log.info("[BI][supplier] 本月供货订单 +1 / 等待发货 +1: supplierId={}, orderId={}", supplierId, orderId);
+    }
+
+    @Override
+    public void onSupplyOrderDelivered(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId) {
+        if (supplierId == null || orderId == null) {
+            log.warn("[BI][supplier] 供货发货事件缺少归属账号, 跳过: supplierId={}, orderId={}", supplierId, orderId);
+            return;
+        }
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setWaitDeliveryCount(-1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+                BiEventType.SUPPLIER_SUPPLY_ORDER_DELIVERED, occurredAt, eventId);
+        log.info("[BI][supplier] 等待发货 -1: supplierId={}, orderId={}", supplierId, orderId);
     }
 
     @Override

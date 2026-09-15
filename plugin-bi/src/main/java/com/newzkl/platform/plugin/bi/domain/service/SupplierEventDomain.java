@@ -61,7 +61,7 @@ public interface SupplierEventDomain {
     void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId);
 
     /**
-     * 供货订单支付成功: 本月供货订单 +1
+     * 供货订单支付成功: 本月供货订单 +1, 同时待办「等待发货」+1
      *
      * <p>生产端已按"订单 × 供应商"去重——同一订单含该供应商多件商品只投递一次</p>
      *
@@ -71,6 +71,19 @@ public interface SupplierEventDomain {
      * @param eventId    事件ID(数据库级幂等键)
      */
     void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId);
+
+    /**
+     * 供货发货完成: 待办「等待发货」-1
+     *
+     * <p>生产端已按"该订单该供应商是否还有待发货 SKU 行"投影(平台发货完成 / 未发货行被退款关闭),
+     * 同一"订单 × 供应商"只投一条, 故消费侧只做 -1</p>
+     *
+     * @param supplierId 归属供应商账号(由生产方携带)
+     * @param orderId    订单主键
+     * @param occurredAt 业务真实发生时间(发货完成时刻 / 退款通过时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onSupplyOrderDelivered(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId);
 
     /**
      * 结算完成: 本月结算金额 + 结算金额
