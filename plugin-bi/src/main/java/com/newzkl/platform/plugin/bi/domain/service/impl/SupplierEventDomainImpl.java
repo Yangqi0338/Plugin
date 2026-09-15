@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -61,6 +62,26 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
                 BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt);
         log.info("[BI][supplier] 本月供货订单 +1: supplierId={}, orderId={}", supplierId, orderId);
+    }
+
+    @Override
+    public void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt) {
+        if (supplierId == null || settleCent == null) {
+            log.warn("[BI][supplier] 结算事件缺少归属账号或金额, 跳过: supplierId={}, settleRecordId={}, settleCent={}",
+                    supplierId, settleRecordId, settleCent);
+            return;
+        }
+        if (settleCent == 0L) {
+            log.info("[BI][supplier] 结算金额为 0, 不落库: supplierId={}, settleRecordId={}", supplierId, settleRecordId);
+            return;
+        }
+        SupplierHomeDO entity = new SupplierHomeDO();
+        // 事件金额单位为分, 宽表字段为元: movePointLeft(2) 为无损换算(不丢分位)
+        entity.setMonthSettleAmount(BigDecimal.valueOf(settleCent).movePointLeft(2));
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
+                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt);
+        log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleCent={}, settleYuan={}",
+                supplierId, settleRecordId, settleCent, entity.getMonthSettleAmount());
     }
 
     // ==================== 私有 ====================

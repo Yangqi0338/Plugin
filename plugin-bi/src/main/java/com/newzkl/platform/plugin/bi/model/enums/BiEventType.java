@@ -96,5 +96,10 @@ public enum BiEventType {
     // ==================== 供应商本月供货订单 ====================
 
     /** 供货订单支付成功(本月供货订单 +1) */
-    SUPPLIER_SUPPLY_ORDER_PAID
+    SUPPLIER_SUPPLY_ORDER_PAID,
+
+    // ==================== 供应商本月结算金额 ====================
+
+    /** 结算完成(本月结算金额 +结算金额) */
+    SUPPLIER_SETTLE_DONE
 }
