@@ -84,5 +84,12 @@ public enum BiEventType {
     /** SKU 进入在架集合(在架供货SKU +SKU 个数) */
     SUPPLIER_SKU_ADD,
     /** SKU 移出在架集合(在架供货SKU -SKU 个数) */
-    SUPPLIER_SKU_DELETE
+    SUPPLIER_SKU_DELETE,
+
+    // ==================== 供应商待审核 ====================
+
+    /** 供应商商品提交审核(待审核 +1) */
+    SUPPLIER_SPU_AUDIT_SUBMIT,
+    /** 供应商商品审核完成: 通过/拒绝/终止(待审核 -1) */
+    SUPPLIER_SPU_AUDIT_FINISH
 }

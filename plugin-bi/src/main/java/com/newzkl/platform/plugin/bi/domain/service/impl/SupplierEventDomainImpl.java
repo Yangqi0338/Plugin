@@ -40,6 +40,16 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         writeSkuChange(accountId, spuId, -CollUtil.size(skuIdList), BiEventType.SUPPLIER_SKU_DELETE, occurredAt);
     }
 
+    @Override
+    public void onSpuAuditSubmit(Long accountId, Long spuId, LocalDateTime occurredAt) {
+        writePendingAuditChange(accountId, spuId, 1, BiEventType.SUPPLIER_SPU_AUDIT_SUBMIT, occurredAt);
+    }
+
+    @Override
+    public void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt) {
+        writePendingAuditChange(accountId, spuId, -1, BiEventType.SUPPLIER_SPU_AUDIT_FINISH, occurredAt);
+    }
+
     // ==================== 私有 ====================
 
     /**
@@ -65,6 +75,27 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         entity.setOnShelfSkuCount(delta);
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt);
         log.info("[BI][supplier] 在架供货SKU 变更: supplierId={}, spuId={}, eventType={}, delta={}",
+                accountId, spuId, eventType, delta);
+    }
+
+    /**
+     * 待审核数量的增量落库
+     *
+     * <p>提交审核 +1、审核完成(通过/拒绝/终止) -1; 动作判定与归属账号均由生产方完成</p>
+     *
+     * @param delta 带符号增量: 提交 +1, 审核完成 -1
+     */
+    private void writePendingAuditChange(Long accountId, Long spuId, int delta, BiEventType eventType,
+                                         LocalDateTime occurredAt) {
+        if (accountId == null || spuId == null) {
+            log.warn("[BI][supplier] 审核事件缺少归属账号, 跳过: accountId={}, spuId={}, eventType={}",
+                    accountId, spuId, eventType);
+            return;
+        }
+        SupplierHomeDO entity = new SupplierHomeDO();
+        entity.setPendingAuditCount(delta);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt);
+        log.info("[BI][supplier] 待审核变更: supplierId={}, spuId={}, eventType={}, delta={}",
                 accountId, spuId, eventType, delta);
     }
 }
