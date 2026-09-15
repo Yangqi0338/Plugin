@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
@@ -29,6 +30,8 @@ public class SupplierServiceImpl implements SupplierService {
     @Override
     public HomeOverviewRes supplierHome() {
         SupplierHomeQuery query = new SupplierHomeQuery();
+        // 数据隔离: 只统计当前登录供应商自己的宽表增量行
+        query.setUserId(SecurityUtils.getAccountId());
         return supplierStatDomain.home(query);
     }
 

@@ -12,6 +12,7 @@ import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -22,18 +23,31 @@ import java.util.List;
  *
  * <p>按 client 维度划分: 本类只负责 {@code supplier} 端宽表的维度查询。</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SupplierStatDomainImpl implements SupplierStatDomain {
 
     private final StatRealtimeRepository realtimeRepo;
 
-    /** 供应商 HOME 总览(实时 SUM) */
+    /**
+     * 供应商 HOME 总览(实时 SUM)
+     *
+     * <p>宽表行是增量 delta, 必须按当前供应商账号隔离: 不加条件会把所有供应商的增量加成一个数；
+     * 账号缺失时返回空结果而非"全体之和", 避免多供应商数据串号</p>
+     */
     @Override
     public HomeOverviewRes home(SupplierHomeQuery query) {
+        Long supplierId = query.getUserId();
+        if (supplierId == null) {
+            log.warn("[BI][supplier] HOME 查询缺少供应商账号(userId), 拒绝跨供应商聚合");
+            return new HomeOverviewRes();
+        }
         query.addSumField("on_shelf_sku_count", "pending_audit_count", "distributed_market_count",
                 "covered_channel_count", "month_supply_order_count", "month_settle_amount", "settlement_rate");
-        BizCountMap countMap = realtimeRepo.sum(SupplierHomeDO.class, new LambdaQueryWrapper<>(), query);
+        LambdaQueryWrapper<SupplierHomeDO> wrapper = new LambdaQueryWrapper<SupplierHomeDO>()
+                .eq(SupplierHomeDO::getUserId, supplierId);
+        BizCountMap countMap = realtimeRepo.sum(SupplierHomeDO.class, wrapper, query);
         HomeOverviewRes res = new HomeOverviewRes();
         if (countMap != null) {
             SupplierHomeDO d = CollUtil.getFirst(countMap.camelKeyCountMap().toList(SupplierHomeDO.class));

@@ -77,5 +77,12 @@ public enum BiEventType {
     /** 门店审核 */
     STORE_AUDIT,
     /** 门店证书签发 */
-    STORE_CERT_ISSUED
+    STORE_CERT_ISSUED,
+
+    // ==================== 供应商在架供货SKU ====================
+
+    /** SKU 进入在架集合(在架供货SKU +SKU 个数) */
+    SUPPLIER_SKU_ADD,
+    /** SKU 移出在架集合(在架供货SKU -SKU 个数) */
+    SUPPLIER_SKU_DELETE
 }
