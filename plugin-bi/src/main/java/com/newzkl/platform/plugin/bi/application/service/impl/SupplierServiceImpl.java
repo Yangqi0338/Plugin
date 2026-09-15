@@ -11,6 +11,7 @@ import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierSettleTrendReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.TodoOverviewRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,17 @@ public class SupplierServiceImpl implements SupplierService {
         // 数据隔离: 只统计当前登录供应商自己的宽表增量行
         query.setUserId(SecurityUtils.getAccountId());
         return supplierStatDomain.home(query);
+    }
+
+    // ==================== 供应商待办 ====================
+
+    /** 供应商待办总览(5 项当前存量) */
+    @Override
+    public TodoOverviewRes supplierTodo() {
+        SupplierHomeQuery query = new SupplierHomeQuery();
+        // 数据隔离: 只统计当前登录供应商自己的待办增量行
+        query.setUserId(SecurityUtils.getAccountId());
+        return supplierStatDomain.todo(query);
     }
 
     /** 供应商供货结算趋势(万元), 独立接口 */

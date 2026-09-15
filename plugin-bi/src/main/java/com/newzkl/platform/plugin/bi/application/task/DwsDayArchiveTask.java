@@ -22,6 +22,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelWeekTr
 import com.newzkl.platform.plugin.bi.infrastructure.entity.partner.PartnerHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -80,6 +81,7 @@ public class DwsDayArchiveTask {
             CorrelationDO.class,
             SupplierHomeDO.class,
             SupplierSettleTrendDO.class,
+            SupplierTodoDO.class,
             ChannelHomeDO.class,
             ChannelWeekTradeDO.class,
             PartnerHomeDO.class

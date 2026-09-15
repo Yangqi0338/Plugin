@@ -7,10 +7,12 @@ import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.TodoOverviewRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -74,6 +76,36 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         }
 
         // TODO: 环比(orderMomRatio)需日表对比, 待日归档后计算
+        return res;
+    }
+
+    /**
+     * 供应商待办总览(5 项当前存量)
+     *
+     * <p>5 个字段都是"当前值"类(状态补偿增量的 SUM): 实时宽表只留当天、历史行在日表 → 取
+     * {@link BiStatRange#TOTAL}(实时 + 全量日表); 与 {@link #home} 同样按当前供应商账号隔离,
+     * 账号缺失 fail-closed 返回空对象而非全体之和</p>
+     */
+    @Override
+    public TodoOverviewRes todo(SupplierHomeQuery query) {
+        Long supplierId = query.getUserId();
+        if (supplierId == null) {
+            log.warn("[BI][supplier] TODO 查询缺少供应商账号(userId), 拒绝跨供应商聚合");
+            return new TodoOverviewRes();
+        }
+        TodoOverviewRes res = new TodoOverviewRes();
+
+        // 当前值类: 实时(今天) + 全量日表
+        SupplierHomeQuery todoQuery = new SupplierHomeQuery();
+        todoQuery.addSumField("wait_delivery_count", "after_sale_count", "stock_warn_count",
+                "sold_out_count", "pending_work_order_count");
+        BizCountMap countMap = statSumDomain.sum(SupplierTodoDO.class, supplierId, BiStatRange.TOTAL, todoQuery);
+        if (countMap != null) {
+            SupplierTodoDO todo = CollUtil.getFirst(countMap.camelKeyCountMap().toList(SupplierTodoDO.class));
+            if (todo != null) {
+                TransferUtils.transfer(res, todo);
+            }
+        }
         return res;
     }
 
