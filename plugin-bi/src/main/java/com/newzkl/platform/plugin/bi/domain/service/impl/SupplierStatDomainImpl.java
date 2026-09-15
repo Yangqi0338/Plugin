@@ -5,9 +5,11 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
+import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
+import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
@@ -29,12 +31,16 @@ import java.util.List;
 public class SupplierStatDomainImpl implements SupplierStatDomain {
 
     private final StatRealtimeRepository realtimeRepo;
+    private final BiStatSumDomain statSumDomain;
 
     /**
-     * 供应商 HOME 总览(实时 SUM)
+     * 供应商 HOME 总览
      *
      * <p>宽表行是增量 delta, 必须按当前供应商账号隔离: 不加条件会把所有供应商的增量加成一个数；
      * 账号缺失时返回空结果而非"全体之和", 避免多供应商数据串号</p>
+     *
+     * <p>按时间范围取数(见 {@link BiStatRange}): 实时宽表只保留当天、历史行在日宽表 ——
+     * 当前值类字段取 {@code TOTAL}(实时 + 全量日表), 本月类字段取 {@code MONTH}(实时 + 本月日表)</p>
      */
     @Override
     public HomeOverviewRes home(SupplierHomeQuery query) {
@@ -43,16 +49,32 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
             log.warn("[BI][supplier] HOME 查询缺少供应商账号(userId), 拒绝跨供应商聚合");
             return new HomeOverviewRes();
         }
-        query.addSumField("on_shelf_sku_count", "pending_audit_count", "distributed_market_count",
-                "covered_channel_count", "month_supply_order_count", "month_settle_amount", "settlement_rate");
-        LambdaQueryWrapper<SupplierHomeDO> wrapper = new LambdaQueryWrapper<SupplierHomeDO>()
-                .eq(SupplierHomeDO::getUserId, supplierId);
-        BizCountMap countMap = realtimeRepo.sum(SupplierHomeDO.class, wrapper, query);
         HomeOverviewRes res = new HomeOverviewRes();
-        if (countMap != null) {
-            SupplierHomeDO d = CollUtil.getFirst(countMap.camelKeyCountMap().toList(SupplierHomeDO.class));
-            TransferUtils.transfer(res, d);
+
+        // 当前值类: 实时(今天) + 全量日表
+        SupplierHomeQuery totalQuery = new SupplierHomeQuery();
+        totalQuery.addSumField("on_shelf_sku_count", "pending_audit_count", "distributed_market_count",
+                "covered_channel_count", "settlement_rate");
+        BizCountMap totalMap = statSumDomain.sum(SupplierHomeDO.class, supplierId, BiStatRange.TOTAL, totalQuery);
+        if (totalMap != null) {
+            SupplierHomeDO total = CollUtil.getFirst(totalMap.camelKeyCountMap().toList(SupplierHomeDO.class));
+            if (total != null) {
+                TransferUtils.transfer(res, total);
+            }
         }
+
+        // 本月类: 实时(今天) + 本月日表
+        SupplierHomeQuery monthQuery = new SupplierHomeQuery();
+        monthQuery.addSumField("month_supply_order_count", "month_settle_amount");
+        BizCountMap monthMap = statSumDomain.sum(SupplierHomeDO.class, supplierId, BiStatRange.MONTH, monthQuery);
+        if (monthMap != null) {
+            SupplierHomeDO month = CollUtil.getFirst(monthMap.camelKeyCountMap().toList(SupplierHomeDO.class));
+            if (month != null) {
+                res.setMonthSupplyOrderCount(month.getMonthSupplyOrderCount());
+                res.setMonthSettleAmount(month.getMonthSettleAmount());
+            }
+        }
+
         // TODO: 环比(orderMomRatio)需日表对比, 待日归档后计算
         return res;
     }

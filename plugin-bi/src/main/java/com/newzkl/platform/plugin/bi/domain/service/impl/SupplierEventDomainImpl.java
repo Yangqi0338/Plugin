@@ -50,6 +50,19 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         writePendingAuditChange(accountId, spuId, -1, BiEventType.SUPPLIER_SPU_AUDIT_FINISH, occurredAt);
     }
 
+    @Override
+    public void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt) {
+        if (supplierId == null || orderId == null) {
+            log.warn("[BI][supplier] 供货订单事件缺少归属账号, 跳过: supplierId={}, orderId={}", supplierId, orderId);
+            return;
+        }
+        SupplierHomeDO entity = new SupplierHomeDO();
+        entity.setMonthSupplyOrderCount(1);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
+                BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt);
+        log.info("[BI][supplier] 本月供货订单 +1: supplierId={}, orderId={}", supplierId, orderId);
+    }
+
     // ==================== 私有 ====================
 
     /**

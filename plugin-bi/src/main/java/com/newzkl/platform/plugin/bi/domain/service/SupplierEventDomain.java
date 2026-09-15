@@ -6,10 +6,11 @@ import java.util.List;
 /**
  * 供应商侧(supplier)BI 事件领域服务
  *
- * <p>维护 supplier HOME 两类增量: ①「在架供货SKU」消费 SKU 进出"在架集合"的事件
+ * <p>维护 supplier HOME 三类增量: ①「在架供货SKU」消费 SKU 进出"在架集合"的事件
  * (SPU 上下架、审核通过直接上架、在架期间的 SKU 增删); ②「待审核」消费 SPU 提交审核与
- * 审核完成(通过/拒绝/终止)事件。
- * 生产端已完成状态判定并随事件带归属账号, 故本服务不判状态、不反查商品域, 只做增量累加与落库</p>
+ * 审核完成(通过/拒绝/终止)事件; ③「本月供货订单」消费供货订单支付成功事件。
+ * 生产端已完成状态判定与归属去重并随事件带账号, 故本服务不判状态、不反查业务域,
+ * 只做增量累加与落库</p>
  */
 public interface SupplierEventDomain {
 
@@ -50,4 +51,15 @@ public interface SupplierEventDomain {
      * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
      */
     void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt);
+
+    /**
+     * 供货订单支付成功: 本月供货订单 +1
+     *
+     * <p>生产端已按"订单 × 供应商"去重——同一订单含该供应商多件商品只投递一次</p>
+     *
+     * @param supplierId 归属供应商账号(由生产方携带)
+     * @param orderId    订单主键
+     * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
+     */
+    void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt);
 }

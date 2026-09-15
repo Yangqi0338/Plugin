@@ -91,5 +91,10 @@ public enum BiEventType {
     /** 供应商商品提交审核(待审核 +1) */
     SUPPLIER_SPU_AUDIT_SUBMIT,
     /** 供应商商品审核完成: 通过/拒绝/终止(待审核 -1) */
-    SUPPLIER_SPU_AUDIT_FINISH
+    SUPPLIER_SPU_AUDIT_FINISH,
+
+    // ==================== 供应商本月供货订单 ====================
+
+    /** 供货订单支付成功(本月供货订单 +1) */
+    SUPPLIER_SUPPLY_ORDER_PAID
 }
