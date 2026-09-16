@@ -27,10 +27,6 @@ public interface IRefundService {
 
     void stop(Long accountId, Long refundId);
 
-    void pass(Long accountId, Long refundId);
-
-    void refuse(Long accountId, Long refundId);
-
     void submitFreight(Long accountId, ApiRefundFreightReq refundFreightReq);
 
     ApiRefundFreightAddressVO freightAddress(Long accountId, ApiFreightAddressReq refundAddressInfoReq);
