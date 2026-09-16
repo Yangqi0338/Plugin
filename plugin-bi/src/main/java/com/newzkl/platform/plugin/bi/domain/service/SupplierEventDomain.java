@@ -110,6 +110,31 @@ public interface SupplierEventDomain {
     void onRefundFinish(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId);
 
     /**
+     * SPU 变更工单提交: 待办「待审核工单」+1
+     *
+     * <p>商品变更走工单审批(plugin-audit 的 {@code spu_work_table}), 逐 SPU 一工单;
+     * 提交即 +1, 消费侧只做 +1</p>
+     *
+     * @param accountId   归属供应商账号(工单申请人, 由生产方携带)
+     * @param workTableId 工单主键
+     * @param occurredAt  业务真实发生时间(提交时刻), 为 null 时退化为消费时间并告警
+     * @param eventId     事件ID(数据库级幂等键)
+     */
+    void onWorkTableSubmit(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId);
+
+    /**
+     * SPU 变更工单审核终结(通过/未通过/终止): 待办「待审核工单」-1
+     *
+     * <p>生产端只在三个终态投递(同一 tag), 消费侧只做 -1</p>
+     *
+     * @param accountId   归属供应商账号(工单申请人, 由生产方携带)
+     * @param workTableId 工单主键
+     * @param occurredAt  业务真实发生时间(审核终结时刻), 为 null 时退化为消费时间并告警
+     * @param eventId     事件ID(数据库级幂等键)
+     */
+    void onWorkTableFinish(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId);
+
+    /**
      * 结算完成: 本月结算金额 + 结算金额
      *
      * <p>金额单位为分(与 Money 原生单位一致), 消费侧换算为元后累加</p>

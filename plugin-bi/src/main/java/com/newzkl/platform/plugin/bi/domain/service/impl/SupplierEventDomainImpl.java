@@ -119,6 +119,32 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     }
 
     @Override
+    public void onWorkTableSubmit(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId) {
+        if (accountId == null || workTableId == null) {
+            log.warn("[BI][supplier] 工单提交事件缺少归属账号, 跳过: accountId={}, workTableId={}", accountId, workTableId);
+            return;
+        }
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setPendingWorkOrderCount(1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId,
+                BiEventType.SUPPLIER_WORKTABLE_SUBMIT, occurredAt, eventId);
+        log.info("[BI][supplier] 待审核工单 +1: supplierId={}, workTableId={}", accountId, workTableId);
+    }
+
+    @Override
+    public void onWorkTableFinish(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId) {
+        if (accountId == null || workTableId == null) {
+            log.warn("[BI][supplier] 工单终结事件缺少归属账号, 跳过: accountId={}, workTableId={}", accountId, workTableId);
+            return;
+        }
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setPendingWorkOrderCount(-1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId,
+                BiEventType.SUPPLIER_WORKTABLE_FINISH, occurredAt, eventId);
+        log.info("[BI][supplier] 待审核工单 -1: supplierId={}, workTableId={}", accountId, workTableId);
+    }
+
+    @Override
     public void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt,
                              String eventId) {
         if (supplierId == null || settleCent == null) {
