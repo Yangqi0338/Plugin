@@ -9,6 +9,7 @@ import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.InsightMonthGmvRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberLevelRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.PaymentOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductCategoryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductStatusRes;
@@ -28,6 +29,8 @@ public interface AdminService {
 	List<HomeTrendItemRes> homeTrend();
 	
 	HomeChannelRevenueRes homeRevenue();
+	
+	MonthSummaryRes monthSummary();
 	
 	ProductSummaryRes productSummary();
 	

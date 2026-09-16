@@ -11,6 +11,7 @@ import com.newzkl.platform.base.common.core.redis.RedisEnum;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeRevenueQuery;
+import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTodoQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminInsightQuery;
@@ -27,6 +28,7 @@ import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.InsightMonthGmvRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberLevelRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.PaymentOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductCategoryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductStatusRes;
@@ -114,6 +116,11 @@ public class AdminServiceImpl implements AdminService {
     @Override
     public HomeChannelRevenueRes homeRevenue() {
         return adminStatDomain.homeRevenue(new AdminHomeRevenueQuery());
+    }
+
+    @Override
+    public MonthSummaryRes monthSummary() {
+        return adminStatDomain.monthSummary(new AdminMonthSummaryQuery());
     }
 
     /** 负数取 0(补偿增量可能为负) */
