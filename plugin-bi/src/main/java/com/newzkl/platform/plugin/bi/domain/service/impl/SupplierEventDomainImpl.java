@@ -93,6 +93,32 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     }
 
     @Override
+    public void onRefundApply(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId) {
+        if (supplierId == null || refundId == null) {
+            log.warn("[BI][supplier] 售后申请事件缺少归属账号, 跳过: supplierId={}, refundId={}", supplierId, refundId);
+            return;
+        }
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setAfterSaleCount(1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+                BiEventType.SUPPLIER_REFUND_APPLY, occurredAt, eventId);
+        log.info("[BI][supplier] 售后单数量 +1: supplierId={}, refundId={}", supplierId, refundId);
+    }
+
+    @Override
+    public void onRefundFinish(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId) {
+        if (supplierId == null || refundId == null) {
+            log.warn("[BI][supplier] 售后结束事件缺少归属账号, 跳过: supplierId={}, refundId={}", supplierId, refundId);
+            return;
+        }
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setAfterSaleCount(-1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+                BiEventType.SUPPLIER_REFUND_FINISH, occurredAt, eventId);
+        log.info("[BI][supplier] 售后单数量 -1: supplierId={}, refundId={}", supplierId, refundId);
+    }
+
+    @Override
     public void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt,
                              String eventId) {
         if (supplierId == null || settleCent == null) {

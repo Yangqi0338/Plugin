@@ -86,6 +86,30 @@ public interface SupplierEventDomain {
     void onSupplyOrderDelivered(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId);
 
     /**
+     * 发起售后申请: 待办「售后单数量」+1
+     *
+     * <p>买家/渠道商提交售后单即 +1(进行中口径, 含待审核/待退货/退款中); 一单一消息, 消费侧只做 +1</p>
+     *
+     * @param supplierId 归属供应商账号(由生产方携带)
+     * @param refundId   售后单主键
+     * @param occurredAt 业务真实发生时间(售后申请时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onRefundApply(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId);
+
+    /**
+     * 售后结束: 待办「售后单数量」-1
+     *
+     * <p>生产端只在售后单进入**终态**(已完成/已拒绝/已关闭)时投递, 中间态不投 → 消费侧只做 -1</p>
+     *
+     * @param supplierId 归属供应商账号(由生产方携带)
+     * @param refundId   售后单主键
+     * @param occurredAt 业务真实发生时间(进入终态时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onRefundFinish(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId);
+
+    /**
      * 结算完成: 本月结算金额 + 结算金额
      *
      * <p>金额单位为分(与 Money 原生单位一致), 消费侧换算为元后累加</p>
