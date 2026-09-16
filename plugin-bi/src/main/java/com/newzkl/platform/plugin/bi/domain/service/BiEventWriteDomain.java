@@ -1,0 +1,35 @@
+package com.newzkl.platform.plugin.bi.domain.service;
+
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
+import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
+
+import java.time.LocalDateTime;
+
+/**
+ * BI 宽表写入领域服务
+ *
+ * <p>所有 client 的事件领域服务共用本服务落库: 统一填充公共字段(client/userId/eventType/eventTime)
+ * 并按业务日路由到实时宽表或日宽表 —— 一份代码, 不按 client 各复制一份</p>
+ */
+public interface BiEventWriteDomain {
+
+    /**
+     * 填充公共字段后按业务日路由写入宽表
+     *
+     * <p>路由规则: eventTime 为今天 → 实时宽表; 早于今天 → 该业务日的日宽表(迟到数据不污染当天口径);
+     * 晚于今天 → 实时宽表并告警(可能为服务器时钟不一致, 不丢弃)</p>
+     *
+     * <p>事件ID 是数据库级幂等键(宽表 {@code uk_event_id}): 缺失则告警并跳过写入; 唯一键命中(同一事件
+     * 重复投递)时插入被忽略, 记告警日志 —— 幂等命中不是故障</p>
+     *
+     * @param entity     待写入实体, 业务字段须已设置
+     * @param client     统计端
+     * @param userId     归属主体(供应商/门店等账号), 无主体维度时为 null
+     * @param eventType  事件类型
+     * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(取生产端本地消息 id), 空则告警跳过
+     */
+    void write(BIBaseDO entity, AccountEnum.Client client, Long userId, BiEventType eventType,
+               LocalDateTime occurredAt, String eventId);
+}

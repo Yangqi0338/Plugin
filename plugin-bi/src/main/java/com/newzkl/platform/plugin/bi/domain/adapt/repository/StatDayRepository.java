@@ -20,8 +20,12 @@ import java.util.Map;
  */
 public interface StatDayRepository {
 
-    /** 插入一条记录(含 bizDate, 动态列) */
-    void insert(BIBaseDO entity, java.time.LocalDate bizDate);
+    /**
+     * 插入一条记录(含 bizDate, 动态列, INSERT IGNORE)
+     *
+     * @return 影响行数; 0 表示同一事件已写入(event_id 唯一键命中), 属幂等命中
+     */
+    int insert(BIBaseDO entity, java.time.LocalDate bizDate);
 
     /** SUM(指定字段) 按日期范围 */
     <T extends BIBaseDO, R> Money sumField(Class<T> entityClass, DateTime from, DateTime to, SFunction<T, R> field);

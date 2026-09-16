@@ -34,9 +34,9 @@ public class StatRealtimeRepositoryImpl implements StatRealtimeRepository {
     private final RealtimeWideTableDAO realtimeDAO;
 
     @Override
-    public void insert(BIBaseDO entity) {
+    public int insert(BIBaseDO entity) {
         Map<String, Object> cols = RealtimeWideTableDAO.entityColumns(entity);
-        realtimeDAO.insert(TableNameResolver.realtimeTable(entity.getClass()), cols.keySet(), cols.values());
+        return realtimeDAO.insert(TableNameResolver.realtimeTable(entity.getClass()), cols.keySet(), cols.values());
     }
 
     @Override

@@ -29,6 +29,7 @@ public class PaySuccessBiConsumer extends AbstractMessageMQPushConsumer<BiPaySuc
         log.info("BI 支付成功消费, orderId: {}", message.getOrderId());
         // TODO: 金额需回查订单(事件仅含 orderId), 当前传 null 占位, 待订单查询端口接入
         // occurredAt: 上游支付的业务发生时间, 作为宽表 eventTime
-        adminEventDomain.onPaySuccess(AccountEnum.Client.ADMIN, null, null, message.getOccurredAt());
+        adminEventDomain.onPaySuccess(AccountEnum.Client.ADMIN, null, null, message.getOccurredAt(),
+                BiMessageExtUtils.eventId(extMap));
     }
 }

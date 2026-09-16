@@ -39,4 +39,8 @@ public abstract class BIBaseDO extends BaseIdDO {
     /** 对应事实表记录ID(用于明细追溯)
      */
     private Long factId;
+
+    /** 事件ID(数据库级幂等键: 取生产端本地消息 id, 每张宽表 uk_event_id 唯一)
+     */
+    private String eventId;
 }

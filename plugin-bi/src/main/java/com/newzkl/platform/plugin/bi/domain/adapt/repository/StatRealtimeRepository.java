@@ -19,8 +19,12 @@ import java.util.List;
  */
 public interface StatRealtimeRepository {
 
-    /** 插入一条记录(动态列) */
-    void insert(BIBaseDO entity);
+    /**
+     * 插入一条记录(动态列, INSERT IGNORE)
+     *
+     * @return 影响行数; 0 表示同一事件已写入(event_id 唯一键命中), 属幂等命中
+     */
+    int insert(BIBaseDO entity);
 
     /** SUM(指定字段), 通用所有数值字段 */
     <T extends BIBaseDO, R> Money sumField(Class<T> entityClass, SFunction<T, R> field);

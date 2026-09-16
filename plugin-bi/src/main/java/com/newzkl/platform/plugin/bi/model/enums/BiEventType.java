@@ -77,5 +77,38 @@ public enum BiEventType {
     /** 门店审核 */
     STORE_AUDIT,
     /** 门店证书签发 */
-    STORE_CERT_ISSUED
+    STORE_CERT_ISSUED,
+
+    // ==================== 供应商在架供货SKU ====================
+
+    /** SKU 进入在架集合(在架供货SKU +SKU 个数) */
+    SUPPLIER_SKU_ADD,
+    /** SKU 移出在架集合(在架供货SKU -SKU 个数) */
+    SUPPLIER_SKU_DELETE,
+
+    // ==================== 供应商待审核 ====================
+
+    /** 供应商商品提交审核(待审核 +1) */
+    SUPPLIER_SPU_AUDIT_SUBMIT,
+    /** 供应商商品审核完成: 通过/拒绝/终止(待审核 -1) */
+    SUPPLIER_SPU_AUDIT_FINISH,
+
+    // ==================== 供应商本月供货订单 ====================
+
+    /** 供货订单支付成功(本月供货订单 +1; 同事件的待办「等待发货」+1) */
+    SUPPLIER_SUPPLY_ORDER_PAID,
+    /** 供货发货完成: 该订单该供应商已无待发货行(待办「等待发货」-1) */
+    SUPPLIER_SUPPLY_ORDER_DELIVERED,
+
+    // ==================== 供应商售后单 ====================
+
+    /** 发起售后申请(进行中售后单 +1) */
+    SUPPLIER_REFUND_APPLY,
+    /** 售后结束: 已完成/已拒绝/已关闭(进行中售后单 -1) */
+    SUPPLIER_REFUND_FINISH,
+
+    // ==================== 供应商本月结算金额 ====================
+
+    /** 结算完成(本月结算金额 +结算金额) */
+    SUPPLIER_SETTLE_DONE
 }
