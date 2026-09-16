@@ -135,6 +135,37 @@ public interface SupplierEventDomain {
     void onWorkTableFinish(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId);
 
     /**
+     * 供货商品售出: 商品销售宽表销量/销售额 +
+     *
+     * <p>订单全部支付成功后由生产端按"供应商 × SPU"投影（同一 SPU 的多个 SKU 行已聚合件数与供货额），
+     * 故消费侧只按 {@code count}/{@code salesCent} 累加，不判状态、不反查商品域</p>
+     *
+     * @param supplierId 归属供应商账号(由生产方携带)
+     * @param spuId      商品(SPU)主键
+     * @param count      件数(正数)
+     * @param salesCent  供货额(分, 正数; 消费侧换算为元)
+     * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onGoodsSold(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
+                     String eventId);
+
+    /**
+     * 供货商品退款: 商品销售宽表销量/销售额 -
+     *
+     * <p>生产端只在**退款通过**(售后成立)时投递; 件数与供货额仍为正数, 负号由消费侧施加</p>
+     *
+     * @param supplierId 归属供应商账号(由生产方携带)
+     * @param spuId      商品(SPU)主键
+     * @param count      件数(正数)
+     * @param salesCent  供货额(分, 正数)
+     * @param occurredAt 业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onGoodsSoldRefund(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
+                           String eventId);
+
+    /**
      * 结算完成: 本月结算金额 + 结算金额
      *
      * <p>金额单位为分(与 Money 原生单位一致), 消费侧换算为元后累加</p>
