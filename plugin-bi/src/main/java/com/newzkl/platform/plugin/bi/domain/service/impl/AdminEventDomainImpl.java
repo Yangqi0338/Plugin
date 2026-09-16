@@ -101,10 +101,14 @@ public class AdminEventDomainImpl implements AdminEventDomain {
 
     // ==================== 待接入 tag ====================
 
-    /** 会员注册: MemberSummaryDO.memberCount+1 */
+    /** 会员注册: OverviewDO(新增会员)+1 + MemberSummaryDO.memberCount+1 */
     @Override
     public void onMemberRegister(AccountEnum.Client client, Long memberId, String level,
                                  LocalDateTime occurredAt, String eventId) {
+        OverviewDO overview = new OverviewDO();
+        overview.setMemberCount(1);
+        eventWriteDomain.write(overview, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
+
         MemberSummaryDO member = new MemberSummaryDO();
         member.setMemberCount(1);
         eventWriteDomain.write(member, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
