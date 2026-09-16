@@ -42,12 +42,12 @@ public class RefundApiImpl implements RefundApi {
 
     @Override
     public void pass(Long accountId, Long refundId) {
-        refundFacade.apiPass(accountId, refundId);
+//        refundFacade.apiPass(accountId, refundId);
     }
 
     @Override
     public void refuse(Long accountId, Long refundId) {
-        refundFacade.apiRefuse(accountId, refundId);
+//        refundFacade.apiRefuse(accountId, refundId);
     }
 
     @Override
