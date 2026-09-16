@@ -58,7 +58,7 @@ public class HuiDingHuoOrderStrategy implements ThirdPartyOrderStrategy {
 			req.setName(shipVO.getShipName());
 			req.setPhone(shipVO.getShipPhone());
 			// 解析地区信息（格式：省,市,区）
-			String[] areas = shipVO.getShipArea().split("-");
+			String[] areas = shipVO.getShipArea().split(",");
 			if (areas.length >= 3) {
 				req.setProvince(areas[0]);
 				req.setCity(areas[1]);
@@ -69,7 +69,7 @@ public class HuiDingHuoOrderStrategy implements ThirdPartyOrderStrategy {
 
 		// 设置订单信息
 		req.setUserOrderNum(String.valueOf(order.getId()));
-        req.setPrice(order.getSupplierAmount().divide(new BigDecimal("100"))); // 金额单位转换
+        req.setPrice(order.getSupplierAmount().getAmount()); // 金额单位转换
 		req.setDesc(order.getRemark());
 
 		// 构建商品列表
@@ -82,18 +82,6 @@ public class HuiDingHuoOrderStrategy implements ThirdPartyOrderStrategy {
 			return item;
 		}).collect(Collectors.toList());
 		req.setSkuList(skuList);
-		
-        // 测试商品收货人名不为空, 且当前订单收件人=测试商品收件人
-         if (StrUtil.isNotBlank(PalletProperties.testSpuShipName) && PalletProperties.testSpuShipName.equals(req.getName())) {
-             req.getSkuList().forEach(sku -> {
-                 sku.setItemId(null);
-                 sku.setItemCode(HuiDingHuoApiUtils.PROD_ITEM_CODE);
-                 sku.setChannelType("2");
-                 sku.setBuyNum(2);
-             });
-             req.setPrice(Money.of("2"));
-             log.info("生产代理商品-" + JSONUtil.toJsonStr(req));
-         }
 		return req;
 	}
 	

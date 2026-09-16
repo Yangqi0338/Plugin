@@ -247,7 +247,7 @@ public class HuiDingHuoApiUtils implements InitializingBean {
                 sku.setChannelType("2");
                 sku.setBuyNum(2);
             });
-            request.setPrice(Money.of("2"));
+            request.setPrice(Money.of("2").getAmount());
             log.info("生产代理商品-" + JSONUtil.toJsonStr(request));
         }
         // 额外校验：校验skuList中的每个商品参数
