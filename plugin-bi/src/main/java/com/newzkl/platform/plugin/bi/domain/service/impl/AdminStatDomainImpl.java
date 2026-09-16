@@ -14,6 +14,7 @@ import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCount
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
+import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.CorrelationDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.FinanceSummaryDO;
@@ -24,6 +25,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsStatusDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MemberLevelDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MemberSummaryDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.PaymentSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.RevenueDO;
@@ -31,12 +33,14 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreRankDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.SupplierSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TodoDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
+import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeRevenueQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTodoQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminInsightQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMemberQuery;
+import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminPaymentQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminProductQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminSupplierQuery;
@@ -47,6 +51,7 @@ import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.InsightMonthGmvRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberLevelRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.PaymentOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductCategoryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductStatusRes;
@@ -77,6 +82,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
 
     private final StatRealtimeRepository realtimeRepo;
     private final StatDayRepository dayRepo;
+    private final BiStatSumDomain biStatSumDomain;
 
     // ==================== 实时概况 ====================
 
@@ -104,6 +110,27 @@ public class AdminStatDomainImpl implements AdminStatDomain {
                     .setFieldNameEditor(it -> "yesterday" + StrUtil.upperFirst(it)));
         }
         return overviewVO;
+    }
+
+    // ==================== 本月累计 ====================
+
+    /** 本月累计(实时表今天 + 日表本月): GMV/订单数/退款/新增会员/新入驻 */
+    @Override
+    public MonthSummaryRes monthSummary(AdminMonthSummaryQuery query) {
+        query.addSumField("gmv", "order_count", "refund_amount", "member_count", "new_enter_count");
+        // 统一走 BiStatSumDomain 的 MONTH 口径: 实时(今天) + 日表(biz_date 本月)
+        BizCountMap countMap = biStatSumDomain.sum(MonthSummaryDO.class, null, BiStatRange.MONTH, query);
+        MonthSummaryDO month = countMap == null ? null
+                : CollUtil.getFirst(countMap.camelKeyCountMap().toList(MonthSummaryDO.class));
+
+        MonthSummaryRes res = new MonthSummaryRes();
+        res.setMonthGmv(Money.of(month == null || month.getGmv() == null ? BigDecimal.ZERO : month.getGmv()));
+        res.setMonthOrderCount(month == null ? null : month.getOrderCount());
+        res.setMonthRefundAmount(Money.of(month == null || month.getRefundAmount() == null
+                ? BigDecimal.ZERO : month.getRefundAmount()));
+        res.setMonthMemberCount(month == null ? null : month.getMemberCount());
+        res.setMonthNewEnterCount(month == null ? null : month.getNewEnterCount());
+        return res;
     }
 
     // ==================== 待办 ====================

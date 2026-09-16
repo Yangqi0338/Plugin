@@ -6,6 +6,7 @@ import com.newzkl.platform.plugin.bi.model.query.AdminHomeTodoQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminInsightQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMemberQuery;
+import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminPaymentQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminProductQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminSupplierQuery;
@@ -18,6 +19,7 @@ import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.InsightMonthGmvRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberLevelRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.PaymentOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductCategoryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductStatusRes;
@@ -41,6 +43,9 @@ public interface AdminStatDomain {
 	
 	/** 各渠道今日收入(RevenueDO 每渠道字段 SUM), 占比由 Res getter 计算 */
 	HomeChannelRevenueRes homeRevenue(AdminHomeRevenueQuery query);
+	
+	/** 本月累计(实时表 + 本月日表): GMV/订单数/退款/新增会员/新入驻 */
+	MonthSummaryRes monthSummary(AdminMonthSummaryQuery query);
 	
 	/** 商品总量统计(GoodsSummaryDO 各字段 SUM) */
 	ProductSummaryRes productSummary(AdminProductQuery query);

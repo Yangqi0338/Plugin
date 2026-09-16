@@ -163,6 +163,8 @@ public class BiTableAutoDdl implements ApplicationRunner {
             sb.append(", KEY `").append("idx_event_time_id")
                     .append("` (`event_time`, `id`)");
         }
+        // 主体过滤索引: 所有 BI 查询都按 user_id 过滤, 跨表 UNION 时两侧都要能走索引
+        sb.append(", KEY `idx_user_id` (`user_id`)");
         sb.append(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='BI 宽表'");
         return sb.toString();
     }

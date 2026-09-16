@@ -7,6 +7,7 @@ import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCount
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
+import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatUnionRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
@@ -37,6 +38,7 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
 
     private final StatRealtimeRepository realtimeRepo;
     private final StatDayRepository dayRepo;
+    private final StatUnionRepository unionRepo;
 
     @Override
     public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, BiStatRange range,
@@ -56,6 +58,26 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, DateTime startTime, DateTime endTime,
                                                 QuerySupport query) {
         return doSum(entityClass, userId, toLocalDate(startTime), toLocalDate(endTime), true, query);
+    }
+
+    @Override
+    public <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Long userId, BiStatRange range,
+                                                            QuerySupport query) {
+        LocalDate today = LocalDate.now();
+        if (BiStatRange.TODAY == range) {
+            // 今日指标只需实时表(日表恒没有今天的数据): 无需 UNION
+            return doSum(entityClass, userId, today, today, false, query);
+        }
+        if (BiStatRange.MONTH == range) {
+            return unionRepo.sumUnion(entityClass, userId, today.withDayOfMonth(1), today, query);
+        }
+        return unionRepo.sumUnion(entityClass, userId, null, null, query);
+    }
+
+    @Override
+    public <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Long userId, DateTime startTime,
+                                                            DateTime endTime, QuerySupport query) {
+        return unionRepo.sumUnion(entityClass, userId, toLocalDate(startTime), toLocalDate(endTime), query);
     }
 
     // ==================== 私有 ====================

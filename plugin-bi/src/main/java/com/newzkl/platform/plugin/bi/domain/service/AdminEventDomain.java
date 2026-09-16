@@ -32,7 +32,7 @@ public interface AdminEventDomain {
 
     // ==================== 待接入 tag(事件类已定义, Consumer 待 tag) ====================
 
-    /** 会员注册: MemberSummaryDO.memberCount+1 */
+    /** 会员注册: OverviewDO(新增会员)+1 + MemberSummaryDO.memberCount+1 */
     void onMemberRegister(AccountEnum.Client client, Long memberId, String level, LocalDateTime occurredAt,
                           String eventId);
 

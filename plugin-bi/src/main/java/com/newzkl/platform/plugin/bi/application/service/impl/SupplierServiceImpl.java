@@ -7,8 +7,11 @@ import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
+import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesRankReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierSettleTrendReq;
+import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.TodoOverviewRes;
@@ -60,6 +63,19 @@ public class SupplierServiceImpl implements SupplierService {
         query.setUserId(SecurityUtils.getAccountId());
         fillRange(query, req);
         return supplierStatDomain.settleTrend(query);
+    }
+
+    // ==================== 供应商商品销售排行 ====================
+
+    /** 供应商商品销售排行(前 10) */
+    @Override
+    public List<GoodsSalesRankItemRes> supplierGoodsSalesRank(SupplierGoodsSalesRankReq req) {
+        SupplierGoodsSalesQuery query = new SupplierGoodsSalesQuery();
+        // 数据隔离: 只统计当前登录供应商自己的商品销售
+        query.setUserId(SecurityUtils.getAccountId());
+        // 排序指标透传(空/非法值由 domain 兜底为销售额), 排名条数由 domain 常量控制
+        query.setSortBy(req == null ? null : req.getSortBy());
+        return supplierStatDomain.goodsSalesRank(query);
     }
 
     // ==================== 私有 ====================

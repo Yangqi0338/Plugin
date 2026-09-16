@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
@@ -116,6 +117,76 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
                 BiEventType.SUPPLIER_REFUND_FINISH, occurredAt, eventId);
         log.info("[BI][supplier] 售后单数量 -1: supplierId={}, refundId={}", supplierId, refundId);
+    }
+
+    @Override
+    public void onWorkTableSubmit(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId) {
+        if (accountId == null || workTableId == null) {
+            log.warn("[BI][supplier] 工单提交事件缺少归属账号, 跳过: accountId={}, workTableId={}", accountId, workTableId);
+            return;
+        }
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setPendingWorkOrderCount(1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId,
+                BiEventType.SUPPLIER_WORKTABLE_SUBMIT, occurredAt, eventId);
+        log.info("[BI][supplier] 待审核工单 +1: supplierId={}, workTableId={}", accountId, workTableId);
+    }
+
+    @Override
+    public void onWorkTableFinish(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId) {
+        if (accountId == null || workTableId == null) {
+            log.warn("[BI][supplier] 工单终结事件缺少归属账号, 跳过: accountId={}, workTableId={}", accountId, workTableId);
+            return;
+        }
+        SupplierTodoDO todo = new SupplierTodoDO();
+        todo.setPendingWorkOrderCount(-1);
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId,
+                BiEventType.SUPPLIER_WORKTABLE_FINISH, occurredAt, eventId);
+        log.info("[BI][supplier] 待审核工单 -1: supplierId={}, workTableId={}", accountId, workTableId);
+    }
+
+    @Override
+    public void onGoodsSold(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
+                            String eventId) {
+        writeGoodsSales(supplierId, spuId, count, salesCent, 1,
+                BiEventType.SUPPLIER_GOODS_SOLD, occurredAt, eventId);
+    }
+
+    @Override
+    public void onGoodsSoldRefund(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
+                                  String eventId) {
+        writeGoodsSales(supplierId, spuId, count, salesCent, -1,
+                BiEventType.SUPPLIER_GOODS_SOLD_REFUND, occurredAt, eventId);
+    }
+
+    /**
+     * 商品销售宽表增量写入: 销量/供货额按方向累加(退款为负)
+     *
+     * <p>事件金额单位为分, 宽表字段为元 → {@code movePointLeft(2)} 无损换算(与结算侧同口径);
+     * 件数与金额都为 0 时不落库(skill 铁律 5)</p>
+     *
+     * @param sign 1 = 售出, -1 = 退款
+     */
+    private void writeGoodsSales(Long supplierId, Long spuId, Integer count, Long salesCent, int sign,
+                                 BiEventType eventType, LocalDateTime occurredAt, String eventId) {
+        if (supplierId == null || spuId == null) {
+            log.warn("[BI][supplier] 商品销售事件缺少归属账号或商品, 跳过: supplierId={}, spuId={}", supplierId, spuId);
+            return;
+        }
+        int countDelta = (count == null ? 0 : count) * sign;
+        BigDecimal amountDelta = salesCent == null ? null
+                : BigDecimal.valueOf(salesCent).movePointLeft(2).multiply(BigDecimal.valueOf(sign));
+        if (countDelta == 0 && (amountDelta == null || amountDelta.signum() == 0)) {
+            log.info("[BI][supplier] 商品销售增量为 0, 不落库: supplierId={}, spuId={}", supplierId, spuId);
+            return;
+        }
+        SupplierGoodsSalesDO entity = new SupplierGoodsSalesDO();
+        entity.setSpuId(spuId);
+        entity.setSalesCount(countDelta);
+        entity.setSalesAmount(amountDelta);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, eventType, occurredAt, eventId);
+        log.info("[BI][supplier] 商品销售变更: supplierId={}, spuId={}, countDelta={}, amountDelta={}元",
+                supplierId, spuId, countDelta, amountDelta);
     }
 
     @Override

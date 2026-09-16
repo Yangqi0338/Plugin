@@ -8,6 +8,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.CorrelationDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsRankDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsStatusDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MemberSummaryDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.PaymentSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreRankDO;
@@ -101,13 +102,21 @@ public class AdminEventDomainImpl implements AdminEventDomain {
 
     // ==================== 待接入 tag ====================
 
-    /** 会员注册: MemberSummaryDO.memberCount+1 */
+    /** 会员注册: OverviewDO(新增会员)+1 + MemberSummaryDO.memberCount+1 + MonthSummaryDO(新增会员)+1 */
     @Override
     public void onMemberRegister(AccountEnum.Client client, Long memberId, String level,
                                  LocalDateTime occurredAt, String eventId) {
+        OverviewDO overview = new OverviewDO();
+        overview.setMemberCount(1);
+        eventWriteDomain.write(overview, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
+
         MemberSummaryDO member = new MemberSummaryDO();
         member.setMemberCount(1);
         eventWriteDomain.write(member, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
+
+        MonthSummaryDO month = new MonthSummaryDO();
+        month.setMemberCount(1);
+        eventWriteDomain.write(month, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
         log.info("[BI] 会员注册: memberId={}, level={}", memberId, level);
     }
 

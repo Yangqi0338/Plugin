@@ -10,6 +10,7 @@ import com.newzkl.platform.plugin.bi.model.res.admin.HomeTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.InsightMonthGmvRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MemberOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.PaymentOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductCategoryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.ProductStatusRes;
@@ -55,6 +56,11 @@ public class AdminController {
     @PostMapping("/home/revenue")
     public PlatformResult<HomeChannelRevenueRes> revenue() {
         return PlatformResult.success(biAppService.homeRevenue());
+    }
+
+    @PostMapping("/home/month-summary")
+    public PlatformResult<MonthSummaryRes> monthSummary() {
+        return PlatformResult.success(biAppService.monthSummary());
     }
 
     // ==================== 商品中心 ====================

@@ -31,10 +31,10 @@ public class SupplierTodoDO extends BIBaseDO {
     /** 售后单数量(发起售后+1, 售后完结-1) */
     private Integer afterSaleCount;
 
-    /** 库存紧张数量(变紧张+1, 解除-1) */
+    /** TODO 咱无 库存紧张数量(变紧张+1, 解除-1) */
     private Integer stockWarnCount;
 
-    /** 商品售罄数量(变售罄+1, 补货-1) */
+    /** TODO 咱无 商品售罄数量(变售罄+1, 补货-1) */
     private Integer soldOutCount;
 
     /** 待审核工单数量(提交+1, 审核完成-1) */
