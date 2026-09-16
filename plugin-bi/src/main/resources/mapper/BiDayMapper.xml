@@ -46,9 +46,17 @@
         DELETE FROM ${tableName}
     </delete>
 
+    <!--
+        分组聚合(通用): 字段/分组/排序/限制全部由 QuerySupport 声明。
+        order by 支持排行类指标(如按销售额取前 N); limit 为空则不拼 LIMIT
+    -->
     <select id="sumMapOne" resultType="map">
         SELECT ${query.fieldSQL} FROM ${tableName}
             ${ew.customSqlSegment}
             ${query.groupSQL}
+            ${query.sortSQL}
+            <if test="query.limit != null">
+                LIMIT ${query.limit}
+            </if>
     </select>
 </mapper>

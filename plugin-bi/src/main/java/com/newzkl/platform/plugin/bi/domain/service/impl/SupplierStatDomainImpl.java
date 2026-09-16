@@ -1,15 +1,19 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
+import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
+import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.TodoOverviewRes;
@@ -30,6 +34,12 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class SupplierStatDomainImpl implements SupplierStatDomain {
+
+    /** 商品销售排行取前 N 条(本期固定 10, 不接受前端传入) */
+    private static final int SALES_RANK_TOP_N = 10;
+
+    /** 排序指标: 销量 */
+    private static final String SORT_BY_COUNT = "count";
 
     private final BiStatSumDomain statSumDomain;
 
@@ -140,6 +150,50 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         }
         list.sort(Comparator.comparing(SettleTrendItemRes::getMonth,
                 Comparator.nullsLast(Comparator.naturalOrder())));
+        return list;
+    }
+
+    /**
+     * 供应商商品销售排行(按销售额或销量取前 10)
+     *
+     * <p>口径: 按 {@code spu_id} 分组, SUM 销售额/销量; 排序指标由 {@code query.sortBy} 决定
+     * ({@code count}=销量, 其余含空值=销售额)。范围取 {@link BiStatRange#TOTAL}(实时 + 全量日表 = 全部历史),
+     * 并按当前供应商账号隔离</p>
+     *
+     * <p>取数走**跨表合并聚合**（实时表与日表 UNION ALL 后在合并集合上 ORDER BY + LIMIT）：TOP-N 与排序
+     * 都在 SQL 侧完成 —— 单表分别 LIMIT 无法保证全局 TOP-N，两条 SQL 还是两个快照（与归档重叠时会重复/漏计）。
+     * 行顺序即 SQL 的顺序，故此处不再内存重排</p>
+     */
+    @Override
+    public List<GoodsSalesRankItemRes> goodsSalesRank(SupplierGoodsSalesQuery query) {
+        Long supplierId = query.getUserId();
+        if (supplierId == null) {
+            log.warn("[BI][supplier] 商品销售排行查询缺少供应商账号(userId), 拒绝跨供应商聚合");
+            return new ArrayList<>();
+        }
+        boolean byCount = SORT_BY_COUNT.equalsIgnoreCase(StrUtil.trim(query.getSortBy()));
+        query.addField("spu_id");
+        query.addSumField("sales_amount", "sales_count");
+        query.addGroupField("spu_id");
+        query.initSortField(byCount ? "sales_count" : "sales_amount", true);
+        query.setLimit(SALES_RANK_TOP_N);
+
+        BizCountMap countMap = statSumDomain.sumAcrossTables(SupplierGoodsSalesDO.class, supplierId,
+                BiStatRange.TOTAL, query);
+        List<GoodsSalesRankItemRes> list = new ArrayList<>();
+        if (countMap == null) {
+            return list;
+        }
+        for (SupplierGoodsSalesDO row : countMap.camelKeyCountMap().toList(SupplierGoodsSalesDO.class)) {
+            if (row.getSpuId() == null) {
+                continue;
+            }
+            GoodsSalesRankItemRes item = new GoodsSalesRankItemRes();
+            item.setSpuId(row.getSpuId());
+            item.setSalesCount(row.getSalesCount());
+            item.setSalesAmount(row.getSalesAmount());
+            list.add(item);
+        }
         return list;
     }
 }

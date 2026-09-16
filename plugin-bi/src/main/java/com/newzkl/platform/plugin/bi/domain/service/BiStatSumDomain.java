@@ -46,4 +46,39 @@ public interface BiStatSumDomain {
      */
     <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, DateTime startTime, DateTime endTime,
                                          QuerySupport query);
+
+    /**
+     * 按时间范围聚合宽表字段（**跨表合并成单一集合**后聚合）
+     *
+     * <p>把实时宽表与日宽表 {@code UNION ALL} 后在外层做一次 {@code GROUP BY / ORDER BY / LIMIT}，
+     * 供需要在"合并后的集合"上排序取 TOP-N 的指标使用（如供应商商品销售排行）。与
+     * {@link #sum(Class, Long, BiStatRange, QuerySupport)} 的区别：
+     * <ul>
+     *   <li>能保证**全局 TOP-N**：单表分别 {@code LIMIT} 时，同一分组可能在两表各排第 N+1，合并后却是第 1；</li>
+     *   <li>只有**一个快照**：两条单表 SQL 是两个快照，与 00:00 归档任务重叠时可能把同一行算两次或漏掉；</li>
+     *   <li>{@link BiStatRange#TODAY} 仍走单表（日表恒没有今天的数据），不做 UNION。</li>
+     * </ul>
+     * 行顺序 = SQL 的 {@code order by} 结果，调用方无需再排（非 union 路径的合并结果顺序不可靠，仍需重排）</p>
+     *
+     * @param entityClass 宽表实体
+     * @param userId      统计主体(供应商/渠道商账号), 为 null 表示不按主体过滤
+     * @param range       时间范围策略
+     * @param query       字段/分组/排序/限制声明(排行类指标用 {@code initSortField} + {@code setLimit})
+     * @return 聚合结果, 无数据返回 null
+     */
+    <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Long userId, BiStatRange range,
+                                                     QuerySupport query);
+
+    /**
+     * 按显式日期区间做跨表聚合（语义同 {@link #sumAcrossTables(Class, Long, BiStatRange, QuerySupport)}）
+     *
+     * @param entityClass 宽表实体
+     * @param userId      统计主体, 为 null 表示不按主体过滤
+     * @param startTime   开始时间(含, 整天), null 表示不限
+     * @param endTime     结束时间(含, 整天), null 表示不限
+     * @param query       字段/分组/排序/限制声明
+     * @return 聚合结果, 无数据返回 null
+     */
+    <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Long userId, DateTime startTime,
+                                                     DateTime endTime, QuerySupport query);
 }
