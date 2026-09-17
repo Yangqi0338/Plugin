@@ -4,14 +4,11 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.AdminEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.CorrelationDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsRankDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsStatusDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MemberSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.PaymentSummaryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreRankDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TodoDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import lombok.RequiredArgsConstructor;
@@ -54,40 +51,15 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         eventWriteDomain.write(payment, client, userId, BiEventType.PAYMENT_PAY, occurredAt, eventId);
     }
 
-    /** 商品订单支付成功: TradeDO + TodoDO + 排行 + CorrelationDO */
+    /** 商品订单支付成功: 仅 OverviewDO(交易额/支付订单, 首页实时概况) */
     @Override
-    public void onGoodsPaySuccess(AccountEnum.Client client, Long userId, Long storeId, Long goodsId,
-                                  BigDecimal amount, LocalDateTime occurredAt, String eventId) {
-        TradeDO trade = new TradeDO();
-        trade.setAmount(amount);
-        trade.setOnChainCount(0);
-        eventWriteDomain.write(trade, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
-
-        TodoDO todo = new TodoDO();
-        todo.setWaitPayDelta(-1);
-        todo.setWaitDeliveryDelta(1);
-        eventWriteDomain.write(todo, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
-
-        if (goodsId != null) {
-            GoodsRankDO rank = new GoodsRankDO();
-            rank.setGoodsId(goodsId);
-            rank.setSalesCount(1);
-            rank.setSalesAmount(amount);
-            eventWriteDomain.write(rank, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
-        }
-
-        if (storeId != null) {
-            StoreRankDO storeRank = new StoreRankDO();
-            storeRank.setStoreId(storeId);
-            storeRank.setSalesAmount(amount);
-            eventWriteDomain.write(storeRank, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
-        }
-
-        CorrelationDO corr = new CorrelationDO();
-        corr.setAmount(amount);
-        corr.setOrderCount(1);
-        corr.setOnChainCount(0);
-        eventWriteDomain.write(corr, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
+    public void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,
+                                  LocalDateTime occurredAt, String eventId) {
+        OverviewDO overview = new OverviewDO();
+        overview.setGmv(amount);
+        overview.setPayOrderCount(1);
+        eventWriteDomain.write(overview, client, null, BiEventType.ORDER_PAY, occurredAt, eventId);
+        log.info("[BI] 商品订单支付: amount={}", amount);
     }
 
     /** 退款通过: TodoDO(售后中+1) */
