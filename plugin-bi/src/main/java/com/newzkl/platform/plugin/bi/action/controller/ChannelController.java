@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.bi.application.service.ChannelService;
+import com.newzkl.platform.plugin.bi.model.res.channel.ChannelOrderTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
 import lombok.RequiredArgsConstructor;
@@ -37,5 +38,11 @@ public class ChannelController {
     @PostMapping("/monthTrend")
     public PlatformResult<List<TradeTrendItemRes>> monthTrend() {
         return PlatformResult.success(biAppService.channelMonthTrend());
+    }
+
+    /** 渠道商订单 TODO(待发货/售后待处理) */
+    @PostMapping("/orderTodo")
+    public PlatformResult<ChannelOrderTodoRes> orderTodo() {
+        return PlatformResult.success(biAppService.channelOrderTodo());
     }
 }

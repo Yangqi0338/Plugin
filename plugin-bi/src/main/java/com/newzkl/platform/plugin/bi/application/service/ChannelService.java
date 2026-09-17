@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.application.service;
 
+import com.newzkl.platform.plugin.bi.model.res.channel.ChannelOrderTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
 
@@ -13,4 +14,7 @@ public interface ChannelService {
 
 	/** 渠道商本月交易走势(1~N 日, 逐日销售额/订单数) */
 	List<TradeTrendItemRes> channelMonthTrend();
+
+	/** 渠道商订单 TODO(待发货/售后待处理) */
+	ChannelOrderTodoRes channelOrderTodo();
 }
