@@ -21,9 +21,14 @@ import java.math.BigDecimal;
 public class OverviewDO extends BIBaseDO {
 
     /** 交易额(元)
-     * @ext 订单支付时 +amount
+     * @ext 下单时 +amount(下单订单总额)
      */
     private BigDecimal gmv;
+
+    /** 支付金额(元)
+     * @ext 支付成功后 +amount
+     */
+    private BigDecimal payAmount;
 
     /** 支付订单(笔)
      * @ext 订单支付时 +1

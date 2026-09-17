@@ -26,7 +26,7 @@ public class OrderCreateBiConsumer extends AbstractMessageMQPushConsumer<BiOrder
     @Override
     public void remoteProcess(BiOrderCreatedEvent message, Map<String, Object> extMap) {
         log.info("BI 订单创建(下单)消费, orderId: {}", message.getOrderId());
-        adminEventDomain.onOrderCreated(AccountEnum.Client.ADMIN, message.getOccurredAt(),
+        adminEventDomain.onOrderCreated(AccountEnum.Client.ADMIN, message.getAmount(), message.getOccurredAt(),
                 BiMessageExtUtils.eventId(extMap));
     }
 }

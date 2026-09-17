@@ -23,6 +23,14 @@ public class HomeOverviewRes implements Serializable {
      */
     private Money yesterdayGmv;
 
+    /** 今日支付金额(元)
+     */
+    private Money todayPayAmount;
+
+    /** 昨日支付金额(元)
+     */
+    private Money yesterdayPayAmount;
+
     /** 今日支付订单(笔)
      */
     private Integer todayPayOrderCount;
@@ -60,6 +68,11 @@ public class HomeOverviewRes implements Serializable {
     /** 交易额较昨日提升比(%) */
     public BigDecimal getGmvMom() {
         return mom(todayGmv, yesterdayGmv);
+    }
+
+    /** 支付金额较昨日提升比(%) */
+    public BigDecimal getPayAmountMom() {
+        return mom(todayPayAmount, yesterdayPayAmount);
     }
 
     /** 支付订单较昨日提升比(%) */

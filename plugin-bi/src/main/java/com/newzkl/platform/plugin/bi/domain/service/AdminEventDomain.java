@@ -19,12 +19,12 @@ import java.time.LocalDateTime;
 public interface AdminEventDomain {
 
 
-    /** 商品订单支付成功: OverviewDO(交易额/支付订单) */
+    /** 商品订单支付成功: OverviewDO(支付金额/支付订单) */
     void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,
                            LocalDateTime occurredAt, String eventId);
 
-    /** 订单创建(下单): OverviewDO.orderCount+1(仅增不减, 非已支付订单) */
-    void onOrderCreated(AccountEnum.Client client, LocalDateTime occurredAt, String eventId);
+    /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单) */
+    void onOrderCreated(AccountEnum.Client client, BigDecimal amount, LocalDateTime occurredAt, String eventId);
 
     /** 退款通过: TodoDO(售后中+1) */
     void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount, LocalDateTime occurredAt,

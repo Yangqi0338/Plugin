@@ -91,7 +91,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
     public HomeOverviewRes homeOverview(AdminHomeOverviewQuery query) {
         DateTime startTime = query.getStartTime();
         DateTime yesterday = startTime.offsetNew(DateField.DAY_OF_YEAR, -1);
-        query.addSumField("gmv", "pay_order_count", "order_count", "member_count", "evidence_count");
+        query.addSumField("gmv", "pay_amount", "pay_order_count", "order_count", "member_count", "evidence_count");
 
         HomeOverviewRes overviewVO = new HomeOverviewRes();
         BizCountMap todayCountMap = realtimeRepo.sum(OverviewDO.class, new LambdaQueryWrapper<>(), query);

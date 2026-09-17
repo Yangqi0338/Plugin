@@ -30,24 +30,26 @@ public class AdminEventDomainImpl implements AdminEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     // ==================== 真实事件(已接 tag) ====================
-    /** 商品订单支付成功: 仅 OverviewDO(交易额/支付订单, 首页实时概况) */
+    /** 商品订单支付成功: 仅 OverviewDO(支付金额/支付订单, 首页实时概况) */
     @Override
     public void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,
                                   LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
-        overview.setGmv(amount);
+        overview.setPayAmount(amount);
         overview.setPayOrderCount(1);
         eventWriteDomain.write(overview, client, null, BiEventType.ORDER_PAY, occurredAt, eventId);
-        log.info("[BI] 商品订单支付: amount={}", amount);
+        log.info("[BI] 商品订单支付: payAmount={}", amount);
     }
 
-    /** 订单创建(下单): 仅 OverviewDO.orderCount+1(仅增不减, 非已支付订单) */
+    /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单) */
     @Override
-    public void onOrderCreated(AccountEnum.Client client, LocalDateTime occurredAt, String eventId) {
+    public void onOrderCreated(AccountEnum.Client client, BigDecimal amount,
+                               LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
+        overview.setGmv(amount);
         overview.setOrderCount(1);
         eventWriteDomain.write(overview, client, null, BiEventType.ORDER_CREATE, occurredAt, eventId);
-        log.info("[BI] 订单创建(下单): orderCount+1");
+        log.info("[BI] 订单创建(下单): gmv+{}, orderCount+1", amount);
     }
 
     /** 退款通过: TodoDO(售后中+1) */
