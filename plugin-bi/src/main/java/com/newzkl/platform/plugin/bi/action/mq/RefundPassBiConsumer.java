@@ -14,7 +14,7 @@ import java.util.Map;
 /**
  * 退款通过消费者
  *
- * <p>消费 {@code REFUND_PASS}, 写 TodoDO(售后中+1)。</p>
+ * <p>消费 {@code REFUND_PASS}, 写 MonthSummaryDO(本月退款金额+refundAmount)。</p>
  */
 @Slf4j
 @MQConsumer(consumerGroup = MQ.Tag.REFUND_PASS_BI_MESSAGE, tag = MQ.Tag.REFUND_PASS)

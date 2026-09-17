@@ -3,19 +3,7 @@ package com.newzkl.platform.plugin.bi.application.task;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
 import com.newzkl.platform.plugin.bi.application.service.DwsDayArchiveService;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.CorrelationDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsCategoryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsRankDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsStatusDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSummaryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MemberLevelDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MemberSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.PaymentSummaryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.RevenueDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreRankDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.SupplierSummaryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TodoDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelWeekTradeDO;
@@ -64,22 +52,10 @@ public class DwsDayArchiveTask {
         }
     }
 
-    /** 全部 admin 宽表实体(实时/日共享结构) */
+    /** 全部 admin 宽表实体(实时/日共享结构): 平台仅保留 OverviewDO/TradeDO */
     private static final List<Class<? extends BIBaseDO>> WIDE_TABLES = List.of(
             OverviewDO.class,
             TradeDO.class,
-            TodoDO.class,
-            RevenueDO.class,
-            GoodsSummaryDO.class,
-            GoodsStatusDO.class,
-            GoodsCategoryDO.class,
-            MemberSummaryDO.class,
-            MemberLevelDO.class,
-            SupplierSummaryDO.class,
-            PaymentSummaryDO.class,
-            GoodsRankDO.class,
-            StoreRankDO.class,
-            CorrelationDO.class,
             SupplierHomeDO.class,
             SupplierSettleTrendDO.class,
             SupplierTodoDO.class,

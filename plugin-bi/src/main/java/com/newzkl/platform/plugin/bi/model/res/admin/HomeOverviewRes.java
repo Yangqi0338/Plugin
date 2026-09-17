@@ -23,6 +23,14 @@ public class HomeOverviewRes implements Serializable {
      */
     private Money yesterdayGmv;
 
+    /** 今日支付金额(元)
+     */
+    private Money todayPayAmount;
+
+    /** 昨日支付金额(元)
+     */
+    private Money yesterdayPayAmount;
+
     /** 今日支付订单(笔)
      */
     private Integer todayPayOrderCount;
@@ -30,6 +38,14 @@ public class HomeOverviewRes implements Serializable {
     /** 昨日支付订单(笔)
      */
     private Integer yesterdayPayOrderCount;
+
+    /** 今日订单数(笔, 下单即 +1 仅增不减, 非已支付)
+     */
+    private Integer todayOrderCount;
+
+    /** 昨日订单数(笔)
+     */
+    private Integer yesterdayOrderCount;
 
     /** 今日新增会员(人)
      */
@@ -47,6 +63,14 @@ public class HomeOverviewRes implements Serializable {
      */
     private Integer yesterdayEvidenceCount;
 
+    /** 今日新增商品(个)
+     */
+    private Integer todayNewGoodsCount;
+
+    /** 昨日新增商品(个)
+     */
+    private Integer yesterdayNewGoodsCount;
+
     // ==================== 提升比值(动态计算, 不入库) ====================
 
     /** 交易额较昨日提升比(%) */
@@ -54,9 +78,19 @@ public class HomeOverviewRes implements Serializable {
         return mom(todayGmv, yesterdayGmv);
     }
 
+    /** 支付金额较昨日提升比(%) */
+    public BigDecimal getPayAmountMom() {
+        return mom(todayPayAmount, yesterdayPayAmount);
+    }
+
     /** 支付订单较昨日提升比(%) */
     public BigDecimal getPayOrderMom() {
         return mom(todayPayOrderCount, yesterdayPayOrderCount);
+    }
+
+    /** 订单数较昨日提升比(%) */
+    public BigDecimal getOrderCountMom() {
+        return mom(todayOrderCount, yesterdayOrderCount);
     }
 
     /** 新增会员较昨日提升比(%) */
@@ -67,6 +101,11 @@ public class HomeOverviewRes implements Serializable {
     /** 上链存证较昨日提升比(%) */
     public BigDecimal getEvidenceMom() {
         return mom(todayEvidenceCount, yesterdayEvidenceCount);
+    }
+
+    /** 新增商品较昨日提升比(%) */
+    public BigDecimal getNewGoodsMom() {
+        return mom(todayNewGoodsCount, yesterdayNewGoodsCount);
     }
 
     /** 今日较昨日提升比: (今日-昨日)/昨日

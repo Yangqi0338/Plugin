@@ -12,6 +12,11 @@ import lombok.EqualsAndHashCode;
 @Data
 public class ChannelHomeQuery extends QuerySupport {
 
+    /** 渠道商账号ID
+     * @ext 数据隔离维度, 由应用层用当前登录账号注入
+     */
+    private Long userId;
+
     /** 开始时间(含) */
     private DateTime startTime;
 

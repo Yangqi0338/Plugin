@@ -21,6 +21,8 @@ public enum BiEventType {
 
     /** 库存变更 */
     INVENTORY_CHANGE,
+    /** 商品审核通过(新增商品数 +1, 仅增不减) */
+    GOODS_AUDIT_PASS,
     /** 商品上架 */
     GOODS_ONLINE,
     /** 商品下架 */
@@ -69,6 +71,11 @@ public enum BiEventType {
     MEMBER_CANCEL,
     /** 会员确权 */
     MEMBER_VERIFIED,
+
+    // ==================== 商户入驻 ====================
+
+    /** 商户入驻(账户注册成功, 本月新入驻+1, 仅增不减) */
+    MERCHANT_REGISTER,
 
     // ==================== 门店 ====================
 
@@ -124,5 +131,10 @@ public enum BiEventType {
     // ==================== 供应商本月结算金额 ====================
 
     /** 结算完成(本月结算金额 +结算金额) */
-    SUPPLIER_SETTLE_DONE
+    SUPPLIER_SETTLE_DONE,
+
+    // ==================== 渠道商 ====================
+
+    /** 订单支付成功: 渠道商订单金额 +amount / 订单数 +1 */
+    CHANNEL_ORDER_PAY
 }
