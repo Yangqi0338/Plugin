@@ -68,7 +68,7 @@ public class HuiDingHuoOrderStrategy implements ThirdPartyOrderStrategy {
 		}
 
 		// 设置订单信息
-		req.setUserOrderNum(String.valueOf(order.getId()));
+		req.setUserOrderNum(order.getOrderNo());
         req.setPrice(order.getSupplierAmount().getAmount()); // 金额单位转换
 		req.setDesc(order.getRemark());
 
