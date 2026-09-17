@@ -15,4 +15,8 @@ public interface ChannelEventDomain {
     /** 渠道商订单支付成功: ChannelHomeDO.orderAmount+amount / orderCount+1(仅增不减, 支付完成口径) */
     void onPaySuccess(AccountEnum.Client client, Long channelId, BigDecimal amount,
                       LocalDateTime occurredAt, String eventId);
+
+    /** 采购金余额变动: ChannelHomeDO.purchaseBalance ±delta(累加还原当前余额) */
+    void onPurchaseBalanceChange(AccountEnum.Client client, Long accountId, BigDecimal delta,
+                                 LocalDateTime occurredAt, String eventId);
 }
