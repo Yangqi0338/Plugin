@@ -30,7 +30,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     // ==================== 真实事件(已接 tag) ====================
-    /** 商品订单支付成功: 仅 OverviewDO(支付金额/支付订单, 首页实时概况) */
+    /** 商品订单支付成功: OverviewDO(支付金额/支付订单, 首页实时概况) + MonthSummaryDO(本月订单数) */
     @Override
     public void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,
                                   LocalDateTime occurredAt, String eventId) {
@@ -38,7 +38,12 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         overview.setPayAmount(amount);
         overview.setPayOrderCount(1);
         eventWriteDomain.write(overview, client, null, BiEventType.ORDER_PAY, occurredAt, eventId);
-        log.info("[BI] 商品订单支付: payAmount={}", amount);
+
+        // 本月累计: 订单支付时 +1
+        MonthSummaryDO month = new MonthSummaryDO();
+        month.setOrderCount(1);
+        eventWriteDomain.write(month, client, null, BiEventType.ORDER_PAY, occurredAt, eventId);
+        log.info("[BI] 商品订单支付: payAmount={}, 本月订单数+1", amount);
     }
 
     /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单) */
