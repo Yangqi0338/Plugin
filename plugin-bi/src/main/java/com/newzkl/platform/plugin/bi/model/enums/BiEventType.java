@@ -136,7 +136,5 @@ public enum BiEventType {
     // ==================== 渠道商 ====================
 
     /** 订单支付成功: 渠道商订单金额 +amount / 订单数 +1 */
-    CHANNEL_ORDER_PAY,
-    /** 采购金余额变动: 渠道商采购金余额 ±delta(累加还原当前余额) */
-    CHANNEL_PURCHASE_BALANCE
+    CHANNEL_ORDER_PAY
 }

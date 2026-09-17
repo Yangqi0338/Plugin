@@ -39,8 +39,9 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
      * <p>宽表行是增量 delta, 必须按当前渠道商账号隔离: 不加条件会把所有渠道商的增量加成一个数；
      * 账号缺失时返回空结果而非"全体之和", 避免多主体数据串号</p>
      *
-     * <p>取值口径: 当前值类字段(总订单金额/订单数/采购金余额/商品席位)取 {@link BiStatRange#TOTAL}(实时+全量日表),
-     * 今日(收益/支付金额/订单数)取 {@link BiStatRange#TODAY}(仅实时表), 昨日取昨天整天闭区间(历史在日表)</p>
+     * <p>取值口径: 当前值类字段(总订单金额/订单数)取 {@link BiStatRange#TOTAL}(实时+全量日表),
+     * 今日(收益/支付金额/订单数)取 {@link BiStatRange#TODAY}(仅实时表), 昨日取昨天整天闭区间(历史在日表)。
+     * 采购金余额/商品席位属钱包当前值指标, 不走宽表, 由接口实时获取。</p>
      */
     @Override
     public HomeOverviewRes home(ChannelHomeQuery query) {
@@ -51,17 +52,15 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         }
         HomeOverviewRes res = new HomeOverviewRes();
 
-        // 当前值类(总订单金额/订单数, 采购金/席位): 实时(今天) + 全量日表
+        // 当前值类(总订单金额/订单数): 实时(今天) + 全量日表
         ChannelHomeQuery totalQuery = new ChannelHomeQuery();
-        totalQuery.addSumField("order_amount", "order_count", "purchase_balance", "seat_total");
+        totalQuery.addSumField("order_amount", "order_count");
         BizCountMap totalMap = statSumDomain.sum(ChannelHomeDO.class, channelId, BiStatRange.TOTAL, totalQuery);
         if (totalMap != null) {
             ChannelHomeDO total = CollUtil.getFirst(totalMap.camelKeyCountMap().toList(ChannelHomeDO.class));
             if (total != null) {
                 res.setTotalOrderAmount(total.getOrderAmount());
                 res.setTotalOrderCount(total.getOrderCount());
-                res.setPurchaseBalance(total.getPurchaseBalance());
-                res.setSeatTotal(total.getSeatTotal());
             }
         }
 

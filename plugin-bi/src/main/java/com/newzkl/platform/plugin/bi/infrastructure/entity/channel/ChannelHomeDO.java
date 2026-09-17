@@ -40,14 +40,4 @@ public class ChannelHomeDO extends BIBaseDO {
      * @ext 收益发生时 +amount
      */
     private BigDecimal income;
-
-    /** 采购金余额(元)
-     * @ext 余额变动时 ±diff 累加, 查询 SUM 得当前余额
-     */
-    private BigDecimal purchaseBalance;
-
-    /** 商品席位
-     * @ext 占用变动时 ±diff 累加, 查询 SUM 得当前占用
-     */
-    private Integer seatTotal;
 }

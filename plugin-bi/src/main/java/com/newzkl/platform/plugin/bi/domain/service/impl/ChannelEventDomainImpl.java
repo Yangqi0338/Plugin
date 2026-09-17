@@ -39,18 +39,4 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
         eventWriteDomain.write(home, client, channelId, BiEventType.CHANNEL_ORDER_PAY, occurredAt, eventId);
         log.info("[BI] 渠道商订单支付成功: channelId={}, orderAmount+{}, orderCount+1", channelId, amount);
     }
-
-    /** 渠道商采购金余额变动: 余额 ±delta 归属到该渠道商(累加还原当前余额) */
-    @Override
-    public void onPurchaseBalanceChange(AccountEnum.Client client, Long accountId, BigDecimal delta,
-                                        LocalDateTime occurredAt, String eventId) {
-        if (accountId == null) {
-            log.warn("[BI][channel] 采购金余额变动缺归属账户, 跳过 delta={} eventId={}", delta, eventId);
-            return;
-        }
-        ChannelHomeDO home = new ChannelHomeDO();
-        home.setPurchaseBalance(delta);
-        eventWriteDomain.write(home, client, accountId, BiEventType.CHANNEL_PURCHASE_BALANCE, occurredAt, eventId);
-        log.info("[BI] 渠道商采购金余额变动: accountId={}, delta={}", accountId, delta);
-    }
 }
