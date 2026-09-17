@@ -46,7 +46,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 商品订单支付: payAmount={}, 本月订单数+1", amount);
     }
 
-    /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单) */
+    /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1 + TradeDO.amount(近7日交易趋势) */
     @Override
     public void onOrderCreated(AccountEnum.Client client, BigDecimal amount,
                                LocalDateTime occurredAt, String eventId) {
@@ -54,7 +54,12 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         overview.setGmv(amount);
         overview.setOrderCount(1);
         eventWriteDomain.write(overview, client, null, BiEventType.ORDER_CREATE, occurredAt, eventId);
-        log.info("[BI] 订单创建(下单): gmv+{}, orderCount+1", amount);
+
+        // 近7日交易趋势 / 月度GMV趋势: 下单交易额 +amount(按业务日路由, 查历史走日表)
+        TradeDO trade = new TradeDO();
+        trade.setAmount(amount);
+        eventWriteDomain.write(trade, client, null, BiEventType.ORDER_CREATE, occurredAt, eventId);
+        log.info("[BI] 订单创建(下单): gmv+{}, orderCount+1, 交易趋势 amount+{}", amount, amount);
     }
 
     /** 退款通过: TodoDO(售后中+1) + MonthSummaryDO(本月退款金额+refundAmount) */
