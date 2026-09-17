@@ -1,14 +1,13 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
-import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
-import com.newzkl.platform.base.biz.finance.facade.model.PurseBalanceRpcVO;
-import com.newzkl.platform.base.biz.order.facade.OrderFacade;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
-import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.RefundEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.application.service.ChannelService;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelOrderCountApi;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
+import com.newzkl.platform.plugin.bi.model.dto.ChannelWalletInfo;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.channel.ChannelOrderTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
@@ -43,9 +42,11 @@ public class ChannelServiceImpl implements ChannelService {
     
     private final ChannelStatDomain channelStatDomain;
 
-    private final PurseFacade purseFacade;
+    /** 渠道商钱包出站端口(基础层实现): 采购金余额/商品席位 */
+    private final ChannelWalletApi channelWalletApi;
 
-    private final OrderFacade orderFacade;
+    /** 渠道商订单计数出站端口(基础层实现): 待发货/售后待处理 */
+    private final ChannelOrderCountApi channelOrderCountApi;
 
     // ==================== 渠道商 HOME ====================
 
@@ -56,17 +57,10 @@ public class ChannelServiceImpl implements ChannelService {
 
         HomeOverviewRes res = channelStatDomain.home(query);
 
-        // 采购金余额(采购金钱包) / 商品席位(商品位钱包) 属钱包当前值, 经账户域 facade 实时取(按当前登录身份)
-        List<PurseBalanceRpcVO> purses = purseFacade.queryAccountPurse(query.getUserId(), SecurityUtils.getIdentity(),
-                List.of(PurseEnum.Type.PURCHASE, PurseEnum.Type.GOODS_SEAT));
-        for (PurseBalanceRpcVO p : purses) {
-            if (p.getPurseType() == PurseEnum.Type.PURCHASE && p.getAmount() != null) {
-                res.setPurchaseBalance(p.getAmount().getAmount());
-            } else if (p.getPurseType() == PurseEnum.Type.GOODS_SEAT && p.getTotalAmount() != null) {
-                // 席位按分数值存储, total_amount(分)=席位累计数, 取 cent 还原
-                res.setSeatTotal((int) p.getTotalAmount().getCent());
-            }
-        }
+        // 采购金余额/商品席位 = 钱包当前值, 经钱包出站端口实时取(按当前登录身份)
+        ChannelWalletInfo wallet = channelWalletApi.queryWallet(query.getUserId(), SecurityUtils.getIdentity());
+        res.setPurchaseBalance(wallet.getPurchaseBalance());
+        res.setSeatTotal(wallet.getSeatTotal());
         return res;
     }
 
@@ -86,17 +80,17 @@ public class ChannelServiceImpl implements ChannelService {
         return channelStatDomain.monthTrend(query);
     }
 
-    /** 渠道商订单 TODO(待发货/售后待处理), 经订单域 facade 通用计数接口组装(按当前登录账号) */
+    /** 渠道商订单 TODO(待发货/售后待处理), 经订单计数出站端口组装(按当前登录账号) */
     @Override
     public ChannelOrderTodoRes channelOrderTodo() {
         Long accountId = SecurityUtils.getAccountId();
         ChannelOrderTodoRes res = new ChannelOrderTodoRes();
         // 待发货 = 订单状态 WAIT_DELIVERY 数量
-        res.setShipPendingCount(orderFacade.countOrderByState(accountId, List.of(OrderEnum.State.WAIT_DELIVERY))
+        res.setShipPendingCount(channelOrderCountApi.countOrderByState(accountId, List.of(OrderEnum.State.WAIT_DELIVERY))
                 .getOrDefault(OrderEnum.State.WAIT_DELIVERY, 0L).intValue());
         // 售后待处理 = 进行中售后状态数量之和
         long afterSale = 0L;
-        for (Long count : orderFacade.countRefundByState(accountId, ACTIVE_REFUND_STATES).values()) {
+        for (Long count : channelOrderCountApi.countRefundByState(accountId, ACTIVE_REFUND_STATES).values()) {
             afterSale += count;
         }
         res.setAfterSalePendingCount((int) afterSale);
