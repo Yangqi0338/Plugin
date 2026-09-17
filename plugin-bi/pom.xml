@@ -67,6 +67,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-goods-domain</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-ai-domain</artifactId>
+            <version>${base.revision}</version>
+        </dependency>
     </dependencies>
 
     <build>
