@@ -64,29 +64,29 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
             }
         }
 
-        // 今日(收益/支付金额/订单数): 仅实时表
+        // 今日(收益/支付金额/订单数): 仅实时表; 支付金额=订单金额(order_amount)
         ChannelHomeQuery todayQuery = new ChannelHomeQuery();
-        todayQuery.addSumField("income", "pay_amount", "order_count");
+        todayQuery.addSumField("income", "order_amount", "order_count");
         BizCountMap todayMap = statSumDomain.sum(ChannelHomeDO.class, channelId, BiStatRange.TODAY, todayQuery);
         if (todayMap != null) {
             ChannelHomeDO today = CollUtil.getFirst(todayMap.camelKeyCountMap().toList(ChannelHomeDO.class));
             if (today != null) {
                 res.setTodayIncome(today.getIncome());
-                res.setTodayPayAmount(today.getPayAmount());
+                res.setTodayPayAmount(today.getOrderAmount());
                 res.setTodayOrderCount(today.getOrderCount());
             }
         }
 
-        // 昨日(收益/支付金额/订单数): BiStatRange.YESTERDAY = 仅日表 biz_date = 昨天
+        // 昨日(收益/支付金额/订单数): BiStatRange.YESTERDAY = 仅日表 biz_date = 昨天; 支付金额=订单金额
         ChannelHomeQuery yesterdayQuery = new ChannelHomeQuery();
-        yesterdayQuery.addSumField("income", "pay_amount", "order_count");
+        yesterdayQuery.addSumField("income", "order_amount", "order_count");
         BizCountMap yesterdayMap = statSumDomain.sum(ChannelHomeDO.class, channelId, BiStatRange.YESTERDAY,
                 yesterdayQuery);
         if (yesterdayMap != null) {
             ChannelHomeDO yesterdayDo = CollUtil.getFirst(yesterdayMap.camelKeyCountMap().toList(ChannelHomeDO.class));
             if (yesterdayDo != null) {
                 res.setYesterdayIncome(yesterdayDo.getIncome());
-                res.setYesterdayPayAmount(yesterdayDo.getPayAmount());
+                res.setYesterdayPayAmount(yesterdayDo.getOrderAmount());
                 res.setYesterdayOrderCount(yesterdayDo.getOrderCount());
             }
         }
