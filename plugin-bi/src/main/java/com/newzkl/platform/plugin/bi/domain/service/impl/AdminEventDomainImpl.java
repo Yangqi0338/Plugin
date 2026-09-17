@@ -57,14 +57,19 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 订单创建(下单): gmv+{}, orderCount+1", amount);
     }
 
-    /** 退款通过: TodoDO(售后中+1) */
+    /** 退款通过: TodoDO(售后中+1) + MonthSummaryDO(本月退款金额+refundAmount) */
     @Override
     public void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount,
                              LocalDateTime occurredAt, String eventId) {
         TodoDO todo = new TodoDO();
         todo.setRefundingDelta(1);
         eventWriteDomain.write(todo, client, userId, BiEventType.ORDER_REFUND, occurredAt, eventId);
-        log.info("退款通过: 金额 {}, 售后中+1", refundAmount);
+
+        // 本月累计: 退款通过时 +refundAmount
+        MonthSummaryDO month = new MonthSummaryDO();
+        month.setRefundAmount(refundAmount);
+        eventWriteDomain.write(month, client, userId, BiEventType.ORDER_REFUND, occurredAt, eventId);
+        log.info("[BI] 退款通过: 金额 {}, 售后中+1, 本月退款金额+{}", refundAmount, refundAmount);
     }
 
     // ==================== 待接入 tag ====================
