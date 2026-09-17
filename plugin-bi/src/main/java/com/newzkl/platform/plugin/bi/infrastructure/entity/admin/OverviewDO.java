@@ -30,6 +30,11 @@ public class OverviewDO extends BIBaseDO {
      */
     private Integer payOrderCount;
 
+    /** 订单数(笔, 下单即 +1 仅增不减, 非已支付订单)
+     * @ext 下单时 +1(筛分: 与支付订单 pay_order_count 区分)
+     */
+    private Integer orderCount;
+
     /** 新增会员(人)
      * @ext 会员注册时 +1
      */

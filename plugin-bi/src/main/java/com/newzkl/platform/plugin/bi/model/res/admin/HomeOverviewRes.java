@@ -31,6 +31,14 @@ public class HomeOverviewRes implements Serializable {
      */
     private Integer yesterdayPayOrderCount;
 
+    /** 今日订单数(笔, 下单即 +1 仅增不减, 非已支付)
+     */
+    private Integer todayOrderCount;
+
+    /** 昨日订单数(笔)
+     */
+    private Integer yesterdayOrderCount;
+
     /** 今日新增会员(人)
      */
     private Integer todayMemberCount;
@@ -57,6 +65,11 @@ public class HomeOverviewRes implements Serializable {
     /** 支付订单较昨日提升比(%) */
     public BigDecimal getPayOrderMom() {
         return mom(todayPayOrderCount, yesterdayPayOrderCount);
+    }
+
+    /** 订单数较昨日提升比(%) */
+    public BigDecimal getOrderCountMom() {
+        return mom(todayOrderCount, yesterdayOrderCount);
     }
 
     /** 新增会员较昨日提升比(%) */

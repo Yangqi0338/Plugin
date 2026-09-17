@@ -62,6 +62,15 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 商品订单支付: amount={}", amount);
     }
 
+    /** 订单创建(下单): 仅 OverviewDO.orderCount+1(仅增不减, 非已支付订单) */
+    @Override
+    public void onOrderCreated(AccountEnum.Client client, LocalDateTime occurredAt, String eventId) {
+        OverviewDO overview = new OverviewDO();
+        overview.setOrderCount(1);
+        eventWriteDomain.write(overview, client, null, BiEventType.ORDER_CREATE, occurredAt, eventId);
+        log.info("[BI] 订单创建(下单): orderCount+1");
+    }
+
     /** 退款通过: TodoDO(售后中+1) */
     @Override
     public void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount,
