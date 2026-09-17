@@ -51,4 +51,18 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
         log.info("[BI] 渠道商订单支付成功: channelId={}, orderAmount+{}, orderCount+1, trendDate={}",
                 channelId, amount, businessDay);
     }
+
+    /** 渠道商结算分润收益: 收益 +amount 归属到该渠道商(增量累计今日/昨日收益) */
+    @Override
+    public void onIncome(AccountEnum.Client client, Long accountId, BigDecimal amount,
+                         LocalDateTime occurredAt, String eventId) {
+        if (accountId == null) {
+            log.warn("[BI][channel] 分润收益事件缺渠道商归属, 跳过 amount={} eventId={}", amount, eventId);
+            return;
+        }
+        ChannelHomeDO home = new ChannelHomeDO();
+        home.setIncome(amount);
+        eventWriteDomain.write(home, client, accountId, BiEventType.CHANNEL_INCOME, occurredAt, eventId);
+        log.info("[BI] 渠道商分润收益: accountId={}, income+{}", accountId, amount);
+    }
 }
