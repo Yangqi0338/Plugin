@@ -14,7 +14,7 @@ import java.util.Map;
 /**
  * 订单创建(下单)消费者
  *
- * <p>消费 {@code ORDER_CREATE}(非已支付, 下单即 +1), 写 OverviewDO(首页实时概况: 订单数)。</p>
+ * <p>消费 {@code ORDER_CREATE}(非已支付, 下单即 +1), 写 OverviewDO(实时概况 GMV/订单数)。</p>
  */
 @Slf4j
 @MQConsumer(consumerGroup = MQ.Tag.ORDER_CREATE_BI_MESSAGE, tag = MQ.Tag.ORDER_CREATE)
@@ -25,8 +25,10 @@ public class OrderCreateBiConsumer extends AbstractMessageMQPushConsumer<BiOrder
 
     @Override
     public void remoteProcess(BiOrderCreatedEvent message, Map<String, Object> extMap) {
+        String eventId = BiMessageExtUtils.eventId(extMap);
         log.info("BI 订单创建(下单)消费, orderId: {}", message.getOrderId());
-        adminEventDomain.onOrderCreated(AccountEnum.Client.ADMIN, message.getAmount(), message.getOccurredAt(),
-                BiMessageExtUtils.eventId(extMap));
+
+        adminEventDomain.onOrderCreated(AccountEnum.Client.ADMIN, message.getAmount(),
+                message.getOccurredAt(), eventId);
     }
 }

@@ -22,12 +22,12 @@ import java.math.BigDecimal;
 public class ChannelHomeDO extends BIBaseDO {
 
     /** 订单金额(元)
-     * @ext 下单时 +amount; 日表全量累计 = 总订单金额
+     * @ext 支付成功时 +amount; 日表全量累计 = 总订单金额
      */
     private BigDecimal orderAmount;
 
     /** 订单数
-     * @ext 下单时 +1; 日表全量累计 = 总订单数
+     * @ext 支付成功时 +1; 日表全量累计 = 总订单数
      */
     private Integer orderCount;
 

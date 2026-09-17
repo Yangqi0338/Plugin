@@ -32,6 +32,9 @@ public class BiGoodsPaySuccessEvent implements Serializable {
     /** 支付金额(元) */
     private BigDecimal amount;
 
+    /** 归属渠道商账号(该订单的渠道分销来源), 无渠道来源为 null */
+    private Long channelId;
+
     /** 业务真实发生时间(支付成功时刻, 由生产方携带) */
     private LocalDateTime occurredAt;
 }
