@@ -38,16 +38,6 @@ public class RefundServiceImpl implements IRefundService {
     }
 
     @Override
-    public void pass(Long accountId, Long refundId) {
-        refundApi.pass(accountId, refundId);
-    }
-
-    @Override
-    public void refuse(Long accountId, Long refundId) {
-        refundApi.refuse(accountId, refundId);
-    }
-
-    @Override
     public void submitFreight(Long accountId, ApiRefundFreightReq refundFreightReq) {
         refundApi.submitFreight(accountId, refundFreightReq);
     }

@@ -70,7 +70,7 @@ public class HuiDingHuoCreateOrderReq extends HuiDingHuoBaseReq {
      * 商品总金额（必填，用于校验价格变动）
      */
     @NotNull(message = "商品总金额不能为空")
-    private Money price;
+    private BigDecimal price;
 
     /**
      * 购买商品的备注（可选）

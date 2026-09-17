@@ -40,22 +40,6 @@ public interface RefundApi {
     void stop(Long accountId, Long refundId);
 
     /**
-     * 售后通过
-     *
-     * @param accountId 账号主键
-     * @param refundId  售后主键
-     */
-    void pass(Long accountId, Long refundId);
-
-    /**
-     * 售后拒绝
-     *
-     * @param accountId 账号主键
-     * @param refundId  售后主键
-     */
-    void refuse(Long accountId, Long refundId);
-
-    /**
      * 提交退货运单
      *
      * @param accountId        账号主键
