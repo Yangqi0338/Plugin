@@ -1,11 +1,17 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.RefundEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.application.service.ChannelService;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelOrderCountApi;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
+import com.newzkl.platform.plugin.bi.model.dto.ChannelWalletInfo;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
+import com.newzkl.platform.plugin.bi.model.res.channel.ChannelOrderTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
-import com.newzkl.platform.plugin.bi.model.res.channel.WeekTradeItemRes;
+import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,8 +28,14 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class ChannelServiceImpl implements ChannelService {
-    
+
     private final ChannelStatDomain channelStatDomain;
+
+    /** 渠道商钱包出站端口(基础层实现): 采购金余额/商品席位 */
+    private final ChannelWalletApi channelWalletApi;
+
+    /** 渠道商订单计数出站端口(基础层实现): 待发货/售后待处理 */
+    private final ChannelOrderCountApi channelOrderCountApi;
 
     // ==================== 渠道商 HOME ====================
 
@@ -31,14 +43,43 @@ public class ChannelServiceImpl implements ChannelService {
     public HomeOverviewRes channelHome() {
         ChannelHomeQuery query = new ChannelHomeQuery();
         query.setUserId(SecurityUtils.getAccountId());
-        return channelStatDomain.home(query);
+
+        HomeOverviewRes res = channelStatDomain.home(query);
+
+        // 采购金余额/商品席位 = 钱包当前值, 经钱包出站端口实时取(按当前登录身份)
+        ChannelWalletInfo wallet = channelWalletApi.queryWallet(query.getUserId(), SecurityUtils.getIdentity());
+        res.setPurchaseBalance(wallet.getPurchaseBalance());
+        res.setSeatTotal(wallet.getSeatTotal());
+        return res;
     }
 
-    /** 渠道商本周交易走势(销售额, 万元), 独立接口 */
+    /** 渠道商本周交易走势(按星期), 独立接口 */
     @Override
-    public List<WeekTradeItemRes> channelWeekTrade() {
+    public List<TradeTrendItemRes> channelWeekTrend() {
         ChannelHomeQuery query = new ChannelHomeQuery();
         query.setUserId(SecurityUtils.getAccountId());
-        return channelStatDomain.weekTrade(query);
+        return channelStatDomain.weekTrend(query);
+    }
+
+    /** 渠道商本月交易走势(逐日), 独立接口 */
+    @Override
+    public List<TradeTrendItemRes> channelMonthTrend() {
+        ChannelHomeQuery query = new ChannelHomeQuery();
+        query.setUserId(SecurityUtils.getAccountId());
+        return channelStatDomain.monthTrend(query);
+    }
+
+    /** 渠道商订单 TODO(待发货/售后待处理), 经订单计数出站端口组装(按当前登录账号) */
+    @Override
+    public ChannelOrderTodoRes channelOrderTodo() {
+        Long accountId = SecurityUtils.getAccountId();
+        ChannelOrderTodoRes res = new ChannelOrderTodoRes();
+        // 待发货 = 订单状态 WAIT_DELIVERY 数量
+        res.setShipPendingCount(channelOrderCountApi.countOrderByState(accountId, List.of(OrderEnum.State.WAIT_DELIVERY))
+                .getOrDefault(OrderEnum.State.WAIT_DELIVERY, 0L).intValue());
+        // 售后待处理 = 待渠道商审核(CHANNEL_WAIT)售后单数量
+        res.setAfterSalePendingCount(channelOrderCountApi.countRefundByState(accountId, List.of(RefundEnum.State.CHANNEL_WAIT))
+                .getOrDefault(RefundEnum.State.CHANNEL_WAIT, 0L).intValue());
+        return res;
     }
 }

@@ -22,7 +22,7 @@ import java.math.BigDecimal;
 public class ChannelHomeDO extends BIBaseDO {
 
     /** 订单金额(元)
-     * @ext 支付成功时 +amount; 日表全量累计 = 总订单金额
+     * @ext 支付成功时 +amount; 日表全量累计 = 总订单金额(即支付金额)
      */
     private BigDecimal orderAmount;
 
@@ -31,23 +31,8 @@ public class ChannelHomeDO extends BIBaseDO {
      */
     private Integer orderCount;
 
-    /** 支付金额(元)
-     * @ext 支付时 +amount
-     */
-    private BigDecimal payAmount;
-
     /** 收益(元)
      * @ext 收益发生时 +amount
      */
     private BigDecimal income;
-
-    /** 采购金余额(元)
-     * @ext 余额变动时 ±diff 累加, 查询 SUM 得当前余额
-     */
-    private BigDecimal purchaseBalance;
-
-    /** 商品席位
-     * @ext 占用变动时 ±diff 累加, 查询 SUM 得当前占用
-     */
-    private Integer seatTotal;
 }

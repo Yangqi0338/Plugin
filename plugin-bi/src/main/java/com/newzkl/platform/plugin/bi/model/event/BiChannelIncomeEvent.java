@@ -1,0 +1,28 @@
+package com.newzkl.platform.plugin.bi.model.event;
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/**
+ * 渠道商结算分润收益事件
+ * @ext 仅渠道商结算分润(FINANCE_CHANNEL_INCOME); 增量累计今日/昨日收益
+ */
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+public class BiChannelIncomeEvent implements Serializable {
+
+    /** 归属渠道商账号 */
+    private Long accountId;
+
+    /** 分润金额(元, 结算入账额) */
+    private BigDecimal amount;
+
+    /** 业务真实发生时间(分润入账时刻, 由生产方携带) */
+    private LocalDateTime occurredAt;
+}
