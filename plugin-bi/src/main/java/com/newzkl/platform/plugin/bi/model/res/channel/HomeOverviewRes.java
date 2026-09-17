@@ -13,24 +13,33 @@ import java.math.BigDecimal;
 @Data
 public class HomeOverviewRes implements Serializable {
 
-    /** 本月总订单金额(元) */
-    private BigDecimal monthOrderAmount;
+    /** 总订单金额(元) */
+    private BigDecimal totalOrderAmount;
 
-    /** 本月总订单金额环比(%) */
-    private BigDecimal orderAmountMomRatio;
-
-    /** 本月总订单数 */
-    private Integer monthOrderCount;
-
-    /** 今日订单数 */
-    private Integer todayOrderCount;
+    /** 总订单数 */
+    private Integer totalOrderCount;
 
     /** 采购金余额(元) */
     private BigDecimal purchaseBalance;
 
-    /** 商品席位总数 */
+    /** 商品席位 */
     private Integer seatTotal;
 
-    /** 已用商品席位 */
-    private Integer seatUsed;
+    /** 今日收益(元) */
+    private BigDecimal todayIncome;
+
+    /** 昨日收益(元) */
+    private BigDecimal yesterdayIncome;
+
+    /** 今日支付金额(元) */
+    private BigDecimal todayPayAmount;
+
+    /** 昨日支付金额(元) */
+    private BigDecimal yesterdayPayAmount;
+
+    /** 今日订单数 */
+    private Integer todayOrderCount;
+
+    /** 昨日订单数 */
+    private Integer yesterdayOrderCount;
 }

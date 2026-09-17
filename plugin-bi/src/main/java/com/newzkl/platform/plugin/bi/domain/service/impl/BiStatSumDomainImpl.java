@@ -48,6 +48,11 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
             // 今日指标只需实时表, 日表恒没有今天的数据
             return doSum(entityClass, userId, today, today, false, query);
         }
+        if (BiStatRange.YESTERDAY == range) {
+            // 昨日 = 仅日表 biz_date=昨天(实时表只有今天, 昨天区间自动取不到)
+            LocalDate yesterday = today.minusDays(1);
+            return doSum(entityClass, userId, yesterday, yesterday, true, query);
+        }
         if (BiStatRange.MONTH == range) {
             return doSum(entityClass, userId, today.withDayOfMonth(1), today, true, query);
         }
@@ -67,6 +72,11 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
         if (BiStatRange.TODAY == range) {
             // 今日指标只需实时表(日表恒没有今天的数据): 无需 UNION
             return doSum(entityClass, userId, today, today, false, query);
+        }
+        if (BiStatRange.YESTERDAY == range) {
+            // 昨日仅日表, 不存在跨表合并场景, 走单表明细合并
+            LocalDate yesterday = today.minusDays(1);
+            return doSum(entityClass, userId, yesterday, yesterday, true, query);
         }
         if (BiStatRange.MONTH == range) {
             return unionRepo.sumUnion(entityClass, userId, today.withDayOfMonth(1), today, query);

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.application.service.ChannelService;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
@@ -29,12 +30,15 @@ public class ChannelServiceImpl implements ChannelService {
     @Override
     public HomeOverviewRes channelHome() {
         ChannelHomeQuery query = new ChannelHomeQuery();
+        query.setUserId(SecurityUtils.getAccountId());
         return channelStatDomain.home(query);
     }
 
     /** 渠道商本周交易走势(销售额, 万元), 独立接口 */
     @Override
     public List<WeekTradeItemRes> channelWeekTrade() {
-        return channelStatDomain.weekTrade(new ChannelHomeQuery());
+        ChannelHomeQuery query = new ChannelHomeQuery();
+        query.setUserId(SecurityUtils.getAccountId());
+        return channelStatDomain.weekTrade(query);
     }
 }
