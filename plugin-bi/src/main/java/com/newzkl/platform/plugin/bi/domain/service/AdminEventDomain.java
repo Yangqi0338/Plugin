@@ -18,9 +18,6 @@ import java.time.LocalDateTime;
  */
 public interface AdminEventDomain {
 
-    /** 支付成功(任何支付): OverviewDO.gmv/payOrderCount + PaymentSummaryDO.payAmount */
-    void onPaySuccess(AccountEnum.Client client, Long userId, BigDecimal amount, LocalDateTime occurredAt,
-                      String eventId);
 
     /** 商品订单支付成功: OverviewDO(交易额/支付订单) */
     void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,

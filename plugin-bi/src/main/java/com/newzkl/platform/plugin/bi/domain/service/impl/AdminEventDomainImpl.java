@@ -3,14 +3,8 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.AdminEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.*;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsStatusDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MemberSummaryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.PaymentSummaryDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TodoDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -36,21 +30,6 @@ public class AdminEventDomainImpl implements AdminEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     // ==================== 真实事件(已接 tag) ====================
-
-    /** 支付成功(任何支付): OverviewDO.gmv/payOrderCount + PaymentSummaryDO.payAmount */
-    @Override
-    public void onPaySuccess(AccountEnum.Client client, Long userId, BigDecimal amount, LocalDateTime occurredAt,
-                             String eventId) {
-        OverviewDO overview = new OverviewDO();
-        overview.setGmv(amount);
-        overview.setPayOrderCount(1);
-        eventWriteDomain.write(overview, client, userId, BiEventType.ORDER_PAY, occurredAt, eventId);
-
-        PaymentSummaryDO payment = new PaymentSummaryDO();
-        payment.setPayAmount(amount);
-        eventWriteDomain.write(payment, client, userId, BiEventType.PAYMENT_PAY, occurredAt, eventId);
-    }
-
     /** 商品订单支付成功: 仅 OverviewDO(交易额/支付订单, 首页实时概况) */
     @Override
     public void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,
