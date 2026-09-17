@@ -63,6 +63,14 @@ public class HomeOverviewRes implements Serializable {
      */
     private Integer yesterdayEvidenceCount;
 
+    /** 今日新增商品(个)
+     */
+    private Integer todayNewGoodsCount;
+
+    /** 昨日新增商品(个)
+     */
+    private Integer yesterdayNewGoodsCount;
+
     // ==================== 提升比值(动态计算, 不入库) ====================
 
     /** 交易额较昨日提升比(%) */
@@ -93,6 +101,11 @@ public class HomeOverviewRes implements Serializable {
     /** 上链存证较昨日提升比(%) */
     public BigDecimal getEvidenceMom() {
         return mom(todayEvidenceCount, yesterdayEvidenceCount);
+    }
+
+    /** 新增商品较昨日提升比(%) */
+    public BigDecimal getNewGoodsMom() {
+        return mom(todayNewGoodsCount, yesterdayNewGoodsCount);
     }
 
     /** 今日较昨日提升比: (今日-昨日)/昨日

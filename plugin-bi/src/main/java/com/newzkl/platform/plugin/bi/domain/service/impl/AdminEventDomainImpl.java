@@ -64,6 +64,15 @@ public class AdminEventDomainImpl implements AdminEventDomain {
 
     // ==================== 待接入 tag ====================
 
+    /** 商品审核通过: OverviewDO.newGoodsCount+1(仅增不减, 审核通过即+1) */
+    @Override
+    public void onSpuAuditPass(AccountEnum.Client client, LocalDateTime occurredAt, String eventId) {
+        OverviewDO overview = new OverviewDO();
+        overview.setNewGoodsCount(1);
+        eventWriteDomain.write(overview, client, null, BiEventType.GOODS_AUDIT_PASS, occurredAt, eventId);
+        log.info("[BI] 商品审核通过: newGoodsCount+1");
+    }
+
     /** 会员注册: OverviewDO(新增会员)+1 + MemberSummaryDO.memberCount+1 + MonthSummaryDO(新增会员)+1 */
     @Override
     public void onMemberRegister(AccountEnum.Client client, Long memberId, String level,

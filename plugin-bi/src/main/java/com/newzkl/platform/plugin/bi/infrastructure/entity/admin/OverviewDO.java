@@ -49,5 +49,10 @@ public class OverviewDO extends BIBaseDO {
      * @ext 上链事件时 +1
      */
     private Integer evidenceCount;
+
+    /** 新增商品数(笔, SPU 审核通过即 +1 仅增不减)
+     * @ext 商品(SPU)审核通过时 +1
+     */
+    private Integer newGoodsCount;
     
 }

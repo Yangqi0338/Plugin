@@ -32,6 +32,9 @@ public interface AdminEventDomain {
 
     // ==================== 待接入 tag(事件类已定义, Consumer 待 tag) ====================
 
+    /** 商品审核通过: OverviewDO.newGoodsCount+1(仅增不减, 审核通过即+1) */
+    void onSpuAuditPass(AccountEnum.Client client, LocalDateTime occurredAt, String eventId);
+
     /** 会员注册: OverviewDO(新增会员)+1 + MemberSummaryDO.memberCount+1 */
     void onMemberRegister(AccountEnum.Client client, Long memberId, String level, LocalDateTime occurredAt,
                           String eventId);

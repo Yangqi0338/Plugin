@@ -21,6 +21,8 @@ public enum BiEventType {
 
     /** 库存变更 */
     INVENTORY_CHANGE,
+    /** 商品审核通过(新增商品数 +1, 仅增不减) */
+    GOODS_AUDIT_PASS,
     /** 商品上架 */
     GOODS_ONLINE,
     /** 商品下架 */
