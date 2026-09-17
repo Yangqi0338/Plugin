@@ -29,17 +29,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ChannelServiceImpl implements ChannelService {
 
-    /** 进行中(待处理)售后状态集: 售后中的状态码 0..9(见 RefundEnum.State 注释) */
-    private static final List<RefundEnum.State> ACTIVE_REFUND_STATES = List.of(
-            RefundEnum.State.CHANNEL_WAIT,
-            RefundEnum.State.SUPPLIER_WAIT,
-            RefundEnum.State.FREIGHT_WAIT,
-            RefundEnum.State.RECEIVE_WAIT,
-            RefundEnum.State.PLATFORM_WAIT,
-            RefundEnum.State.PLATFORM_ING,
-            RefundEnum.State.MONEY_ING
-    );
-    
     private final ChannelStatDomain channelStatDomain;
 
     /** 渠道商钱包出站端口(基础层实现): 采购金余额/商品席位 */
@@ -88,12 +77,9 @@ public class ChannelServiceImpl implements ChannelService {
         // 待发货 = 订单状态 WAIT_DELIVERY 数量
         res.setShipPendingCount(channelOrderCountApi.countOrderByState(accountId, List.of(OrderEnum.State.WAIT_DELIVERY))
                 .getOrDefault(OrderEnum.State.WAIT_DELIVERY, 0L).intValue());
-        // 售后待处理 = 进行中售后状态数量之和
-        long afterSale = 0L;
-        for (Long count : channelOrderCountApi.countRefundByState(accountId, ACTIVE_REFUND_STATES).values()) {
-            afterSale += count;
-        }
-        res.setAfterSalePendingCount((int) afterSale);
+        // 售后待处理 = 待渠道商审核(CHANNEL_WAIT)售后单数量
+        res.setAfterSalePendingCount(channelOrderCountApi.countRefundByState(accountId, List.of(RefundEnum.State.CHANNEL_WAIT))
+                .getOrDefault(RefundEnum.State.CHANNEL_WAIT, 0L).intValue());
         return res;
     }
 }
