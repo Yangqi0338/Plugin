@@ -39,6 +39,9 @@ public interface AdminEventDomain {
     void onMemberRegister(AccountEnum.Client client, Long memberId, String level, LocalDateTime occurredAt,
                           String eventId);
 
+    /** 商户入驻: MonthSummaryDO.newEnterCount+1(仅增不减) */
+    void onMerchantRegistered(AccountEnum.Client client, Long accountId, LocalDateTime occurredAt, String eventId);
+
     /** 上链存证: OverviewDO.evidenceCount+1 + TradeDO.onChainCount+1 */
     void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId, LocalDateTime occurredAt,
                            String eventId);

@@ -101,6 +101,16 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 会员注册: memberId={}, level={}", memberId, level);
     }
 
+    /** 商户入驻: MonthSummaryDO.newEnterCount+1(仅增不减, 账户注册成功即+1) */
+    @Override
+    public void onMerchantRegistered(AccountEnum.Client client, Long accountId,
+                                     LocalDateTime occurredAt, String eventId) {
+        MonthSummaryDO month = new MonthSummaryDO();
+        month.setNewEnterCount(1);
+        eventWriteDomain.write(month, client, accountId, BiEventType.MERCHANT_REGISTER, occurredAt, eventId);
+        log.info("[BI] 商户入驻: accountId={}", accountId);
+    }
+
     /** 上链存证: OverviewDO.evidenceCount+1 + TradeDO.onChainCount+1 */
     @Override
     public void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId,
