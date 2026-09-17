@@ -1,22 +1,27 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import cn.hutool.core.date.DateTime;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
-import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelWeekTradeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
-import com.newzkl.platform.plugin.bi.model.res.channel.WeekTradeItemRes;
+import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 
 /**
@@ -30,8 +35,10 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ChannelStatDomainImpl implements ChannelStatDomain {
 
+    /** 星期标识 */
+    private static final String[] WEEK_LABELS = {"周一", "周二", "周三", "周四", "周五", "周六", "周日"};
+
     private final BiStatSumDomain statSumDomain;
-    private final StatRealtimeRepository realtimeRepo;
 
     /**
      * 渠道商 HOME 总览
@@ -93,24 +100,85 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         return res;
     }
 
-    /** 渠道商本周交易走势(按星期) */
+    /** 渠道商本周交易走势(周一~周日, 逐日销售额/订单数) */
     @Override
-    public List<WeekTradeItemRes> weekTrade(ChannelHomeQuery query) {
-        query.addField("week_day");
-        query.addSumField("amount");
-        query.addGroupField("week_day");
-        query.initSortField("week_day", false);
-        BizCountMap countMap = realtimeRepo.sum(ChannelWeekTradeDO.class, new LambdaQueryWrapper<>(), query);
-        List<WeekTradeItemRes> list = new ArrayList<>();
-        if (countMap != null) {
-            List<ChannelWeekTradeDO> rows = countMap.camelKeyCountMap().toList(ChannelWeekTradeDO.class);
-            for (ChannelWeekTradeDO row : rows) {
-                WeekTradeItemRes item = new WeekTradeItemRes();
-                item.setWeekDay(row.getWeekDay());
-                item.setAmount(row.getAmount());
-                list.add(item);
-            }
+    public List<TradeTrendItemRes> weekTrend(ChannelHomeQuery query) {
+        LocalDate today = LocalDate.now();
+        LocalDate monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        LocalDate sunday = monday.plusDays(6);
+        List<TradeTrendItemRes> list = trend(monday, sunday, query);
+        for (TradeTrendItemRes item : list) {
+            item.setLabel(dayOfWeekLabel(item.getLabel()));
         }
         return list;
+    }
+
+    /** 渠道商本月交易走势(1~N 日, 逐日销售额/订单数) */
+    @Override
+    public List<TradeTrendItemRes> monthTrend(ChannelHomeQuery query) {
+        LocalDate today = LocalDate.now();
+        LocalDate first = today.withDayOfMonth(1);
+        LocalDate last = today.withDayOfMonth(today.lengthOfMonth());
+        List<TradeTrendItemRes> list = trend(first, last, query);
+        for (TradeTrendItemRes item : list) {
+            item.setLabel(dayOfMonthLabel(item.getLabel()));
+        }
+        return list;
+    }
+
+    /**
+     * 交易走势通用聚合: 区间内按趋势日分组求和销售额/订单数
+     *
+     * @param start 起始日(含)
+     * @param end   结束日(含)
+     * @return 逐日聚合(趋势日→销售额/订单数), 无数据返回空列表
+     */
+    private List<TradeTrendItemRes> trend(LocalDate start, LocalDate end, ChannelHomeQuery query) {
+        Long channelId = query.getUserId();
+        if (channelId == null) {
+            log.warn("[BI][channel] 交易走势查询缺少渠道商账号(userId), 拒绝跨主体聚合");
+            return new ArrayList<>();
+        }
+        ChannelHomeQuery q = new ChannelHomeQuery();
+        q.addField("trend_date");
+        q.addSumField("sales_amount", "order_count");
+        q.addGroupField("trend_date");
+        q.initSortField("trend_date", false);
+        BizCountMap map = statSumDomain.sum(ChannelTradeTrendDO.class, channelId,
+                toDateTime(start.atStartOfDay()), toDateTime(end.atTime(23, 59, 59)), q);
+        if (map == null) {
+            return new ArrayList<>();
+        }
+        List<TradeTrendItemRes> list = new ArrayList<>();
+        for (ChannelTradeTrendDO row : map.camelKeyCountMap().toList(ChannelTradeTrendDO.class)) {
+            TradeTrendItemRes item = new TradeTrendItemRes();
+            item.setLabel(row.getTrendDate());
+            item.setSalesAmount(row.getSalesAmount());
+            item.setOrderCount(row.getOrderCount());
+            list.add(item);
+        }
+        return list;
+    }
+
+    /** 周标识: 趋势日(yyyy-MM-dd) → 周一~周日 */
+    private String dayOfWeekLabel(String trendDate) {
+        if (trendDate == null) {
+            return null;
+        }
+        DayOfWeek dow = LocalDate.parse(trendDate).getDayOfWeek();
+        return WEEK_LABELS[dow.getValue() - 1];
+    }
+
+    /** 月标识: 趋势日(yyyy-MM-dd) → N 日 */
+    private String dayOfMonthLabel(String trendDate) {
+        if (trendDate == null) {
+            return null;
+        }
+        return LocalDate.parse(trendDate).getDayOfMonth() + "日";
+    }
+
+    /** LocalDateTime → hutool DateTime(经 {@code Date} 桥接, 兼容任意 hutool 版本) */
+    private DateTime toDateTime(LocalDateTime localDateTime) {
+        return DateTime.of(Date.from(localDateTime.atZone(ZoneId.systemDefault()).toInstant()));
     }
 }

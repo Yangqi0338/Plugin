@@ -8,7 +8,7 @@ import com.newzkl.platform.plugin.bi.application.service.ChannelService;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
-import com.newzkl.platform.plugin.bi.model.res.channel.WeekTradeItemRes;
+import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -54,11 +54,19 @@ public class ChannelServiceImpl implements ChannelService {
         return res;
     }
 
-    /** 渠道商本周交易走势(销售额, 万元), 独立接口 */
+    /** 渠道商本周交易走势(按星期), 独立接口 */
     @Override
-    public List<WeekTradeItemRes> channelWeekTrade() {
+    public List<TradeTrendItemRes> channelWeekTrend() {
         ChannelHomeQuery query = new ChannelHomeQuery();
         query.setUserId(SecurityUtils.getAccountId());
-        return channelStatDomain.weekTrade(query);
+        return channelStatDomain.weekTrend(query);
+    }
+
+    /** 渠道商本月交易走势(逐日), 独立接口 */
+    @Override
+    public List<TradeTrendItemRes> channelMonthTrend() {
+        ChannelHomeQuery query = new ChannelHomeQuery();
+        query.setUserId(SecurityUtils.getAccountId());
+        return channelStatDomain.monthTrend(query);
     }
 }

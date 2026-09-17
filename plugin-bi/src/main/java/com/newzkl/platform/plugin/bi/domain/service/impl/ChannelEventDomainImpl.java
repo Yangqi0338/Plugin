@@ -4,12 +4,14 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 /**
@@ -37,6 +39,16 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
         home.setOrderAmount(amount);
         home.setOrderCount(1);
         eventWriteDomain.write(home, client, channelId, BiEventType.CHANNEL_ORDER_PAY, occurredAt, eventId);
-        log.info("[BI] 渠道商订单支付成功: channelId={}, orderAmount+{}, orderCount+1", channelId, amount);
+
+        // 交易走势(按业务日期逐日): 销售额/订单数归属到该渠道商
+        LocalDate businessDay = occurredAt != null ? occurredAt.toLocalDate() : LocalDate.now();
+        ChannelTradeTrendDO trend = new ChannelTradeTrendDO();
+        trend.setTrendDate(businessDay.toString());
+        trend.setSalesAmount(amount);
+        trend.setOrderCount(1);
+        eventWriteDomain.write(trend, client, channelId, BiEventType.CHANNEL_ORDER_PAY, occurredAt, eventId);
+
+        log.info("[BI] 渠道商订单支付成功: channelId={}, orderAmount+{}, orderCount+1, trendDate={}",
+                channelId, amount, businessDay);
     }
 }

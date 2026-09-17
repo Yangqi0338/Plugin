@@ -6,7 +6,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelWeekTradeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.partner.PartnerHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
@@ -61,7 +61,7 @@ public class DwsDayArchiveTask {
             SupplierTodoDO.class,
             SupplierGoodsSalesDO.class,
             ChannelHomeDO.class,
-            ChannelWeekTradeDO.class,
+            ChannelTradeTrendDO.class,
             PartnerHomeDO.class
     );
 }

@@ -8,7 +8,8 @@ import java.math.BigDecimal;
 /**
  * 渠道商 HOME 总览
  *
- * <p>本周交易走势见独立接口 {@code /bi/channel/weekTrade} → List&lt;ChannelWeekTradeItemRes&gt;。</p>
+ * <p>本周/本月交易走势见独立接口 {@code /bi/channel/weekTrend}、{@code /bi/channel/monthTrend}
+ * → List&lt;TradeTrendItemRes&gt;。</p>
  */
 @Data
 public class HomeOverviewRes implements Serializable {
