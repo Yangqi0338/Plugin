@@ -26,7 +26,7 @@ public interface AdminEventDomain {
     /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单) */
     void onOrderCreated(AccountEnum.Client client, BigDecimal amount, LocalDateTime occurredAt, String eventId);
 
-    /** 退款通过: TodoDO(售后中+1) */
+    /** 退款通过: MonthSummaryDO.refundAmount+refundAmount(本月退款金额) */
     void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount, LocalDateTime occurredAt,
                       String eventId);
 
@@ -35,7 +35,7 @@ public interface AdminEventDomain {
     /** 商品审核通过: OverviewDO.newGoodsCount+1(仅增不减, 审核通过即+1) */
     void onSpuAuditPass(AccountEnum.Client client, LocalDateTime occurredAt, String eventId);
 
-    /** 会员注册: OverviewDO(新增会员)+1 + MemberSummaryDO.memberCount+1 */
+    /** 会员注册: OverviewDO.memberCount+1(新增会员) + MonthSummaryDO.memberCount+1 */
     void onMemberRegister(AccountEnum.Client client, Long memberId, String level, LocalDateTime occurredAt,
                           String eventId);
 
@@ -45,12 +45,4 @@ public interface AdminEventDomain {
     /** 上链存证: OverviewDO.evidenceCount+1 + TradeDO.onChainCount+1 */
     void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId, LocalDateTime occurredAt,
                            String eventId);
-
-    /** 库存变更: TodoDO.stockWarnDelta/soldOutDelta(阈值 BiProperties.stockWarnRatio) */
-    void onInventoryChange(AccountEnum.Client client, Long goodsId, Long storeId, String status,
-                           LocalDateTime occurredAt, String eventId);
-
-    /** 商品状态变更: GoodsStatusDO.onShelfCount/offShelfCount */
-    void onGoodsStatus(AccountEnum.Client client, Long goodsId, String status, LocalDateTime occurredAt,
-                       String eventId);
 }

@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
 /**
  * 账号注册事件(BI 独立负载类, 字段与生产端 {@code AccountRegisteredEvent} 同名按名反序列化)
  *
- * <p>消费端固定写 admin 端宽表, 按 {@code identity} 分流: 会员计入 OverviewDO/MemberSummaryDO/MonthSummaryDO 的
+ * <p>消费端固定写 admin 端宽表, 按 {@code identity} 分流: 会员计入 OverviewDO/MonthSummaryDO 的
  * 「新增会员」, 商户类身份计入 MonthSummaryDO 的「本月新入驻」。归属主体 = {@code accountId}(新账号id)。</p>
  */
 @Data

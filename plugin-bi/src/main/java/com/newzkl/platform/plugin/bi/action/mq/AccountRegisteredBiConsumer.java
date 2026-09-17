@@ -15,7 +15,7 @@ import java.util.Map;
  * 账号注册(入驻)消费者
  *
  * <p>消费 {@code account:registered}, 按身份分流(单一 MQ tag 单一 BI 消费组):
- * 会员 → OverviewDO(今日新增会员)/MemberSummaryDO(memberCount)/MonthSummaryDO(memberCount);
+ * 会员 → OverviewDO(今日新增会员)/MonthSummaryDO(本月新增会员);
  * 商户类身份 → MonthSummaryDO(本月新入驻 newEnterCount)。client 固定 ADMIN。</p>
  */
 @Slf4j

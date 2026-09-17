@@ -62,19 +62,15 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 订单创建(下单): gmv+{}, orderCount+1, 交易趋势 amount+{}", amount, amount);
     }
 
-    /** 退款通过: TodoDO(售后中+1) + MonthSummaryDO(本月退款金额+refundAmount) */
+    /** 退款通过: MonthSummaryDO.refundAmount+refundAmount(本月退款金额) */
     @Override
     public void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount,
                              LocalDateTime occurredAt, String eventId) {
-        TodoDO todo = new TodoDO();
-        todo.setRefundingDelta(1);
-        eventWriteDomain.write(todo, client, userId, BiEventType.ORDER_REFUND, occurredAt, eventId);
-
         // 本月累计: 退款通过时 +refundAmount
         MonthSummaryDO month = new MonthSummaryDO();
         month.setRefundAmount(refundAmount);
         eventWriteDomain.write(month, client, userId, BiEventType.ORDER_REFUND, occurredAt, eventId);
-        log.info("[BI] 退款通过: 金额 {}, 售后中+1, 本月退款金额+{}", refundAmount, refundAmount);
+        log.info("[BI] 退款通过: 金额 {}, 本月退款金额+{}", refundAmount, refundAmount);
     }
 
     // ==================== 待接入 tag ====================
@@ -88,17 +84,13 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 商品审核通过: newGoodsCount+1");
     }
 
-    /** 会员注册: OverviewDO(新增会员)+1 + MemberSummaryDO.memberCount+1 + MonthSummaryDO(新增会员)+1 */
+    /** 会员注册: OverviewDO.memberCount+1(新增会员) + MonthSummaryDO.memberCount+1 */
     @Override
     public void onMemberRegister(AccountEnum.Client client, Long memberId, String level,
                                  LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setMemberCount(1);
         eventWriteDomain.write(overview, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
-
-        MemberSummaryDO member = new MemberSummaryDO();
-        member.setMemberCount(1);
-        eventWriteDomain.write(member, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
 
         MonthSummaryDO month = new MonthSummaryDO();
         month.setMemberCount(1);
@@ -128,33 +120,5 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         trade.setOnChainCount(1);
         eventWriteDomain.write(trade, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
         log.info("[BI] 上链存证: evidenceId={}, userId={}", evidenceId, userId);
-    }
-
-    /** 库存变更: TodoDO.stockWarnDelta/soldOutDelta(阈值 BiProperties.stockWarnRatio) */
-    @Override
-    public void onInventoryChange(AccountEnum.Client client, Long goodsId, Long storeId, String status,
-                                  LocalDateTime occurredAt, String eventId) {
-        TodoDO todo = new TodoDO();
-        if ("SOLD_OUT".equals(status)) {
-            todo.setSoldOutDelta(1);
-        } else if ("WARN".equals(status)) {
-            todo.setStockWarnDelta(1);
-        }
-        eventWriteDomain.write(todo, client, null, BiEventType.INVENTORY_CHANGE, occurredAt, eventId);
-        log.info("[BI] 库存变更: goodsId={}, storeId={}, status={}", goodsId, storeId, status);
-    }
-
-    /** 商品状态变更: GoodsStatusDO.onShelfCount/offShelfCount */
-    @Override
-    public void onGoodsStatus(AccountEnum.Client client, Long goodsId, String status,
-                              LocalDateTime occurredAt, String eventId) {
-        GoodsStatusDO goods = new GoodsStatusDO();
-        if ("ON_SHELF".equals(status)) {
-            goods.setOnShelfCount(1);
-        } else if ("OFF_SHELF".equals(status)) {
-            goods.setOffShelfCount(1);
-        }
-        eventWriteDomain.write(goods, client, null, BiEventType.GOODS_ONLINE, occurredAt, eventId);
-        log.info("[BI] 商品状态变更: goodsId={}, status={}", goodsId, status);
     }
 }
