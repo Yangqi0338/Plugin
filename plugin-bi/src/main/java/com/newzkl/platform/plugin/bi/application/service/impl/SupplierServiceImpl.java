@@ -4,8 +4,11 @@ import cn.hutool.core.date.DateField;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.common.core.redis.RedisEnum;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
+import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
@@ -38,10 +41,13 @@ public class SupplierServiceImpl implements SupplierService {
 
     @Override
     public HomeOverviewRes supplierHome() {
-        SupplierHomeQuery query = new SupplierHomeQuery();
-        // 数据隔离: 只统计当前登录供应商自己的宽表增量行
-        query.setUserId(SecurityUtils.getAccountId());
-        return supplierStatDomain.home(query);
+        Long accountId = SecurityUtils.getAccountId();
+        return BiCache.getOrSet(RedisEnum.Key.BI_SUPPLIER_OVERVIEW.getCode(accountId), BiProperties.supplierCacheTtl, () -> {
+            SupplierHomeQuery query = new SupplierHomeQuery();
+            // 数据隔离: 只统计当前登录供应商自己的宽表增量行
+            query.setUserId(accountId);
+            return supplierStatDomain.home(query);
+        });
     }
 
     // ==================== 供应商待办 ====================
@@ -49,20 +55,25 @@ public class SupplierServiceImpl implements SupplierService {
     /** 供应商待办总览(5 项当前存量) */
     @Override
     public TodoOverviewRes supplierTodo() {
-        SupplierHomeQuery query = new SupplierHomeQuery();
-        // 数据隔离: 只统计当前登录供应商自己的待办增量行
-        query.setUserId(SecurityUtils.getAccountId());
-        return supplierStatDomain.todo(query);
+        Long accountId = SecurityUtils.getAccountId();
+        return BiCache.getOrSet(RedisEnum.Key.BI_SUPPLIER_TODO.getCode(accountId), BiProperties.todoCacheTtl, () -> {
+            SupplierHomeQuery query = new SupplierHomeQuery();
+            // 数据隔离: 只统计当前登录供应商自己的待办增量行
+            query.setUserId(accountId);
+            return supplierStatDomain.todo(query);
+        });
     }
 
     /** 供应商供货结算趋势(万元), 独立接口 */
     @Override
     public List<SettleTrendItemRes> supplierSettleTrend(SupplierSettleTrendReq req) {
+        Long accountId = SecurityUtils.getAccountId();
         SupplierHomeQuery query = new SupplierHomeQuery();
         // 数据隔离: 只统计当前登录供应商自己的结算趋势
-        query.setUserId(SecurityUtils.getAccountId());
+        query.setUserId(accountId);
         fillRange(query, req);
-        return supplierStatDomain.settleTrend(query);
+        String key = RedisEnum.Key.BI_SUPPLIER_SETTLE_TREND.getCode(accountId, query.getStartTime(), query.getEndTime());
+        return BiCache.getOrSet(key, BiProperties.supplierCacheTtl, () -> supplierStatDomain.settleTrend(query));
     }
 
     // ==================== 供应商商品销售排行 ====================
@@ -70,12 +81,17 @@ public class SupplierServiceImpl implements SupplierService {
     /** 供应商商品销售排行(前 10) */
     @Override
     public List<GoodsSalesRankItemRes> supplierGoodsSalesRank(SupplierGoodsSalesRankReq req) {
-        SupplierGoodsSalesQuery query = new SupplierGoodsSalesQuery();
-        // 数据隔离: 只统计当前登录供应商自己的商品销售
-        query.setUserId(SecurityUtils.getAccountId());
-        // 排序指标透传(空/非法值由 domain 兜底为销售额), 排名条数由 domain 常量控制
-        query.setSortBy(req == null ? null : req.getSortBy());
-        return supplierStatDomain.goodsSalesRank(query);
+        Long accountId = SecurityUtils.getAccountId();
+        String sortBy = req == null ? null : req.getSortBy();
+        String key = RedisEnum.Key.BI_SUPPLIER_GOODS_RANK.getCode(accountId, sortBy);
+        return BiCache.getOrSet(key, BiProperties.supplierCacheTtl, () -> {
+            SupplierGoodsSalesQuery query = new SupplierGoodsSalesQuery();
+            // 数据隔离: 只统计当前登录供应商自己的商品销售
+            query.setUserId(accountId);
+            // 排序指标透传(空/非法值由 domain 兜底为销售额), 排名条数由 domain 常量控制
+            query.setSortBy(sortBy);
+            return supplierStatDomain.goodsSalesRank(query);
+        });
     }
 
     // ==================== 私有 ====================

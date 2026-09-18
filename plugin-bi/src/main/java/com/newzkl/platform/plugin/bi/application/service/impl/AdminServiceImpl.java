@@ -7,6 +7,7 @@ import com.newzkl.platform.base.common.core.redis.RedisEnum;
 import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
+import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
@@ -35,7 +36,7 @@ public class AdminServiceImpl implements AdminService {
     /** 首页·实时概况(带缓存) */
     @Override
     public HomeOverviewRes homeOverview() {
-        String cacheKey = RedisEnum.Key.BI_OVERVIEW.getCode();
+        String cacheKey = RedisEnum.Key.BI_ADMIN_OVERVIEW.getCode();
         HomeOverviewRes cached = RedisUtil.get(cacheKey);
         if (cached != null) {
             return cached;
@@ -58,16 +59,19 @@ public class AdminServiceImpl implements AdminService {
     /** 首页·近7日趋势(近6天 + 今天) */
     @Override
     public List<HomeTrendItemRes> homeTrend() {
-        DateTime now = DateUtil.date();
-        AdminHomeTradeQuery query = new AdminHomeTradeQuery();
-        query.setStartTime(DateUtil.beginOfDay(DateUtil.offset(now, DateField.DAY_OF_YEAR, -6)));
-        query.setEndTime(now);
-        return adminStatDomain.homeTrend(query);
+        return BiCache.getOrSet(RedisEnum.Key.BI_ADMIN_TREND.getCode(), BiProperties.overviewCacheTtl, () -> {
+            DateTime now = DateUtil.date();
+            AdminHomeTradeQuery query = new AdminHomeTradeQuery();
+            query.setStartTime(DateUtil.beginOfDay(DateUtil.offset(now, DateField.DAY_OF_YEAR, -6)));
+            query.setEndTime(now);
+            return adminStatDomain.homeTrend(query);
+        });
     }
 
     /** 首页·本月累计 */
     @Override
     public MonthSummaryRes monthSummary() {
-        return adminStatDomain.monthSummary(new AdminMonthSummaryQuery());
+        return BiCache.getOrSet(RedisEnum.Key.BI_ADMIN_MONTH_SUMMARY.getCode(), BiProperties.overviewCacheTtl,
+                () -> adminStatDomain.monthSummary(new AdminMonthSummaryQuery()));
     }
 }

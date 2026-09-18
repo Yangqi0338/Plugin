@@ -1,9 +1,12 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
+import com.newzkl.platform.base.common.core.redis.RedisEnum;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.RefundEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
+import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.ChannelService;
+import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelOrderCountApi;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
@@ -41,32 +44,44 @@ public class ChannelServiceImpl implements ChannelService {
 
     @Override
     public HomeOverviewRes channelHome() {
-        ChannelHomeQuery query = new ChannelHomeQuery();
-        query.setUserId(SecurityUtils.getAccountId());
+        Long accountId = SecurityUtils.getAccountId();
+        String key = RedisEnum.Key.BI_CHANNEL_HOME.getCode(accountId);
+        return BiCache.getOrSet(key, BiProperties.overviewCacheTtl, () -> {
+            ChannelHomeQuery query = new ChannelHomeQuery();
+            query.setUserId(accountId);
 
-        HomeOverviewRes res = channelStatDomain.home(query);
+            HomeOverviewRes res = channelStatDomain.home(query);
 
-        // 采购金余额/商品席位 = 钱包当前值, 经钱包出站端口实时取(按当前登录身份)
-        ChannelWalletInfo wallet = channelWalletApi.queryWallet(query.getUserId(), SecurityUtils.getIdentity());
-        res.setPurchaseBalance(wallet.getPurchaseBalance());
-        res.setSeatTotal(wallet.getSeatTotal());
-        return res;
+            // 采购金余额/商品席位 = 钱包当前值, 经钱包出站端口实时取(按当前登录身份)
+            ChannelWalletInfo wallet = channelWalletApi.queryWallet(accountId, SecurityUtils.getIdentity());
+            res.setPurchaseBalance(wallet.getPurchaseBalance());
+            res.setSeatTotal(wallet.getSeatTotal());
+            return res;
+        });
     }
 
     /** 渠道商本周交易走势(按星期), 独立接口 */
     @Override
     public List<TradeTrendItemRes> channelWeekTrend() {
-        ChannelHomeQuery query = new ChannelHomeQuery();
-        query.setUserId(SecurityUtils.getAccountId());
-        return channelStatDomain.weekTrend(query);
+        Long accountId = SecurityUtils.getAccountId();
+        String key = RedisEnum.Key.BI_CHANNEL_WEEK.getCode(accountId);
+        return BiCache.getOrSet(key, BiProperties.overviewCacheTtl, () -> {
+            ChannelHomeQuery query = new ChannelHomeQuery();
+            query.setUserId(accountId);
+            return channelStatDomain.weekTrend(query);
+        });
     }
 
     /** 渠道商本月交易走势(逐日), 独立接口 */
     @Override
     public List<TradeTrendItemRes> channelMonthTrend() {
-        ChannelHomeQuery query = new ChannelHomeQuery();
-        query.setUserId(SecurityUtils.getAccountId());
-        return channelStatDomain.monthTrend(query);
+        Long accountId = SecurityUtils.getAccountId();
+        String key = RedisEnum.Key.BI_CHANNEL_MONTH.getCode(accountId);
+        return BiCache.getOrSet(key, BiProperties.overviewCacheTtl, () -> {
+            ChannelHomeQuery query = new ChannelHomeQuery();
+            query.setUserId(accountId);
+            return channelStatDomain.monthTrend(query);
+        });
     }
 
     /** 渠道商订单 TODO(待发货/售后待处理), 经订单计数出站端口组装(按当前登录账号) */
