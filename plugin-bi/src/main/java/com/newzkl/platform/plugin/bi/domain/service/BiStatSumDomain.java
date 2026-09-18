@@ -6,6 +6,9 @@ import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
 /**
  * BI 宽表按时间范围聚合领域服务
  *
@@ -44,7 +47,7 @@ public interface BiStatSumDomain {
      * @param query       字段声明
      * @return 聚合结果, 无数据返回 null
      */
-    <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, DateTime startTime, DateTime endTime,
+    <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, LocalDate startTime, LocalDate endTime,
                                          QuerySupport query);
 
     /**

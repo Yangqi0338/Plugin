@@ -137,7 +137,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         query.addSumField("amount");
         query.addGroupField("month");
         BizCountMap countMap = statSumDomain.sum(SupplierSettleTrendDO.class, supplierId,
-                query.getStartTime(), query.getEndTime(), query);
+                query.getStartTime().toLocalDate(), query.getEndTime().toLocalDate(), query);
         List<SettleTrendItemRes> list = new ArrayList<>();
         if (countMap == null) {
             return list;

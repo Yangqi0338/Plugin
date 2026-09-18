@@ -102,8 +102,8 @@ public class SupplierServiceImpl implements SupplierService {
             startTime = endTime;
             endTime = swap;
         }
-        query.setStartTime(DateUtil.beginOfDay(startTime));
-        query.setEndTime(DateUtil.endOfDay(endTime));
+        query.setStartTime(DateUtil.beginOfDay(startTime).toLocalDateTime());
+        query.setEndTime(DateUtil.endOfDay(endTime).toLocalDateTime());
     }
 
     /**

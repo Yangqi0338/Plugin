@@ -5,6 +5,8 @@ import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.time.LocalDateTime;
+
 /**
  * 供应商 HOME 查询
  */
@@ -18,8 +20,8 @@ public class SupplierHomeQuery extends QuerySupport {
     private Long userId;
 
     /** 开始时间(含) */
-    private DateTime startTime;
+    private LocalDateTime startTime;
 
     /** 结束时间(含) */
-    private DateTime endTime;
+    private LocalDateTime endTime;
 }

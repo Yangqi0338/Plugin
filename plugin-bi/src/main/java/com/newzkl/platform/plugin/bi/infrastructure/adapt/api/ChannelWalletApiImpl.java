@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
 import com.newzkl.platform.base.biz.finance.facade.model.PurseBalanceRpcVO;
+import com.newzkl.platform.base.common.ddd.facade.AccountPurseRpcQuery;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
@@ -25,8 +26,11 @@ public class ChannelWalletApiImpl implements ChannelWalletApi {
     @Override
     public ChannelWalletInfo queryWallet(Long accountId, AccountEnum.Identity identity) {
         ChannelWalletInfo info = new ChannelWalletInfo();
-        List<PurseBalanceRpcVO> purses = purseFacade.queryAccountPurse(accountId, identity,
-                List.of(PurseEnum.Type.PURCHASE, PurseEnum.Type.GOODS_SEAT));
+        AccountPurseRpcQuery query = new AccountPurseRpcQuery();
+        query.setAccountId(accountId);
+        query.setIdentity(identity);
+        query.setPurseTypeList(List.of(PurseEnum.Type.PURCHASE, PurseEnum.Type.GOODS_SEAT));
+        List<PurseBalanceRpcVO> purses = purseFacade.queryAccountPurse(query);
         for (PurseBalanceRpcVO p : purses) {
             if (p.getPurseType() == PurseEnum.Type.PURCHASE && p.getAmount() != null) {
                 info.setPurchaseBalance(p.getAmount().getAmount());
