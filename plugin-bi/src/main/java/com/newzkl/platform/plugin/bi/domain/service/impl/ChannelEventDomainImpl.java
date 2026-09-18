@@ -29,7 +29,7 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
 
     /** 渠道商订单支付成功: 订单金额/订单数归属到该渠道商(orderAmount +amount / orderCount +1) */
     @Override
-    public void onPaySuccess(AccountEnum.Client client, Long channelId, BigDecimal amount,
+    public void onPaySuccess(AccountEnum.Client client, Long orderId, Long channelId, BigDecimal amount,
                              LocalDateTime occurredAt, String eventId) {
         if (channelId == null) {
             log.warn("[BI][channel] 支付成功事件缺渠道商归属, 跳过 amount={} eventId={}", amount, eventId);
@@ -38,7 +38,7 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
         ChannelHomeDO home = new ChannelHomeDO();
         home.setOrderAmount(amount);
         home.setOrderCount(1);
-        eventWriteDomain.write(home, client, channelId, BiEventType.CHANNEL_ORDER_PAY, occurredAt, eventId);
+        eventWriteDomain.write(home, client, channelId, orderId, BiEventType.CHANNEL_ORDER_PAY, occurredAt, eventId);
 
         // 交易走势(按业务日期逐日): 销售额/订单数归属到该渠道商
         LocalDate businessDay = occurredAt != null ? occurredAt.toLocalDate() : LocalDate.now();
@@ -46,10 +46,10 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
         trend.setTrendDate(businessDay.toString());
         trend.setSalesAmount(amount);
         trend.setOrderCount(1);
-        eventWriteDomain.write(trend, client, channelId, BiEventType.CHANNEL_ORDER_PAY, occurredAt, eventId);
+        eventWriteDomain.write(trend, client, channelId, orderId, BiEventType.CHANNEL_ORDER_PAY, occurredAt, eventId);
 
-        log.info("[BI] 渠道商订单支付成功: channelId={}, orderAmount+{}, orderCount+1, trendDate={}",
-                channelId, amount, businessDay);
+        log.info("[BI] 渠道商订单支付成功: orderId={}, channelId={}, orderAmount+{}, orderCount+1, trendDate={}",
+                orderId, channelId, amount, businessDay);
     }
 
     /** 渠道商结算分润收益: 收益 +amount 归属到该渠道商(增量累计今日/昨日收益) */
@@ -62,7 +62,8 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
         }
         ChannelHomeDO home = new ChannelHomeDO();
         home.setIncome(amount);
-        eventWriteDomain.write(home, client, accountId, BiEventType.CHANNEL_INCOME, occurredAt, eventId);
+        // 分润入账为生产端聚合事件, 无单一事实单据主键, factId 传 null
+        eventWriteDomain.write(home, client, accountId, null, BiEventType.CHANNEL_INCOME, occurredAt, eventId);
         log.info("[BI] 渠道商分润收益: accountId={}, income+{}", accountId, amount);
     }
 }

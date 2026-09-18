@@ -34,12 +34,12 @@ public class GoodsPaySuccessBiConsumer extends AbstractMessageMQPushConsumer<BiG
         String eventId = BiMessageExtUtils.eventId(extMap);
         log.info("BI 商品订单支付成功消费, orderId: {}", message.getOrderId());
 
-        adminEventDomain.onGoodsPaySuccess(AccountEnum.Client.ADMIN, message.getAmount(),
+        adminEventDomain.onGoodsPaySuccess(AccountEnum.Client.ADMIN, message.getOrderId(), message.getAmount(),
                 message.getOccurredAt(), eventId);
 
         // 渠道分销来源存在时归属渠道商(订单金额/订单数累计到该渠道商)
         if (message.getChannelId() != null) {
-            channelEventDomain.onPaySuccess(AccountEnum.Client.CHANNEL, message.getChannelId(),
+            channelEventDomain.onPaySuccess(AccountEnum.Client.CHANNEL, message.getOrderId(), message.getChannelId(),
                     message.getAmount(), message.getOccurredAt(), eventId);
         }
     }

@@ -69,13 +69,13 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierHomeDO entity = new SupplierHomeDO();
         entity.setMonthSupplyOrderCount(1);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, orderId,
                 BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
 
         // 同一事件的第二张宽表: 待办「等待发货」+1(粒度同为订单 × 供应商, 生产端已去重)
         SupplierTodoDO todo = new SupplierTodoDO();
         todo.setWaitDeliveryCount(1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, orderId,
                 BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
         log.info("[BI][supplier] 本月供货订单 +1 / 等待发货 +1: supplierId={}, orderId={}", supplierId, orderId);
     }
@@ -88,7 +88,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierTodoDO todo = new SupplierTodoDO();
         todo.setWaitDeliveryCount(-1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, orderId,
                 BiEventType.SUPPLIER_SUPPLY_ORDER_DELIVERED, occurredAt, eventId);
         log.info("[BI][supplier] 等待发货 -1: supplierId={}, orderId={}", supplierId, orderId);
     }
@@ -101,7 +101,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierTodoDO todo = new SupplierTodoDO();
         todo.setAfterSaleCount(1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, refundId,
                 BiEventType.SUPPLIER_REFUND_APPLY, occurredAt, eventId);
         log.info("[BI][supplier] 售后单数量 +1: supplierId={}, refundId={}", supplierId, refundId);
     }
@@ -114,7 +114,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierTodoDO todo = new SupplierTodoDO();
         todo.setAfterSaleCount(-1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId,
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, refundId,
                 BiEventType.SUPPLIER_REFUND_FINISH, occurredAt, eventId);
         log.info("[BI][supplier] 售后单数量 -1: supplierId={}, refundId={}", supplierId, refundId);
     }
@@ -127,7 +127,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierTodoDO todo = new SupplierTodoDO();
         todo.setPendingWorkOrderCount(1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId,
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId, workTableId,
                 BiEventType.SUPPLIER_WORKTABLE_SUBMIT, occurredAt, eventId);
         log.info("[BI][supplier] 待审核工单 +1: supplierId={}, workTableId={}", accountId, workTableId);
     }
@@ -140,7 +140,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierTodoDO todo = new SupplierTodoDO();
         todo.setPendingWorkOrderCount(-1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId,
+        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId, workTableId,
                 BiEventType.SUPPLIER_WORKTABLE_FINISH, occurredAt, eventId);
         log.info("[BI][supplier] 待审核工单 -1: supplierId={}, workTableId={}", accountId, workTableId);
     }
@@ -184,7 +184,8 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         entity.setSpuId(spuId);
         entity.setSalesCount(countDelta);
         entity.setSalesAmount(amountDelta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, eventType, occurredAt, eventId);
+        // 供货销售为生产端"供应商 × SPU"聚合投影事件, 无单一事实单据主键, factId 传 null
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, null, eventType, occurredAt, eventId);
         log.info("[BI][supplier] 商品销售变更: supplierId={}, spuId={}, countDelta={}, amountDelta={}元",
                 supplierId, spuId, countDelta, amountDelta);
     }
@@ -204,14 +205,14 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         SupplierHomeDO entity = new SupplierHomeDO();
         // 事件金额单位为分, 宽表字段为元: movePointLeft(2) 为无损换算(不丢分位)
         entity.setMonthSettleAmount(BigDecimal.valueOf(settleCent).movePointLeft(2));
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId,
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, settleRecordId,
                 BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
 
         // 供货结算趋势(按结算月, 万元): 同一事件再写一行趋势记录, 供按月曲线聚合
         SupplierSettleTrendDO trend = new SupplierSettleTrendDO();
         trend.setMonth(settleMonth(occurredAt));
         trend.setAmount(BigDecimal.valueOf(settleCent).movePointLeft(6));
-        eventWriteDomain.write(trend, AccountEnum.Client.SUPPLIER, supplierId,
+        eventWriteDomain.write(trend, AccountEnum.Client.SUPPLIER, supplierId, settleRecordId,
                 BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
 
         log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleCent={}, "
@@ -242,7 +243,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierHomeDO entity = new SupplierHomeDO();
         entity.setOnShelfSkuCount(delta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt, eventId);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, spuId, eventType, occurredAt, eventId);
         log.info("[BI][supplier] 在架供货SKU 变更: supplierId={}, spuId={}, eventType={}, delta={}",
                 accountId, spuId, eventType, delta);
     }
@@ -274,7 +275,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         SupplierHomeDO entity = new SupplierHomeDO();
         entity.setPendingAuditCount(delta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, eventType, occurredAt, eventId);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, spuId, eventType, occurredAt, eventId);
         log.info("[BI][supplier] 待审核变更: supplierId={}, spuId={}, eventType={}, delta={}",
                 accountId, spuId, eventType, delta);
     }

@@ -52,7 +52,8 @@ public class SupplierSpuAuditFinishBiConsumer extends AbstractMessageMQPushConsu
         // 审核通过 → admin 新增商品数 +1(仅增不减); 与上者相互独立, 互不影响
         try {
             if (message.getAuditState() != null && message.getAuditState() == AUDIT_STATE_PASS) {
-                adminEventDomain.onSpuAuditPass(AccountEnum.Client.ADMIN, message.getOccurredAt(), eventId);
+                adminEventDomain.onSpuAuditPass(AccountEnum.Client.ADMIN, message.getSpuId(),
+                        message.getOccurredAt(), eventId);
             }
         } catch (Exception e) {
             log.error("[BI] admin 新增商品数 +1 处理失败, spuId={}, auditState={}",
