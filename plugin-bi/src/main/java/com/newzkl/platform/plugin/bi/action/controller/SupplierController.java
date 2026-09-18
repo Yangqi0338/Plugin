@@ -3,7 +3,6 @@ package com.newzkl.platform.plugin.bi.action.controller;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesRankReq;
-import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierSettleTrendReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
@@ -45,9 +44,9 @@ public class SupplierController {
         return PlatformResult.success(biAppService.supplierGoodsSalesRank(req));
     }
 
-    /** 供应商供货结算趋势(万元); 请求体可空, 区间缺省近 12 个自然月 */
+    /** 供应商供货结算趋势(万元); 区间固定近 12 个自然月, 不接受前端入参 */
     @PostMapping("/settleTrend")
-    public PlatformResult<List<SettleTrendItemRes>> settleTrend(@RequestBody(required = false) SupplierSettleTrendReq req) {
-        return PlatformResult.success(biAppService.supplierSettleTrend(req));
+    public PlatformResult<List<SettleTrendItemRes>> settleTrend() {
+        return PlatformResult.success(biAppService.supplierSettleTrend());
     }
 }
