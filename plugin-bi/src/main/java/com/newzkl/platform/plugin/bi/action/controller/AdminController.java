@@ -24,16 +24,31 @@ public class AdminController {
 
     // ==================== 首页工作台 ====================
 
+    /**
+     * 平台首页实时概况
+     *
+     * @return 平台首页实时概况数据(含今日/累计等聚合指标)
+     */
     @PostMapping("/home/overview")
     public PlatformResult<HomeOverviewRes> overview() {
         return PlatformResult.success(biAppService.homeOverview());
     }
 
+    /**
+     * 平台近7日交易趋势(近6天 + 今天)
+     *
+     * @return 逐日交易趋势项列表(第 1 项非首日, 用于画折线图)
+     */
     @PostMapping("/home/trend")
     public PlatformResult<List<HomeTrendItemRes>> trend() {
         return PlatformResult.success(biAppService.homeTrend());
     }
 
+    /**
+     * 平台本月累计
+     *
+     * @return 本月累计概要(指标值随当日累计变化)
+     */
     @PostMapping("/home/month-summary")
     public PlatformResult<MonthSummaryRes> monthSummary() {
         return PlatformResult.success(biAppService.monthSummary());
