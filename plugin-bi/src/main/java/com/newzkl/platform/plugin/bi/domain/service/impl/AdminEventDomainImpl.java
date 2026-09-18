@@ -32,56 +32,56 @@ public class AdminEventDomainImpl implements AdminEventDomain {
     // ==================== 真实事件(已接 tag) ====================
     /** 商品订单支付成功: OverviewDO(支付金额/支付订单, 首页实时概况) + MonthSummaryDO(本月订单数) */
     @Override
-    public void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,
+    public void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, BigDecimal amount,
                                   LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setPayAmount(amount);
         overview.setPayOrderCount(1);
-        eventWriteDomain.write(overview, client, null, BiEventType.ORDER_PAY, occurredAt, eventId);
+        eventWriteDomain.write(overview, client, null, orderId, BiEventType.ORDER_PAY, occurredAt, eventId);
 
         // 本月累计: 订单支付时 +1
         MonthSummaryDO month = new MonthSummaryDO();
         month.setOrderCount(1);
-        eventWriteDomain.write(month, client, null, BiEventType.ORDER_PAY, occurredAt, eventId);
-        log.info("[BI] 商品订单支付: payAmount={}, 本月订单数+1", amount);
+        eventWriteDomain.write(month, client, null, orderId, BiEventType.ORDER_PAY, occurredAt, eventId);
+        log.info("[BI] 商品订单支付: orderId={}, payAmount={}, 本月订单数+1", orderId, amount);
     }
 
     /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1 + TradeDO.amount(近7日交易趋势) */
     @Override
-    public void onOrderCreated(AccountEnum.Client client, BigDecimal amount,
+    public void onOrderCreated(AccountEnum.Client client, Long orderId, BigDecimal amount,
                                LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setGmv(amount);
         overview.setOrderCount(1);
-        eventWriteDomain.write(overview, client, null, BiEventType.ORDER_CREATE, occurredAt, eventId);
+        eventWriteDomain.write(overview, client, null, orderId, BiEventType.ORDER_CREATE, occurredAt, eventId);
 
         // 近7日交易趋势 / 月度GMV趋势: 下单交易额 +amount(按业务日路由, 查历史走日表)
         TradeDO trade = new TradeDO();
         trade.setAmount(amount);
-        eventWriteDomain.write(trade, client, null, BiEventType.ORDER_CREATE, occurredAt, eventId);
-        log.info("[BI] 订单创建(下单): gmv+{}, orderCount+1, 交易趋势 amount+{}", amount, amount);
+        eventWriteDomain.write(trade, client, null, orderId, BiEventType.ORDER_CREATE, occurredAt, eventId);
+        log.info("[BI] 订单创建(下单): orderId={}, gmv+{}, orderCount+1, 交易趋势 amount+{}", orderId, amount, amount);
     }
 
     /** 退款通过: MonthSummaryDO.refundAmount+refundAmount(本月退款金额) */
     @Override
-    public void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount,
+    public void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, BigDecimal refundAmount,
                              LocalDateTime occurredAt, String eventId) {
         // 本月累计: 退款通过时 +refundAmount
         MonthSummaryDO month = new MonthSummaryDO();
         month.setRefundAmount(refundAmount);
-        eventWriteDomain.write(month, client, userId, BiEventType.ORDER_REFUND, occurredAt, eventId);
-        log.info("[BI] 退款通过: 金额 {}, 本月退款金额+{}", refundAmount, refundAmount);
+        eventWriteDomain.write(month, client, userId, refundId, BiEventType.ORDER_REFUND, occurredAt, eventId);
+        log.info("[BI] 退款通过: refundId={}, 金额 {}, 本月退款金额+{}", refundId, refundAmount, refundAmount);
     }
 
     // ==================== 待接入 tag ====================
 
     /** 商品审核通过: OverviewDO.newGoodsCount+1(仅增不减, 审核通过即+1) */
     @Override
-    public void onSpuAuditPass(AccountEnum.Client client, LocalDateTime occurredAt, String eventId) {
+    public void onSpuAuditPass(AccountEnum.Client client, Long spuId, LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setNewGoodsCount(1);
-        eventWriteDomain.write(overview, client, null, BiEventType.GOODS_AUDIT_PASS, occurredAt, eventId);
-        log.info("[BI] 商品审核通过: newGoodsCount+1");
+        eventWriteDomain.write(overview, client, null, spuId, BiEventType.GOODS_AUDIT_PASS, occurredAt, eventId);
+        log.info("[BI] 商品审核通过: spuId={}, newGoodsCount+1", spuId);
     }
 
     /** 会员注册: OverviewDO.memberCount+1(新增会员) + MonthSummaryDO.memberCount+1 */
@@ -90,11 +90,11 @@ public class AdminEventDomainImpl implements AdminEventDomain {
                                  LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setMemberCount(1);
-        eventWriteDomain.write(overview, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
+        eventWriteDomain.write(overview, client, memberId, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
 
         MonthSummaryDO month = new MonthSummaryDO();
         month.setMemberCount(1);
-        eventWriteDomain.write(month, client, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
+        eventWriteDomain.write(month, client, memberId, memberId, BiEventType.MEMBER_REGISTER, occurredAt, eventId);
         log.info("[BI] 会员注册: memberId={}, level={}", memberId, level);
     }
 
@@ -104,7 +104,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
                                      LocalDateTime occurredAt, String eventId) {
         MonthSummaryDO month = new MonthSummaryDO();
         month.setNewEnterCount(1);
-        eventWriteDomain.write(month, client, accountId, BiEventType.MERCHANT_REGISTER, occurredAt, eventId);
+        eventWriteDomain.write(month, client, accountId, accountId, BiEventType.MERCHANT_REGISTER, occurredAt, eventId);
         log.info("[BI] 商户入驻: accountId={}", accountId);
     }
 
@@ -114,11 +114,11 @@ public class AdminEventDomainImpl implements AdminEventDomain {
                                   LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setEvidenceCount(1);
-        eventWriteDomain.write(overview, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
+        eventWriteDomain.write(overview, client, userId, evidenceId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
 
         TradeDO trade = new TradeDO();
         trade.setOnChainCount(1);
-        eventWriteDomain.write(trade, client, userId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
+        eventWriteDomain.write(trade, client, userId, evidenceId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
         log.info("[BI] 上链存证: evidenceId={}, userId={}", evidenceId, userId);
     }
 }

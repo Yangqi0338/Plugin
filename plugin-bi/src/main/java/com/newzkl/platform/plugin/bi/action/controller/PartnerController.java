@@ -18,7 +18,11 @@ public class PartnerController {
 
     private final PartnerService biAppService;
 
-    /** 服务商 HOME 总览 */
+    /**
+     * 服务商 HOME 总览
+     *
+     * @return 服务商首页总览数据
+     */
     @PostMapping("/home")
     public PlatformResult<HomeOverviewRes> home() {
         return PlatformResult.success(biAppService.serviceHome());

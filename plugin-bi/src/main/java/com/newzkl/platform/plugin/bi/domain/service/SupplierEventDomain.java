@@ -142,13 +142,14 @@ public interface SupplierEventDomain {
      *
      * @param supplierId 归属供应商账号(由生产方携带)
      * @param spuId      商品(SPU)主键
+     * @param orderId    订单主键(事实单据主键, 用于明细追溯), 早期消息缺失时为 null
      * @param count      件数(正数)
      * @param salesCent  供货额(分, 正数; 消费侧换算为元)
      * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
      * @param eventId    事件ID(数据库级幂等键)
      */
-    void onGoodsSold(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
-                     String eventId);
+    void onGoodsSold(Long supplierId, Long spuId, Long orderId, Integer count, Long salesCent,
+                     LocalDateTime occurredAt, String eventId);
 
     /**
      * 供货商品退款: 商品销售宽表销量/销售额 -
@@ -157,13 +158,14 @@ public interface SupplierEventDomain {
      *
      * @param supplierId 归属供应商账号(由生产方携带)
      * @param spuId      商品(SPU)主键
+     * @param refundId   售后单主键(事实单据主键, 用于明细追溯), 早期消息缺失时为 null
      * @param count      件数(正数)
      * @param salesCent  供货额(分, 正数)
      * @param occurredAt 业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
      * @param eventId    事件ID(数据库级幂等键)
      */
-    void onGoodsSoldRefund(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
-                           String eventId);
+    void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Long salesCent,
+                           LocalDateTime occurredAt, String eventId);
 
     /**
      * 结算完成: 本月结算金额 + 结算金额

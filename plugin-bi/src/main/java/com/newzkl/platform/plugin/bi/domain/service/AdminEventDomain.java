@@ -19,21 +19,54 @@ import java.time.LocalDateTime;
 public interface AdminEventDomain {
 
 
-    /** 商品订单支付成功: OverviewDO(支付金额/支付订单) */
-    void onGoodsPaySuccess(AccountEnum.Client client, BigDecimal amount,
+    /**
+     * 商品订单支付成功: OverviewDO(支付金额/支付订单) + MonthSummaryDO(本月订单数)
+     *
+     * @param client     统计端
+     * @param orderId    订单主键(事实单据主键, 用于明细追溯)
+     * @param amount     支付金额(元)
+     * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, BigDecimal amount,
                            LocalDateTime occurredAt, String eventId);
 
-    /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单) */
-    void onOrderCreated(AccountEnum.Client client, BigDecimal amount, LocalDateTime occurredAt, String eventId);
+    /**
+     * 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单)
+     *
+     * @param client     统计端
+     * @param orderId    订单主键(事实单据主键, 用于明细追溯)
+     * @param amount     下单金额(元)
+     * @param occurredAt 业务真实发生时间(下单时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onOrderCreated(AccountEnum.Client client, Long orderId, BigDecimal amount,
+                        LocalDateTime occurredAt, String eventId);
 
-    /** 退款通过: MonthSummaryDO.refundAmount+refundAmount(本月退款金额) */
-    void onRefundPass(AccountEnum.Client client, Long userId, BigDecimal refundAmount, LocalDateTime occurredAt,
-                      String eventId);
+    /**
+     * 退款通过: MonthSummaryDO.refundAmount+refundAmount(本月退款金额)
+     *
+     * @param client      统计端
+     * @param refundId    售后单主键(事实单据主键, 用于明细追溯)
+     * @param userId      归属主体
+     * @param refundAmount 退款金额(元)
+     * @param occurredAt  业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
+     * @param eventId     事件ID(数据库级幂等键)
+     */
+    void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, BigDecimal refundAmount,
+                      LocalDateTime occurredAt, String eventId);
 
     // ==================== 待接入 tag(事件类已定义, Consumer 待 tag) ====================
 
-    /** 商品审核通过: OverviewDO.newGoodsCount+1(仅增不减, 审核通过即+1) */
-    void onSpuAuditPass(AccountEnum.Client client, LocalDateTime occurredAt, String eventId);
+    /**
+     * 商品审核通过: OverviewDO.newGoodsCount+1(仅增不减, 审核通过即+1)
+     *
+     * @param client     统计端
+     * @param spuId      SPU 主键(事实单据主键, 用于明细追溯)
+     * @param occurredAt 业务真实发生时间(审核通过时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onSpuAuditPass(AccountEnum.Client client, Long spuId, LocalDateTime occurredAt, String eventId);
 
     /** 会员注册: OverviewDO.memberCount+1(新增会员) + MonthSummaryDO.memberCount+1 */
     void onMemberRegister(AccountEnum.Client client, Long memberId, String level, LocalDateTime occurredAt,

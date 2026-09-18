@@ -28,7 +28,7 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
     private final StatDayRepository dayRepo;
 
     @Override
-    public void write(BIBaseDO entity, AccountEnum.Client client, Long userId, BiEventType eventType,
+    public void write(BIBaseDO entity, AccountEnum.Client client, Long userId, Long factId, BiEventType eventType,
                       LocalDateTime occurredAt, String eventId) {
         // 事件ID 是数据库级幂等键: 缺失时不写(否则重投递必然重复累加 delta, 且事后无法补救)
         if (StrUtil.isBlank(eventId)) {
@@ -36,7 +36,7 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
                     entity.getClass().getSimpleName(), client, userId, eventType);
             return;
         }
-        fillBase(entity, client, userId, eventType, occurredAt);
+        fillBase(entity, client, userId, factId, eventType, occurredAt);
         entity.setEventId(eventId);
 
         LocalDate businessDate = entity.getEventTime().toLocalDate();
@@ -92,13 +92,20 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
     /**
      * 公共字段填充
      *
+     * @param factId     事实单据主键; 为 null 时告警(聚合投影类事件属预期)但继续写入
      * @param occurredAt 业务真实发生时间; 为 null 时退化为消费时间并告警
      */
-    private void fillBase(BIBaseDO entity, AccountEnum.Client client, Long userId, BiEventType eventType,
-                          LocalDateTime occurredAt) {
+    private void fillBase(BIBaseDO entity, AccountEnum.Client client, Long userId, Long factId,
+                          BiEventType eventType, LocalDateTime occurredAt) {
         entity.setClient(client);
         entity.setUserId(userId);
+        entity.setFactId(factId);
         entity.setEventType(eventType);
+        if (factId == null) {
+            log.warn("[BI] 事件未携带事实单据主键(factId), 明细追溯不可用(聚合投影类事件属预期): "
+                            + "table={}, client={}, userId={}, eventType={}",
+                    entity.getClass().getSimpleName(), client, userId, eventType);
+        }
         if (occurredAt == null) {
             log.warn("[BI] 事件未携带业务发生时间(occurredAt), 退化使用消费时间: client={}, userId={}, eventType={}",
                     client, userId, eventType);

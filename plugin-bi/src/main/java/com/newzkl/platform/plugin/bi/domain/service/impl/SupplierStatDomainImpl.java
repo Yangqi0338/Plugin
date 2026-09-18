@@ -85,7 +85,6 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
             }
         }
 
-        // TODO: 环比(orderMomRatio)需日表对比, 待日归档后计算
         return res;
     }
 

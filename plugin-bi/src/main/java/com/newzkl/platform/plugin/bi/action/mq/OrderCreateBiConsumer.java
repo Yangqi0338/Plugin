@@ -28,7 +28,7 @@ public class OrderCreateBiConsumer extends AbstractMessageMQPushConsumer<BiOrder
         String eventId = BiMessageExtUtils.eventId(extMap);
         log.info("BI 订单创建(下单)消费, orderId: {}", message.getOrderId());
 
-        adminEventDomain.onOrderCreated(AccountEnum.Client.ADMIN, message.getAmount(),
+        adminEventDomain.onOrderCreated(AccountEnum.Client.ADMIN, message.getOrderId(), message.getAmount(),
                 message.getOccurredAt(), eventId);
     }
 }

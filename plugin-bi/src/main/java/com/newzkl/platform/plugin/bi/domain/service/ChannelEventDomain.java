@@ -12,11 +12,29 @@ import java.time.LocalDateTime;
  */
 public interface ChannelEventDomain {
 
-    /** 渠道商订单支付成功: ChannelHomeDO.orderAmount+amount / orderCount+1(仅增不减, 支付完成口径) */
-    void onPaySuccess(AccountEnum.Client client, Long channelId, BigDecimal amount,
+    /**
+     * 渠道商订单支付成功: ChannelHomeDO.orderAmount+amount / orderCount+1(仅增不减, 支付完成口径)
+     *
+     * @param client     统计端
+     * @param orderId    订单主键(事实单据主键, 用于明细追溯)
+     * @param channelId  归属渠道商账号(该订单的渠道分销来源)
+     * @param amount     支付金额(元)
+     * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(数据库级幂等键)
+     */
+    void onPaySuccess(AccountEnum.Client client, Long orderId, Long channelId, BigDecimal amount,
                       LocalDateTime occurredAt, String eventId);
 
-    /** 结算分润收益: ChannelHomeDO.income +amount(增量累计今日/昨日收益) */
-    void onIncome(AccountEnum.Client client, Long accountId, BigDecimal amount,
+    /**
+     * 结算分润收益: ChannelHomeDO.income +amount(增量累计今日/昨日收益)
+     *
+     * @param client        统计端
+     * @param settleOrderNo 结算单据标识(事实单据主键, 用于明细追溯), 早期消息缺失时为 null
+     * @param accountId     归属渠道商账号
+     * @param amount        分润金额(元)
+     * @param occurredAt    业务真实发生时间(分润入账时刻), 为 null 时退化为消费时间并告警
+     * @param eventId       事件ID(数据库级幂等键)
+     */
+    void onIncome(AccountEnum.Client client, Long settleOrderNo, Long accountId, BigDecimal amount,
                   LocalDateTime occurredAt, String eventId);
 }

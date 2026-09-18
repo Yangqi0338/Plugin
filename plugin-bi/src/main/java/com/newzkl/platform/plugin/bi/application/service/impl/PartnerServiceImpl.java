@@ -1,6 +1,9 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
+import com.newzkl.platform.base.common.core.redis.RedisEnum;
+import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.PartnerService;
+import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.service.ServiceStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.ServiceHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.partner.HomeOverviewRes;
@@ -25,7 +28,7 @@ public class PartnerServiceImpl implements PartnerService {
 
     @Override
     public HomeOverviewRes serviceHome() {
-        ServiceHomeQuery query = new ServiceHomeQuery();
-        return serviceStatDomain.home(query);
+        return BiCache.getOrSet(RedisEnum.Key.BI_PARTNER_OVERVIEW.getCode(), BiProperties.supplierCacheTtl,
+                () -> serviceStatDomain.home(new ServiceHomeQuery()));
     }
 }

@@ -20,6 +20,11 @@ public class BiChannelIncomeEvent implements Serializable {
     /** 归属渠道商账号 */
     private Long accountId;
 
+    /** 结算单据标识(该笔分润来源的结算单, 供明细追溯)
+     * @ext 早期生产方消息无此字段, 反序列化为 null
+     */
+    private Long settleOrderNo;
+
     /** 分润金额(元, 结算入账额) */
     private BigDecimal amount;
 

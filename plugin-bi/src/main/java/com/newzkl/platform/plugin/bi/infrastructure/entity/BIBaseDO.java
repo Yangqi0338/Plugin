@@ -36,7 +36,11 @@ public abstract class BIBaseDO extends BaseIdDO {
      */
     private LocalDateTime eventTime;
 
-    /** 对应事实表记录ID(用于明细追溯)
+    /** 事实单据主键(明细追溯)
+     * @ext 取该事件对应的一笔业务事实主键(订单/售后单/结算单/工单/SPU/账号等),
+     * 渠道分润取来源结算单据标识, 供货售出取订单主键、供货退款取售后单主键;
+     * 早期消息缺失字段时为 null, 告警但继续写入, 不影响聚合口径;
+     * 与 eventId(幂等键, 生产端本地消息 id)语义不同
      */
     private Long factId;
 
