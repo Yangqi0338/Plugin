@@ -26,8 +26,9 @@ public class ChannelIncomeBiConsumer extends AbstractMessageMQPushConsumer<BiCha
 
     @Override
     public void remoteProcess(BiChannelIncomeEvent message, Map<String, Object> extMap) {
-        log.info("BI 渠道商分润收益消费, accountId: {}, amount: {}", message.getAccountId(), message.getAmount());
-        channelEventDomain.onIncome(AccountEnum.Client.CHANNEL, message.getAccountId(),
+        log.info("BI 渠道商分润收益消费, accountId: {}, settleOrderNo: {}, amount: {}",
+                message.getAccountId(), message.getSettleOrderNo(), message.getAmount());
+        channelEventDomain.onIncome(AccountEnum.Client.CHANNEL, message.getSettleOrderNo(), message.getAccountId(),
                 message.getAmount(), message.getOccurredAt(), BiMessageExtUtils.eventId(extMap));
     }
 }

@@ -54,7 +54,7 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
 
     /** 渠道商结算分润收益: 收益 +amount 归属到该渠道商(增量累计今日/昨日收益) */
     @Override
-    public void onIncome(AccountEnum.Client client, Long accountId, BigDecimal amount,
+    public void onIncome(AccountEnum.Client client, Long settleOrderNo, Long accountId, BigDecimal amount,
                          LocalDateTime occurredAt, String eventId) {
         if (accountId == null) {
             log.warn("[BI][channel] 分润收益事件缺渠道商归属, 跳过 amount={} eventId={}", amount, eventId);
@@ -62,8 +62,7 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
         }
         ChannelHomeDO home = new ChannelHomeDO();
         home.setIncome(amount);
-        // 分润入账为生产端聚合事件, 无单一事实单据主键, factId 传 null
-        eventWriteDomain.write(home, client, accountId, null, BiEventType.CHANNEL_INCOME, occurredAt, eventId);
-        log.info("[BI] 渠道商分润收益: accountId={}, income+{}", accountId, amount);
+        eventWriteDomain.write(home, client, accountId, settleOrderNo, BiEventType.CHANNEL_INCOME, occurredAt, eventId);
+        log.info("[BI] 渠道商分润收益: accountId={}, settleOrderNo={}, income+{}", accountId, settleOrderNo, amount);
     }
 }
