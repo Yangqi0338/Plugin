@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.bi.application.ai;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.date.DateUnit;
+import cn.hutool.core.date.DateUtil;
 import com.newzkl.platform.base.biz.ai.domain.bi.BiDataProvider;
 import com.newzkl.platform.base.biz.ai.domain.bi.meta.BiQueryRequest;
 import com.newzkl.platform.base.biz.ai.domain.bi.meta.BiTableMeta;
@@ -110,8 +112,8 @@ public class BiDataProviderImpl implements BiDataProvider {
         SupplierHomeQuery query = new SupplierHomeQuery();
         query.setUserId(accountId);
         // 从 request 解析时间范围
-        query.setStartTime(request.dateFrom());
-        query.setEndTime(request.dateTo());
+        query.setStartTime(DateUtil.date(request.dateFrom()));
+        query.setEndTime(DateUtil.date(request.dateTo()));
 
         List<SettleTrendItemRes> trends = supplierStatDomain.settleTrend(query);
         return trends.stream().map(BeanUtil::beanToMap).toList();

@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.date.DateTime;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
@@ -136,7 +137,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         query.addSumField("amount");
         query.addGroupField("month");
         BizCountMap countMap = statSumDomain.sum(SupplierSettleTrendDO.class, supplierId,
-                query.getStartTime().toLocalDate(), query.getEndTime().toLocalDate(), query);
+                DateTime.of(query.getStartTime()), query.getEndTime(), query);
         List<SettleTrendItemRes> list = new ArrayList<>();
         if (countMap == null) {
             return list;

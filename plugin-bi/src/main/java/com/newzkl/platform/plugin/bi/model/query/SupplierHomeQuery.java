@@ -20,8 +20,8 @@ public class SupplierHomeQuery extends QuerySupport {
     private Long userId;
 
     /** 开始时间(含) */
-    private LocalDateTime startTime;
+    private DateTime startTime;
 
     /** 结束时间(含) */
-    private LocalDateTime endTime;
+    private DateTime endTime;
 }

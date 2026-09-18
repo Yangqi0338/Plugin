@@ -60,9 +60,9 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     }
 
     @Override
-    public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, LocalDate startTime, LocalDate endTime,
+    public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, DateTime startTime, DateTime endTime,
                                                 QuerySupport query) {
-        return doSum(entityClass, userId, startTime, endTime, true, query);
+        return doSum(entityClass, userId, toLocalDate(startTime), toLocalDate(endTime), true, query);
     }
 
     @Override

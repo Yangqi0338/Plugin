@@ -47,7 +47,7 @@ public interface BiStatSumDomain {
      * @param query       字段声明
      * @return 聚合结果, 无数据返回 null
      */
-    <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, LocalDate startTime, LocalDate endTime,
+    <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, DateTime startTime, DateTime endTime,
                                          QuerySupport query);
 
     /**
