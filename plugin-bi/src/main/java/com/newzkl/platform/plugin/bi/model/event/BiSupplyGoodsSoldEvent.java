@@ -30,6 +30,18 @@ public class BiSupplyGoodsSoldEvent implements Serializable {
     private Long spuId;
 
     /**
+     * 订单主键(售出事件填, 事实单据 = 订单)
+     * @ext 退款事件为 null; 早期生产方消息无此字段, 反序列化为 null
+     */
+    private Long orderId;
+
+    /**
+     * 售后单主键(退款事件填, 事实单据 = 售后单)
+     * @ext 售出事件为 null; 早期生产方消息无此字段, 反序列化为 null
+     */
+    private Long refundId;
+
+    /**
      * 件数(正数; 方向由 tag 决定)
      */
     private Integer count;

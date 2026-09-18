@@ -146,16 +146,16 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     }
 
     @Override
-    public void onGoodsSold(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
-                            String eventId) {
-        writeGoodsSales(supplierId, spuId, count, salesCent, 1,
+    public void onGoodsSold(Long supplierId, Long spuId, Long orderId, Integer count, Long salesCent,
+                            LocalDateTime occurredAt, String eventId) {
+        writeGoodsSales(supplierId, spuId, orderId, count, salesCent, 1,
                 BiEventType.SUPPLIER_GOODS_SOLD, occurredAt, eventId);
     }
 
     @Override
-    public void onGoodsSoldRefund(Long supplierId, Long spuId, Integer count, Long salesCent, LocalDateTime occurredAt,
-                                  String eventId) {
-        writeGoodsSales(supplierId, spuId, count, salesCent, -1,
+    public void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Long salesCent,
+                                  LocalDateTime occurredAt, String eventId) {
+        writeGoodsSales(supplierId, spuId, refundId, count, salesCent, -1,
                 BiEventType.SUPPLIER_GOODS_SOLD_REFUND, occurredAt, eventId);
     }
 
@@ -165,9 +165,10 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
      * <p>事件金额单位为分, 宽表字段为元 → {@code movePointLeft(2)} 无损换算(与结算侧同口径);
      * 件数与金额都为 0 时不落库(skill 铁律 5)</p>
      *
-     * @param sign 1 = 售出, -1 = 退款
+     * @param factId 事实单据主键(售出=订单主键, 退款=售后单主键), 早期消息缺失时为 null
+     * @param sign   1 = 售出, -1 = 退款
      */
-    private void writeGoodsSales(Long supplierId, Long spuId, Integer count, Long salesCent, int sign,
+    private void writeGoodsSales(Long supplierId, Long spuId, Long factId, Integer count, Long salesCent, int sign,
                                  BiEventType eventType, LocalDateTime occurredAt, String eventId) {
         if (supplierId == null || spuId == null) {
             log.warn("[BI][supplier] 商品销售事件缺少归属账号或商品, 跳过: supplierId={}, spuId={}", supplierId, spuId);
@@ -184,10 +185,9 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         entity.setSpuId(spuId);
         entity.setSalesCount(countDelta);
         entity.setSalesAmount(amountDelta);
-        // 供货销售为生产端"供应商 × SPU"聚合投影事件, 无单一事实单据主键, factId 传 null
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, null, eventType, occurredAt, eventId);
-        log.info("[BI][supplier] 商品销售变更: supplierId={}, spuId={}, countDelta={}, amountDelta={}元",
-                supplierId, spuId, countDelta, amountDelta);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, factId, eventType, occurredAt, eventId);
+        log.info("[BI][supplier] 商品销售变更: factId={}, supplierId={}, spuId={}, countDelta={}, amountDelta={}元",
+                factId, supplierId, spuId, countDelta, amountDelta);
     }
 
     @Override

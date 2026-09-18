@@ -25,9 +25,11 @@ public class SupplierGoodsSoldRefundBiConsumer extends AbstractMessageMQPushCons
 
     @Override
     public void remoteProcess(BiSupplyGoodsSoldEvent message, Map<String, Object> extMap) {
-        log.info("[BI] 供货商品退款消费, supplierId: {}, spuId: {}, count: {}, salesCent: {}",
-                message.getSupplierId(), message.getSpuId(), message.getCount(), message.getSalesCent());
-        supplierEventDomain.onGoodsSoldRefund(message.getSupplierId(), message.getSpuId(), message.getCount(),
-                message.getSalesCent(), message.getOccurredAt(), BiMessageExtUtils.eventId(extMap));
+        log.info("[BI] 供货商品退款消费, refundId: {}, supplierId: {}, spuId: {}, count: {}, salesCent: {}",
+                message.getRefundId(), message.getSupplierId(), message.getSpuId(), message.getCount(),
+                message.getSalesCent());
+        supplierEventDomain.onGoodsSoldRefund(message.getSupplierId(), message.getSpuId(), message.getRefundId(),
+                message.getCount(), message.getSalesCent(), message.getOccurredAt(),
+                BiMessageExtUtils.eventId(extMap));
     }
 }
