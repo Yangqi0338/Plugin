@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
-import cn.hutool.core.date.DateField;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateUtil;
 import com.newzkl.platform.base.common.core.redis.RedisEnum;
@@ -99,7 +98,7 @@ public class SupplierServiceImpl implements SupplierService {
      */
     private void fillRange(SupplierHomeQuery query) {
         DateTime now = DateUtil.date();
-        query.setStartTime(DateUtil.beginOfDay(DateUtil.beginOfMonth(DateUtil.offset(now, DateField.MONTH, -11))).toLocalDateTime());
-        query.setEndTime(DateUtil.endOfDay(now).toLocalDateTime());
+        query.setStartTime(DateUtil.beginOfDay(DateUtil.beginOfMonth(DateUtil.offsetMonth(now, -11))));
+        query.setEndTime(DateUtil.endOfDay(now));
     }
 }
