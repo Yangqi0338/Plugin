@@ -1,22 +1,14 @@
 package com.newzkl.platform.plugin.bi.application.ai;
 
 import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.date.DateUnit;
 import cn.hutool.core.date.DateUtil;
-import com.newzkl.platform.base.biz.ai.domain.adapt.api.BiDataProvider;
+import com.newzkl.platform.base.biz.ai.domain.adapt.spi.BiDataProvider;
 import com.newzkl.platform.base.biz.ai.model.bi.BiQueryRequest;
 import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta;
 import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.DerivedMetric;
 import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.FieldMeta;
-import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
-import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
@@ -27,14 +19,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * BiDataProvider 实现（plugin-bi 侧，桥接 SupplierStatDomain + 宽表元数据）
+ * BiDataProvider 扩展点实现（plugin-bi 侧，桥接 SupplierStatDomain + 宽表元数据）
  *
  * @author KC
  */
