@@ -61,7 +61,6 @@ public class GoodsApiImpl implements GoodsApi {
     public Page<ApiChannelSpuRelationVO> selectList(Long accountId, SelectListApiReq req) {
         GoodsListPageQuery query = new GoodsListPageQuery();
         query.setUserId(accountId);
-        query.setRelationType(GoodsRelationEnum.GoodsRelation.SELECT_GOODS.getCode());
         query.setGoodsIdList(req.getSpuIdList());
         query.setGoodsName(req.getSpuName());
         query.setSpuState(req.getSpuState());
@@ -70,19 +69,9 @@ public class GoodsApiImpl implements GoodsApi {
         query.setPageNo(req.getPageNo());
         query.setPageSize(req.getPageSize());
         // sortField(0 销量/1 金额) 白名单映射列名; sortMode(0 升/1 降) 按下标一一对应
+        // TODO
         List<Integer> sortField = req.getSortField();
         List<Integer> sortMode = req.getSortMode();
-        if (CollUtil.isNotEmpty(sortField)) {
-            for (int i = 0; i < sortField.size(); i++) {
-                GoodsRelationEnum.Field field = GoodsRelationEnum.Field.getByCode(sortField.get(i));
-                if (field == null) {
-                    continue;
-                }
-                boolean isDesc = sortMode != null && i < sortMode.size()
-                        && Integer.valueOf(1).equals(sortMode.get(i));
-                query.addSortField(field.getValue(), isDesc);
-            }
-        }
         return goodsRelationDomain.channelSpuRelationList(query);
     }
 

@@ -55,7 +55,7 @@ public class GoodsController {
         // 黄金专区填充金价更新时间
         Object goldPriceUpdateTime = RedisUtil.get(RedisEnum.Key.GOLD_UPDATE_TIME.getCode());
         page.getRecords().forEach(x -> {
-            if(MarketEnum.MarketTypeEnum.GOLD_ZONE.getDesc().equals(x.getMarketType())){
+            if(MarketEnum.MarketTypeEnum.GOLD_ZONE.getValue().equals(x.getMarketType())){
                 x.setGoldPriceUpdateTime(Objects.toString(goldPriceUpdateTime, null));
             }
         });
@@ -102,6 +102,7 @@ public class GoodsController {
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
         return PlatformResult.success(goodsService.categoryList(accountId, categoryListReq.getPid()));
     }
+
     /**
      * 修改选品商品标签
      */

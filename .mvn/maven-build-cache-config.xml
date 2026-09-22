@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cache xmlns="http://maven.apache.org/BUILD-CACHE-CONFIG/1.0.0"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://maven.apache.org/BUILD-CACHE-CONFIG/1.0.0 https://maven.apache.org/xsd/build-cache-config-1.0.0.xsd">
+    <configuration>
+        <enabled>true</enabled>
+    </configuration>
+    <executionControl>
+        <!-- flatten/install/deploy 必须真跑: 缓存命中时扩展的恢复安装会装出未扁平化的原始 pom -->
+        <runAlways>
+            <plugins>
+                <plugin groupId="org.codehaus.mojo" artifactId="flatten-maven-plugin"/>
+                <plugin groupId="org.apache.maven.plugins" artifactId="maven-install-plugin"/>
+                <plugin groupId="org.apache.maven.plugins" artifactId="maven-deploy-plugin"/>
+            </plugins>
+        </runAlways>
+    </executionControl>
+    <input>
+        <global>
+            <glob>{*.java,*.xml,*.properties,*.yml,*.yaml,*.sql,*.json}</glob>
+        </global>
+    </input>
+</cache>

@@ -2,7 +2,6 @@ package com.newzkl.platform.plugin.audit.action;
 
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.biz.finance.facade.GoodsSeatFacade;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.res.spu.SpuAuditRes;
@@ -17,6 +16,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.plugin.audit.action.cmd.SpuAuditPassCommand;
 import com.newzkl.platform.plugin.audit.action.cmd.SpuAuditRefuseCommand;
+import com.newzkl.platform.plugin.audit.domain.adapt.api.GoodsSeatApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -34,8 +34,8 @@ import java.util.List;
  *
  * <p>SPU上传审核内联模式: 审核态直接落 spu 主数据 (auditState / lastRefuseReason), 无审批流引擎、
  * 无 audit_data_spu 快照、无 MQ 回调。提交/列表/详情/通过/拒绝/终止六端点统一在 plugin-audit,
- * 直接调用 biz-goods 的 {@link SpuDomain} 读写主数据, 商品位增减经 finance {@link GoodsSeatFacade}
- * 跨域调用, 全链同事务。</p>
+ * 直接调用 biz-goods 的 {@link SpuDomain} 读写主数据, 商品位增减经本域出站端口
+ * {@link GoodsSeatApi} 跨域调用 finance, 全链同事务。</p>
  *
  * <p>逐行对齐 new-scm {@code GoodsAuditFacadeImpl.spuCreateEvent} 的副作用链, 其中三项因 Base 侧
  * 尚无对等能力未接入, 已登记 deferred-issues:
@@ -53,12 +53,13 @@ public class SpuAuditController {
 
     private final SpuDomain spuDomain;
     private final GoodsQueryService goodsQueryService;
-    private final GoodsSeatFacade goodsSeatFacade;
+    private final GoodsSeatApi goodsSeatApi;
 
     /**
      * 供应商提交SPU审核
      *
-     * <p>先扣1个商品位再置 auditState=AUDITING, 商品位不足由 finance 侧抛异常拦截, 同事务回滚。
+     * <p>先置 auditState=AUDITING 再扣1个商品位 (submit 之后的变动, spuCode 随已提交的
+     * spu 主数据取出), 商品位不足由 finance 侧抛异常拦截, 同事务回滚。
      * 供应商身份取登录态, 不信任前端传参</p>
      *
      * @param spuId SPU主键
@@ -71,8 +72,8 @@ public class SpuAuditController {
         SpuVO spuVO = requireSpu(spuId, false);
         Long supplierId = SecurityUtils.getAccountId();
         ThrowsException.isFalse(supplierId.equals(spuVO.getAccountId()), BaseErrorCode.PARAM, "只能提交本供应商的SPU");
-        goodsSeatFacade.supplierSubmitSubGoodsSeat(supplierId, spuId);
         spuDomain.spuSubmit(spuId);
+        goodsSeatApi.subGoodsSeatForSpuSubmit(supplierId, spuVO.getCode());
         return PlatformResult.success(spuId);
     }
 
@@ -135,7 +136,7 @@ public class SpuAuditController {
     public PlatformResult<String> refuse(@Validated @RequestBody SpuAuditRefuseCommand command) {
         SpuVO spuVO = requireSpu(command.spuId(), false);
         spuDomain.spuAuditFail(spuVO, command.reason());
-        goodsSeatFacade.goodsAuditFailAddGoodsSeat(spuVO.getAccountId());
+        goodsSeatApi.addGoodsSeatForAuditFail(spuVO.getAccountId(), spuVO.getCode());
         return PlatformResult.success();
     }
 
@@ -152,7 +153,7 @@ public class SpuAuditController {
     public PlatformResult<String> stop(@RequestParam("spuId") Long spuId) {
         SpuVO spuVO = requireSpu(spuId, false);
         spuDomain.spuAuditStop(spuVO);
-        goodsSeatFacade.goodsAuditFailAddGoodsSeat(spuVO.getAccountId());
+        goodsSeatApi.addGoodsSeatForAuditFail(spuVO.getAccountId(), spuVO.getCode());
         return PlatformResult.success();
     }
 

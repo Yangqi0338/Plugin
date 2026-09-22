@@ -201,7 +201,7 @@ public class PalletGoodsService {
         if (CollUtil.isNotEmpty(skuNameValues)) {
             skuNameValues.forEach(skuNameValue -> {
                 SpuAttributeVO spuAttributeVO = new SpuAttributeVO();
-                spuAttributeVO.setType(1);
+                spuAttributeVO.setType(SpuEnum.SpuAttributeType.PARAM);
                 spuAttributeVO.setName(skuNameValue.getSkuName());
                 spuAttributeVO.setValue(skuNameValue.getSkuValues().stream()
                         .map(HuiDingHuoProductBatchRes.SkuValue::getSkuValue)
@@ -234,7 +234,7 @@ public class PalletGoodsService {
                 .collect(Collectors.groupingBy(SkuSaleAttributeVO::getName))
                 .forEach((name, sameNameList) -> {
                     SpuAttributeVO spuAttributeVO = new SpuAttributeVO();
-                    spuAttributeVO.setType(0);
+                    spuAttributeVO.setType(SpuEnum.SpuAttributeType.SALE);
                     spuAttributeVO.setName(name);
                     spuAttributeVO.setValue(JSONUtil.toJsonStr(sameNameList.stream()
                             .map(SkuSaleAttributeVO::getValue).distinct().collect(Collectors.toList())));
@@ -242,9 +242,9 @@ public class PalletGoodsService {
                 });
 
         spuVO.setSpuSaleAttributeList(spuAttributeList.stream()
-                .filter(a -> a.getType() == 0).collect(Collectors.toList()));
+                .filter(a -> a.getType() == SpuEnum.SpuAttributeType.SALE).collect(Collectors.toList()));
         spuVO.setSpuParamAttributeList(spuAttributeList.stream()
-                .filter(a -> a.getType() == 1).collect(Collectors.toList()));
+                .filter(a -> a.getType() == SpuEnum.SpuAttributeType.PARAM).collect(Collectors.toList()));
 
         spuVO.setLimitBuy((item.getItemLimitCondition() != null
                 && item.getItemLimitCondition().getCycleLimitQuantity() != null) ? 1 : 0);
