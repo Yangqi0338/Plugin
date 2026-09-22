@@ -33,7 +33,4 @@ public class HomeOverviewRes implements Serializable {
 
     /** 本月结算金额(元) */
     private BigDecimal monthSettleAmount;
-
-    /** 回款及时率(%) */
-    private BigDecimal settlementRate;
 }
