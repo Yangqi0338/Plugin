@@ -53,6 +53,21 @@ public class StoreStyleDTO extends BaseDTO {
     private CommonEnum.YesOrNo state;
 
     /**
+     * 渠道商ID
+     */
+    private Long channelId;
+
+    /**
+     * 样板店ID
+     */
+    private Long modelShopId;
+
+    /**
+     * 样板店名称
+     */
+    private String modelShopName;
+
+    /**
      * 页面类型：HOME_PAGE首页
      */
     @NotNull

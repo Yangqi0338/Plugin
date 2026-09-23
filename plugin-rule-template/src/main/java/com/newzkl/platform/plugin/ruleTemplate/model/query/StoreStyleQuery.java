@@ -26,14 +26,9 @@ public class StoreStyleQuery extends PageQuery {
     private CommonEnum.YesOrNo state;
 
     /**
-     * 创建人
+     * 渠道商id
      */
-    private Long creatorId;
-
-    /**
-     * 创建端
-     */
-    private AccountEnum.Client creatorClient;
+    private Long channelId;
 
     /**
      * 样式code

@@ -52,9 +52,8 @@ public class StoreStyleController {
      */
     @PostMapping("/storeStylePage")
     public PlatformResult<Page<StoreStyleRes>> storeStylePage(@Validated @RequestBody StoreStyleQuery query) {
-        if (SecurityUtils.getClient() != AccountEnum.Client.ADMIN) {
-            query.setCreatorId(SecurityUtils.getAccountId());
-            query.setCreatorClient(SecurityUtils.getClient());
+        if (SecurityUtils.getClient() != AccountEnum.Client.ADMIN && SecurityUtils.getClient() != AccountEnum.Client.MMT_CHANNEL) {
+            query.setChannelId(SecurityUtils.getAccountId());
         }
         return PlatformResult.success(storeStyleDomain.storeStylePage(query));
     }
