@@ -12,6 +12,7 @@ import lombok.Data;
 @Data
 public class ApplyModelShopReq {
 
+
     /**
      * 样板店名称
      */

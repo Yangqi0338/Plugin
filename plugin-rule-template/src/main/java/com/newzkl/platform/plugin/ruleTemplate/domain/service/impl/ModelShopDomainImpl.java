@@ -56,7 +56,7 @@ public class ModelShopDomainImpl implements ModelShopDomain {
     @Transactional(rollbackFor = Exception.class)
     public void applyModelShop(ApplyModelShopReq req) {
         ModelShopQuery query = new ModelShopQuery();
-        query.setChannelId(SecurityUtils.getAccountId());
+        query.setCreatorId(SecurityUtils.getAccountId());
         query.setStyleCode(req.getStyleCode());
         ModelShopDTO modelShop = modelShopRepository.queryByModelShop(query);
         if (modelShop == null) {
@@ -65,7 +65,6 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             modelShop.setModelShopName(req.getModelShopName());
             modelShop.setModelDescription(req.getModelDescription());
             modelShop.setStyleCode(req.getStyleCode());
-            modelShop.setCreatorId(SecurityUtils.getAccountId());
             modelShopRepository.create(modelShop);
         } else if (AuditEnum.State.FAIL == modelShop.getAuditState()) {
             modelShop.setId(modelShop.getId());
@@ -105,6 +104,8 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             StoreStyleDTO newStyle = TransferUtils.transfer(sourceStyle, StoreStyleDTO.class);
             newStyle.setStyleCode(BusinessCodeUtil.generate(BusinessType.STORE_STYLE));
             newStyle.setIsModelShop(CommonEnum.YesOrNo.YES);
+            newStyle.setCreatorId(modelShop.getCreatorId());
+            newStyle.setExecutor(modelShop.getExecutor());
             storeStyleRepository.create(newStyle);
             // 更新样板店的样式编码为新样式
             modelShop.setStyleCode(newStyle.getStyleCode());
