@@ -1,0 +1,153 @@
+package com.newzkl.platform.plugin.ruleTemplate.application.service.impl;
+
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.biz.store.domain.store.service.StoreDomain;
+import com.newzkl.platform.base.biz.store.model.store.entity.Store;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
+import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleService;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.ModelShopDomain;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleDomain;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+/**
+ * 门店样式应用服务实现
+ *
+ * @author KC
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class StoreStyleServiceImpl implements StoreStyleService {
+
+    private final StoreStyleDomain storeStyleDomain;
+    private final StoreDomain storeDomain;
+    private final ModelShopDomain modelShopDomain;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public String copyStyle(String sourceStyleCode) {
+        StoreStyleDTO sourceStyle = storeStyleDomain.getByStyleCode(sourceStyleCode);
+        if (sourceStyle == null) {
+            throw new PlatformException(-1, "源样式不存在");
+        }
+        StoreStyleDTO newStyle = storeStyleDomain.copyStyle(sourceStyleCode);
+        log.info("复制样式成功，源样式编码：{}，新样式编码：{}", sourceStyleCode, newStyle.getStyleCode());
+        return newStyle.getStyleCode();
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteStyle(String styleCode) {
+        com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO storeStyle = storeStyleDomain.getByStyleCode(styleCode);
+        if (storeStyle == null) {
+            throw new PlatformException(-1, "样式不存在");
+        }
+        storeStyleDomain.deleteCopyStyle(styleCode);
+        log.info("删除样式成功，样式编码：{}", styleCode);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void publishStyle(String styleCode, boolean publish) {
+        com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO storeStyle = storeStyleDomain.getByStyleCode(styleCode);
+        if (storeStyle == null) {
+            throw new PlatformException(-1, "样式不存在");
+        }
+        // TODO: 更新发布状态字段，待确认字段名
+        // storeStyle.setPublishStatus(publish ? 1 : 0);
+        // storeStyleDomain.update(storeStyle);
+        log.info("发布样式成功，样式编码：{}，发布状态：{}", styleCode, publish);
+        throw new UnsupportedOperationException("发布功能待实现，需确认发布状态字段");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void useStyle(String styleCode) {
+        Store store = storeDomain.store(SecurityUtils.getAccountId());
+        if (store == null) {
+            throw new PlatformException(-1, "门店不存在");
+        }
+        // 处理旧样板店
+        disposeOldModelShop(store);
+        if (styleCode == null) {
+            handleCancelModelShop(store);
+            return;
+        }
+        handleApplyModelShop(store, styleCode);
+    }
+
+    private void disposeOldModelShop(Store store) {
+        if (store.getModelShopId() != null && store.getStyleCode() != null) {
+            ModelShopDTO modelShop = modelShopDomain.queryById(store.getModelShopId());
+            // 删除旧的复制样式
+            storeStyleDomain.deleteCopyStyle(store.getStyleCode());
+        }
+    }
+
+    private void handleCancelModelShop(Store store) {
+        storeDomain.cancelModelShop();
+        store.setModelShopId(null);
+        StoreStyleDTO storeStyle = storeStyleDomain.copyStyle(null);
+        store.setStyleCode(storeStyle.getStyleCode());
+        storeDomain.storeUpdate(store);
+    }
+
+    private void handleApplyModelShop(Store store, String targetStyleCode) {
+        Set<Long> goodIdList = new HashSet<>();
+        ModelShopDTO targetModelShop = modelShopDomain.queryByStyleCode(targetStyleCode);
+        if (targetModelShop == null) {
+            throw new IllegalArgumentException("样板店不存在: " + targetStyleCode);
+        }
+        modelShopDomain.updateTotalUseStoreNum(store.getId(), targetModelShop.getId());
+        store.setModelShopId(targetModelShop.getId());
+        StoreStyleDTO oneselfStyle = storeStyleDomain.getOneselfStyle(targetStyleCode);
+        if (oneselfStyle == null) {
+            StoreStyleDTO copiedStyle = storeStyleDomain.copyStyle(targetStyleCode);
+            store.setStyleCode(copiedStyle.getStyleCode());
+            if (copiedStyle.getGoodsIdListStr() != null) {
+                goodIdList = StrUtil.split(copiedStyle.getGoodsIdListStr(), ",").stream()
+                        .map(Long::valueOf).collect(Collectors.toSet());
+            }
+        } else {
+            store.setStyleCode(oneselfStyle.getStyleCode());
+            goodIdList = StrUtil.split(oneselfStyle.getGoodsIdListStr(), ",").stream()
+                    .map(Long::valueOf).collect(Collectors.toSet());
+        }
+        storeDomain.storeUpdate(store);
+    }
+
+    @Override
+    public List<ModelShopStyleRes> queryStoreStyleList(StoreStyleQuery query) {
+        List<StoreStyleRes> result = new ArrayList<>();
+        
+        // 查询渠道商自己的样式
+        Page<StoreStyleRes> page = storeStyleDomain.storeStylePage(query);
+        if (page != null && page.getRecords() != null) {
+            result.addAll(page.getRecords());
+        }
+        
+        // 查询可用的样板店样式
+        return modelShopDomain.queryModelShopList();
+    }
+
+    @Override
+    public StoreStyleDTO getModelShopStyle() {
+        return storeStyleDomain.getDefaultStyle(null);
+    }
+}

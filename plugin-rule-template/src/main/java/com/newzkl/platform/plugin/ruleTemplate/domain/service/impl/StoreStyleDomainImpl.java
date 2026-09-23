@@ -1,0 +1,94 @@
+package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
+
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.properties.SysProperties;
+import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
+import com.newzkl.platform.base.common.core.utils.generator.BusinessCodeUtil;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleCreateReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleUpdateReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
+import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleRepository;
+
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleDomain;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 门店样式
+ */
+@Service
+@RequiredArgsConstructor
+public class StoreStyleDomainImpl implements StoreStyleDomain {
+
+    private final StoreStyleRepository storeStyleRepository;
+
+    @Override
+    public Page<StoreStyleRes> storeStylePage(StoreStyleQuery query) {
+        return TransferUtils.transferPage(storeStyleRepository.storeStylePage(query), StoreStyleRes.class);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void create(StoreStyleCreateReq req) {
+        StoreStyleDTO storeStyle = TransferUtils.transfer(req, StoreStyleDTO::new);
+        storeStyle.setStyleCode(BusinessCodeUtil.generate(BusinessType.STORE_STYLE));
+        storeStyleRepository.create(storeStyle);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void updateByCode(StoreStyleUpdateReq req) {
+        StoreStyleDTO storeStyle = TransferUtils.transfer(req, StoreStyleDTO::new);
+        storeStyleRepository.update(storeStyle);
+    }
+
+    @Override
+    public StoreStyleDTO getOneselfStyle(String storeStyle) {
+        return storeStyleRepository.getOneselfStyle(storeStyle);
+    }
+
+    @Override
+    public void deleteCopyStyle(String styleCode) {
+        storeStyleRepository.deleteCopyStyle(styleCode);
+    }
+
+    @Override
+    public StoreStyleDTO copyStyle(String styleCode) {
+        StoreStyleDTO storeStyle = getDefaultStyle(styleCode);
+        if (storeStyle == null) {
+            throw new PlatformException(BaseErrorCode.PARAM, "无效模板");
+        }
+        StoreStyleDTO copyStyle = TransferUtils.transfer(storeStyle, StoreStyleDTO.class);
+        copyStyle.setStyleCode(null);
+        copyStyle.setGoodsIdListStr(null);
+        storeStyleRepository.create(copyStyle);
+        return copyStyle;
+    }
+
+    @Override
+    public StoreStyleDTO getDefaultStyle(String styleCode) {
+        StoreStyleQuery query = new StoreStyleQuery();
+        query.setState(CommonEnum.YesOrNo.YES);
+        query.setStyleCode(styleCode);
+        query.resetQuerySingle();
+        if (StrUtil.isEmpty(styleCode)) {
+            query.setCreatorId(SysProperties.officialChannelId);
+        }
+        StoreStyleDTO storeStyle = CollUtil.getFirst(storeStyleRepository.storeStylePage(query).getRecords());
+        return storeStyle;
+    }
+
+    @Override
+    public StoreStyleDTO getByStyleCode(String styleCode) {
+        return storeStyleRepository.getByStyleCode(styleCode);
+    }
+}

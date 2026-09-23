@@ -1,4 +1,4 @@
-package com.newzkl.platform.plugin.rule_template.application.service;
+package com.newzkl.platform.plugin.ruleTemplate.application.service;
 
 /**
  * 样板店应用服务
