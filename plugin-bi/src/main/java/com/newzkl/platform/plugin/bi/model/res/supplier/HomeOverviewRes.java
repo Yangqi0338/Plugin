@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.model.res.supplier;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -8,29 +9,38 @@ import java.math.BigDecimal;
 /**
  * 供应商 HOME 总览
  *
- * <p>供货结算趋势(万元)见独立接口 {@code /bi/supplier/settleTrend} → List&lt;SupplierSettleTrendItemRes&gt;。</p>
+ * <p>供货结算趋势见独立接口 {@code /bi/supplier/settleTrend} → List&lt;SettleTrendItemRes&gt;</p>
  */
 @Data
 public class HomeOverviewRes implements Serializable {
 
-    /** 在架供货SKU */
+    /** 在架供货SKU
+     */
     private Integer onShelfSkuCount;
 
-    /** 待审核(个) */
+    /** 待审核(个)
+     */
     private Integer pendingAuditCount;
 
-    /** 已分发市场 */
+    /** 已分发市场
+     */
     private Integer distributedMarketCount;
 
-    /** 覆盖渠道(家) */
+    /** 覆盖渠道(家)
+     */
     private Integer coveredChannelCount;
 
-    /** 本月供货订单(单) */
+    /** 本月供货订单(单)
+     */
     private Integer monthSupplyOrderCount;
 
-    /** 本月供货订单环比(%) */
+    /** 本月供货订单环比(%)
+     * @ext 比率而非金额, 保留 BigDecimal
+     */
     private BigDecimal orderMomRatio;
 
-    /** 本月结算金额(元) */
-    private BigDecimal monthSettleAmount;
+    /** 本月结算金额
+     * @ext 单位元; 实时表(今天) + 本月日表累计
+     */
+    private Money monthSettleAmount;
 }

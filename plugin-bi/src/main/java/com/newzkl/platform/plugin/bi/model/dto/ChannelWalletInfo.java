@@ -1,9 +1,9 @@
 package com.newzkl.platform.plugin.bi.model.dto;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 
 /**
  * 渠道商钱包当前值
@@ -13,9 +13,12 @@ import java.math.BigDecimal;
 @Data
 public class ChannelWalletInfo implements Serializable {
 
-    /** 采购金余额(元) */
-    private BigDecimal purchaseBalance;
+    /** 采购金余额
+     * @ext 单位元; 取钱包 PURCHASE 科目当前值
+     */
+    private Money purchaseBalance;
 
-    /** 商品席位总数(席) */
+    /** 商品席位总数(席)
+     */
     private Integer seatTotal;
 }

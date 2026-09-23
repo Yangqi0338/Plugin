@@ -103,7 +103,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
 
             HomeTrendItemRes item = new HomeTrendItemRes();
             item.setDate(DateUtil.format(day, "MM-dd"));
-            item.setGmv(tradeDO == null || tradeDO.getAmount() == null ? BigDecimal.ZERO : tradeDO.getAmount());
+            item.setGmv(Money.of(tradeDO == null ? null : tradeDO.getAmount()));
             item.setOnChainCount(tradeDO == null || tradeDO.getOnChainCount() == null ? 0 : tradeDO.getOnChainCount());
             list.add(item);
 

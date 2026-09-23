@@ -11,6 +11,7 @@ import lombok.Data;
 @Data
 public class SupplierGoodsSalesRankReq {
 
-    /** 排序指标: {@code amount} 销售额(空/缺省/非法值均按此) / {@code count} 销量 */
+    /** 排序指标: {@code amount} 销售额(空/缺省/非法值均按此) / {@code count} 销量
+     */
     private String sortBy;
 }

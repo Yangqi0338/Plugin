@@ -33,7 +33,7 @@ public class ChannelWalletApiImpl implements ChannelWalletApi {
         List<PurseBalanceRpcVO> purses = purseFacade.queryAccountPurse(query);
         for (PurseBalanceRpcVO p : purses) {
             if (p.getPurseType() == PurseEnum.Type.PURCHASE && p.getAmount() != null) {
-                info.setPurchaseBalance(p.getAmount().getAmount());
+                info.setPurchaseBalance(p.getAmount());
             } else if (p.getPurseType() == PurseEnum.Type.GOODS_SEAT && p.getTotalAmount() != null) {
                 // 席位按分数值存储, total_amount(分)=席位累计数, 取 cent 还原
                 info.setSeatTotal((int) p.getTotalAmount().getCent());
