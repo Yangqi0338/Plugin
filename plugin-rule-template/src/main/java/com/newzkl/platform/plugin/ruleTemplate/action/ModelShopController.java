@@ -1,18 +1,18 @@
-package com.newzkl.platform.plugin.rule_template.action;
+package com.newzkl.platform.plugin.ruleTemplate.action;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.plugin.rule_template.application.service.ModelShopService;
-import com.newzkl.platform.base.biz.store.domain.template.service.ModelShopDomain;
-import com.newzkl.platform.base.biz.store.model.template.query.ModelShopDataQuery;
-import com.newzkl.platform.base.biz.store.model.template.query.ModelShopStorePageQuery;
-import com.newzkl.platform.base.biz.store.model.template.req.ApplyModelShopReq;
-import com.newzkl.platform.base.biz.store.model.template.req.AuditModelShopReq;
-import com.newzkl.platform.base.biz.store.model.template.req.ModelShopUpdateReq;
-import com.newzkl.platform.base.biz.store.model.template.req.ModelShopQuery;
-import com.newzkl.platform.base.biz.store.model.template.res.ModelShopDataRes;
-import com.newzkl.platform.base.biz.store.model.template.res.ModelShopRes;
-import com.newzkl.platform.base.biz.store.model.template.res.ModelShopStorePageRes;
-import com.newzkl.platform.base.biz.store.model.template.res.ModelShopStyleRes;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.ModelShopDomain;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopDataQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.ApplyModelShopReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.AuditModelShopReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.ModelShopUpdateReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopDataRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +37,6 @@ import java.util.List;
 public class ModelShopController {
 
     private final ModelShopDomain modelShopDomain;
-    private final ModelShopService modelShopService;
 
     /**
      * 申请成为样板店
@@ -71,6 +70,9 @@ public class ModelShopController {
      */
     @PostMapping("/queryModelShopPage")
     public PlatformResult<Page<ModelShopRes>> queryModelShopPage(@RequestBody ModelShopQuery req) {
+        if (SecurityUtils.getClient() != AccountEnum.Client.ADMIN && SecurityUtils.getClient() != AccountEnum.Client.MMT_CHANNEL) {
+            req.setAuditState(AuditEnum.State.SUCCESS);
+        }
         return PlatformResult.success(modelShopDomain.queryModelShopPage(req));
     }
 
@@ -83,46 +85,11 @@ public class ModelShopController {
     }
 
     /**
-     * 样板店门店分页
-     */
-    @PostMapping("/modelShopStorePage")
-    public PlatformResult<Page<ModelShopStorePageRes>> modelShopStorePage(@RequestBody ModelShopStorePageQuery query) {
-        return PlatformResult.success(modelShopDomain.modelShopStorePage(query));
-    }
-
-    /**
-     * 使用样板店
-     */
-    @GetMapping("/useModelShop")
-    public PlatformResult<Void> useModelShop(@RequestParam(required = false) String styleCode) {
-        modelShopService.useModelShop(styleCode);
-        return PlatformResult.success();
-    }
-
-    /**
-     * 样板店列表
-     * 脉脉通展示
-     */
-    @GetMapping("/queryModelShopList")
-    public PlatformResult<List<ModelShopStyleRes>> queryModelShopList() {
-        return PlatformResult.success(modelShopDomain.queryModelShopList());
-    }
-
-    /**
      * 删除样板店
      */
     @GetMapping("/deleteModelShop")
     public PlatformResult<Void> deleteModelShop(@RequestParam(required = false) Long id) {
         modelShopDomain.deleteModelShop(id);
-        return PlatformResult.success();
-    }
-
-    /**
-     * 同步样板店
-     */
-    @GetMapping("/syncModelShop")
-    public PlatformResult<Void> syncModelShop() {
-        modelShopDomain.syncModelShop();
         return PlatformResult.success();
     }
 }

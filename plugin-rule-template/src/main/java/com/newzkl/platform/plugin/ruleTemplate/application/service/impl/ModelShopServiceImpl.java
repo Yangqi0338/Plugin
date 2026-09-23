@@ -1,19 +1,16 @@
-package com.newzkl.platform.plugin.rule_template.application.service.impl;
+package com.newzkl.platform.plugin.ruleTemplate.application.service.impl;
 
-import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.biz.store.domain.adapt.api.DistributionApi;
 import com.newzkl.platform.base.biz.store.domain.store.service.StoreDomain;
-import com.newzkl.platform.base.biz.store.domain.store.service.StoreStyleDomain;
-import com.newzkl.platform.base.biz.store.domain.template.service.ModelShopDomain;
-import com.newzkl.platform.base.biz.store.domain.template.service.ModelShopUseRecordDomain;
 import com.newzkl.platform.base.biz.store.model.store.entity.Store;
-import com.newzkl.platform.base.biz.store.model.store.entity.StoreStyle;
-import com.newzkl.platform.base.biz.store.model.template.dto.ModelShopDTO;
-import com.newzkl.platform.base.biz.store.model.template.dto.ModelShopUseRecordDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
-import com.newzkl.platform.plugin.rule_template.application.service.ModelShopService;
+import com.newzkl.platform.plugin.ruleTemplate.application.service.ModelShopService;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.ModelShopDomain;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleDomain;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,7 +31,6 @@ public class ModelShopServiceImpl implements ModelShopService {
     private final StoreDomain storeDomain;
     private final StoreStyleDomain storeStyleDomain;
     private final ModelShopDomain modelShopDomain;
-    private final ModelShopUseRecordDomain modelShopUseRecordDomain;
     private final DistributionApi distributionApi;
 
     @Override
@@ -55,7 +51,7 @@ public class ModelShopServiceImpl implements ModelShopService {
     private void handleCancelModelShop(Store store) {
         storeDomain.cancelModelShop();
         store.setModelShopId(null);
-        StoreStyle storeStyle = storeStyleDomain.copyStyle(null);
+        StoreStyleDTO storeStyle = storeStyleDomain.copyStyle(null);
         store.setStyleCode(storeStyle.getStyleCode());
         storeDomain.storeUpdate(store);
     }
@@ -69,9 +65,9 @@ public class ModelShopServiceImpl implements ModelShopService {
 //        modelShopDomain.updateUseStoreNum(targetStyleCode, 1);
         modelShopDomain.updateTotalUseStoreNum(store.getId(), targetModelShop.getId());
         store.setModelShopId(targetModelShop.getId());
-        StoreStyle oneselfStyle = storeStyleDomain.getOneselfStyle(targetStyleCode);
+        StoreStyleDTO oneselfStyle = storeStyleDomain.getOneselfStyle(targetStyleCode);
         if (oneselfStyle == null) {
-            StoreStyle copiedStyle = storeStyleDomain.copyStyle(targetStyleCode);
+            StoreStyleDTO copiedStyle = storeStyleDomain.copyStyle(targetStyleCode);
             store.setStyleCode(copiedStyle.getStyleCode());
             if (copiedStyle.getGoodsIdListStr() != null) {
                 goodIdList = StrUtil.split(copiedStyle.getGoodsIdListStr(), ",").stream()
@@ -83,15 +79,6 @@ public class ModelShopServiceImpl implements ModelShopService {
                     .map(Long::valueOf).collect(Collectors.toSet());
         }
         storeDomain.storeUpdate(store);
-        if (CollUtil.isNotEmpty(goodIdList)) {
-            synchronizeGoodsData(targetModelShop.getChannelId(), goodIdList);
-        }
-        ModelShopUseRecordDTO modelShopUseRecord = new ModelShopUseRecordDTO();
-        modelShopUseRecord.setModelShopId(store.getModelShopId());
-        modelShopUseRecord.setStoreId(store.getId());
-        modelShopUseRecord.setStoreName(store.getName());
-        modelShopUseRecord.setModelShopName(targetModelShop.getModelShopName());
-        modelShopUseRecordDomain.create(modelShopUseRecord);
     }
 
     private void disposeOldModelShop(Store store) {
@@ -102,9 +89,5 @@ public class ModelShopServiceImpl implements ModelShopService {
 //            }
             storeStyleDomain.deleteCopyStyle(store.getStyleCode());
         }
-    }
-
-    private void synchronizeGoodsData(Long targetChannelId, Set<Long> goodIdList) {
-        distributionApi.batchCopyDistribution(targetChannelId, SecurityUtils.getAccountId(), goodIdList);
     }
 }
