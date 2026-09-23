@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.application.spi;
 
 import cn.hutool.core.collection.CollUtil;
+import com.newzkl.platform.base.common.ddd.facade.GoodsSalesSummary;
 import com.newzkl.platform.base.common.ddd.spi.GoodsSalesProvider;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
@@ -44,6 +45,15 @@ public class GoodsSalesProviderImpl implements GoodsSalesProvider {
             return new HashMap<>();
         }
         return querySales(channelId, spuIds);
+    }
+
+    @Override
+    public Map<Long, GoodsSalesSummary> queryMarketGoodsSales(Collection<Long> marketIds) {
+        if (CollUtil.isEmpty(marketIds)) {
+            return new HashMap<>();
+        }
+        Map<Long, GoodsSalesSummary> summaryMap = goodsSalesStatDomain.marketGoodsSales(marketIds);
+        return summaryMap == null ? new HashMap<>() : summaryMap;
     }
 
     /**
