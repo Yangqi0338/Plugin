@@ -119,7 +119,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
     public MonthSummaryRes monthSummary(AdminMonthSummaryQuery query) {
         query.addSumField("gmv", "order_count", "refund_amount", "member_count", "new_enter_count");
         // 统一走 BiStatSumDomain 的 MONTH 口径: 实时(今天) + 日表(biz_date 本月)
-        BizCountMap countMap = biStatSumDomain.sum(MonthSummaryDO.class, null, BiStatRange.MONTH, query);
+        BizCountMap countMap = biStatSumDomain.sum(MonthSummaryDO.class, (Long) null, BiStatRange.MONTH, query);
         MonthSummaryDO month = countMap == null ? null
                 : CollUtil.getFirst(countMap.camelKeyCountMap().toList(MonthSummaryDO.class));
 
