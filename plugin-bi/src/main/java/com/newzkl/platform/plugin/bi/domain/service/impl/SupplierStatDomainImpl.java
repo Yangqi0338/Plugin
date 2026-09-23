@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
@@ -22,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -82,7 +84,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
             SupplierHomeDO month = CollUtil.getFirst(monthMap.camelKeyCountMap().toList(SupplierHomeDO.class));
             if (month != null) {
                 res.setMonthSupplyOrderCount(month.getMonthSupplyOrderCount());
-                res.setMonthSettleAmount(month.getMonthSettleAmount());
+                res.setMonthSettleAmount(Money.of(month.getMonthSettleAmount()));
             }
         }
 
@@ -120,11 +122,11 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
     }
 
     /**
-     * 供应商供货结算趋势(按月份, 万元)
+     * 供应商供货结算趋势(按月份)
      *
-     * <p>只统计 {@code query.startTime ~ endTime}(闭区间整天)内的结算行, 且按当前供应商账号隔离:
-     * 区间内的历史月落在日表、今天落在实时表 → 走统一范围聚合的显式区间重载。两份来源合并后
-     * 顺序不再可靠, 故按月份键重排({@code yyyy-MM} 的字符串序即时间序)</p>
+     * <p>宽表列按万元存, 出参归一为元。只统计 {@code query.startTime ~ endTime}(闭区间整天)内的结算行,
+     * 且按当前供应商账号隔离: 区间内的历史月落在日表、今天落在实时表 → 走统一范围聚合的显式区间重载。
+     * 两份来源合并后顺序不再可靠, 故按月份键重排({@code yyyy-MM} 的字符串序即时间序)</p>
      */
     @Override
     public List<SettleTrendItemRes> settleTrend(SupplierHomeQuery query) {
@@ -145,7 +147,10 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         for (SupplierSettleTrendDO row : countMap.camelKeyCountMap().toList(SupplierSettleTrendDO.class)) {
             SettleTrendItemRes item = new SettleTrendItemRes();
             item.setMonth(row.getMonth());
-            item.setAmount(row.getAmount());
+            // 宽表按万元存(写侧由分换算), 出参归一为元
+            BigDecimal wanAmount = row.getAmount();
+            item.setAmount(Money.of(wanAmount == null ? null
+                    : wanAmount.multiply(BigDecimal.valueOf(10000))));
             list.add(item);
         }
         list.sort(Comparator.comparing(SettleTrendItemRes::getMonth,
@@ -191,7 +196,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
             GoodsSalesRankItemRes item = new GoodsSalesRankItemRes();
             item.setSpuId(row.getSpuId());
             item.setSalesCount(row.getSalesCount());
-            item.setSalesAmount(row.getSalesAmount());
+            item.setSalesAmount(Money.of(row.getSalesAmount()));
             list.add(item);
         }
         return list;

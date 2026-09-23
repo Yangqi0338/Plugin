@@ -14,7 +14,7 @@ public interface SupplierService {
 	/** 供应商待办总览(5 项当前存量) */
 	TodoOverviewRes supplierTodo();
 
-	/** 供应商供货结算趋势(万元), 独立接口; 区间固定近 12 个自然月(后端装配, 不接受前端入参) */
+	/** 供应商供货结算趋势, 独立接口; 区间固定近 12 个自然月(后端装配, 不接受前端入参) */
 	List<SettleTrendItemRes> supplierSettleTrend();
 
 	/** 供应商商品销售排行(前 10), sortBy 决定按销售额(默认)或销量排序 */

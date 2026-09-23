@@ -61,7 +61,7 @@ public class SupplierServiceImpl implements SupplierService {
         });
     }
 
-    /** 供应商供货结算趋势(万元), 独立接口; 区间固定近 12 个自然月 */
+    /** 供应商供货结算趋势, 独立接口; 区间固定近 12 个自然月 */
     @Override
     public List<SettleTrendItemRes> supplierSettleTrend() {
         Long accountId = SecurityUtils.getAccountId();

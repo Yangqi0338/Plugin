@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
@@ -66,7 +67,7 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         if (totalMap != null) {
             ChannelHomeDO total = CollUtil.getFirst(totalMap.camelKeyCountMap().toList(ChannelHomeDO.class));
             if (total != null) {
-                res.setTotalOrderAmount(total.getOrderAmount());
+                res.setTotalOrderAmount(Money.of(total.getOrderAmount()));
                 res.setTotalOrderCount(total.getOrderCount());
             }
         }
@@ -78,8 +79,8 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         if (todayMap != null) {
             ChannelHomeDO today = CollUtil.getFirst(todayMap.camelKeyCountMap().toList(ChannelHomeDO.class));
             if (today != null) {
-                res.setTodayIncome(today.getIncome());
-                res.setTodayPayAmount(today.getOrderAmount());
+                res.setTodayIncome(Money.of(today.getIncome()));
+                res.setTodayPayAmount(Money.of(today.getOrderAmount()));
                 res.setTodayOrderCount(today.getOrderCount());
             }
         }
@@ -92,8 +93,8 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         if (yesterdayMap != null) {
             ChannelHomeDO yesterdayDo = CollUtil.getFirst(yesterdayMap.camelKeyCountMap().toList(ChannelHomeDO.class));
             if (yesterdayDo != null) {
-                res.setYesterdayIncome(yesterdayDo.getIncome());
-                res.setYesterdayPayAmount(yesterdayDo.getOrderAmount());
+                res.setYesterdayIncome(Money.of(yesterdayDo.getIncome()));
+                res.setYesterdayPayAmount(Money.of(yesterdayDo.getOrderAmount()));
                 res.setYesterdayOrderCount(yesterdayDo.getOrderCount());
             }
         }
@@ -153,7 +154,7 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         for (ChannelTradeTrendDO row : map.camelKeyCountMap().toList(ChannelTradeTrendDO.class)) {
             TradeTrendItemRes item = new TradeTrendItemRes();
             item.setLabel(row.getTrendDate());
-            item.setSalesAmount(row.getSalesAmount());
+            item.setSalesAmount(Money.of(row.getSalesAmount()));
             item.setOrderCount(row.getOrderCount());
             list.add(item);
         }
