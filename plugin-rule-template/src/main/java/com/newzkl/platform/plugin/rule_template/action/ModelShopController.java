@@ -39,56 +39,87 @@ public class ModelShopController {
     private final ModelShopDomain modelShopDomain;
     private final ModelShopService modelShopService;
 
+    /**
+     * 申请成为样板店
+     */
     @PostMapping("/applyModelShop")
     public PlatformResult<Void> applyModelShop(@RequestBody ApplyModelShopReq req) {
         modelShopDomain.applyModelShop(req);
         return PlatformResult.success();
     }
 
+    /**
+     * 修改样板店
+     */
     @PostMapping("/updateModelShop")
     public PlatformResult<Void> updateModelShop(@RequestBody ModelShopUpdateReq req) {
         modelShopDomain.updateModelShop(req);
         return PlatformResult.success();
     }
 
+    /**
+     * 审核样板店
+     */
     @PostMapping("/auditModelShop")
     public PlatformResult<Void> auditModelShop(@RequestBody AuditModelShopReq req) {
         modelShopDomain.auditModelShop(req);
         return PlatformResult.success();
     }
 
+    /**
+     * 样板店分页
+     */
     @PostMapping("/queryModelShopPage")
     public PlatformResult<Page<ModelShopRes>> queryModelShopPage(@RequestBody ModelShopQuery req) {
         return PlatformResult.success(modelShopDomain.queryModelShopPage(req));
     }
 
+    /**
+     * 样板店数据
+     */
     @PostMapping("/modelShopData")
     public PlatformResult<ModelShopDataRes> modelShopData(@RequestBody ModelShopDataQuery query) {
         return PlatformResult.success(modelShopDomain.modelShopData(query));
     }
 
+    /**
+     * 样板店门店分页
+     */
     @PostMapping("/modelShopStorePage")
     public PlatformResult<Page<ModelShopStorePageRes>> modelShopStorePage(@RequestBody ModelShopStorePageQuery query) {
         return PlatformResult.success(modelShopDomain.modelShopStorePage(query));
     }
 
+    /**
+     * 使用样板店
+     */
     @GetMapping("/useModelShop")
     public PlatformResult<Void> useModelShop(@RequestParam(required = false) String styleCode) {
         modelShopService.useModelShop(styleCode);
         return PlatformResult.success();
     }
 
+    /**
+     * 样板店列表
+     * 脉脉通展示
+     */
     @GetMapping("/queryModelShopList")
     public PlatformResult<List<ModelShopStyleRes>> queryModelShopList() {
         return PlatformResult.success(modelShopDomain.queryModelShopList());
     }
 
+    /**
+     * 删除样板店
+     */
     @GetMapping("/deleteModelShop")
     public PlatformResult<Void> deleteModelShop(@RequestParam(required = false) Long id) {
         modelShopDomain.deleteModelShop(id);
         return PlatformResult.success();
     }
 
+    /**
+     * 同步样板店
+     */
     @GetMapping("/syncModelShop")
     public PlatformResult<Void> syncModelShop() {
         modelShopDomain.syncModelShop();

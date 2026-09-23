@@ -99,6 +99,11 @@
             </dependency>
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-rule-template</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-mmt</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
