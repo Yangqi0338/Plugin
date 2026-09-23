@@ -76,6 +76,12 @@
             <artifactId>biz-ai-domain</artifactId>
             <version>${base.revision}</version>
         </dependency>
+        <!-- 铺货商品销量 SPI 契约所在域(plugin-bi 实现该反向扩展点) -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-market-domain</artifactId>
+            <version>${base.revision}</version>
+        </dependency>
     </dependencies>
 
     <build>

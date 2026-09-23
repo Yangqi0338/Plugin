@@ -16,7 +16,9 @@ import java.util.Map;
 @Data
 public class GoodsSalesQuery extends QuerySupport {
 
-    /** 维度列过滤(如 {@code supplier_id} / {@code channel_id}), 为空表示全表口径(平台侧) */
+    /** 维度列过滤(如 {@code supplier_id} / {@code channel_id} / {@code spu_id}); 值可为单值(等值)或集合(集合内命中),
+     * 为空表示全表口径(平台侧)
+     */
     private Map<String, Object> dimFilters;
 
     /** 排序指标: {@code count} 销量 / {@code payAmount} C 端付款金额 / 其余含空值 = 货款金额 */

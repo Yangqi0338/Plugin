@@ -37,11 +37,13 @@ public interface BiStatSumDomain {
      * 按业务维度列过滤后做时间范围聚合
      *
      * <p>供**多端共用的通用事实表**使用(如商品销售宽表: 维度列同时含供应商与渠道商归属, 不按账号主体分表)。
-     * 过滤条件逐项 {@code 列名 = 值}, 值非空才拼; 与 {@link #sum(Class, Long, BiStatRange, QuerySupport)}
+     * 过滤条件逐项拼接: 单值按 {@code 列名 = 值}, 集合按 {@code 列名 in (值...)}(供一次取一批维度值);
+     * 与 {@link #sum(Class, Long, BiStatRange, QuerySupport)}
      * 的 {@code userId} 主体过滤互斥使用, 两者都为空即全表口径</p>
      *
      * @param entityClass 宽表实体
-     * @param dimFilters  维度列过滤(如 {@code supplier_id} / {@code channel_id}), 为空表示不按维度过滤
+     * @param dimFilters  维度列过滤(如 {@code supplier_id} / {@code channel_id}); 值可为单值或集合,
+     *                    集合为空表示"无命中"(不退化成全表); 整体为空表示不按维度过滤
      * @param range       时间范围策略
      * @param query       字段声明
      * @return 聚合结果, 无数据返回 null

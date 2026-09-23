@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.Map;
 
 /**
@@ -165,13 +166,28 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     }
 
     /**
-     * 主体 + 业务维度列等值过滤(值非空才拼; 两者都为空即全表口径)
+     * 主体 + 业务维度过滤
+     *
+     * <p>维度值语义: 单值 = 等值; 集合 = 集合内命中({@code in}); 集合为空落恒假条件, 不退化成全表口径</p>
      */
     private <T extends BIBaseDO> QueryWrapper<T> dimWrapper(Long userId, Map<String, Object> dimFilters) {
         QueryWrapper<T> wrapper = subjectWrapper(userId);
-        if (CollUtil.isNotEmpty(dimFilters)) {
-            dimFilters.forEach((column, value) -> wrapper.eq(value != null, column, value));
+        if (CollUtil.isEmpty(dimFilters)) {
+            return wrapper;
         }
+        dimFilters.forEach((column, value) -> {
+            if (value instanceof Collection<?> values) {
+                if (CollUtil.isEmpty(values)) {
+                    // 空集合代表"无任何命中", 直接恒假(否则退化成不加条件 = 全表口径)
+                    wrapper.apply("1 = 0");
+                } else {
+                    // 集合 = 集合内命中(批量取一批维度值)
+                    wrapper.in(column, values);
+                }
+                return;
+            }
+            wrapper.eq(value != null, column, value);
+        });
         return wrapper;
     }
 
