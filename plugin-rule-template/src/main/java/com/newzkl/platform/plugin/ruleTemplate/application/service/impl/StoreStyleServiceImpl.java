@@ -7,12 +7,15 @@ import com.newzkl.platform.base.biz.store.model.store.entity.Store;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleService;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.ModelShopDomain;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleUpdateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -65,31 +68,58 @@ public class StoreStyleServiceImpl implements StoreStyleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void publishStyle(String styleCode, boolean publish) {
-        com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO storeStyle = storeStyleDomain.getByStyleCode(styleCode);
+        StoreStyleDTO storeStyle = storeStyleDomain.getByStyleCode(styleCode);
         if (storeStyle == null) {
             throw new PlatformException(-1, "样式不存在");
         }
-        // TODO: 更新发布状态字段，待确认字段名
-        // storeStyle.setPublishStatus(publish ? 1 : 0);
-        // storeStyleDomain.update(storeStyle);
+        CommonEnum.YesOrNo state = publish ? CommonEnum.YesOrNo.YES : CommonEnum.YesOrNo.NO;
+        // 发布时检查同一渠道商下是否已有其他启用的门店样式
+        if (state == CommonEnum.YesOrNo.YES) {
+            StoreStyleQuery query = new StoreStyleQuery();
+            query.setChannelId(storeStyle.getChannelId());
+            query.setState(CommonEnum.YesOrNo.YES);
+            Page<StoreStyleRes> page = storeStyleDomain.storeStylePage(query);
+            boolean hasOther = page.getRecords().stream()
+                    .anyMatch(s -> !s.getStyleCode().equals(styleCode));
+            if (hasOther) {
+                throw new PlatformException(BaseErrorCode.PARAM, "该渠道商下已有启用的门店样式，不能重复发布");
+            }
+        }
+        // 更新状态
+        StoreStyleUpdateReq updateReq = new StoreStyleUpdateReq();
+        updateReq.setStyleCode(styleCode);
+        updateReq.setState(state);
+        storeStyleDomain.updateByCode(updateReq);
         log.info("发布样式成功，样式编码：{}，发布状态：{}", styleCode, publish);
-        throw new UnsupportedOperationException("发布功能待实现，需确认发布状态字段");
     }
 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void useStyle(String styleCode) {
-        Store store = storeDomain.store(SecurityUtils.getAccountId());
-        if (store == null) {
-            throw new PlatformException(-1, "门店不存在");
+        StoreStyleDTO storeStyle = storeStyleDomain.getByStyleCode(styleCode);
+        if (storeStyle == null) {
+            throw new PlatformException(-1, "样式不存在");
         }
-        // 处理旧样板店
-        disposeOldModelShop(store);
-        if (styleCode == null) {
-            handleCancelModelShop(store);
-            return;
+        // 检查同一渠道商下是否有其他已发布的样式，有则下线
+        StoreStyleQuery query = new StoreStyleQuery();
+        query.setChannelId(storeStyle.getChannelId());
+        query.setState(CommonEnum.YesOrNo.YES);
+        Page<StoreStyleRes> page = storeStyleDomain.storeStylePage(query);
+        for (StoreStyleRes res : page.getRecords()) {
+            if (!res.getStyleCode().equals(styleCode)) {
+                // 下线其他样式
+                StoreStyleUpdateReq downReq = new StoreStyleUpdateReq();
+                downReq.setStyleCode(res.getStyleCode());
+                downReq.setState(CommonEnum.YesOrNo.NO);
+                storeStyleDomain.updateByCode(downReq);
+            }
         }
-        handleApplyModelShop(store, styleCode);
+        // 发布当前样式
+        StoreStyleUpdateReq upReq = new StoreStyleUpdateReq();
+        upReq.setStyleCode(styleCode);
+        upReq.setState(CommonEnum.YesOrNo.YES);
+        storeStyleDomain.updateByCode(upReq);
+        log.info("使用样式成功，样式编码：{}", styleCode);
     }
 
     private void disposeOldModelShop(Store store) {

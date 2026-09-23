@@ -36,11 +36,6 @@ public class StoreStyleDTO extends BaseDTO {
      * 描述
      */
     private String packageDescribe;
-    
-    /**
-     * 类型：1 默认
-     */
-    private Integer type;
 
     /**
      * 是否为样板店样式

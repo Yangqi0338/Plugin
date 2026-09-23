@@ -22,10 +22,6 @@ public class ModelStyleContentInfo {
      */
     private String packageDescribe;
     /**
-     * 类型：1 默认
-     */
-    private Integer type;
-    /**
      * 状态
      */
     private CommonEnum.YesOrNo state;

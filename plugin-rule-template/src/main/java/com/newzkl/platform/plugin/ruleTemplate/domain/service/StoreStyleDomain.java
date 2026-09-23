@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleCreateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
