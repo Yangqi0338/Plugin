@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Constants;
 import com.baomidou.mybatisplus.core.toolkit.StringUtils;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
@@ -28,9 +29,9 @@ import java.util.Set;
 public interface RealtimeWideTableDAO {
 
     /**
-     * 动态列插入(INSERT IGNORE)
+     * 动态列插入(不带 IGNORE)
      *
-     * @return 影响行数; 0 表示 event_id 唯一索引命中(同一事件重复投递), 调用方据此打幂等告警
+     * @return 影响行数; event_id 唯一键冲突会抛 {@code DuplicateKeyException}, 由仓储层判定为幂等命中并返回 0
      */
     int insert(String tableName, Set<String> columns, Collection<Object> values);
 
@@ -70,15 +71,22 @@ public interface RealtimeWideTableDAO {
 
     /**
      * 实体转列名 Map(列名 -> 非 null 值)
-     * 列名用 MyBatis-Plus 内置 camelToUnderline 转换, 过滤 id/class。
+     * 列名用 MyBatis-Plus 内置 camelToUnderline 转换, 过滤 class
+     *
+     * <p>主键在落库前补齐: 宽表插入走自定义 XML(非 MyBatis-Plus insert), 不会触发
+     * {@code @TableId(ASSIGN_ID)} 的主键填充, 而 id 列 NOT NULL 且无 AUTO_INCREMENT,
+     * 缺列会直接触发约束错误</p>
      */
     static Map<String, Object> entityColumns(BIBaseDO entity) {
+        if (entity.getId() == null) {
+            entity.setId(SnowflakeGenerator.getSnowflakeId());
+        }
         Map<String, Object> map = new LinkedHashMap<>();
         try {
             java.beans.BeanInfo bi = java.beans.Introspector.getBeanInfo(entity.getClass());
             for (java.beans.PropertyDescriptor pd : bi.getPropertyDescriptors()) {
                 String name = pd.getName();
-                if ("class".equals(name) || "id".equals(name)) {
+                if ("class".equals(name)) {
                     continue;
                 }
                 Object val = pd.getReadMethod().invoke(entity);

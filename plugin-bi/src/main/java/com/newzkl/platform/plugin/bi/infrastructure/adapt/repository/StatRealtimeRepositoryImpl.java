@@ -16,6 +16,7 @@ import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeReposit
 import com.newzkl.platform.plugin.bi.infrastructure.dao.RealtimeWideTableDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.TableNameResolver;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -36,7 +37,12 @@ public class StatRealtimeRepositoryImpl implements StatRealtimeRepository {
     @Override
     public int insert(BIBaseDO entity) {
         Map<String, Object> cols = RealtimeWideTableDAO.entityColumns(entity);
-        return realtimeDAO.insert(TableNameResolver.realtimeTable(entity.getClass()), cols.keySet(), cols.values());
+        try {
+            return realtimeDAO.insert(TableNameResolver.realtimeTable(entity.getClass()), cols.keySet(), cols.values());
+        } catch (DuplicateKeyException ignored) {
+            // 唯一键冲突 = 同一事件已入库: 返回 0 交由领域层按幂等命中告警; 其他异常原样抛出
+            return 0;
+        }
     }
 
     @Override
