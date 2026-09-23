@@ -6,8 +6,6 @@ import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.Map;
 
 /**

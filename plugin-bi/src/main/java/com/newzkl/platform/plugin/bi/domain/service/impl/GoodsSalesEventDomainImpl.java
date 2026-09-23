@@ -1,11 +1,13 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
@@ -21,9 +23,9 @@ import java.util.Set;
 /**
  * 商品销售事件领域服务实现
  *
- * <p>归属维度(供应商/渠道商)与商品维度都取自事件负载, 本服务不注入业务域服务、不反查业务数据。
- * 一事件多行落库, 每行事件ID复合"事件ID + 明细键"(宽表每表 {@code uk_event_id} 唯一, 共用一个事件ID
- * 会让第 2 行起被幂等吞掉)</p>
+ * <p>归属维度(供应商/渠道商/市场)与商品维度都取自事件负载, 本服务不注入业务域服务、不反查业务数据。
+ * 一事件多行落库, 每行事件ID复合"事件ID + 明细键(+ 市场键)"(宽表每表 {@code uk_event_id} 唯一,
+ * 共用一个事件ID会让第 2 行起被幂等吞掉)</p>
  */
 @Slf4j
 @Service
@@ -32,6 +34,9 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
 
     /** 供货订单行的事件ID后缀: 同一订单按供应商去重后各占一行 */
     private static final String SUPPLIER_EVENT_ID_SUFFIX = ":supplier:";
+
+    /** 市场行的事件ID后缀: 同一明细行按归属市场各占一行 */
+    private static final String MARKET_EVENT_ID_SUFFIX = ":market:";
 
     private final BiEventWriteDomain eventWriteDomain;
     private final SupplierEventDomain supplierEventDomain;
@@ -47,7 +52,7 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
     }
 
     /**
-     * 逐 SKU 行落商品销售宽表
+     * 逐 SKU 行落商品销售宽表, 并按该行归属市场 fan-out 落市场销售宽表
      *
      * <p>缺 SKU 主键的行无法归属到商品维度, 告警跳过; 供应商/渠道商为空属正常(平台自营等),
      * 仍写入以便平台口径完整</p>
@@ -85,6 +90,36 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
             // 明细键取 SKU 订单行主键(缺失时退化为 SKU 主键): 同单多行各占一行, 重投递仍按行挡住
             eventWriteDomain.write(entity, AccountEnum.Client.ADMIN, null, event.getOrderId(),
                     BiEventType.ADMIN_GOODS_SOLD, occurredAt, eventId + ":" + rowKey(item));
+
+            writeMarketRows(event, item, eventId, countDelta, payAmount, occurredAt);
+        }
+    }
+
+    /**
+     * 按行归属市场 fan-out 落市场销售宽表
+     *
+     * <p>一个商品可归属多个市场, 归属市场各记一份(跨市场重复计); 未携带市场快照的行只落商品维度。
+     * 幂等键额外带市场后缀: 同表唯一键为 {@code event_id}, 同一明细行的多个市场行必须各占一键</p>
+     */
+    private void writeMarketRows(BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item, String eventId,
+                                 int countDelta, BigDecimal payAmount, LocalDateTime occurredAt) {
+        if (CollUtil.isEmpty(item.getMarketIdList())) {
+            return;
+        }
+        for (Long marketId : new LinkedHashSet<>(item.getMarketIdList())) {
+            if (marketId == null) {
+                continue;
+            }
+            MarketGoodsSalesDO entity = new MarketGoodsSalesDO();
+            entity.setMarketId(marketId);
+            entity.setSpuId(item.getSpuId());
+            entity.setSkuId(item.getSkuId());
+            entity.setSkuOrderId(item.getSkuOrderId());
+            entity.setSalesCount(countDelta);
+            entity.setSalesAmount(payAmount);
+            eventWriteDomain.write(entity, AccountEnum.Client.ADMIN, null, event.getOrderId(),
+                    BiEventType.ADMIN_MARKET_GOODS_SOLD, occurredAt,
+                    eventId + ":" + rowKey(item) + MARKET_EVENT_ID_SUFFIX + marketId);
         }
     }
 

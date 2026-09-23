@@ -5,6 +5,7 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * 订单商品售出明细行(BI 侧镜像)
@@ -77,4 +78,9 @@ public class BiOrderGoodsSoldItem implements Serializable {
 
     /** 规格图 */
     private String skuImg;
+
+    /** 归属市场主键列表
+     * @ext 该行商品关联的市场快照(多市场全部携带, 由生产方下发); 未关联市场或反查失败时为空
+     */
+    private List<Long> marketIdList;
 }
