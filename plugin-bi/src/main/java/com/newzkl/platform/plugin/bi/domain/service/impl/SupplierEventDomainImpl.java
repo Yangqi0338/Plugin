@@ -146,48 +146,40 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     }
 
     @Override
-    public void onGoodsSold(Long supplierId, Long spuId, Long orderId, Integer count, Long salesCent,
-                            LocalDateTime occurredAt, String eventId) {
-        writeGoodsSales(supplierId, spuId, orderId, count, salesCent, 1,
-                BiEventType.SUPPLIER_GOODS_SOLD, occurredAt, eventId);
-    }
-
-    @Override
     public void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Long salesCent,
                                   LocalDateTime occurredAt, String eventId) {
-        writeGoodsSales(supplierId, spuId, refundId, count, salesCent, -1,
-                BiEventType.SUPPLIER_GOODS_SOLD_REFUND, occurredAt, eventId);
+        writeGoodsSalesRefund(supplierId, spuId, refundId, count, salesCent, occurredAt, eventId);
     }
 
     /**
-     * 商品销售宽表增量写入: 销量/供货额按方向累加(退款为负)
+     * 供应商商品销售宽表的退款回退写入: 销量/销售额按负数累加
      *
      * <p>事件金额单位为分, 宽表字段为元 → {@code movePointLeft(2)} 无损换算(与结算侧同口径);
-     * 件数与金额都为 0 时不落库(skill 铁律 5)</p>
+     * 件数与金额都为 0 时不落库(skill 铁律 5)。正向成交已改由通用商品销售宽表承接</p>
      *
-     * @param factId 事实单据主键(售出=订单主键, 退款=售后单主键), 早期消息缺失时为 null
-     * @param sign   1 = 售出, -1 = 退款
+     * @param refundId 事实单据主键(售后单主键), 早期消息缺失时为 null
      */
-    private void writeGoodsSales(Long supplierId, Long spuId, Long factId, Integer count, Long salesCent, int sign,
-                                 BiEventType eventType, LocalDateTime occurredAt, String eventId) {
+    private void writeGoodsSalesRefund(Long supplierId, Long spuId, Long refundId, Integer count, Long salesCent,
+                                       LocalDateTime occurredAt, String eventId) {
         if (supplierId == null || spuId == null) {
-            log.warn("[BI][supplier] 商品销售事件缺少归属账号或商品, 跳过: supplierId={}, spuId={}", supplierId, spuId);
+            log.warn("[BI][supplier] 商品退款事件缺少归属账号或商品, 跳过: supplierId={}, spuId={}", supplierId, spuId);
             return;
         }
-        int countDelta = (count == null ? 0 : count) * sign;
+        int countDelta = -(count == null ? 0 : count);
         BigDecimal amountDelta = salesCent == null ? null
-                : BigDecimal.valueOf(salesCent).movePointLeft(2).multiply(BigDecimal.valueOf(sign));
+                : BigDecimal.valueOf(salesCent).movePointLeft(2).negate();
         if (countDelta == 0 && (amountDelta == null || amountDelta.signum() == 0)) {
-            log.info("[BI][supplier] 商品销售增量为 0, 不落库: supplierId={}, spuId={}", supplierId, spuId);
+            log.info("[BI][supplier] 商品退款增量为 0, 不落库: supplierId={}, spuId={}", supplierId, spuId);
             return;
         }
         SupplierGoodsSalesDO entity = new SupplierGoodsSalesDO();
         entity.setSpuId(spuId);
         entity.setSalesCount(countDelta);
         entity.setSalesAmount(amountDelta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, factId, eventType, occurredAt, eventId);
-        log.info("[BI][supplier] 商品销售变更: factId={}, supplierId={}, spuId={}, countDelta={}, amountDelta={}元",
-                factId, supplierId, spuId, countDelta, amountDelta);
+        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, refundId,
+                BiEventType.SUPPLIER_GOODS_SOLD_REFUND, occurredAt, eventId);
+        log.info("[BI][supplier] 商品退款变更: refundId={}, supplierId={}, spuId={}, countDelta={}, amountDelta={}元",
+                refundId, supplierId, spuId, countDelta, amountDelta);
     }
 
     @Override

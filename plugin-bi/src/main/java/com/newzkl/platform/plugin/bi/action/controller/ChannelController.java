@@ -2,11 +2,14 @@ package com.newzkl.platform.plugin.bi.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.bi.application.service.ChannelService;
+import com.newzkl.platform.plugin.bi.model.req.goods.GoodsSalesReq;
 import com.newzkl.platform.plugin.bi.model.res.channel.ChannelOrderTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -60,5 +63,28 @@ public class ChannelController {
     @PostMapping("/orderTodo")
     public PlatformResult<ChannelOrderTodoRes> orderTodo() {
         return PlatformResult.success(biAppService.channelOrderTodo());
+    }
+
+    /**
+     * 渠道商铺货商品的总销量/金额
+     *
+     * @param req 排序/粒度/条数请求(可空)
+     * @return 商品销售项列表(按当前登录渠道商隔离)
+     */
+    @PostMapping("/goodsSales")
+    public PlatformResult<List<GoodsSalesItemRes>> goodsSales(@RequestBody(required = false) GoodsSalesReq req) {
+        return PlatformResult.success(biAppService.channelGoodsSales(req));
+    }
+
+    /**
+     * 渠道商选品商品(SPU)的总销量/金额
+     *
+     * @param req 排序/粒度/条数请求(可空)
+     * @return 商品销售项列表(与平台商品中心同口径, 不分渠道商)
+     */
+    @PostMapping("/selectionGoodsSales")
+    public PlatformResult<List<GoodsSalesItemRes>> selectionGoodsSales(
+            @RequestBody(required = false) GoodsSalesReq req) {
+        return PlatformResult.success(biAppService.channelSelectionGoodsSales(req));
     }
 }

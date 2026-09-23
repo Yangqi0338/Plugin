@@ -7,10 +7,14 @@ import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
+import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
+import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
+import com.newzkl.platform.plugin.bi.model.req.goods.GoodsSalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesRankReq;
+import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
@@ -19,7 +23,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * BI 应用编排服务
@@ -33,6 +39,8 @@ import java.util.List;
 public class SupplierServiceImpl implements SupplierService {
     
     private final SupplierStatDomain supplierStatDomain;
+
+    private final GoodsSalesStatDomain goodsSalesStatDomain;
 
     // ==================== 供应商 HOME ====================
 
@@ -73,7 +81,7 @@ public class SupplierServiceImpl implements SupplierService {
         return BiCache.getOrSet(key, BiProperties.supplierCacheTtl, () -> supplierStatDomain.settleTrend(query));
     }
 
-    // ==================== 供应商商品销售排行 ====================
+    // ==================== 供应商商品销售 ====================
 
     /** 供应商商品销售排行(前 10) */
     @Override
@@ -89,6 +97,18 @@ public class SupplierServiceImpl implements SupplierService {
             query.setSortBy(sortBy);
             return supplierStatDomain.goodsSalesRank(query);
         });
+    }
+
+    /** 供应商每个商品(SPU)的总销量/金额; 数据实时变化, 不做整方法缓存 */
+    @Override
+    public List<GoodsSalesItemRes> supplierGoodsSales(GoodsSalesReq req) {
+        Long accountId = SecurityUtils.getAccountId();
+        if (accountId == null) {
+            log.warn("[BI][supplier] 商品销量查询缺少登录账号, 拒绝跨供应商聚合");
+            return new ArrayList<>();
+        }
+        // 数据隔离: 维度过滤按当前登录供应商账号注入(不接受请求传入)
+        return goodsSalesStatDomain.goodsSales(GoodsSalesQuery.of(req, Map.<String, Object>of("supplier_id", accountId)));
     }
 
     // ==================== 私有 ====================

@@ -9,12 +9,16 @@ import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
+import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
+import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
+import com.newzkl.platform.plugin.bi.model.req.goods.GoodsSalesReq;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
+import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -32,6 +36,16 @@ import java.util.List;
 public class AdminServiceImpl implements AdminService {
 
     private final AdminStatDomain adminStatDomain;
+
+    private final GoodsSalesStatDomain goodsSalesStatDomain;
+
+    /**
+     * 平台每个商品(SPU)的总销量/金额: 全局口径(不按账号主体过滤); 数据实时变化, 不做整方法缓存
+     */
+    @Override
+    public List<GoodsSalesItemRes> goodsSales(GoodsSalesReq req) {
+        return goodsSalesStatDomain.goodsSales(GoodsSalesQuery.of(req, null));
+    }
 
     /** 首页·实时概况(带缓存) */
     @Override
