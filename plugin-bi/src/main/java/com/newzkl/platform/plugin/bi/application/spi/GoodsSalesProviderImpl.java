@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.bi.application.spi;
 
 import cn.hutool.core.collection.CollUtil;
-import com.newzkl.platform.base.biz.market.domain.adapt.spi.GoodsSalesProvider;
+import com.newzkl.platform.base.common.ddd.spi.GoodsSalesProvider;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
