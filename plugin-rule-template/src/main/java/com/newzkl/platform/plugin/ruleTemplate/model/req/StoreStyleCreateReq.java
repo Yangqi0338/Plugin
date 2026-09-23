@@ -22,6 +22,11 @@ public class StoreStyleCreateReq implements Serializable {
     private String styleName;
 
     /**
+     * 样板店ID（可选，传入则基于样板店样式生成）
+     */
+    private Long modelShopId;
+
+    /**
      * 主色
      */
     private String essentialColour;

@@ -53,6 +53,22 @@ public class StoreStyleDO extends BaseDO {
     private CommonEnum.YesOrNo state;
 
     /**
+     * 渠道商ID
+     */
+    @Index
+    private Long channelId;
+
+    /**
+     * 样板店ID
+     */
+    private Long modelShopId;
+
+    /**
+     * 样板店名称
+     */
+    private String modelShopName;
+
+    /**
      * 页面类型
      */
     private StoreStyleEnum.PageType pageType;
