@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.req;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotNull;
@@ -51,7 +52,7 @@ public class StoreStyleUpdateReq implements Serializable {
      * 状态
      * @ext 取值范围: 0=禁用, 1=启用
      */
-    private Integer state;
+    private CommonEnum.YesOrNo state;
 
     /**
      * 预览图

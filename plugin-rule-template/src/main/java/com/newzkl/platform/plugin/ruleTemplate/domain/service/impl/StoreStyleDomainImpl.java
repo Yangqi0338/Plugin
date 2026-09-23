@@ -67,7 +67,6 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
             storeStyle.setEssentialColour(sourceStyle.getEssentialColour());
             storeStyle.setAuxiliaryColor(sourceStyle.getAuxiliaryColor());
             storeStyle.setPackageDescribe(sourceStyle.getPackageDescribe());
-            storeStyle.setType(sourceStyle.getType());
             storeStyle.setStyleContent(sourceStyle.getStyleContent());
             storeStyle.setGoodsIdListStr(sourceStyle.getGoodsIdListStr());
             storeStyle.setPreviewImage(sourceStyle.getPreviewImage());
@@ -76,17 +75,8 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
             storeStyle.setModelShopName(modelShop.getModelShopName());
         }
         
-        // 检查同一渠道商下是否已有启用的门店样式
-        StoreStyleQuery query = new StoreStyleQuery();
-        query.setChannelId(channelId);
-        query.setState(CommonEnum.YesOrNo.YES);
-        Page<StoreStyleDTO> page = storeStyleRepository.storeStylePage(query);
-        if (page.getTotal() > 0) {
-            throw new PlatformException(BaseErrorCode.PARAM, "该渠道商下已有启用的门店样式，不能重复创建");
-        }
-        
-        // 默认设置为启用状态
-        storeStyle.setState(CommonEnum.YesOrNo.YES);
+        // 默认设置为未发布状态
+        storeStyle.setState(CommonEnum.YesOrNo.NO);
         storeStyleRepository.create(storeStyle);
     }
 
@@ -137,4 +127,5 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
     public StoreStyleDTO getByStyleCode(String styleCode) {
         return storeStyleRepository.getByStyleCode(styleCode);
     }
+
 }

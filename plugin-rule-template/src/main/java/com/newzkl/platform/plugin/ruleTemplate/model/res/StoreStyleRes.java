@@ -1,5 +1,8 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.res;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.base.common.ddd.model.res.BaseRes;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -9,12 +12,7 @@ import java.time.LocalDateTime;
  * 门店样式领域对象
  */
 @Data
-public class StoreStyleRes implements Serializable {
-    private static final long serialVersionUID = 1L;
-    /**
-     * 主键
-     */
-    private Long id;
+public class StoreStyleRes extends BaseRes {
     
     /**
      * 样式code
@@ -49,47 +47,12 @@ public class StoreStyleRes implements Serializable {
     /**
      * 类型：1 默认
      */
-    private Integer type;
+    private StoreStyleEnum.PageType type;
     
     /**
      * 状态：0 禁用,1 启用
      */
-    private Integer state;
-    
-    /**
-     * 状态：0 正常,1 已删除
-     */
-    private Integer deleted;
-    
-    /**
-     * 创建人id
-     */
-    private Long createId;
-    
-    /**
-     * 创建人名
-     */
-    private String createName;
-    
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createTime;
-    
-    /**
-     * 修改人id
-     */
-    private Long menderId;
-    
-    /**
-     * 修改人名
-     */
-    private String menderName;
-    
-    /**
-     * 更新时间
-     */
-    private LocalDateTime updateTime;
+    private CommonEnum.YesOrNo state;
 
     /**
      * 样式内容
