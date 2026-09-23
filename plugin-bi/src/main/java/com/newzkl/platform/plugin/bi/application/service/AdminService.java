@@ -1,8 +1,10 @@
 package com.newzkl.platform.plugin.bi.application.service;
 
+import com.newzkl.platform.plugin.bi.model.req.goods.GoodsSalesReq;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
+import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
 
 import java.util.List;
 
@@ -21,4 +23,12 @@ public interface AdminService {
 
     /** 本月累计: GMV/订单数/退款/新增会员/新入驻 */
     MonthSummaryRes monthSummary();
+
+    /**
+     * 平台每个商品(SPU)的总销量/金额(全局口径)
+     *
+     * @param req 排序/粒度/条数请求(可空)
+     * @return 商品销售项列表(不按主体过滤)
+     */
+    List<GoodsSalesItemRes> goodsSales(GoodsSalesReq req);
 }

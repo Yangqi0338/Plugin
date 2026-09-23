@@ -46,23 +46,40 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
         LocalDate today = LocalDate.now();
         if (BiStatRange.TODAY == range) {
             // 今日指标只需实时表, 日表恒没有今天的数据
-            return doSum(entityClass, userId, today, today, false, query);
+            return doSum(entityClass, userId, null, today, today, false, query);
         }
         if (BiStatRange.YESTERDAY == range) {
             // 昨日 = 仅日表 biz_date=昨天(实时表只有今天, 昨天区间自动取不到)
             LocalDate yesterday = today.minusDays(1);
-            return doSum(entityClass, userId, yesterday, yesterday, true, query);
+            return doSum(entityClass, userId, null, yesterday, yesterday, true, query);
         }
         if (BiStatRange.MONTH == range) {
-            return doSum(entityClass, userId, today.withDayOfMonth(1), today, true, query);
+            return doSum(entityClass, userId, null, today.withDayOfMonth(1), today, true, query);
         }
-        return doSum(entityClass, userId, null, null, true, query);
+        return doSum(entityClass, userId, null, null, null, true, query);
+    }
+
+    @Override
+    public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Map<String, Object> dimFilters,
+                                                BiStatRange range, QuerySupport query) {
+        LocalDate today = LocalDate.now();
+        if (BiStatRange.TODAY == range) {
+            return doSum(entityClass, null, dimFilters, today, today, false, query);
+        }
+        if (BiStatRange.YESTERDAY == range) {
+            LocalDate yesterday = today.minusDays(1);
+            return doSum(entityClass, null, dimFilters, yesterday, yesterday, true, query);
+        }
+        if (BiStatRange.MONTH == range) {
+            return doSum(entityClass, null, dimFilters, today.withDayOfMonth(1), today, true, query);
+        }
+        return doSum(entityClass, null, dimFilters, null, null, true, query);
     }
 
     @Override
     public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Long userId, DateTime startTime, DateTime endTime,
                                                 QuerySupport query) {
-        return doSum(entityClass, userId, toLocalDate(startTime), toLocalDate(endTime), true, query);
+        return doSum(entityClass, userId, null, toLocalDate(startTime), toLocalDate(endTime), true, query);
     }
 
     @Override
@@ -71,12 +88,12 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
         LocalDate today = LocalDate.now();
         if (BiStatRange.TODAY == range) {
             // 今日指标只需实时表(日表恒没有今天的数据): 无需 UNION
-            return doSum(entityClass, userId, today, today, false, query);
+            return doSum(entityClass, userId, null, today, today, false, query);
         }
         if (BiStatRange.YESTERDAY == range) {
             // 昨日仅日表, 不存在跨表合并场景, 走单表明细合并
             LocalDate yesterday = today.minusDays(1);
-            return doSum(entityClass, userId, yesterday, yesterday, true, query);
+            return doSum(entityClass, userId, null, yesterday, yesterday, true, query);
         }
         if (BiStatRange.MONTH == range) {
             return unionRepo.sumUnion(entityClass, userId, today.withDayOfMonth(1), today, query);
@@ -98,14 +115,16 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
      * @param from       开始日(含), null 表示该端不限
      * @param to         结束日(含), null 表示该端不限
      * @param includeDay 是否叠加日表(仅"今日"类指标不需要)
+     * @param dimFilters 业务维度列过滤(逐项等值, 值非空才拼), null 表示不按维度过滤
      */
-    private <T extends BIBaseDO> BizCountMap doSum(Class<T> entityClass, Long userId, LocalDate from, LocalDate to,
-                                                   boolean includeDay, QuerySupport query) {
-        BizCountMap realtimeMap = realtimeRepo.sum(entityClass, realtimeWrapper(userId, from, to), query);
+    private <T extends BIBaseDO> BizCountMap doSum(Class<T> entityClass, Long userId, Map<String, Object> dimFilters,
+                                                   LocalDate from, LocalDate to, boolean includeDay,
+                                                   QuerySupport query) {
+        BizCountMap realtimeMap = realtimeRepo.sum(entityClass, realtimeWrapper(userId, dimFilters, from, to), query);
         if (!includeDay) {
             return realtimeMap;
         }
-        BizCountMap dayMap = dayRepo.sum(entityClass, dayWrapper(userId, from, to), query);
+        BizCountMap dayMap = dayRepo.sum(entityClass, dayWrapper(userId, dimFilters, from, to), query);
         return merge(realtimeMap, dayMap);
     }
 
@@ -119,27 +138,40 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     }
 
     /**
-     * 实时表过滤条件: 主体 + 事件时间落在 [from 00:00:00, to 23:59:59]
+     * 实时表过滤条件: 主体 + 业务维度 + 事件时间落在 [from 00:00:00, to 23:59:59]
      *
      * <p>实时表内只有当天数据, 但查询区间不含今天(如查某个历史月)时必须靠本条件把当天行排除掉</p>
      */
-    private <T extends BIBaseDO> QueryWrapper<T> realtimeWrapper(Long userId, LocalDate from, LocalDate to) {
-        QueryWrapper<T> wrapper = subjectWrapper(userId);
+    private <T extends BIBaseDO> QueryWrapper<T> realtimeWrapper(Long userId, Map<String, Object> dimFilters,
+                                                                 LocalDate from, LocalDate to) {
+        QueryWrapper<T> wrapper = dimWrapper(userId, dimFilters);
         wrapper.ge(from != null, "event_time", from == null ? null : from.atStartOfDay());
         wrapper.le(to != null, "event_time", to == null ? null : to.atTime(LocalTime.MAX));
         return wrapper;
     }
 
     /**
-     * 日表过滤条件: 主体 + 业务日期落在 [from, to]
+     * 日表过滤条件: 主体 + 业务维度 + 业务日期落在 [from, to]
      *
      * <p>{@code biz_date} = 记录自身 eventTime 的日历日(归档任务据此写入), 与实时表的 event_time
      * 过滤口径一致</p>
      */
-    private <T extends BIBaseDO> QueryWrapper<T> dayWrapper(Long userId, LocalDate from, LocalDate to) {
-        QueryWrapper<T> wrapper = subjectWrapper(userId);
+    private <T extends BIBaseDO> QueryWrapper<T> dayWrapper(Long userId, Map<String, Object> dimFilters,
+                                                            LocalDate from, LocalDate to) {
+        QueryWrapper<T> wrapper = dimWrapper(userId, dimFilters);
         wrapper.ge(from != null, "biz_date", from);
         wrapper.le(to != null, "biz_date", to);
+        return wrapper;
+    }
+
+    /**
+     * 主体 + 业务维度列等值过滤(值非空才拼; 两者都为空即全表口径)
+     */
+    private <T extends BIBaseDO> QueryWrapper<T> dimWrapper(Long userId, Map<String, Object> dimFilters) {
+        QueryWrapper<T> wrapper = subjectWrapper(userId);
+        if (CollUtil.isNotEmpty(dimFilters)) {
+            dimFilters.forEach((column, value) -> wrapper.eq(value != null, column, value));
+        }
         return wrapper;
     }
 

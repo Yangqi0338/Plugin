@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  *
  * <p>BI 侧镜像 order 域的 {@code SupplyOrderDeliveredEvent}, 只保留统计需要的字段, 按字段名反序列化。
  * 生产端已按"订单 × 供应商"投影(该订单该供应商已无待发货 SKU 行), 故一条消息等价于该供应商
- * 「等待发货」-1 —— 与 {@link BiSupplyOrderPaidEvent} 的 +1 同粒度</p>
+ * 「等待发货」-1 —— 与 {@link BiOrderGoodsSoldEvent} 派生的 +1 同粒度</p>
  */
 @Data
 @AllArgsConstructor

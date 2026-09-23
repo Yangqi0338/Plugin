@@ -63,7 +63,8 @@ public interface SupplierEventDomain {
     /**
      * 供货订单支付成功: 本月供货订单 +1, 同时待办「等待发货」+1
      *
-     * <p>生产端已按"订单 × 供应商"去重——同一订单含该供应商多件商品只投递一次</p>
+     * <p>调用方需保证同一"订单 × 供应商"只调用一次(订单商品售出事件按供应商去重后派生);
+     * 幂等键须带供应商后缀, 避免同单多供应商共用一个事件ID</p>
      *
      * @param supplierId 归属供应商账号(由生产方携带)
      * @param orderId    订单主键
@@ -135,26 +136,10 @@ public interface SupplierEventDomain {
     void onWorkTableFinish(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId);
 
     /**
-     * 供货商品售出: 商品销售宽表销量/销售额 +
-     *
-     * <p>订单全部支付成功后由生产端按"供应商 × SPU"投影（同一 SPU 的多个 SKU 行已聚合件数与供货额），
-     * 故消费侧只按 {@code count}/{@code salesCent} 累加，不判状态、不反查商品域</p>
-     *
-     * @param supplierId 归属供应商账号(由生产方携带)
-     * @param spuId      商品(SPU)主键
-     * @param orderId    订单主键(事实单据主键, 用于明细追溯), 早期消息缺失时为 null
-     * @param count      件数(正数)
-     * @param salesCent  供货额(分, 正数; 消费侧换算为元)
-     * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
-     */
-    void onGoodsSold(Long supplierId, Long spuId, Long orderId, Integer count, Long salesCent,
-                     LocalDateTime occurredAt, String eventId);
-
-    /**
      * 供货商品退款: 商品销售宽表销量/销售额 -
      *
-     * <p>生产端只在**退款通过**(售后成立)时投递; 件数与供货额仍为正数, 负号由消费侧施加</p>
+     * <p>生产端只在**退款通过**(售后成立)时投递; 件数与供货额仍为正数, 负号由消费侧施加。
+     * 通用商品销售宽表暂只接正向成交, 退款仍落在供应商商品销售宽表</p>
      *
      * @param supplierId 归属供应商账号(由生产方携带)
      * @param spuId      商品(SPU)主键

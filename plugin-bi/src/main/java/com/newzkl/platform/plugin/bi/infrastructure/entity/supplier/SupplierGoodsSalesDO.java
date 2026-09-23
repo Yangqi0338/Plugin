@@ -15,8 +15,8 @@ import java.math.BigDecimal;
  * 排行由 SQL 侧 {@code order by} 配合合并后内存重排取 TOP-N, **本表不存 rank**
  * (与 admin 端 {@code GoodsRankDO} 同构)</p>
  *
- * <p><b>本期只建模型 + 查询侧</b>: 销售事件接入(写入侧)由后续任务完成 —— 当前无写入方,
- * 查询返回空列表</p>
+ * <p>正向成交已迁至通用商品销售宽表 {@code GoodsSalesDO}(SKU 粒度、三端共用), 本表当前只承接
+ * 退款回退的负增量, 属**待废弃**表: 待退款回退接入通用表后即可删除</p>
  *
  * <p>表名(由 {@code @BITableName} + 实体名生成): 实时表
  * {@code dws_realtime_supplier_supplier_goods_sales} | 日表 {@code dws_day_supplier_supplier_goods_sales};
