@@ -40,7 +40,8 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
     public Page<StoreStyleDTO> storeStylePage(StoreStyleQuery req) {
         LambdaQueryWrapper<StoreStyleDO> wrapper = new BaseLambdaQueryWrapper<StoreStyleDO>()
                 .notEmptyEq(StoreStyleDO::getState, req.getState())
-                .notEmptyEq(StoreStyleDO::getChannelId, req.getChannelId())
+                .notEmptyEq(StoreStyleDO::getCreatorId, req.getCreatorId())
+                .notEmptyEq(StoreStyleDO::getClient, req.getClient())
                 .orderByDesc(StoreStyleDO::getId);
 
         // 多字段模糊查询

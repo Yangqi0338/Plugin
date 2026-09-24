@@ -8,6 +8,7 @@ import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import lombok.Data;
 import org.dromara.autotable.annotation.Index;
+import org.dromara.mpe.autofill.annotation.DefaultValue;
 import org.dromara.mpe.autofill.annotation.JsonSerializable;
 
 /**
@@ -67,4 +68,16 @@ public class ModelShopDO extends BaseDO {
      */
     @JsonSerializable
     private ModelStyleContentInfo modelStyleContentInfo;
+
+    /**
+     * 门店数
+     */
+    @DefaultValue("0")
+    private Integer storeNum;
+
+    /**
+     * 使用门店数
+     */
+    @DefaultValue("0")
+    private Integer useStoreNum;
 }

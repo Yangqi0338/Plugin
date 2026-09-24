@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.ruleTemplate.model.entity;
 
 import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import lombok.Data;
 
@@ -45,12 +46,12 @@ public class StoreStyleDTO extends BaseDTO {
     /**
      * 状态
      */
-    private CommonEnum.YesOrNo state;
+    private StoreStyleEnum.State state;
 
     /**
-     * 渠道商ID
+     * 数据端
      */
-    private Long channelId;
+    private AccountEnum.Client client;
 
     /**
      * 样板店ID

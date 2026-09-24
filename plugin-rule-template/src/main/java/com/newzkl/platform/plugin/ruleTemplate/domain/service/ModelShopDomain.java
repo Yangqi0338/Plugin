@@ -46,18 +46,6 @@ public interface ModelShopDomain {
     ModelShopDataRes modelShopData(ModelShopDataQuery query);
 
     /**
-     * 根据styleCode查询样板店
-     * @param styleCode 样式编码
-     * @return 样板店信息
-     */
-    ModelShopDTO queryByStyleCode(String styleCode);
-
-    /**
-     * 根据id查询样板店
-     */
-    ModelShopDTO queryById(Long id);
-
-    /**
      * 样板店列表
      * 脉脉通展示
      */
@@ -72,9 +60,4 @@ public interface ModelShopDomain {
      * 修改样板店
      */
     void updateModelShop(ModelShopUpdateReq req);
-
-    /**
-     * 修改总使用门店数
-     */
-    void updateTotalUseStoreNum(Long storeId, Long modelShopId);
 }

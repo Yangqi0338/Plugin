@@ -22,7 +22,7 @@ import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopDataRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopRes;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.ModelShopRepository;
-import com.newzkl.platform.base.biz.store.model.store.entity.Store;
+import com.newzkl.platform.base.biz.store.model.store.entity.StoreDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import com.newzkl.platform.base.biz.store.domain.adapt.repository.StoreRepository;
 
@@ -62,9 +62,11 @@ public class ModelShopDomainImpl implements ModelShopDomain {
         if (modelShop == null) {
             //新增样板店
             modelShop = new ModelShopDTO();
+            modelShop.setAuditState(AuditEnum.State.AUDITING);
             modelShop.setModelShopName(req.getModelShopName());
             modelShop.setModelDescription(req.getModelDescription());
             modelShop.setStyleCode(req.getStyleCode());
+            modelShop.setState(CommonEnum.YesOrNo.YES);
             modelShopRepository.create(modelShop);
         } else if (AuditEnum.State.FAIL == modelShop.getAuditState()) {
             modelShop.setId(modelShop.getId());
@@ -176,18 +178,6 @@ public class ModelShopDomainImpl implements ModelShopDomain {
     }
 
     @Override
-    public ModelShopDTO queryByStyleCode(String styleCode) {
-        return modelShopRepository.queryByStyleCode(styleCode);
-    }
-
-    @Override
-    public ModelShopDTO queryById(Long id) {
-        ModelShopQuery modelShop = new ModelShopQuery();
-        modelShop.setId(id);
-        return modelShopRepository.queryByModelShop(modelShop);
-    }
-
-    @Override
     public List<ModelShopStyleRes> queryModelShopList() {
         List<ModelShopStyleRes> modelShopStyleVOList = new ArrayList<>();
 
@@ -216,8 +206,8 @@ public class ModelShopDomainImpl implements ModelShopDomain {
                 : storeStyleList.stream().collect(Collectors.toMap(StoreStyleDTO::getStyleCode, Function.identity(), (a, b) -> a));
 
         // 查询当前登录用户的门店
-        Store store = storeRepository.storeByChannelId(SecurityUtils.getAccountId());
-        Long storeModelShopId = (store != null) ? store.getModelShopId() : null;
+        StoreDTO storeDTO = storeRepository.storeByChannelId(SecurityUtils.getAccountId());
+        Long storeModelShopId = (storeDTO != null) ? storeDTO.getStyleInfo().getId() : null;
 
         // 填充样式数据及使用状态
         modelShopStyleVOList.forEach(item -> {
@@ -243,10 +233,5 @@ public class ModelShopDomainImpl implements ModelShopDomain {
     @Override
     public void updateModelShop(ModelShopUpdateReq req) {
         modelShopRepository.update(TransferUtils.transfer(req, ModelShopDTO::new));
-    }
-
-    @Override
-    public void updateTotalUseStoreNum(Long storeId, Long modelShopId) {
-//        modelShopRepository.updateTotalUseStoreNum(storeId, modelShopId);
     }
 }

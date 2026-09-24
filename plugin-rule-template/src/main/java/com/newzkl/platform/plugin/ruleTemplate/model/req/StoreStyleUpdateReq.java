@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.req;
 
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotNull;
@@ -50,9 +51,9 @@ public class StoreStyleUpdateReq implements Serializable {
 
     /**
      * 状态
-     * @ext 取值范围: 0=禁用, 1=启用
+     * @ext 取值范围: default=默认, disable=禁用, enable=启用, active=激活
      */
-    private CommonEnum.YesOrNo state;
+    private StoreStyleEnum.State state;
 
     /**
      * 预览图

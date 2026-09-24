@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.query;
 
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCode;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
@@ -23,12 +24,17 @@ public class StoreStyleQuery extends PageQuery {
     /**
      * 状态
      */
-    private CommonEnum.YesOrNo state;
+    private StoreStyleEnum.State state;
 
     /**
-     * 渠道商id
+     * 创建人ID
      */
-    private Long channelId;
+    private Long creatorId;
+
+    /**
+     * 数据端
+     */
+    private AccountEnum.Client client;
 
     /**
      * 样式code

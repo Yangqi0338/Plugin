@@ -30,19 +30,18 @@ public interface StoreStyleService {
     void deleteStyle(String styleCode);
 
     /**
-     * 发布门店样式
-     *
-     * @param styleCode 样式编码
-     * @param publish   是否发布
-     */
-    void publishStyle(String styleCode, boolean publish);
-
-    /**
      * 使用门店样式
      *
      * @param styleCode 样式编码
      */
     void useStyle(String styleCode);
+
+    /**
+     * 设置默认门店样式（只有 Admin 和 Mmt_channel 能够调用）
+     *
+     * @param styleCode 样式编码
+     */
+    void setDefaultStyle(String styleCode);
 
     /**
      * 查询门店样式列表（包含样板店）

@@ -1,29 +1,24 @@
 package com.newzkl.platform.plugin.ruleTemplate.action;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.req.CodeCommand;
+import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleService;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleCreateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleCreateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleUpdateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
-import com.newzkl.platform.base.common.core.model.req.CodeCommand;
-import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.base.common.core.model.res.PlatformResult;
-import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleService;
+import org.springframework.web.bind.annotation.*;
+
 import java.util.List;
 
 /**
@@ -53,7 +48,8 @@ public class StoreStyleController {
     @PostMapping("/storeStylePage")
     public PlatformResult<Page<StoreStyleRes>> storeStylePage(@Validated @RequestBody StoreStyleQuery query) {
         if (SecurityUtils.getClient() != AccountEnum.Client.ADMIN && SecurityUtils.getClient() != AccountEnum.Client.MMT_CHANNEL) {
-            query.setChannelId(SecurityUtils.getAccountId());
+            query.setCreatorId(SecurityUtils.getAccountId());
+            query.setClient(SecurityUtils.getClient());
         }
         return PlatformResult.success(storeStyleDomain.storeStylePage(query));
     }
@@ -118,17 +114,6 @@ public class StoreStyleController {
     }
 
     /**
-     * 发布门店样式
-     * @return 样式详情
-     */
-    @PostMapping("/publish")
-    @FuncPermission("发布门店样式")
-    public PlatformResult<Void> publishStyle(@RequestBody CodeCommand command) {
-        storeStyleService.publishStyle(command.getCode(), true);
-        return PlatformResult.success();
-    }
-
-    /**
      * 使用门店样式
      * @return 样式详情
      */
@@ -136,6 +121,17 @@ public class StoreStyleController {
     @FuncPermission("使用门店样式")
     public PlatformResult<Void> useStyle(@RequestBody CodeCommand command) {
         storeStyleService.useStyle(command.getCode());
+        return PlatformResult.success();
+    }
+
+    /**
+     * 设置默认门店样式（只有 Admin 和 Mmt_channel 能够调用）
+     * @return 样式详情
+     */
+    @PostMapping("/setDefaultStyle")
+    @FuncPermission("设置默认门店样式")
+    public PlatformResult<Void> setDefaultStyle(@RequestBody CodeCommand command) {
+        storeStyleService.setDefaultStyle(command.getCode());
         return PlatformResult.success();
     }
 

@@ -20,4 +20,10 @@ public class StoreStyleSpiImpl implements StoreStyleSpi {
         StoreStyleDTO storeStyleDTO = storeStyleDomain.copyStyle(storeStyle);
         return TransferUtils.transfer(storeStyleDTO, StoreStyle.class);
     }
+
+    @Override
+    public StoreStyle selectByCode(String styleCode) {
+        StoreStyleDTO storeStyleDTO = storeStyleDomain.getByStyleCode(styleCode);
+        return TransferUtils.transfer(storeStyleDTO, StoreStyle.class);
+    }
 }

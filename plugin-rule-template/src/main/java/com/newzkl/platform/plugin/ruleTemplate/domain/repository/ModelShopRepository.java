@@ -29,12 +29,6 @@ public interface ModelShopRepository {
     void update(ModelShopDTO modelShop);
 
     /**
-     * 审核样板店
-     * @param req
-     */
-    void auditModelShop(AuditModelShopReq req);
-
-    /**
      * 查询样板店分页
      * @param query
      * @return
@@ -52,14 +46,16 @@ public interface ModelShopRepository {
     List<ModelShopDTO> queryByModelShopList(ModelShopQuery query);
 
     /**
-     * 根据styleCode查询样板店
-     * @param styleCode 样式编码
-     * @return 样板店信息
-     */
-    ModelShopDTO queryByStyleCode(String styleCode);
-
-    /**
      * 删除样板店
      */
     void deleteModelShop(Long id);
+
+    /**
+     * 样板店计数增减
+     *
+     * @param id            样板店ID
+     * @param storeDelta    门店数增量(可为负)
+     * @param useStoreDelta 使用门店数增量(可为负)
+     */
+    void incrementNum(Long id, int storeDelta, int useStoreDelta);
 }

@@ -6,6 +6,7 @@ import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCode;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 
 import lombok.Data;
 import org.dromara.autotable.annotation.ColumnType;
@@ -50,13 +51,12 @@ public class StoreStyleDO extends BaseDO {
     /**
      * 状态
      */
-    private CommonEnum.YesOrNo state;
+    private StoreStyleEnum.State state;
 
     /**
-     * 渠道商ID
+     * 数据端
      */
-    @Index
-    private Long channelId;
+    private AccountEnum.Client client;
 
     /**
      * 样板店ID

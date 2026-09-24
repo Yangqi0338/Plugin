@@ -35,11 +35,6 @@ public class StoreStyleRes extends BaseRes {
     private String auxiliaryColor;
     
     /**
-     * 使用门店数
-     */
-    private Integer useStoreNum;
-    
-    /**
      * 描述
      */
     private String packageDescribe;
@@ -70,8 +65,13 @@ public class StoreStyleRes extends BaseRes {
     private String previewImage;
 
     /**
-     * 使用数
+     * 样板店ID
      */
-    private Integer useNum;
+    private Long modelShopId;
+
+    /**
+     * 样板店名称
+     */
+    private String modelShopName;
 
 }

@@ -6,9 +6,12 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.core.model.properties.SysProperties;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCodeUtil;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleCreateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
@@ -46,9 +49,10 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
     public void create(StoreStyleCreateReq req) {
         StoreStyleDTO storeStyle = TransferUtils.transfer(req, StoreStyleDTO::new);
         storeStyle.setStyleCode(BusinessCodeUtil.generate(BusinessType.STORE_STYLE));
-        // 设置渠道商ID
-        Long channelId = SecurityUtils.getAccountId();
-        storeStyle.setChannelId(channelId);
+        // 设置创建人ID和数据端
+        Long creatorId = SecurityUtils.getAccountId();
+        storeStyle.setCreatorId(creatorId);
+        storeStyle.setClient(SecurityUtils.getClient());
         
         // 如果传入了样板店ID，则基于样板店样式生成
         if (req.getModelShopId() != null) {
@@ -75,9 +79,14 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
             storeStyle.setModelShopName(modelShop.getModelShopName());
         }
         
-        // 默认设置为未发布状态
-        storeStyle.setState(CommonEnum.YesOrNo.NO);
+        // 默认设置为启用状态
+        storeStyle.setState(StoreStyleEnum.State.ENABLE);
         storeStyleRepository.create(storeStyle);
+
+        // 根据样板店创建，维护样板店门店数
+        if (storeStyle.getModelShopId() != null) {
+            modelShopRepository.incrementNum(storeStyle.getModelShopId(), 1, 0);
+        }
     }
 
     @Override
@@ -107,17 +116,23 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
         copyStyle.setStyleCode(null);
         copyStyle.setGoodsIdListStr(null);
         storeStyleRepository.create(copyStyle);
+        // 根据样板店创建，维护样板店门店数
+        if (copyStyle.getModelShopId() != null) {
+            modelShopRepository.incrementNum(storeStyle.getModelShopId(), 1, 0);
+        }
         return copyStyle;
     }
 
     @Override
     public StoreStyleDTO getDefaultStyle(String styleCode) {
         StoreStyleQuery query = new StoreStyleQuery();
-        query.setState(CommonEnum.YesOrNo.YES);
         query.setStyleCode(styleCode);
         query.resetQuerySingle();
         if (StrUtil.isEmpty(styleCode)) {
-            query.setChannelId(SysProperties.officialChannelId);
+            // 获取默认样式
+            query.setState(StoreStyleEnum.State.DEFAULT);
+        } else {
+            query.setState(StoreStyleEnum.State.ENABLE);
         }
         StoreStyleDTO storeStyle = CollUtil.getFirst(storeStyleRepository.storeStylePage(query).getRecords());
         return storeStyle;

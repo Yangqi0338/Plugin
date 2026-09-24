@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.ruleTemplate.infrastructure.repository;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
+import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaUpdateWrapper;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.dao.ModelShopDAO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.AuditModelShopReq;
@@ -46,12 +47,6 @@ public class ModelShopRepositoryImpl extends RepositorySupport implements ModelS
     }
 
     @Override
-    public void auditModelShop(AuditModelShopReq req) {
-        ModelShopDO modelShopDO = TransferUtils.transfer(req, ModelShopDO.class);
-        modelShopDAO.updateById(modelShopDO);
-    }
-
-    @Override
     public Page<ModelShopRes> queryModelShopPage(ModelShopQuery query) {
         BaseLambdaQueryWrapper<ModelShopDO> wrapper = modelShopDAO.getLw(query);
 
@@ -69,16 +64,20 @@ public class ModelShopRepositoryImpl extends RepositorySupport implements ModelS
     }
 
     @Override
-    public ModelShopDTO queryByStyleCode(String styleCode) {
-        return TransferUtils.transfer(
-                modelShopDAO.selectOne(new BaseLambdaQueryWrapper<ModelShopDO>()
-                        .eq(ModelShopDO::getStyleCode, styleCode)),
-                ModelShopDTO::new
-        );
+    public void deleteModelShop(Long id) {
+        modelShopDAO.deleteById(id);
     }
 
     @Override
-    public void deleteModelShop(Long id) {
-        modelShopDAO.deleteById(id);
+    public void incrementNum(Long id, int storeDelta, int useStoreDelta) {
+        if (id == null || (storeDelta == 0 && useStoreDelta == 0)) {
+            return;
+        }
+        modelShopDAO.update(null, new BaseLambdaQueryWrapper<ModelShopDO>()
+                .notEmptyEq(ModelShopDO::getId, id)
+                .toUpdate()
+                .setIncrBy(ModelShopDO::getStoreNum, storeDelta)
+                .setIncrBy(ModelShopDO::getUseStoreNum, useStoreDelta)
+        );
     }
 }
