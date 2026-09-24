@@ -60,7 +60,9 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
 
     @Override
     public void create(StoreStyleDTO storeStyle) {
-        storeStyleDAO.insert(TransferUtils.transfer(storeStyle, StoreStyleDO::new));
+        StoreStyleDO entity = TransferUtils.transfer(storeStyle, StoreStyleDO::new);
+        entity.preInsert();
+        storeStyleDAO.insert(entity);
     }
 
     @Override
