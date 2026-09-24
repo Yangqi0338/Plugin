@@ -59,6 +59,11 @@ public class StoreStyleDO extends BaseDO {
     private AccountEnum.Client client;
 
     /**
+     * 是否为样板店样式
+     */
+    private CommonEnum.YesOrNo isModelShop;
+
+    /**
      * 样板店ID
      */
     private Long modelShopId;

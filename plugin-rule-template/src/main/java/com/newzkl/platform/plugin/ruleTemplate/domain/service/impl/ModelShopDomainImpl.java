@@ -113,8 +113,10 @@ public class ModelShopDomainImpl implements ModelShopDomain {
 
             // 创建新的门店样式（样板店样式）
             StoreStyleDTO newStyle = TransferUtils.transfer(sourceStyle, StoreStyleDTO.class);
+            newStyle.setId(null);
             newStyle.setStyleCode(BusinessCodeUtil.generate(BusinessType.STORE_STYLE));
             newStyle.setIsModelShop(CommonEnum.YesOrNo.YES);
+            newStyle.setModelShopId(modelShop.getId());
             newStyle.setCreatorId(modelShop.getCreatorId());
             newStyle.setExecutor(modelShop.getExecutor());
             storeStyleRepository.create(newStyle);

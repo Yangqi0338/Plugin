@@ -42,6 +42,8 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
                 .notEmptyEq(StoreStyleDO::getState, req.getState())
                 .notEmptyEq(StoreStyleDO::getCreatorId, req.getCreatorId())
                 .notEmptyEq(StoreStyleDO::getClient, req.getClient())
+                .notEmptyEq(StoreStyleDO::getModelShopId, req.getModelShopId())
+                .notEmptyEq(StoreStyleDO::getIsModelShop, req.getIsModelShop())
                 .orderByDesc(StoreStyleDO::getId);
 
         // 多字段模糊查询
@@ -60,9 +62,7 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
 
     @Override
     public void create(StoreStyleDTO storeStyle) {
-        StoreStyleDO entity = TransferUtils.transfer(storeStyle, StoreStyleDO::new);
-        entity.preInsert();
-        storeStyleDAO.insert(entity);
+        storeStyleDAO.insert(TransferUtils.transfer(storeStyle, StoreStyleDO::new));
     }
 
     @Override

@@ -41,4 +41,13 @@ public class StoreStyleQuery extends PageQuery {
      */
     private String styleCode;
 
+    /**
+     * 是否是样板店
+     */
+    private CommonEnum.YesOrNo isModelShop;
+
+    /**
+     * 样板店id
+     */
+    private Long modelShopId;
 }

@@ -40,10 +40,7 @@ public class ModelShopRepositoryImpl extends RepositorySupport implements ModelS
 
     @Override
     public void update(ModelShopDTO modelShop) {
-        ModelShopQuery query = new ModelShopQuery();
-        query.setId(modelShop.getId());
-        query.setStyleCode(modelShop.getStyleCode());
-        modelShopDAO.update(TransferUtils.transfer(modelShop, ModelShopDO::new), modelShopDAO.getLw(query));
+        modelShopDAO.updateById(TransferUtils.transfer(modelShop, ModelShopDO::new));
     }
 
     @Override
