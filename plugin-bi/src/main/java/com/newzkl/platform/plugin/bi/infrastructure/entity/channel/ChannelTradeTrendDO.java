@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.channel;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 渠道商交易走势宽表
@@ -23,10 +22,10 @@ public class ChannelTradeTrendDO extends BIBaseDO {
      */
     private String trendDate;
 
-    /** 销售额(元)
-     * @ext 支付成功时 +amount
+    /** 销售额
+     * @ext 支付成功时 +amount; 落库 BIGINT(分)
      */
-    private BigDecimal salesAmount;
+    private Money salesAmount;
 
     /** 订单数
      * @ext 支付成功时 +1

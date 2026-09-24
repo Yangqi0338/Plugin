@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.infrastructure.config;
 
 import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.MybatisPlusConfig;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.TableNameResolver;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
@@ -121,6 +122,10 @@ public class BiTableAutoDdl implements ApplicationRunner {
         }
         if (type == BigDecimal.class) {
             return "DECIMAL(20,2)";
+        }
+        // Money 金额列落库 BIGINT(分), 与 Base AutoTableAdapter / MoneyTypeHandler 口径一致
+        if (type == Money.class) {
+            return "BIGINT";
         }
         if (type == String.class) {
             return "VARCHAR(255)";

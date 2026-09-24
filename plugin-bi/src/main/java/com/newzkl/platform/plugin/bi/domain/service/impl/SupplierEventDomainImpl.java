@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
@@ -13,7 +14,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -146,29 +146,28 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     }
 
     @Override
-    public void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Long salesCent,
+    public void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Money salesAmount,
                                   LocalDateTime occurredAt, String eventId) {
-        writeGoodsSalesRefund(supplierId, spuId, refundId, count, salesCent, occurredAt, eventId);
+        writeGoodsSalesRefund(supplierId, spuId, refundId, count, salesAmount, occurredAt, eventId);
     }
 
     /**
      * 供应商商品销售宽表的退款回退写入: 销量/销售额按负数累加
      *
-     * <p>事件金额单位为分, 宽表字段为元 → {@code movePointLeft(2)} 无损换算(与结算侧同口径);
-     * 件数与金额都为 0 时不落库(skill 铁律 5)。正向成交已改由通用商品销售宽表承接</p>
+     * <p>事件金额以正数下发, 回退取负; 件数与金额都为 0 时不落库(skill 铁律 5)。
+     * 正向成交已改由通用商品销售宽表承接</p>
      *
      * @param refundId 事实单据主键(售后单主键), 早期消息缺失时为 null
      */
-    private void writeGoodsSalesRefund(Long supplierId, Long spuId, Long refundId, Integer count, Long salesCent,
+    private void writeGoodsSalesRefund(Long supplierId, Long spuId, Long refundId, Integer count, Money salesAmount,
                                        LocalDateTime occurredAt, String eventId) {
         if (supplierId == null || spuId == null) {
             log.warn("[BI][supplier] 商品退款事件缺少归属账号或商品, 跳过: supplierId={}, spuId={}", supplierId, spuId);
             return;
         }
         int countDelta = -(count == null ? 0 : count);
-        BigDecimal amountDelta = salesCent == null ? null
-                : BigDecimal.valueOf(salesCent).movePointLeft(2).negate();
-        if (countDelta == 0 && (amountDelta == null || amountDelta.signum() == 0)) {
+        Money amountDelta = Money.isNull(salesAmount) ? null : Money.ZERO.subtract(salesAmount);
+        if (countDelta == 0 && (amountDelta == null || amountDelta.getCent() == 0L)) {
             log.info("[BI][supplier] 商品退款增量为 0, 不落库: supplierId={}, spuId={}", supplierId, spuId);
             return;
         }
@@ -178,38 +177,36 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         entity.setSalesAmount(amountDelta);
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, refundId,
                 BiEventType.SUPPLIER_GOODS_SOLD_REFUND, occurredAt, eventId);
-        log.info("[BI][supplier] 商品退款变更: refundId={}, supplierId={}, spuId={}, countDelta={}, amountDelta={}元",
+        log.info("[BI][supplier] 商品退款变更: refundId={}, supplierId={}, spuId={}, countDelta={}, amountDelta={}",
                 refundId, supplierId, spuId, countDelta, amountDelta);
     }
 
     @Override
-    public void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt,
+    public void onSettleDone(Long supplierId, Long settleRecordId, Money settleAmount, LocalDateTime occurredAt,
                              String eventId) {
-        if (supplierId == null || settleCent == null) {
-            log.warn("[BI][supplier] 结算事件缺少归属账号或金额, 跳过: supplierId={}, settleRecordId={}, settleCent={}",
-                    supplierId, settleRecordId, settleCent);
+        if (supplierId == null || Money.isNull(settleAmount)) {
+            log.warn("[BI][supplier] 结算事件缺少归属账号或金额, 跳过: supplierId={}, settleRecordId={}, settleAmount={}",
+                    supplierId, settleRecordId, settleAmount);
             return;
         }
-        if (settleCent == 0L) {
+        if (settleAmount.getCent() == 0L) {
             log.info("[BI][supplier] 结算金额为 0, 不落库: supplierId={}, settleRecordId={}", supplierId, settleRecordId);
             return;
         }
         SupplierHomeDO entity = new SupplierHomeDO();
-        // 事件金额单位为分, 宽表字段为元: movePointLeft(2) 为无损换算(不丢分位)
-        entity.setMonthSettleAmount(BigDecimal.valueOf(settleCent).movePointLeft(2));
+        entity.setMonthSettleAmount(settleAmount);
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, settleRecordId,
                 BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
 
-        // 供货结算趋势(按结算月, 万元): 同一事件再写一行趋势记录, 供按月曲线聚合
+        // 供货结算趋势(按结算月): 同一事件再写一行趋势记录, 供按月曲线聚合
         SupplierSettleTrendDO trend = new SupplierSettleTrendDO();
         trend.setMonth(settleMonth(occurredAt));
-        trend.setAmount(BigDecimal.valueOf(settleCent).movePointLeft(6));
+        trend.setAmount(settleAmount);
         eventWriteDomain.write(trend, AccountEnum.Client.SUPPLIER, supplierId, settleRecordId,
                 BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
 
-        log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleCent={}, "
-                        + "settleYuan={}, settleMonth={}",
-                supplierId, settleRecordId, settleCent, entity.getMonthSettleAmount(), trend.getMonth());
+        log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleAmount={}, settleMonth={}",
+                supplierId, settleRecordId, settleAmount, trend.getMonth());
     }
 
     // ==================== 私有 ====================

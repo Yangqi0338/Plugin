@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.supplier;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
@@ -31,8 +32,10 @@ public class SupplierHomeDO extends BIBaseDO {
     /** 本月供货订单(单) */
     private Integer monthSupplyOrderCount;
 
-    /** 本月结算金额(元) */
-    private BigDecimal monthSettleAmount;
+    /** 本月结算金额
+     * @ext 落库 BIGINT(分)
+     */
+    private Money monthSettleAmount;
 
     /** 回款及时率(%) */
     private BigDecimal settlementRate;

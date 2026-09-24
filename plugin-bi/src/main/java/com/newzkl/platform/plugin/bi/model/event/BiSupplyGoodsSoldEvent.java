@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -44,10 +45,9 @@ public class BiSupplyGoodsSoldEvent implements Serializable {
      */
     private Integer count;
 
-    /**
-     * 供货额(分, 正数; 消费侧 movePointLeft(2) 换算为元)
+    /** 供货额(正数; 生产方负载为 Money, 反序列化按元解读)
      */
-    private Long salesCent;
+    private Money salesAmount;
 
     /**
      * 业务真实发生时间(退款通过时刻, 由生产方携带)

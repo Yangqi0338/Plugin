@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.fact;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 供应商事件事实表(每事件一行)
@@ -37,12 +36,14 @@ public class FactSupplierDO extends BaseDO {
      */
     private Integer goodsCount;
 
-    /** 动销金额(元)
+    /** 动销金额
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal sellAmount;
+    private Money sellAmount;
 
-    /** 应付货款在途(元)
+    /** 应付货款在途
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal payableInTransit;
+    private Money payableInTransit;
     
 }

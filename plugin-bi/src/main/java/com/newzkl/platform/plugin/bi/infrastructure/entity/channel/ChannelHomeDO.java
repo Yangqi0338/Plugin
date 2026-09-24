@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.channel;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 渠道商 HOME 总览宽表
@@ -21,18 +20,18 @@ import java.math.BigDecimal;
 @BITableName(client = AccountEnum.Client.CHANNEL)
 public class ChannelHomeDO extends BIBaseDO {
 
-    /** 订单金额(元)
-     * @ext 支付成功时 +amount; 日表全量累计 = 总订单金额(即支付金额)
+    /** 订单金额
+     * @ext 支付成功时 +amount; 日表全量累计 = 总订单金额(即支付金额); 落库 BIGINT(分)
      */
-    private BigDecimal orderAmount;
+    private Money orderAmount;
 
     /** 订单数
      * @ext 支付成功时 +1; 日表全量累计 = 总订单数
      */
     private Integer orderCount;
 
-    /** 收益(元)
-     * @ext 收益发生时 +amount
+    /** 收益
+     * @ext 收益发生时 +amount; 落库 BIGINT(分)
      */
-    private BigDecimal income;
+    private Money income;
 }

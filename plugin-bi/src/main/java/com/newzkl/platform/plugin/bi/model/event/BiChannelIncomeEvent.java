@@ -1,11 +1,11 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -25,8 +25,10 @@ public class BiChannelIncomeEvent implements Serializable {
      */
     private Long settleOrderNo;
 
-    /** 分润金额(元, 结算入账额) */
-    private BigDecimal amount;
+    /** 分润金额(结算入账额)
+     * @ext 生产方负载为元数值, 反序列化按元解读
+     */
+    private Money amount;
 
     /** 业务真实发生时间(分润入账时刻, 由生产方携带) */
     private LocalDateTime occurredAt;
