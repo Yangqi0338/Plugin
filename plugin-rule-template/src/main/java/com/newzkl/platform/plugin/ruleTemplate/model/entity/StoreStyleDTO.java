@@ -37,11 +37,6 @@ public class StoreStyleDTO extends BaseDTO {
      * 描述
      */
     private String packageDescribe;
-
-    /**
-     * 是否为样板店样式
-     */
-    private CommonEnum.YesOrNo isModelShop;
     
     /**
      * 状态

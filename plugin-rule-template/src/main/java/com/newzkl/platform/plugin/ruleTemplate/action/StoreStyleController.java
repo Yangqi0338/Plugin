@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.ruleTemplate.action;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.req.CodeCommand;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
@@ -50,6 +51,9 @@ public class StoreStyleController {
         if (SecurityUtils.getClient() != AccountEnum.Client.ADMIN && SecurityUtils.getClient() != AccountEnum.Client.MMT_CHANNEL) {
             query.setCreatorId(SecurityUtils.getAccountId());
             query.setClient(SecurityUtils.getClient());
+        }
+        if (query.getIsModelShop() == null) {
+            query.setIsModelShop(CommonEnum.YesOrNo.NO);
         }
         return PlatformResult.success(storeStyleDomain.storeStylePage(query));
     }

@@ -43,7 +43,7 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
                 .notEmptyEq(StoreStyleDO::getCreatorId, req.getCreatorId())
                 .notEmptyEq(StoreStyleDO::getClient, req.getClient())
                 .notEmptyEq(StoreStyleDO::getModelShopId, req.getModelShopId())
-                .notEmptyEq(StoreStyleDO::getIsModelShop, req.getIsModelShop())
+                .isNull(req.getIsModelShop() == CommonEnum.YesOrNo.NO, StoreStyleDO::getModelShopId)
                 .orderByDesc(StoreStyleDO::getId);
 
         // 多字段模糊查询

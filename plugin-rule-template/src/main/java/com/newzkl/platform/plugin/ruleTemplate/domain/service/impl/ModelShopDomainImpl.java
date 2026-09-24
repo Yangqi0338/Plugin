@@ -116,7 +116,6 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             StoreStyleDTO newStyle = TransferUtils.transfer(sourceStyle, StoreStyleDTO.class);
             newStyle.setId(null);
             newStyle.setStyleCode(BusinessCodeUtil.generate(BusinessType.STORE_STYLE));
-            newStyle.setIsModelShop(CommonEnum.YesOrNo.YES);
             newStyle.setState(StoreStyleEnum.State.ENABLE);
             newStyle.setModelShopId(modelShop.getId());
             newStyle.setCreatorId(modelShop.getCreatorId());
