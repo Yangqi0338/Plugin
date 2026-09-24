@@ -22,10 +22,6 @@ public class ModelStyleContentInfo {
      */
     private String packageDescribe;
     /**
-     * 状态
-     */
-    private CommonEnum.YesOrNo state;
-    /**
      * 样式内容
      */
     private String styleContent;
@@ -37,8 +33,4 @@ public class ModelStyleContentInfo {
      * 预览图
      */
     private String previewImage;
-    /**
-     * 是否为样板店样式
-     */
-    private CommonEnum.YesOrNo isModelShop;
 }

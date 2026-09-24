@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 
 import cn.hutool.core.collection.CollectionUtil;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleInfo;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleContentInfo;
 import cn.hutool.core.date.DateTime;
@@ -55,6 +57,10 @@ public class ModelShopDomainImpl implements ModelShopDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void applyModelShop(ApplyModelShopReq req) {
+        StoreStyleDTO sourceStyle = storeStyleRepository.getByStyleCode(req.getStyleCode());
+        if (sourceStyle == null) {
+            throw new IllegalArgumentException("源门店样式不存在");
+        }
         ModelShopQuery query = new ModelShopQuery();
         query.setCreatorId(SecurityUtils.getAccountId());
         query.setStyleCode(req.getStyleCode());
@@ -67,12 +73,18 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             modelShop.setModelDescription(req.getModelDescription());
             modelShop.setStyleCode(req.getStyleCode());
             modelShop.setState(CommonEnum.YesOrNo.YES);
+            modelShop.setModelStyleInfo(TransferUtils.transfer(sourceStyle, ModelStyleInfo.class));
+            modelShop.setModelStyleContentInfo(TransferUtils.transfer(sourceStyle, ModelStyleContentInfo.class));
             modelShopRepository.create(modelShop);
         } else if (AuditEnum.State.FAIL == modelShop.getAuditState()) {
             modelShop.setId(modelShop.getId());
             modelShop.setAuditState(AuditEnum.State.AUDITING);
             modelShop.setAuditInfo(null);
+            modelShop.setModelStyleInfo(TransferUtils.transfer(sourceStyle, ModelStyleInfo.class));
+            modelShop.setModelStyleContentInfo(TransferUtils.transfer(sourceStyle, ModelStyleContentInfo.class));
             modelShopRepository.update(modelShop);
+        } else {
+            throw new PlatformException(BaseErrorCode.PARAM, "已经申请审核样板店的样式无法再次申请");
         }
     }
 
@@ -98,9 +110,6 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             if (sourceStyle == null) {
                 throw new IllegalArgumentException("源门店样式不存在");
             }
-            // 构建源样式基本信息
-            modelShop.setModelStyleInfo(TransferUtils.transfer(sourceStyle, ModelStyleInfo.class));
-            modelShop.setModelStyleContentInfo(TransferUtils.transfer(sourceStyle, ModelStyleContentInfo.class));
 
             // 创建新的门店样式（样板店样式）
             StoreStyleDTO newStyle = TransferUtils.transfer(sourceStyle, StoreStyleDTO.class);

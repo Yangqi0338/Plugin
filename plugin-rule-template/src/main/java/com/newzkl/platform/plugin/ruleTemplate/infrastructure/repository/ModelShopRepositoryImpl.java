@@ -49,8 +49,8 @@ public class ModelShopRepositoryImpl extends RepositorySupport implements ModelS
     @Override
     public Page<ModelShopRes> queryModelShopPage(ModelShopQuery query) {
         BaseLambdaQueryWrapper<ModelShopDO> wrapper = modelShopDAO.getLw(query);
-
-        return TransferUtils.transferPage(modelShopDAO.selectPage(com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport.page(query), wrapper), ModelShopRes::new);
+        Page<ModelShopDO> page = modelShopDAO.selectPage(RepositorySupport.page(query), wrapper);
+        return TransferUtils.transferPage(page, ModelShopRes::new);
     }
 
     @Override

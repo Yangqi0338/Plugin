@@ -45,9 +45,9 @@ public class StoreStyleRes extends BaseRes {
     private StoreStyleEnum.PageType type;
     
     /**
-     * 状态：0 禁用,1 启用
+     * 状态
      */
-    private CommonEnum.YesOrNo state;
+    private StoreStyleEnum.State state;
 
     /**
      * 样式内容

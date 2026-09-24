@@ -15,7 +15,7 @@ import org.dromara.mpe.autofill.annotation.JsonSerializable;
  * 样板店
  */
 @Data
-@TableName
+@TableName(autoResultMap = true)
 public class ModelShopDO extends BaseDO {
 
     /**
