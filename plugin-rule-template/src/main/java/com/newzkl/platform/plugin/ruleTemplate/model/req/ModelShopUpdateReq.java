@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.req;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotEmpty;
@@ -18,7 +19,6 @@ public class ModelShopUpdateReq {
 
     /**
      * 状态
-     * @ext 取值范围: 0=正常, 1=已禁用
      */
-    private Integer state;
+    private CommonEnum.YesOrNo state;
 }
