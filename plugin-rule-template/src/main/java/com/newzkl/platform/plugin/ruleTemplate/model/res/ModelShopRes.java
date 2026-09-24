@@ -21,7 +21,7 @@ public class ModelShopRes extends ModelShopDTO {
     /**
      * 样式
      */
-    @JsonUnwrapped
+//    @JsonUnwrapped
     private StoreStyleDTO storeStyle;
 
 }

@@ -55,7 +55,7 @@ public class ModelShopRepositoryImpl extends RepositorySupport implements ModelS
 
     @Override
     public ModelShopDTO queryByModelShop(ModelShopQuery query) {
-        return TransferUtils.transfer(modelShopDAO.selectOne(modelShopDAO.getLw(query)), ModelShopDTO.class);
+        return TransferUtils.transfer(getOne(modelShopDAO, modelShopDAO.getLw(query)), ModelShopDTO.class);
     }
 
     @Override
