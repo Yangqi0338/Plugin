@@ -32,7 +32,7 @@ public class ServiceStatDomainImpl implements ServiceStatDomain {
         HomeOverviewRes res = new HomeOverviewRes();
         if (countMap != null) {
             PartnerHomeDO d = CollUtil.getFirst(countMap.camelKeyCountMap().toList(PartnerHomeDO.class));
-            TransferUtils.transfer(res, d);
+            TransferUtils.transfer(d, res);
         }
         return res;
     }

@@ -71,7 +71,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         if (totalMap != null) {
             SupplierHomeDO total = CollUtil.getFirst(totalMap.camelKeyCountMap().toList(SupplierHomeDO.class));
             if (total != null) {
-                TransferUtils.transfer(res, total);
+                TransferUtils.transfer(total, res);
             }
         }
 
@@ -114,7 +114,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         if (countMap != null) {
             SupplierTodoDO todo = CollUtil.getFirst(countMap.camelKeyCountMap().toList(SupplierTodoDO.class));
             if (todo != null) {
-                TransferUtils.transfer(res, todo);
+                TransferUtils.transfer(todo, res);
             }
         }
         return res;
