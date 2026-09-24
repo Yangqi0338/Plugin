@@ -82,7 +82,9 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
     }
 
     /**
-     * 幂等命中告警: 同一事件重复投递, 被 event_id 唯一键挡住(数据未被重复累加, 属预期行为)
+     * 幂等命中告警: 同一事件重复投递, 插入被 event_id 唯一键挡下(数据未被重复累加, 属预期行为)
+     *
+     * <p>只有唯一键冲突会被仓储判为 0 行; 其他行级错误由仓储原样抛出, 不会走到这里</p>
      */
     private void logIdempotentSkip(BIBaseDO entity) {
         log.warn("[BI] 幂等跳过(同一事件已入库, event_id 唯一键命中): table={}, eventId={}, userId={}, eventType={}",

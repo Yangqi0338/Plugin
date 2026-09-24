@@ -25,9 +25,9 @@ import java.util.Set;
 public interface DayWideTableDAO {
 
     /**
-     * 动态列插入(biz_date 固定前置, INSERT IGNORE)
+     * 动态列插入(biz_date 固定前置, 不带 IGNORE)
      *
-     * @return 影响行数; 0 表示 event_id 唯一索引命中(同一事件重复投递), 调用方据此打幂等告警
+     * @return 影响行数; event_id 唯一键冲突会抛 {@code DuplicateKeyException}, 由仓储层判定为幂等命中并返回 0
      */
     int insert(String tableName, Set<String> columns, Collection<Object> values, LocalDate bizDate);
 

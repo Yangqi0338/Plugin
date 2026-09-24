@@ -9,10 +9,11 @@
 
     <!--
         动态列插入: 只插入实体非 null 字段。
-        INSERT IGNORE: event_id 唯一索引命中(同一事件重复投递)时静默跳过, 返回影响行数 0 供调用方告警
+        不带 IGNORE: event_id 唯一键冲突(同一事件重复投递)由仓储层捕获 DuplicateKeyException 判定为幂等命中,
+        其余行级错误(缺列/超长/不满足约束)照常抛出, 不被静默吞掉
     -->
     <insert id="insert" parameterType="map">
-        INSERT IGNORE INTO ${tableName}
+        INSERT INTO ${tableName}
         <foreach collection="columns" item="col" open="(" separator="," close=")">
             ${col}
         </foreach>

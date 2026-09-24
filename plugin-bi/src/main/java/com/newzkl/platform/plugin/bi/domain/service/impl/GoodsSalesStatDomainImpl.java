@@ -3,10 +3,12 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.facade.GoodsSalesSummary;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
@@ -16,8 +18,12 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 商品销售(通用宽表)统计领域服务实现
@@ -39,6 +45,9 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
 
     /** 返回条数上限(防大量数据返回) */
     private static final int MAX_LIMIT = 200;
+
+    /** 汇总取数的维度主键分批大小(避免 IN 列表过长) */
+    private static final int SPU_ID_BATCH_SIZE = 200;
 
     private final BiStatSumDomain statSumDomain;
 
@@ -69,6 +78,40 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
             list.add(toItem(row));
         }
         return list;
+    }
+
+    @Override
+    public Map<Long, GoodsSalesSummary> marketGoodsSales(Collection<Long> marketIds) {
+        Map<Long, GoodsSalesSummary> summaryMap = new HashMap<>();
+        if (CollUtil.isEmpty(marketIds)) {
+            log.warn("[BI][goods-sales] 市场销售汇总缺少市场集合, 返回空结果(不退化为全表口径)");
+            return summaryMap;
+        }
+        List<Long> distinctMarketIds = new ArrayList<>(new LinkedHashSet<>(marketIds));
+        // 分批 IN: 市场集合可能很大, 单条 SQL 的 IN 列表不宜过长
+        for (int from = 0; from < distinctMarketIds.size(); from += SPU_ID_BATCH_SIZE) {
+            List<Long> batch = distinctMarketIds.subList(from,
+                    Math.min(from + SPU_ID_BATCH_SIZE, distinctMarketIds.size()));
+            GoodsSalesQuery query = new GoodsSalesQuery();
+            query.addField("market_id");
+            query.addSumField("sales_count", "sales_amount");
+            query.addGroupField("market_id");
+            BizCountMap countMap = statSumDomain.sum(MarketGoodsSalesDO.class,
+                    Map.<String, Object>of("market_id", batch), BiStatRange.TOTAL, query);
+            if (CollUtil.isEmpty(countMap)) {
+                continue;
+            }
+            for (MarketGoodsSalesDO row : countMap.camelKeyCountMap().toList(MarketGoodsSalesDO.class)) {
+                if (row.getMarketId() == null) {
+                    continue;
+                }
+                GoodsSalesSummary summary = new GoodsSalesSummary();
+                summary.setSalesCount(row.getSalesCount() == null ? 0 : row.getSalesCount());
+                summary.setSalesAmount(row.getSalesAmount() == null ? BigDecimal.ZERO : row.getSalesAmount());
+                summaryMap.put(row.getMarketId(), summary);
+            }
+        }
+        return summaryMap;
     }
 
     private GoodsSalesItemRes toItem(GoodsSalesDO row) {

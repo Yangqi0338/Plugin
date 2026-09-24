@@ -4,12 +4,10 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateField;
 import cn.hutool.core.date.DateUtil;
-import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseQueryWrapper;
-import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
@@ -37,7 +35,7 @@ import java.util.List;
  *
  * <p>按 client 维度划分: 本类只负责 {@code admin} 端宽表的维度查询。
  * Application 组装 Query 传入, domain 按 Query 分表(实时/日)调 Repository 组装 Res 返回;
- * 查询字段通过 QuerySupport.addSumField 声明, 复用 BizCountMap + TransferUtils。
+ * 查询字段通过 QuerySupport.addSumField 声明, 聚合结果用 BizCountMap 承载
  * 平台仅保留首页三查询: 实时概况 / 近7日趋势 / 本月累计。</p>
  */
 @Service
@@ -60,21 +58,50 @@ public class AdminStatDomainImpl implements AdminStatDomain {
 
         HomeOverviewRes overviewVO = new HomeOverviewRes();
         BizCountMap todayCountMap = realtimeRepo.sum(OverviewDO.class, new LambdaQueryWrapper<>(), query);
-        if (todayCountMap != null) {
-            OverviewDO overviewDO = CollUtil.getFirst(todayCountMap.camelKeyCountMap().toList(OverviewDO.class));
-            TransferUtils.transfer(overviewVO, overviewDO, cn.hutool.core.bean.copier.CopyOptions.create()
-                    .setFieldNameEditor(it -> "today" + StrUtil.upperFirst(it)));
-        }
+        fillToday(overviewVO, todayCountMap == null ? null
+                : CollUtil.getFirst(todayCountMap.camelKeyCountMap().toList(OverviewDO.class)));
 
         QueryWrapper<OverviewDO> queryWrapper = new BaseQueryWrapper<OverviewDO>()
                 .between("biz_date", yesterday, startTime);
         BizCountMap yesterdayCountMap = dayRepo.sum(OverviewDO.class, queryWrapper, query);
-        if (yesterdayCountMap != null) {
-            OverviewDO overviewDO = CollUtil.getFirst(yesterdayCountMap.camelKeyCountMap().toList(OverviewDO.class));
-            TransferUtils.transfer(overviewVO, overviewDO, cn.hutool.core.bean.copier.CopyOptions.create()
-                    .setFieldNameEditor(it -> "yesterday" + StrUtil.upperFirst(it)));
-        }
+        fillYesterday(overviewVO, yesterdayCountMap == null ? null
+                : CollUtil.getFirst(yesterdayCountMap.camelKeyCountMap().toList(OverviewDO.class)));
         return overviewVO;
+    }
+
+    /**
+     * 今日指标映射(宽表 -> today* 出参)
+     *
+     * <p>出参与宽表字段不同名(带 today 前缀), 故显式赋值: 靠字段名编辑器 + 反射拷贝时,
+     * 金额由 Hutool 做 BigDecimal -> Money 转换, 该转换器随 Money 类初始化才注册(JVM 内首次转换前未注册),
+     * 会静默得到 0.00</p>
+     */
+    private void fillToday(HomeOverviewRes res, OverviewDO today) {
+        if (today == null) {
+            return;
+        }
+        res.setTodayGmv(today.getGmv() == null ? null : Money.of(today.getGmv()));
+        res.setTodayPayAmount(today.getPayAmount() == null ? null : Money.of(today.getPayAmount()));
+        res.setTodayPayOrderCount(today.getPayOrderCount());
+        res.setTodayOrderCount(today.getOrderCount());
+        res.setTodayMemberCount(today.getMemberCount());
+        res.setTodayEvidenceCount(today.getEvidenceCount());
+        res.setTodayNewGoodsCount(today.getNewGoodsCount());
+    }
+
+    /** 昨日指标映射(日表 biz_date = 昨日 -> yesterday* 出参) */
+    private void fillYesterday(HomeOverviewRes res, OverviewDO yesterdayData) {
+        if (yesterdayData == null) {
+            return;
+        }
+        res.setYesterdayGmv(yesterdayData.getGmv() == null ? null : Money.of(yesterdayData.getGmv()));
+        res.setYesterdayPayAmount(yesterdayData.getPayAmount() == null ? null
+                : Money.of(yesterdayData.getPayAmount()));
+        res.setYesterdayPayOrderCount(yesterdayData.getPayOrderCount());
+        res.setYesterdayOrderCount(yesterdayData.getOrderCount());
+        res.setYesterdayMemberCount(yesterdayData.getMemberCount());
+        res.setYesterdayEvidenceCount(yesterdayData.getEvidenceCount());
+        res.setYesterdayNewGoodsCount(yesterdayData.getNewGoodsCount());
     }
 
     // ==================== 近7日趋势 ====================

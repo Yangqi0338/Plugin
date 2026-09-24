@@ -21,7 +21,9 @@ import java.util.Map;
 public interface StatDayRepository {
 
     /**
-     * 插入一条记录(含 bizDate, 动态列, INSERT IGNORE)
+     * 插入一条记录(含 bizDate, 动态列)
+     *
+     * <p>同一事件重复投递/重复归档由 event_id 唯一键挡下, 实现层按幂等命中返回 0; 其他写入错误照常抛出</p>
      *
      * @return 影响行数; 0 表示同一事件已写入(event_id 唯一键命中), 属幂等命中
      */

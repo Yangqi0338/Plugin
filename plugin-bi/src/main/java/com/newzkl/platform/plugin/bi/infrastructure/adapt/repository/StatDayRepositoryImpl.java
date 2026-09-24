@@ -12,6 +12,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.dao.DayWideTableDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.RealtimeWideTableDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.TableNameResolver;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -31,7 +32,12 @@ public class StatDayRepositoryImpl implements StatDayRepository {
     @Override
     public int insert(BIBaseDO entity, LocalDate bizDate) {
         Map<String, Object> cols = RealtimeWideTableDAO.entityColumns(entity);
-        return dayDAO.insert(TableNameResolver.dayTable(entity.getClass()), cols.keySet(), cols.values(), bizDate);
+        try {
+            return dayDAO.insert(TableNameResolver.dayTable(entity.getClass()), cols.keySet(), cols.values(), bizDate);
+        } catch (DuplicateKeyException ignored) {
+            // 唯一键冲突 = 同一事件已入库: 返回 0 交由调用方按幂等命中处理; 其他异常原样抛出
+            return 0;
+        }
     }
 
     @Override
