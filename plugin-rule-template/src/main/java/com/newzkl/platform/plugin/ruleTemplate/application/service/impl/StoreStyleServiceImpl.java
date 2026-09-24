@@ -74,7 +74,7 @@ public class StoreStyleServiceImpl implements StoreStyleService {
             throw new PlatformException(-1, "样式不存在");
         }
         // useStyle 只能是 enable 的数据
-        if (storeStyle.getState() != StoreStyleEnum.State.ENABLE) {
+        if (storeStyle.getState() == StoreStyleEnum.State.DISABLE) {
             throw new PlatformException(BaseErrorCode.PARAM, "只能使用启用状态的样式");
         }
         // 把同一个 creatorId + client 下另一个 active 的数据改为 enable

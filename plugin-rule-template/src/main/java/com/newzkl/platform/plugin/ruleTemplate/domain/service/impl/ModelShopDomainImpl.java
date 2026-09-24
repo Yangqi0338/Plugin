@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 import cn.hutool.core.collection.CollectionUtil;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleInfo;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleContentInfo;
 import cn.hutool.core.date.DateTime;
@@ -116,6 +117,7 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             newStyle.setId(null);
             newStyle.setStyleCode(BusinessCodeUtil.generate(BusinessType.STORE_STYLE));
             newStyle.setIsModelShop(CommonEnum.YesOrNo.YES);
+            newStyle.setState(StoreStyleEnum.State.ENABLE);
             newStyle.setModelShopId(modelShop.getId());
             newStyle.setCreatorId(modelShop.getCreatorId());
             newStyle.setExecutor(modelShop.getExecutor());
@@ -243,6 +245,10 @@ public class ModelShopDomainImpl implements ModelShopDomain {
 
     @Override
     public void updateModelShop(ModelShopUpdateReq req) {
-        modelShopRepository.update(TransferUtils.transfer(req, ModelShopDTO::new));
+        ModelShopQuery modelShopQuery = new ModelShopQuery();
+        modelShopQuery.setStyleCode(req.getStyleCode());
+        ModelShopDTO modelShopDTO = modelShopRepository.queryByModelShop(modelShopQuery);
+        modelShopDTO.setState(req.getState());
+        modelShopRepository.update(modelShopDTO);
     }
 }
