@@ -108,11 +108,6 @@ public class StoreStyleServiceImpl implements StoreStyleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void setDefaultStyle(String styleCode) {
-        // 只有 Admin 和 Mmt_channel 能够调用
-        AccountEnum.Client client = SecurityUtils.getClient();
-        if (client != AccountEnum.Client.ADMIN && client != AccountEnum.Client.MMT_CHANNEL) {
-            throw new PlatformException(BaseErrorCode.PARAM, "无权限设置默认样式");
-        }
         StoreStyleDTO storeStyle = storeStyleDomain.getByStyleCode(styleCode);
         if (storeStyle == null) {
             throw new PlatformException(-1, "样式不存在");
@@ -120,9 +115,6 @@ public class StoreStyleServiceImpl implements StoreStyleService {
         // 只能将自己创建的某个 enable 的设置为默认
         if (storeStyle.getState() != StoreStyleEnum.State.ENABLE) {
             throw new PlatformException(BaseErrorCode.PARAM, "只能将启用状态的样式设置为默认");
-        }
-        if (!storeStyle.getCreatorId().equals(SecurityUtils.getAccountId())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "只能将自己创建的样式设置为默认");
         }
         // 把另一个 default 的数据改为 enable（整个库里只有一个 default）
         StoreStyleQuery query = new StoreStyleQuery();
