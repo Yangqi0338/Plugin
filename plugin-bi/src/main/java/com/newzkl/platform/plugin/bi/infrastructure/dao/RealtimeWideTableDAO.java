@@ -12,6 +12,7 @@ import org.apache.ibatis.annotations.Param;
 import org.checkerframework.checker.units.qual.A;
 import org.springframework.stereotype.Repository;
 
+import java.lang.reflect.Field;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -98,5 +99,41 @@ public interface RealtimeWideTableDAO {
             throw new RuntimeException("BIBaseDO 字段反射失败", e);
         }
         return map;
+    }
+
+    /**
+     * 把行 map 中的金额列(DB BIGINT 分)按实体的 Money 字段换算为 Money
+     *
+     * <p>聚合查询走 {@code resultType=map}, 金额列以裸数字(分)返回; 直接映射回实体/出参时
+     * 会把分当元解读。故在映射前按实体的 Money 字段名(驼峰或蛇形键均可)先把值换算成 Money</p>
+     *
+     * @param row         一行查询结果(键为驼峰或蛇形列名)
+     * @param entityClass 目标宽表实体
+     */
+    static void fillMoneyFields(Map<String, Object> row, Class<?> entityClass) {
+        if (row == null || row.isEmpty()) {
+            return;
+        }
+        Class<?> cur = entityClass;
+        while (cur != null && cur != Object.class) {
+            for (Field field : cur.getDeclaredFields()) {
+                if (field.getType() != Money.class) {
+                    continue;
+                }
+                String camelKey = field.getName();
+                String snakeKey = StringUtils.camelToUnderline(camelKey);
+                String key = row.containsKey(camelKey) ? camelKey
+                        : (row.containsKey(snakeKey) ? snakeKey : null);
+                if (key == null) {
+                    continue;
+                }
+                Object value = row.get(key);
+                if (value instanceof Number number) {
+                    // 金额列落库为分: 按分还原, 避免被当作元
+                    row.put(key, Money.of(number.longValue()));
+                }
+            }
+            cur = cur.getSuperclass();
+        }
     }
 }

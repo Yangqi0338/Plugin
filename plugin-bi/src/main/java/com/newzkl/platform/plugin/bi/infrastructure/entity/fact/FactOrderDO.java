@@ -1,13 +1,12 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.fact;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 订单事件事实表(每事件一行, 永久保留)
@@ -47,7 +46,8 @@ public class FactOrderDO extends BaseDO {
      */
     private String status;
 
-    /** 交易额(元)
+    /** 交易额
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal amount;
+    private Money amount;
 }

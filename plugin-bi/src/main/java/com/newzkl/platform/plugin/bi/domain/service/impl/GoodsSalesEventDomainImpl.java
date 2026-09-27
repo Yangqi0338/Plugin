@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesEventDomain;
@@ -15,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
 import java.util.Set;
@@ -70,9 +70,9 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
                 continue;
             }
             int countDelta = item.getCount() == null ? 0 : item.getCount();
-            BigDecimal supplyAmount = yuan(item.getSupplierAmountCent());
+            Money supplyAmount = item.getSupplierAmount();
             // C 端付款金额取商品成交额(goodsAmount); 行总额 totalAmount 在下单流程未赋值, 不可用
-            BigDecimal payAmount = yuan(item.getGoodsAmountCent());
+            Money payAmount = item.getGoodsAmount();
             if (countDelta == 0 && isZero(supplyAmount) && isZero(payAmount)) {
                 log.info("[BI][goods-sales] 售出明细增量为 0, 不落库: orderId={}, skuOrderId={}",
                         event.getOrderId(), item.getSkuOrderId());
@@ -102,7 +102,7 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
      * 幂等键额外带市场后缀: 同表唯一键为 {@code event_id}, 同一明细行的多个市场行必须各占一键</p>
      */
     private void writeMarketRows(BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item, String eventId,
-                                 int countDelta, BigDecimal payAmount, LocalDateTime occurredAt) {
+                                 int countDelta, Money payAmount, LocalDateTime occurredAt) {
         if (CollUtil.isEmpty(item.getMarketIdList())) {
             return;
         }
@@ -153,14 +153,7 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
                 : "sku:" + item.getSkuId();
     }
 
-    /**
-     * 金额(分) → 元(null 透传, 无损换算)
-     */
-    private BigDecimal yuan(Long cent) {
-        return cent == null ? null : BigDecimal.valueOf(cent).movePointLeft(2);
-    }
-
-    private boolean isZero(BigDecimal amount) {
-        return amount == null || amount.signum() == 0;
+    private boolean isZero(Money amount) {
+        return amount == null || amount.getCent() == 0L;
     }
 }

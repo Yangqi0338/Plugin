@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.AdminEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
@@ -9,7 +10,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -32,7 +32,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
     // ==================== 真实事件(已接 tag) ====================
     /** 商品订单支付成功: OverviewDO(支付金额/支付订单, 首页实时概况) + MonthSummaryDO(本月订单数) */
     @Override
-    public void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, BigDecimal amount,
+    public void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, Money amount,
                                   LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setPayAmount(amount);
@@ -48,7 +48,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
 
     /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1 + TradeDO.amount(近7日交易趋势) */
     @Override
-    public void onOrderCreated(AccountEnum.Client client, Long orderId, BigDecimal amount,
+    public void onOrderCreated(AccountEnum.Client client, Long orderId, Money amount,
                                LocalDateTime occurredAt, String eventId) {
         OverviewDO overview = new OverviewDO();
         overview.setGmv(amount);
@@ -64,7 +64,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
 
     /** 退款通过: MonthSummaryDO.refundAmount+refundAmount(本月退款金额) */
     @Override
-    public void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, BigDecimal refundAmount,
+    public void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, Money refundAmount,
                              LocalDateTime occurredAt, String eventId) {
         // 本月累计: 退款通过时 +refundAmount
         MonthSummaryDO month = new MonthSummaryDO();

@@ -1,11 +1,11 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -22,8 +22,10 @@ public class BiOrderCreatedEvent implements Serializable {
     /** 订单主键 */
     private Long orderId;
 
-    /** 订单交易额(元, 下单时, 由生产方携带) */
-    private BigDecimal amount;
+    /** 订单交易额(下单时, 由生产方携带)
+     * @ext 生产方负载为元数值, 反序列化按元解读
+     */
+    private Money amount;
 
     /** 业务真实发生时间(下单时刻, 由生产方携带) */
     private LocalDateTime occurredAt;

@@ -2,7 +2,6 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
@@ -33,9 +32,7 @@ public class ServiceStatDomainImpl implements ServiceStatDomain {
         HomeOverviewRes res = new HomeOverviewRes();
         if (countMap != null) {
             PartnerHomeDO d = CollUtil.getFirst(countMap.camelKeyCountMap().toList(PartnerHomeDO.class));
-            TransferUtils.transfer(res, d);
-            // 金额单独赋值: 反射拷贝里的 BigDecimal -> Money 转换依赖 Money 类已初始化, 首次转换前会静默得到 0.00
-            res.setMonthRevenue(d.getMonthRevenue() == null ? null : Money.of(d.getMonthRevenue()));
+            TransferUtils.transfer(d, res);
         }
         return res;
     }

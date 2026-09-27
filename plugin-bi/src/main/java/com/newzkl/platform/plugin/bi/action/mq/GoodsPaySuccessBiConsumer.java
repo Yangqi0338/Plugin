@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.action.mq;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsumer;
 import com.newzkl.platform.base.common.core.mq.infrastructure.consumer.AbstractMessageMQPushConsumer;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
@@ -34,13 +35,14 @@ public class GoodsPaySuccessBiConsumer extends AbstractMessageMQPushConsumer<BiG
         String eventId = BiMessageExtUtils.eventId(extMap);
         log.info("BI 商品订单支付成功消费, orderId: {}", message.getOrderId());
 
-        adminEventDomain.onGoodsPaySuccess(AccountEnum.Client.ADMIN, message.getOrderId(), message.getAmount(),
+        Money amount = message.getAmount();
+        adminEventDomain.onGoodsPaySuccess(AccountEnum.Client.ADMIN, message.getOrderId(), amount,
                 message.getOccurredAt(), eventId);
 
         // 渠道分销来源存在时归属渠道商(订单金额/订单数累计到该渠道商)
         if (message.getChannelId() != null) {
             channelEventDomain.onPaySuccess(AccountEnum.Client.CHANNEL, message.getOrderId(), message.getChannelId(),
-                    message.getAmount(), message.getOccurredAt(), eventId);
+                    amount, message.getOccurredAt(), eventId);
         }
     }
 }

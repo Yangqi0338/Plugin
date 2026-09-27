@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
@@ -250,8 +251,8 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
      */
     private boolean sameGroupKey(Map<String, Object> row, Map<String, Object> dayRow) {
         for (Map.Entry<String, Object> entry : dayRow.entrySet()) {
-            if (entry.getValue() instanceof Number) {
-                // 数值字段是聚合结果, 不参与分组键
+            if (entry.getValue() instanceof Number || entry.getValue() instanceof Money) {
+                // 数值/金额字段是聚合结果, 不参与分组键
                 continue;
             }
             Object exists = row.get(entry.getKey());
@@ -273,6 +274,8 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
             Object exists = target.get(key);
             if (exists == null) {
                 target.put(key, value);
+            } else if (exists instanceof Money existsMoney && value instanceof Money valueMoney) {
+                target.put(key, existsMoney.add(valueMoney));
             } else if (exists instanceof Number && value instanceof Number) {
                 target.put(key, new BigDecimal(exists.toString()).add(new BigDecimal(value.toString())));
             }

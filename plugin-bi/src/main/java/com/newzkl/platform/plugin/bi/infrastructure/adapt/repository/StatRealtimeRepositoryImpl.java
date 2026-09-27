@@ -59,6 +59,8 @@ public class StatRealtimeRepositoryImpl implements StatRealtimeRepository {
         if (countMap == null || countMap.isEmpty() || countMap.stream().allMatch(Objects::isNull)) {
             return null;
         }
+        // 金额列以分返回, 映射回实体前按 Money 字段还原, 避免被当作元
+        countMap.forEach(row -> RealtimeWideTableDAO.fillMoneyFields(row, entityClass));
         return countMap;
     }
 
@@ -87,6 +89,8 @@ public class StatRealtimeRepositoryImpl implements StatRealtimeRepository {
         }
         List<BIBaseDO> list = new ArrayList<>(rows.size());
         for (Map<String, Object> row : rows) {
+            // 金额列以分返回, 映射回实体前按 Money 字段还原, 避免归档时金额口径错位
+            RealtimeWideTableDAO.fillMoneyFields(row, entityClass);
             list.add(BeanUtil.toBean(row, entityClass));
         }
         return list;

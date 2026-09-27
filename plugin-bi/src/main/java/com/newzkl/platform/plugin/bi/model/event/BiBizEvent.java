@@ -1,10 +1,10 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 
 /**
  * BI 业务事件(通用)
@@ -37,8 +37,10 @@ public class BiBizEvent implements Serializable {
     /** 存证ID(上链事件) */
     private Long evidenceId;
 
-    /** 金额(元, 备用) */
-    private BigDecimal amount;
+    /** 金额(备用)
+     * @ext 入参 JSON 数字/字符串按元反序列化
+     */
+    private Money amount;
 
     /** 状态(库存: WARN/SOLD_OUT; 商品: ON_SHELF/OFF_SHELF/AUDIT) */
     private String status;

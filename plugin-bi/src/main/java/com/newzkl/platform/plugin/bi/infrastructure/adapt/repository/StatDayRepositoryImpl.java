@@ -69,6 +69,8 @@ public class StatDayRepositoryImpl implements StatDayRepository {
         if (countMap == null || countMap.isEmpty() || countMap.stream().allMatch(Objects::isNull)) {
             return null;
         }
+        // 金额列以分返回, 映射回实体前按 Money 字段还原, 避免被当作元
+        countMap.forEach(row -> RealtimeWideTableDAO.fillMoneyFields(row, entityClass));
         return countMap;
     }
 }

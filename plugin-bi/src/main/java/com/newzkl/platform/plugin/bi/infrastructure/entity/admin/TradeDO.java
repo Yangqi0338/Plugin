@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.admin;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 首页·近7日交易与上链趋势宽表(流量指标)
@@ -19,9 +18,10 @@ import java.math.BigDecimal;
 @BITableName(client = AccountEnum.Client.ADMIN)
 public class TradeDO extends BIBaseDO {
 
-    /** 交易额(GMV, 元)
+    /** 交易额(GMV)
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal amount;
+    private Money amount;
 
     /** 上链量
      */

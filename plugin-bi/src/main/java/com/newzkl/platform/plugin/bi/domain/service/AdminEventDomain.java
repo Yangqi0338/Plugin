@@ -1,8 +1,8 @@
 package com.newzkl.platform.plugin.bi.domain.service;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 /**
@@ -24,11 +24,11 @@ public interface AdminEventDomain {
      *
      * @param client     统计端
      * @param orderId    订单主键(事实单据主键, 用于明细追溯)
-     * @param amount     支付金额(元)
+     * @param amount     支付金额
      * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
      * @param eventId    事件ID(数据库级幂等键)
      */
-    void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, BigDecimal amount,
+    void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, Money amount,
                            LocalDateTime occurredAt, String eventId);
 
     /**
@@ -36,11 +36,11 @@ public interface AdminEventDomain {
      *
      * @param client     统计端
      * @param orderId    订单主键(事实单据主键, 用于明细追溯)
-     * @param amount     下单金额(元)
+     * @param amount     下单金额
      * @param occurredAt 业务真实发生时间(下单时刻), 为 null 时退化为消费时间并告警
      * @param eventId    事件ID(数据库级幂等键)
      */
-    void onOrderCreated(AccountEnum.Client client, Long orderId, BigDecimal amount,
+    void onOrderCreated(AccountEnum.Client client, Long orderId, Money amount,
                         LocalDateTime occurredAt, String eventId);
 
     /**
@@ -49,11 +49,11 @@ public interface AdminEventDomain {
      * @param client      统计端
      * @param refundId    售后单主键(事实单据主键, 用于明细追溯)
      * @param userId      归属主体
-     * @param refundAmount 退款金额(元)
+     * @param refundAmount 退款金额
      * @param occurredAt  业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
      * @param eventId     事件ID(数据库级幂等键)
      */
-    void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, BigDecimal refundAmount,
+    void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, Money refundAmount,
                       LocalDateTime occurredAt, String eventId);
 
     // ==================== 待接入 tag(事件类已定义, Consumer 待 tag) ====================

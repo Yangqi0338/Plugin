@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -144,25 +146,25 @@ public interface SupplierEventDomain {
      * @param supplierId 归属供应商账号(由生产方携带)
      * @param spuId      商品(SPU)主键
      * @param refundId   售后单主键(事实单据主键, 用于明细追溯), 早期消息缺失时为 null
-     * @param count      件数(正数)
-     * @param salesCent  供货额(分, 正数)
-     * @param occurredAt 业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
+     * @param count       件数(正数)
+     * @param salesAmount 供货额(正数, 负号由消费侧施加)
+     * @param occurredAt  业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
+     * @param eventId     事件ID(数据库级幂等键)
      */
-    void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Long salesCent,
+    void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Money salesAmount,
                            LocalDateTime occurredAt, String eventId);
 
     /**
      * 结算完成: 本月结算金额 + 结算金额
      *
-     * <p>金额单位为分(与 Money 原生单位一致), 消费侧换算为元后累加</p>
+     * <p>消费侧按结算金额累加本月结算额与结算趋势</p>
      *
      * @param supplierId     归属供应商账号(由生产方携带)
      * @param settleRecordId 结算单主键
-     * @param settleCent     结算金额(分)
+     * @param settleAmount   结算金额
      * @param occurredAt     业务真实发生时间(结算单生成时刻), 为 null 时退化为消费时间并告警
      * @param eventId        事件ID(数据库级幂等键)
      */
-    void onSettleDone(Long supplierId, Long settleRecordId, Long settleCent, LocalDateTime occurredAt,
+    void onSettleDone(Long supplierId, Long settleRecordId, Money settleAmount, LocalDateTime occurredAt,
                       String eventId);
 }

@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.infrastructure.adapt.repository;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatUnionRepository;
+import com.newzkl.platform.plugin.bi.infrastructure.dao.RealtimeWideTableDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.TableNameResolver;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.UnionWideTableDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
@@ -40,6 +41,8 @@ public class StatUnionRepositoryImpl implements StatUnionRepository {
         if (countMap == null || countMap.isEmpty() || countMap.stream().allMatch(Objects::isNull)) {
             return null;
         }
+        // 金额列以分返回, 映射回实体前按 Money 字段还原, 避免被当作元
+        countMap.forEach(row -> RealtimeWideTableDAO.fillMoneyFields(row, entityClass));
         return countMap;
     }
 }

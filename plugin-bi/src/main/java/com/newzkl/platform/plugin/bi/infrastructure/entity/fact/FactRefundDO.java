@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.fact;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 退款事件事实表(每事件一行)
@@ -29,7 +28,8 @@ public class FactRefundDO extends BaseDO {
      */
     private AccountEnum.Client client;
 
-    /** 退款金额(元)
+    /** 退款金额
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal amount;
+    private Money amount;
 }

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -54,18 +55,18 @@ public class BiOrderGoodsSoldItem implements Serializable {
      */
     private Integer spuChannelType;
 
-    /** 货款额(分)
-     * @ext 供货方口径金额, 消费侧 movePointLeft(2) 换算为元
+    /** 货款额
+     * @ext 供货方口径金额; 生产方负载为 Money, 反序列化按元解读
      */
-    private Long supplierAmountCent;
+    private Money supplierAmount;
 
-    /** C 端付款金额(分)
-     * @ext 该行 C 端成交额口径金额(销售单价 × 件数), 消费侧 movePointLeft(2) 换算为元
+    /** C 端付款金额
+     * @ext 该行 C 端成交额口径金额(销售单价 × 件数)
      */
-    private Long goodsAmountCent;
+    private Money goodsAmount;
 
-    /** 铺货额(分) */
-    private Long storeAmountCent;
+    /** 铺货额 */
+    private Money storeAmount;
 
     /** 商品名称 */
     private String spuName;

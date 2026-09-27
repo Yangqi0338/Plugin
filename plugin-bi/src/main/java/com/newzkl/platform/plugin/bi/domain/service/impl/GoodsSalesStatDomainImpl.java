@@ -107,7 +107,7 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
                 }
                 GoodsSalesSummary summary = new GoodsSalesSummary();
                 summary.setSalesCount(row.getSalesCount() == null ? 0 : row.getSalesCount());
-                summary.setSalesAmount(row.getSalesAmount() == null ? BigDecimal.ZERO : row.getSalesAmount());
+                summary.setSalesAmount(row.getSalesAmount() == null ? Money.ZERO : row.getSalesAmount());
                 summaryMap.put(row.getMarketId(), summary);
             }
         }
@@ -119,8 +119,8 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
         item.setSpuId(row.getSpuId());
         item.setSkuId(row.getSkuId());
         item.setSalesCount(row.getSalesCount());
-        item.setSupplyAmount(Money.of(row.getSupplyAmount() == null ? BigDecimal.ZERO : row.getSupplyAmount()));
-        item.setPayAmount(Money.of(row.getPayAmount() == null ? BigDecimal.ZERO : row.getPayAmount()));
+        item.setSupplyAmount(row.getSupplyAmount() == null ? Money.ZERO : row.getSupplyAmount());
+        item.setPayAmount(row.getPayAmount() == null ? Money.ZERO : row.getPayAmount());
         return item;
     }
 
@@ -147,9 +147,9 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
             return row.getSalesCount() == null ? BigDecimal.ZERO : BigDecimal.valueOf(row.getSalesCount());
         }
         if ("pay_amount".equals(sortColumn)) {
-            return row.getPayAmount() == null ? BigDecimal.ZERO : row.getPayAmount();
+            return row.getPayAmount() == null ? BigDecimal.ZERO : row.getPayAmount().getAmount();
         }
-        return row.getSupplyAmount() == null ? BigDecimal.ZERO : row.getSupplyAmount();
+        return row.getSupplyAmount() == null ? BigDecimal.ZERO : row.getSupplyAmount().getAmount();
     }
 
     /**

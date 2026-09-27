@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.fact;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 支付事件事实表(每事件一行)
@@ -33,11 +32,13 @@ public class FactPaymentDO extends BaseDO {
      */
     private Long orderId;
 
-    /** 支付金额(元)
+    /** 支付金额
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal payAmount;
+    private Money payAmount;
 
-    /** 手续费(元)
+    /** 手续费
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal feeAmount;
+    private Money feeAmount;
 }

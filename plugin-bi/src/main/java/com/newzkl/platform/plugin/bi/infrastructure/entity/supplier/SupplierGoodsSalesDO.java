@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.supplier;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 供应商商品销售宽表(SPU 粒度)
@@ -33,6 +32,8 @@ public class SupplierGoodsSalesDO extends BIBaseDO {
     /** 销量(件): 销售成功 +count, 退货/退款成功 -count(写入侧口径, 由后续任务落地) */
     private Integer salesCount;
 
-    /** 销售额(元): 单位与 admin 端 GoodsRankDO 对齐, 写入侧由"分"换算(movePointLeft(2)) */
-    private BigDecimal salesAmount;
+    /** 销售额
+     * @ext 落库 BIGINT(分)
+     */
+    private Money salesAmount;
 }

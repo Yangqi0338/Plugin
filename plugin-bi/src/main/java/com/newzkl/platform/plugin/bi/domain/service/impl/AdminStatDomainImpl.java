@@ -26,7 +26,6 @@ import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,16 +71,14 @@ public class AdminStatDomainImpl implements AdminStatDomain {
     /**
      * 今日指标映射(宽表 -> today* 出参)
      *
-     * <p>出参与宽表字段不同名(带 today 前缀), 故显式赋值: 靠字段名编辑器 + 反射拷贝时,
-     * 金额由 Hutool 做 BigDecimal -> Money 转换, 该转换器随 Money 类初始化才注册(JVM 内首次转换前未注册),
-     * 会静默得到 0.00</p>
+     * <p>出参与宽表字段不同名(带 today 前缀), 故显式赋值</p>
      */
     private void fillToday(HomeOverviewRes res, OverviewDO today) {
         if (today == null) {
             return;
         }
-        res.setTodayGmv(today.getGmv() == null ? null : Money.of(today.getGmv()));
-        res.setTodayPayAmount(today.getPayAmount() == null ? null : Money.of(today.getPayAmount()));
+        res.setTodayGmv(today.getGmv());
+        res.setTodayPayAmount(today.getPayAmount());
         res.setTodayPayOrderCount(today.getPayOrderCount());
         res.setTodayOrderCount(today.getOrderCount());
         res.setTodayMemberCount(today.getMemberCount());
@@ -94,9 +91,8 @@ public class AdminStatDomainImpl implements AdminStatDomain {
         if (yesterdayData == null) {
             return;
         }
-        res.setYesterdayGmv(yesterdayData.getGmv() == null ? null : Money.of(yesterdayData.getGmv()));
-        res.setYesterdayPayAmount(yesterdayData.getPayAmount() == null ? null
-                : Money.of(yesterdayData.getPayAmount()));
+        res.setYesterdayGmv(yesterdayData.getGmv());
+        res.setYesterdayPayAmount(yesterdayData.getPayAmount());
         res.setYesterdayPayOrderCount(yesterdayData.getPayOrderCount());
         res.setYesterdayOrderCount(yesterdayData.getOrderCount());
         res.setYesterdayMemberCount(yesterdayData.getMemberCount());
@@ -130,7 +126,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
 
             HomeTrendItemRes item = new HomeTrendItemRes();
             item.setDate(DateUtil.format(day, "MM-dd"));
-            item.setGmv(Money.of(tradeDO == null ? null : tradeDO.getAmount()));
+            item.setGmv(tradeDO == null ? null : tradeDO.getAmount());
             item.setOnChainCount(tradeDO == null || tradeDO.getOnChainCount() == null ? 0 : tradeDO.getOnChainCount());
             list.add(item);
 
@@ -151,10 +147,10 @@ public class AdminStatDomainImpl implements AdminStatDomain {
                 : CollUtil.getFirst(countMap.camelKeyCountMap().toList(MonthSummaryDO.class));
 
         MonthSummaryRes res = new MonthSummaryRes();
-        res.setMonthGmv(Money.of(month == null || month.getGmv() == null ? BigDecimal.ZERO : month.getGmv()));
+        res.setMonthGmv(month == null || month.getGmv() == null ? Money.ZERO : month.getGmv());
         res.setMonthOrderCount(month == null ? null : month.getOrderCount());
-        res.setMonthRefundAmount(Money.of(month == null || month.getRefundAmount() == null
-                ? BigDecimal.ZERO : month.getRefundAmount()));
+        res.setMonthRefundAmount(month == null || month.getRefundAmount() == null
+                ? Money.ZERO : month.getRefundAmount());
         res.setMonthMemberCount(month == null ? null : month.getMemberCount());
         res.setMonthNewEnterCount(month == null ? null : month.getNewEnterCount());
         return res;

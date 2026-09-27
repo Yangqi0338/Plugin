@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.admin;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 首页·实时概况宽表(一个查询对应一个宽表)
@@ -20,15 +19,15 @@ import java.math.BigDecimal;
 @BITableName(client = AccountEnum.Client.ADMIN)
 public class OverviewDO extends BIBaseDO {
 
-    /** 交易额(元)
-     * @ext 下单时 +amount(下单订单总额)
+    /** 交易额
+     * @ext 下单时 +amount(下单订单总额); 落库 BIGINT(分)
      */
-    private BigDecimal gmv;
+    private Money gmv;
 
-    /** 支付金额(元)
-     * @ext 支付成功后 +amount
+    /** 支付金额
+     * @ext 支付成功后 +amount; 落库 BIGINT(分)
      */
-    private BigDecimal payAmount;
+    private Money payAmount;
 
     /** 支付订单(笔)
      * @ext 订单支付时 +1

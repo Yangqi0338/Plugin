@@ -18,7 +18,7 @@ public class SettleTrendItemRes implements Serializable {
     private String month;
 
     /** 结算金额
-     * @ext 单位元(宽表按万元存, 出参已归一为元); 按 month 分组 SUM
+     * @ext 按 month 分组 SUM; 出参序列化为元字符串
      */
     private Money amount;
 }

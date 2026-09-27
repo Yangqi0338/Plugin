@@ -114,15 +114,14 @@ public class BiDataProviderImpl implements BiDataProvider {
         SupplierGoodsSalesQuery query = new SupplierGoodsSalesQuery();
         query.setUserId(accountId);
         // 从 request 解析排序和 limit
-        String sortBy = "amount";
+        // 排序指标取 orderBy.field(元数据指标名), 非 direction; domain 只认 count=销量, 其余=货款金额
+        String sortField = request.orderBy() == null || request.orderBy().isEmpty()
+                ? null : request.orderBy().get(0).field();
+        query.setSortBy("salesCount".equals(sortField) ? "count" : "supply_amount");
         int limit = 10;
-        if (request.orderBy() != null && !request.orderBy().isEmpty()) {
-            sortBy = request.orderBy().get(0).direction();
-        }
         if (request.limit() != null && request.limit() > 0) {
             limit = request.limit();
         }
-        query.setSortBy(sortBy);
         query.setLimit(limit);
 
         List<GoodsSalesRankItemRes> ranks = supplierStatDomain.goodsSalesRank(query);
@@ -232,11 +231,10 @@ public class BiDataProviderImpl implements BiDataProvider {
                 List.of(
                         metric("onShelfSkuCount", "INTEGER", "在架SKU数量", "件"),
                         metric("pendingAuditCount", "INTEGER", "待审核商品数", "件"),
-                        metric("marketCount", "INTEGER", "已分发市场数", "个"),
-                        metric("channelCount", "INTEGER", "覆盖渠道数", "个"),
-                        metric("monthOrderCount", "INTEGER", "本月订单数", "单", "当月统计"),
-                        metric("monthSettleAmount", "DECIMAL", "本月结算金额", "元", "当月统计"),
-                        metric("payRate", "DECIMAL", "回款及时率", "%")
+                        metric("distributedMarketCount", "INTEGER", "已分发市场数", "个"),
+                        metric("coveredChannelCount", "INTEGER", "覆盖渠道数", "个"),
+                        metric("monthSupplyOrderCount", "INTEGER", "本月订单数", "单", "当月统计"),
+                        metric("monthSettleAmount", "DECIMAL", "本月结算金额", "元", "当月统计")
                 ),
                 List.of(), List.of()
         ));
@@ -259,8 +257,7 @@ public class BiDataProviderImpl implements BiDataProvider {
                 "supplier_goods_sales", "SUPPLIER", "供应商商品销售数据（按SPU维度）",
                 List.of(required("accountId", "LONG", "供应商账号ID")),
                 List.of(
-                        field("spuId", "LONG", "商品SPU ID", true, false, true, null, null, "分组条件，按商品聚合"),
-                        field("spuName", "STRING", "商品名称", false, false, true, null, null, "展示用")
+                        field("spuId", "LONG", "商品SPU ID", true, false, true, null, null, "分组条件，按商品聚合")
                 ),
                 List.of(),
                 List.of(
@@ -269,7 +266,6 @@ public class BiDataProviderImpl implements BiDataProvider {
                 ),
                 List.of(field("eventTime", "DATETIME", "事件时间", true, false, false, "近30天", null, "必传")),
                 List.of(
-                        derived("退款率", "refundCount / salesCount * 100", "%", "退货率/退款率"),
                         derived("客单价", "salesAmount / salesCount", "元", "平均客单价")
                 )
         ));
@@ -280,11 +276,10 @@ public class BiDataProviderImpl implements BiDataProvider {
                 List.of(field("month", "STRING", "月份（yyyy-MM）", true, false, true, null, null, "分组条件，按月聚合")),
                 List.of(),
                 List.of(
-                        metric("settleAmount", "DECIMAL", "结算金额", "元"),
-                        metric("orderCount", "INTEGER", "订单数", "单")
+                        metric("amount", "DECIMAL", "结算金额", "元")
                 ),
                 List.of(field("eventTime", "DATETIME", "事件时间", true, false, false, "近12个月", null, "必传")),
-                List.of(derived("平均单笔结算", "settleAmount / orderCount", "元", "平均每单结算金额"))
+                List.of()
         ));
 
         return tables;

@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.fact;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-
-import java.math.BigDecimal;
 
 /**
  * 结算事件事实表(每事件一行)
@@ -29,9 +28,10 @@ public class FactSettleDO extends BaseDO {
      */
     private AccountEnum.Client client;
 
-    /** 金额(元)
+    /** 金额
+     * @ext 落库 BIGINT(分)
      */
-    private BigDecimal amount;
+    private Money amount;
 
     /** 结算类型(待结算/佣金)
      */

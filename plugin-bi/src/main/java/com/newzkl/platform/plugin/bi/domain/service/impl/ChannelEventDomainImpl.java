@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelEventDomain;
@@ -10,7 +11,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
@@ -29,7 +29,7 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
 
     /** 渠道商订单支付成功: 订单金额/订单数归属到该渠道商(orderAmount +amount / orderCount +1) */
     @Override
-    public void onPaySuccess(AccountEnum.Client client, Long orderId, Long channelId, BigDecimal amount,
+    public void onPaySuccess(AccountEnum.Client client, Long orderId, Long channelId, Money amount,
                              LocalDateTime occurredAt, String eventId) {
         if (channelId == null) {
             log.warn("[BI][channel] 支付成功事件缺渠道商归属, 跳过 amount={} eventId={}", amount, eventId);
@@ -54,7 +54,7 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
 
     /** 渠道商结算分润收益: 收益 +amount 归属到该渠道商(增量累计今日/昨日收益) */
     @Override
-    public void onIncome(AccountEnum.Client client, Long settleOrderNo, Long accountId, BigDecimal amount,
+    public void onIncome(AccountEnum.Client client, Long settleOrderNo, Long accountId, Money amount,
                          LocalDateTime occurredAt, String eventId) {
         if (accountId == null) {
             log.warn("[BI][channel] 分润收益事件缺渠道商归属, 跳过 amount={} eventId={}", amount, eventId);
