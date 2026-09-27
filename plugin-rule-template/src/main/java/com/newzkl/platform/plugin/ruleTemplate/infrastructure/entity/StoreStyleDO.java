@@ -12,6 +12,7 @@ import lombok.Data;
 import org.dromara.autotable.annotation.ColumnType;
 import org.dromara.autotable.annotation.Index;
 import org.dromara.autotable.annotation.mysql.MysqlTypeConstant;
+import org.dromara.mpe.autofill.annotation.DefaultValue;
 
 /**
  * 门店样式领域对象
@@ -57,6 +58,12 @@ public class StoreStyleDO extends BaseDO {
      * 数据端
      */
     private AccountEnum.Client client;
+
+    /**
+     * 是否是样板店
+     */
+    @DefaultValue("0")
+    private CommonEnum.YesOrNo isModelShop;
 
     /**
      * 样板店ID

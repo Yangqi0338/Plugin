@@ -1,9 +1,9 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.entity;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotNull;
@@ -47,6 +47,11 @@ public class StoreStyleDTO extends BaseDTO {
      * 数据端
      */
     private AccountEnum.Client client;
+
+    /**
+     * 是否是样板店
+     */
+    private CommonEnum.YesOrNo isModelShop;
 
     /**
      * 样板店ID

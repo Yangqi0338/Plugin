@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Size;
 
 import jakarta.validation.constraints.NotNull;
 import java.io.Serializable;
+import java.util.List;
 
 /**
  * 门店样式领域对象
@@ -50,7 +51,7 @@ public class StoreStyleCreateReq implements Serializable {
      * 商品id集合
      * @ext 逗号隔开存储
      */
-    private String goodsIdListStr;
+    private List<Long> goodsIdList;
 
     /**
      * 预览图

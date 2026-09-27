@@ -41,11 +41,6 @@ public interface ModelShopDomain {
     Page<ModelShopRes> queryModelShopPage(ModelShopQuery req);
 
     /**
-     * 样板店数据
-     */
-    ModelShopDataRes modelShopData(ModelShopDataQuery query);
-
-    /**
      * 样板店列表
      * 脉脉通展示
      */

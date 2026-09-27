@@ -2,6 +2,8 @@ package com.newzkl.platform.plugin.ruleTemplate.model.res;
 
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 样板店样式VO
  */
@@ -34,7 +36,7 @@ public class ModelShopStyleRes {
     /**
      * 商品id集合
      */
-    private String goodsIdListStr;
+    private List<Long> goodsIdList;
 
     /**
      * 是否正在使用

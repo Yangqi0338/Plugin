@@ -77,14 +77,6 @@ public class ModelShopController {
     }
 
     /**
-     * 样板店数据
-     */
-    @PostMapping("/modelShopData")
-    public PlatformResult<ModelShopDataRes> modelShopData(@RequestBody ModelShopDataQuery query) {
-        return PlatformResult.success(modelShopDomain.modelShopData(query));
-    }
-
-    /**
      * 删除样板店
      */
     @GetMapping("/deleteModelShop")

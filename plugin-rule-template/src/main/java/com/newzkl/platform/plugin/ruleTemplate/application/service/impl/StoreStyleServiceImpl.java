@@ -35,7 +35,6 @@ import java.util.List;
 public class StoreStyleServiceImpl implements StoreStyleService {
 
     private final StoreStyleDomain storeStyleDomain;
-    private final StoreDomain storeDomain;
     private final ModelShopDomain modelShopDomain;
     private final ModelShopRepository modelShopRepository;
 

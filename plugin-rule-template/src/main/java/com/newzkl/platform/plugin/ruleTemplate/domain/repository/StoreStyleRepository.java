@@ -22,11 +22,6 @@ public interface StoreStyleRepository {
     StoreStyleDTO getByStyleCode(String storeStyle);
 
     /**
-     * 获取自己的模板
-     */
-    StoreStyleDTO getOneselfStyle(String storeStyle);
-
-    /**
      * 删除复制的样板店模板
      */
     void deleteCopyStyle(String styleCode);

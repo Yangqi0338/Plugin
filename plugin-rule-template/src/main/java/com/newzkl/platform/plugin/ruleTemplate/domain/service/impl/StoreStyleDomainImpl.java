@@ -3,14 +3,10 @@ package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.base.common.core.model.properties.SysProperties;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCodeUtil;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleCreateReq;
@@ -78,11 +74,6 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
     public void updateByCode(StoreStyleUpdateReq req) {
         StoreStyleDTO storeStyle = TransferUtils.transfer(req, StoreStyleDTO::new);
         storeStyleRepository.update(storeStyle);
-    }
-
-    @Override
-    public StoreStyleDTO getOneselfStyle(String storeStyle) {
-        return storeStyleRepository.getOneselfStyle(storeStyle);
     }
 
     @Override

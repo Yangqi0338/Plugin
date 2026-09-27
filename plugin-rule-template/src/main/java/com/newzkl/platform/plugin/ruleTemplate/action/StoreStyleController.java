@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.req.CodeCommand;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleService;
@@ -132,6 +133,7 @@ public class StoreStyleController {
      * 设置默认门店样式（只有 Admin 和 Mmt_channel 能够调用）
      * @return 样式详情
      */
+    @RoleLimit(client = {AccountEnum.Client.MMT_CHANNEL, AccountEnum.Client.ADMIN})
     @PostMapping("/setDefaultStyle")
     @FuncPermission("设置默认门店样式")
     public PlatformResult<Void> setDefaultStyle(@RequestBody CodeCommand command) {

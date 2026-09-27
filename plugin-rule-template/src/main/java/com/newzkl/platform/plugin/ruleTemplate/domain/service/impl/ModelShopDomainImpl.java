@@ -1,6 +1,9 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.collection.CollectionUtil;
+import cn.hutool.core.util.NumberUtil;
+import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
@@ -120,6 +123,7 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             newStyle.setModelShopId(modelShop.getId());
             newStyle.setCreatorId(modelShop.getCreatorId());
             newStyle.setExecutor(modelShop.getExecutor());
+            newStyle.setIsModelShop(CommonEnum.YesOrNo.YES);
             storeStyleRepository.create(newStyle);
             // 更新样板店的样式编码为新样式
             modelShop.setStyleCode(newStyle.getStyleCode());
@@ -144,49 +148,6 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             }
         }
         return page;
-    }
-
-    @Override
-    public ModelShopDataRes modelShopData(ModelShopDataQuery query) {
-        ModelShopQuery modelShop = new ModelShopQuery();
-        modelShop.setId(query.getModelShopId());
-        // 查询样板店基本信息
-        ModelShopDataRes shopDataRes = TransferUtils.transfer(
-                modelShopRepository.queryByModelShop(modelShop),
-                ModelShopDataRes::new
-        );
-
-        if (shopDataRes == null) {
-            return null;
-        }
-
-        // 根据维度计算时间范围
-        Date endTime = new Date();
-        DateTime startTime = BIEnum.Dimension.findStartTime(query.getDimension(), endTime);
-
-        if (startTime == null) {
-            return shopDataRes;
-        }
-
-//        LocalDateTime startDateTime = LocalDateTime.ofInstant(startTime.toInstant(), ZoneId.systemDefault());
-//        LocalDateTime endDateTime = LocalDateTime.ofInstant(endTime.toInstant(), ZoneId.systemDefault());
-
-//        // 按天统计支付订单数量
-//        List<ModeShopDataSummary> payOrderSummary = modelShopOrderRecordRepository
-//                .countPayOrderByDay(query.getModelShopId(), startDateTime, endDateTime);
-//        shopDataRes.setPayOrderSummary(payOrderSummary);
-//
-//        // 按天统计支付订单金额
-//        List<ModeShopDataSummary> payAmountSummary = modelShopOrderRecordRepository
-//                .sumPayAmountByDay(query.getModelShopId(), startDateTime, endDateTime);
-//        shopDataRes.setPayAmountSummary(payAmountSummary);
-//
-//        // 按天统计新增使用门店数量
-//        List<ModeShopDataSummary> useSummary = modelShopUseRecordRepository
-//                .countNewStoreByDay(query.getModelShopId(), startDateTime, endDateTime);
-//        shopDataRes.setUseSummary(useSummary);
-
-        return shopDataRes;
     }
 
     @Override
@@ -226,7 +187,7 @@ public class ModelShopDomainImpl implements ModelShopDomain {
             StoreStyleDTO storeStyle = styleMap.get(item.getStyleCode());
             if (storeStyle != null) {
                 item.setStyleContent(storeStyle.getStyleContent());
-                item.setGoodsIdListStr(storeStyle.getGoodsIdListStr());
+                item.setGoodsIdList(StrUtil.split(storeStyle.getGoodsIdListStr(), ',', -1, true, NumberUtil::parseLong));
                 item.setPreviewImage(storeStyle.getPreviewImage());
             }
             if (ObjectUtil.equals(item.getId(), storeModelShopId)) {

@@ -43,7 +43,7 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
                 .notEmptyEq(StoreStyleDO::getCreatorId, req.getCreatorId())
                 .notEmptyEq(StoreStyleDO::getClient, req.getClient())
                 .notEmptyEq(StoreStyleDO::getModelShopId, req.getModelShopId())
-                .isNull(req.getIsModelShop() == CommonEnum.YesOrNo.NO, StoreStyleDO::getModelShopId)
+                .notEmptyEq(StoreStyleDO::getIsModelShop, req.getIsModelShop())
                 .orderByDesc(StoreStyleDO::getId);
 
         // 多字段模糊查询
@@ -75,11 +75,6 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
     @Override
     public StoreStyleDTO getByStyleCode(String styleCode) {
         return TransferUtils.transfer(storeStyleDAO.selectOne(new BaseLambdaQueryWrapper<StoreStyleDO>().eq(StoreStyleDO::getStyleCode, styleCode)), StoreStyleDTO::new);
-    }
-
-    @Override
-    public StoreStyleDTO getOneselfStyle(String storeStyle) {
-        return TransferUtils.transfer(storeStyleDAO.selectOne(new BaseLambdaQueryWrapper<StoreStyleDO>().notNullEq(StoreStyleDO::getStyleCode, storeStyle).eq(StoreStyleDO::getCreatorId, SecurityUtils.getAccountId())), StoreStyleDTO::new);
     }
 
     @Override
