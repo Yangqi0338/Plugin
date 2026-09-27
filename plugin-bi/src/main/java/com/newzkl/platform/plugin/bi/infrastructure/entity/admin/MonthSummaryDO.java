@@ -1,9 +1,7 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.admin;
 
-import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -17,31 +15,5 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Data
 @BITableName(client = AccountEnum.Client.ADMIN)
-public class MonthSummaryDO extends BIBaseDO {
-
-    /** 本月交易额
-     * @ext 订单支付时 +amount; 落库 BIGINT(分)
-     */
-    private Money gmv;
-
-    /** 本月订单数(笔)
-     * @ext 订单支付时 +1
-     */
-    private Integer orderCount;
-
-    /** 本月退款金额
-     * @ext 退款通过时 +refundAmount; 落库 BIGINT(分)
-     */
-    private Money refundAmount;
-
-    /** 本月新增会员(人)
-     * @ext 会员注册时 +1
-     */
-    private Integer memberCount;
-
-    /** 本月新入驻(户)
-     * @ext 门店/商户入驻时 +1
-     */
-    private Integer newEnterCount;
-
+public class MonthSummaryDO extends MonthSummaryFieldsDO {
 }

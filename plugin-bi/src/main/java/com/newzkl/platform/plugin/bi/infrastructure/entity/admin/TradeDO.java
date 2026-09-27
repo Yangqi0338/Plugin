@@ -1,9 +1,7 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.admin;
 
-import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -16,14 +14,5 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Data
 @BITableName(client = AccountEnum.Client.ADMIN)
-public class TradeDO extends BIBaseDO {
-
-    /** 交易额(GMV)
-     * @ext 落库 BIGINT(分)
-     */
-    private Money amount;
-
-    /** 上链量
-     */
-    private Integer onChainCount;
+public class TradeDO extends TradeFieldsDO {
 }

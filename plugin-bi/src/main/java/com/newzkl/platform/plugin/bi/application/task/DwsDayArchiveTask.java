@@ -10,6 +10,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeT
 import com.newzkl.platform.plugin.bi.infrastructure.entity.partner.PartnerHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
@@ -54,10 +55,11 @@ public class DwsDayArchiveTask {
         }
     }
 
-    /** 全部 admin 宽表实体(实时/日共享结构): 平台仅保留 OverviewDO/TradeDO */
+    /** 全部 BI 宽表逻辑实体, 与物理表建表清单保持一致 */
     private static final List<Class<? extends BIBaseDO>> WIDE_TABLES = List.of(
             OverviewDO.class,
             TradeDO.class,
+            MonthSummaryDO.class,
             SupplierHomeDO.class,
             SupplierSettleTrendDO.class,
             SupplierTodoDO.class,
@@ -68,4 +70,9 @@ public class DwsDayArchiveTask {
             ChannelTradeTrendDO.class,
             PartnerHomeDO.class
     );
+
+    /** 返回归档实体清单 */
+    public static List<Class<? extends BIBaseDO>> wideTables() {
+        return WIDE_TABLES;
+    }
 }

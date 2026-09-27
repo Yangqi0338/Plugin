@@ -1,8 +1,6 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.channel;
 
-import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -15,20 +13,5 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Data
 @BITableName(client = AccountEnum.Client.CHANNEL)
-public class ChannelTradeTrendDO extends BIBaseDO {
-
-    /** 趋势日(业务事件日期 yyyy-MM-dd)
-     * @ext 支付成功时取 occurredAt 日期; 查询按此分组得逐日销售额/订单数
-     */
-    private String trendDate;
-
-    /** 销售额
-     * @ext 支付成功时 +amount; 落库 BIGINT(分)
-     */
-    private Money salesAmount;
-
-    /** 订单数
-     * @ext 支付成功时 +1
-     */
-    private Integer orderCount;
+public class ChannelTradeTrendDO extends ChannelTradeTrendFieldsDO {
 }
