@@ -78,3 +78,6 @@ app-test/
 **/src/main/resources/rebel.xml
 
 .apifox-helper.properties
+
+AGENTS.md
+.codex
