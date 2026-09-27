@@ -49,9 +49,6 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
     public void create(StoreStyleCreateReq req) {
         StoreStyleDTO storeStyle = TransferUtils.transfer(req, StoreStyleDTO::new);
         storeStyle.setStyleCode(BusinessCodeUtil.generate(BusinessType.STORE_STYLE));
-        // 设置创建人ID和数据端
-        Long creatorId = SecurityUtils.getAccountId();
-        storeStyle.setCreatorId(creatorId);
         storeStyle.setClient(SecurityUtils.getClient());
         
         // 如果传入了样板店ID，则基于样板店样式生成
@@ -62,19 +59,6 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
             if (modelShop == null) {
                 throw new PlatformException(BaseErrorCode.PARAM, "样板店不存在");
             }
-            // 查询样板店对应的门店样式
-            StoreStyleDTO sourceStyle = storeStyleRepository.getByStyleCode(modelShop.getStyleCode());
-            if (sourceStyle == null) {
-                throw new PlatformException(BaseErrorCode.PARAM, "样板店样式不存在");
-            }
-            // 复制样式内容
-            storeStyle.setEssentialColour(sourceStyle.getEssentialColour());
-            storeStyle.setAuxiliaryColor(sourceStyle.getAuxiliaryColor());
-            storeStyle.setPackageDescribe(sourceStyle.getPackageDescribe());
-            storeStyle.setStyleContent(sourceStyle.getStyleContent());
-            storeStyle.setGoodsIdListStr(sourceStyle.getGoodsIdListStr());
-            storeStyle.setPreviewImage(sourceStyle.getPreviewImage());
-            storeStyle.setPageType(sourceStyle.getPageType());
             storeStyle.setModelShopId(modelShop.getId());
             storeStyle.setModelShopName(modelShop.getModelShopName());
         }
