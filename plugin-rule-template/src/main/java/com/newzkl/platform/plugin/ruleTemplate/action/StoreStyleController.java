@@ -49,10 +49,8 @@ public class StoreStyleController {
      */
     @PostMapping("/storeStylePage")
     public PlatformResult<Page<StoreStyleRes>> storeStylePage(@Validated @RequestBody StoreStyleQuery query) {
-        if (SecurityUtils.getClient() != AccountEnum.Client.ADMIN && SecurityUtils.getClient() != AccountEnum.Client.MMT_CHANNEL) {
-            query.setCreatorId(SecurityUtils.getAccountId());
-            query.setClient(SecurityUtils.getClient());
-        }
+        query.setCreatorId(SecurityUtils.getAccountId());
+        query.setClient(SecurityUtils.getClient());
         if (query.getIsModelShop() == null) {
             query.setIsModelShop(CommonEnum.YesOrNo.NO);
         }
