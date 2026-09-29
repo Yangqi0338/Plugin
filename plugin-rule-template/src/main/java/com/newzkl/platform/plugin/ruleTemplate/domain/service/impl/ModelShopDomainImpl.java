@@ -180,7 +180,7 @@ public class ModelShopDomainImpl implements ModelShopDomain {
 
         // 查询当前登录用户的门店
         StoreDTO storeDTO = storeRepository.storeByChannelId(SecurityUtils.getAccountId());
-        Long storeModelShopId = (storeDTO != null) ? storeDTO.getStyleInfo().getId() : null;
+        Long storeModelShopId = (storeDTO != null && storeDTO.getStyleInfo() != null) ? storeDTO.getStyleInfo().getId() : null;
 
         // 填充样式数据及使用状态
         modelShopStyleVOList.forEach(item -> {
