@@ -1,9 +1,7 @@
 package com.newzkl.platform.plugin.bi.infrastructure.entity.supplier;
 
-import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.model.annotation.BITableName;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -18,22 +16,11 @@ import lombok.EqualsAndHashCode;
  * 退款回退的负增量, 属**待废弃**表: 待退款回退接入通用表后即可删除</p>
  *
  * <p>表名(由 {@code @BITableName} + 实体名生成): 实时表
- * {@code dws_realtime_supplier_supplier_goods_sales} | 日表 {@code dws_day_supplier_supplier_goods_sales};
- * 两张表由 {@code BiTableAutoDdl} 启动时自动建, 并已在 {@code DwsDayArchiveTask.WIDE_TABLES} 登记归档</p>
+ * {@code dws_realtime_supplier_supplier_goods_sales} | 日表 {@code dws_day_supplier_supplier_goods_sales},
+ * 两张表均参与归档</p>
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
 @BITableName(client = AccountEnum.Client.SUPPLIER)
-public class SupplierGoodsSalesDO extends BIBaseDO {
-
-    /** 商品ID(SPU) */
-    private Long spuId;
-
-    /** 销量(件): 销售成功 +count, 退货/退款成功 -count(写入侧口径, 由后续任务落地) */
-    private Integer salesCount;
-
-    /** 销售额
-     * @ext 落库 BIGINT(分)
-     */
-    private Money salesAmount;
+public class SupplierGoodsSalesDO extends SupplierGoodsSalesFieldsDO {
 }
