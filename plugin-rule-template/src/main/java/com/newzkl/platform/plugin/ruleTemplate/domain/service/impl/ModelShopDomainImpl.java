@@ -1,46 +1,38 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 
-import cn.hutool.core.collection.CollUtil;
+
 import cn.hutool.core.collection.CollectionUtil;
-import cn.hutool.core.util.NumberUtil;
-import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.biz.store.domain.adapt.repository.StoreRepository;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
-import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleInfo;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleContentInfo;
-import cn.hutool.core.date.DateTime;
-import cn.hutool.core.util.ObjectUtil;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCodeUtil;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
-import com.newzkl.platform.base.common.ddd.model.enums.finance.BIEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.plugin.ruleTemplate.domain.repository.ModelShopRepository;
+import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleRepository;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.ModelShopDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopDataQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleContentInfo;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelStyleInfo;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.ApplyModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.AuditModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.ModelShopUpdateReq;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopDataRes;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopRes;
-import com.newzkl.platform.plugin.ruleTemplate.domain.repository.ModelShopRepository;
-import com.newzkl.platform.base.biz.store.model.store.entity.StoreDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
-import com.newzkl.platform.base.biz.store.domain.adapt.repository.StoreRepository;
-
-import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleRepository;
-import com.newzkl.platform.plugin.ruleTemplate.domain.service.ModelShopDomain;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
-import java.util.function.Function;
+import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
