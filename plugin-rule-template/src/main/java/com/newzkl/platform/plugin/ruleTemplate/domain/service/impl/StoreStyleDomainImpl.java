@@ -107,7 +107,7 @@ public class StoreStyleDomainImpl implements StoreStyleDomain {
             // 获取默认样式
             query.setState(StoreStyleEnum.State.DEFAULT);
         } else {
-            query.setState(StoreStyleEnum.State.ENABLE);
+            query.setState(StoreStyleEnum.State.ACTIVE);
         }
         StoreStyleDTO storeStyle = CollUtil.getFirst(storeStyleRepository.storeStylePage(query).getRecords());
         return storeStyle;
