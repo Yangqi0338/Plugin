@@ -64,7 +64,7 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         totalQuery.addSumField("order_amount", "order_count");
         BizCountMap totalMap = statSumDomain.sum(ChannelHomeDO.class, channelId, BiStatRange.TOTAL, totalQuery);
         if (totalMap != null) {
-            ChannelHomeDO total = CollUtil.getFirst(totalMap.camelKeyCountMap().toList(ChannelHomeDO.class));
+            ChannelHomeDO total = CollUtil.getFirst(totalMap.toList(ChannelHomeDO.class));
             if (total != null) {
                 res.setTotalOrderAmount(total.getOrderAmount());
                 res.setTotalOrderCount(total.getOrderCount());
@@ -76,7 +76,7 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         todayQuery.addSumField("income", "order_amount", "order_count");
         BizCountMap todayMap = statSumDomain.sum(ChannelHomeDO.class, channelId, BiStatRange.TODAY, todayQuery);
         if (todayMap != null) {
-            ChannelHomeDO today = CollUtil.getFirst(todayMap.camelKeyCountMap().toList(ChannelHomeDO.class));
+            ChannelHomeDO today = CollUtil.getFirst(todayMap.toList(ChannelHomeDO.class));
             if (today != null) {
                 res.setTodayIncome(today.getIncome());
                 res.setTodayPayAmount(today.getOrderAmount());
@@ -90,7 +90,7 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         BizCountMap yesterdayMap = statSumDomain.sum(ChannelHomeDO.class, channelId, BiStatRange.YESTERDAY,
                 yesterdayQuery);
         if (yesterdayMap != null) {
-            ChannelHomeDO yesterdayDo = CollUtil.getFirst(yesterdayMap.camelKeyCountMap().toList(ChannelHomeDO.class));
+            ChannelHomeDO yesterdayDo = CollUtil.getFirst(yesterdayMap.toList(ChannelHomeDO.class));
             if (yesterdayDo != null) {
                 res.setYesterdayIncome(yesterdayDo.getIncome());
                 res.setYesterdayPayAmount(yesterdayDo.getOrderAmount());
@@ -150,7 +150,7 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
             return new ArrayList<>();
         }
         List<TradeTrendItemRes> list = new ArrayList<>();
-        for (ChannelTradeTrendDO row : map.camelKeyCountMap().toList(ChannelTradeTrendDO.class)) {
+        for (ChannelTradeTrendDO row : map.toList(ChannelTradeTrendDO.class)) {
             TradeTrendItemRes item = new TradeTrendItemRes();
             item.setLabel(row.getTrendDate());
             item.setSalesAmount(row.getSalesAmount());

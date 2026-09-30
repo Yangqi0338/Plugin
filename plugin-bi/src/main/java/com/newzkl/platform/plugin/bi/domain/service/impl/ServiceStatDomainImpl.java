@@ -31,7 +31,7 @@ public class ServiceStatDomainImpl implements ServiceStatDomain {
         BizCountMap countMap = realtimeRepo.sum(PartnerHomeDO.class, new LambdaQueryWrapper<>(), query);
         HomeOverviewRes res = new HomeOverviewRes();
         if (countMap != null) {
-            PartnerHomeDO d = CollUtil.getFirst(countMap.camelKeyCountMap().toList(PartnerHomeDO.class));
+            PartnerHomeDO d = CollUtil.getFirst(countMap.toList(PartnerHomeDO.class));
             TransferUtils.transfer(d, res);
         }
         return res;

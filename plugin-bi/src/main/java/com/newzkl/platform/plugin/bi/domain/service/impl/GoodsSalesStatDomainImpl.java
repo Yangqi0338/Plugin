@@ -67,7 +67,7 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
         if (CollUtil.isEmpty(countMap)) {
             return new ArrayList<>();
         }
-        List<GoodsSalesDO> rows = new ArrayList<>(countMap.camelKeyCountMap().toList(GoodsSalesDO.class));
+        List<GoodsSalesDO> rows = new ArrayList<>(countMap.toList(GoodsSalesDO.class));
         // 实时表与日表合并后顺序不可靠: 按排序指标重排后再截断
         rows.sort(Comparator.comparing((GoodsSalesDO row) -> metric(row, sortColumn), Comparator.reverseOrder()));
         List<GoodsSalesItemRes> list = new ArrayList<>(Math.min(rows.size(), limit));
@@ -101,7 +101,7 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
             if (CollUtil.isEmpty(countMap)) {
                 continue;
             }
-            for (MarketGoodsSalesDO row : countMap.camelKeyCountMap().toList(MarketGoodsSalesDO.class)) {
+            for (MarketGoodsSalesDO row : countMap.toList(MarketGoodsSalesDO.class)) {
                 if (row.getMarketId() == null) {
                     continue;
                 }

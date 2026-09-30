@@ -69,7 +69,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
                 "covered_channel_count", "settlement_rate");
         BizCountMap totalMap = statSumDomain.sum(SupplierHomeDO.class, supplierId, BiStatRange.TOTAL, totalQuery);
         if (totalMap != null) {
-            SupplierHomeDO total = CollUtil.getFirst(totalMap.camelKeyCountMap().toList(SupplierHomeDO.class));
+            SupplierHomeDO total = CollUtil.getFirst(totalMap.toList(SupplierHomeDO.class));
             if (total != null) {
                 TransferUtils.transfer(total, res);
             }
@@ -80,7 +80,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         monthQuery.addSumField("month_supply_order_count", "month_settle_amount");
         BizCountMap monthMap = statSumDomain.sum(SupplierHomeDO.class, supplierId, BiStatRange.MONTH, monthQuery);
         if (monthMap != null) {
-            SupplierHomeDO month = CollUtil.getFirst(monthMap.camelKeyCountMap().toList(SupplierHomeDO.class));
+            SupplierHomeDO month = CollUtil.getFirst(monthMap.toList(SupplierHomeDO.class));
             if (month != null) {
                 res.setMonthSupplyOrderCount(month.getMonthSupplyOrderCount());
                 res.setMonthSettleAmount(month.getMonthSettleAmount());
@@ -112,7 +112,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
                 "sold_out_count", "pending_work_order_count");
         BizCountMap countMap = statSumDomain.sum(SupplierTodoDO.class, supplierId, BiStatRange.TOTAL, todoQuery);
         if (countMap != null) {
-            SupplierTodoDO todo = CollUtil.getFirst(countMap.camelKeyCountMap().toList(SupplierTodoDO.class));
+            SupplierTodoDO todo = CollUtil.getFirst(countMap.toList(SupplierTodoDO.class));
             if (todo != null) {
                 TransferUtils.transfer(todo, res);
             }
@@ -144,7 +144,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
         if (countMap == null) {
             return list;
         }
-        for (SupplierSettleTrendDO row : countMap.camelKeyCountMap().toList(SupplierSettleTrendDO.class)) {
+        for (SupplierSettleTrendDO row : countMap.toList(SupplierSettleTrendDO.class)) {
             SettleTrendItemRes item = new SettleTrendItemRes();
             item.setMonth(row.getMonth());
             item.setAmount(row.getAmount());

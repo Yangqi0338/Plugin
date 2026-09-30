@@ -58,13 +58,13 @@ public class AdminStatDomainImpl implements AdminStatDomain {
         HomeOverviewRes overviewVO = new HomeOverviewRes();
         BizCountMap todayCountMap = realtimeRepo.sum(OverviewDO.class, new LambdaQueryWrapper<>(), query);
         fillToday(overviewVO, todayCountMap == null ? null
-                : CollUtil.getFirst(todayCountMap.camelKeyCountMap().toList(OverviewDO.class)));
+                : CollUtil.getFirst(todayCountMap.toList(OverviewDO.class)));
 
         QueryWrapper<OverviewDO> queryWrapper = new BaseQueryWrapper<OverviewDO>()
                 .between("biz_date", yesterday, startTime);
         BizCountMap yesterdayCountMap = dayRepo.sum(OverviewDO.class, queryWrapper, query);
         fillYesterday(overviewVO, yesterdayCountMap == null ? null
-                : CollUtil.getFirst(yesterdayCountMap.camelKeyCountMap().toList(OverviewDO.class)));
+                : CollUtil.getFirst(yesterdayCountMap.toList(OverviewDO.class)));
         return overviewVO;
     }
 
@@ -122,7 +122,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
             } else {
                 map = realtimeRepo.sum(TradeDO.class, new LambdaQueryWrapper<>(), dayQuery);
             }
-            TradeDO tradeDO = map == null ? null : CollUtil.getFirst(map.camelKeyCountMap().toList(TradeDO.class));
+            TradeDO tradeDO = map == null ? null : CollUtil.getFirst(map.toList(TradeDO.class));
 
             HomeTrendItemRes item = new HomeTrendItemRes();
             item.setDate(DateUtil.format(day, "MM-dd"));
@@ -144,7 +144,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
         // 统一走 BiStatSumDomain 的 MONTH 口径: 实时(今天) + 日表(biz_date 本月)
         BizCountMap countMap = biStatSumDomain.sum(MonthSummaryDO.class, (Long) null, BiStatRange.MONTH, query);
         MonthSummaryDO month = countMap == null ? null
-                : CollUtil.getFirst(countMap.camelKeyCountMap().toList(MonthSummaryDO.class));
+                : CollUtil.getFirst(countMap.toList(MonthSummaryDO.class));
 
         MonthSummaryRes res = new MonthSummaryRes();
         res.setMonthGmv(month == null || month.getGmv() == null ? Money.ZERO : month.getGmv());
