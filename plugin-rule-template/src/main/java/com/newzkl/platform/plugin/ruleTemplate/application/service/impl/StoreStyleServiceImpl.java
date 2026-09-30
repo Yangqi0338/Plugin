@@ -2,8 +2,11 @@ package com.newzkl.platform.plugin.ruleTemplate.application.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.store.domain.store.service.StoreDomain;
+import com.newzkl.platform.base.biz.store.model.store.entity.StoreDTO;
+import com.newzkl.platform.base.biz.store.model.store.entity.StoreStyleInfo;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
@@ -35,6 +38,7 @@ import java.util.List;
 public class StoreStyleServiceImpl implements StoreStyleService {
 
     private final StoreStyleDomain storeStyleDomain;
+    private final StoreDomain storeDomain;
     private final ModelShopDomain modelShopDomain;
     private final ModelShopRepository modelShopRepository;
 
@@ -68,6 +72,10 @@ public class StoreStyleServiceImpl implements StoreStyleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void useStyle(String styleCode) {
+        StoreDTO store = storeDomain.store(SecurityUtils.getAccountId());
+        if (store == null) {
+            throw new PlatformException(BaseErrorCode.PARAM, "无门店，请注册渠道商或购买数智门店");
+        }
         StoreStyleDTO storeStyle = storeStyleDomain.getByStyleCode(styleCode);
         if (storeStyle == null) {
             throw new PlatformException(-1, "样式不存在");
@@ -102,6 +110,9 @@ public class StoreStyleServiceImpl implements StoreStyleService {
         if (storeStyle.getModelShopId() != null) {
             modelShopRepository.incrementNum(storeStyle.getModelShopId(), 0, 1);
         }
+        store.setStyleCode(storeStyle.getStyleCode());
+        store.setStyleInfo(TransferUtils.transfer(storeStyle, StoreStyleInfo::new));
+        storeDomain.storeUpdate(store);
         log.info("使用样式成功，样式编码：{}", styleCode);
     }
 
