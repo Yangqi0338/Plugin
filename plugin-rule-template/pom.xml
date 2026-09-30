@@ -31,5 +31,15 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-store-infrastructure</artifactId>
         </dependency>
+
+        <!-- useStyle 选品链路(D5): 铺货复制 + 商品位扣减 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-market-facade</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-finance-facade</artifactId>
+        </dependency>
     </dependencies>
 </project>

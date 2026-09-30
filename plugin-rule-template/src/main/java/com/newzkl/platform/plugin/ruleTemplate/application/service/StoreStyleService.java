@@ -54,5 +54,5 @@ public interface StoreStyleService {
     /**
      * 获取门店样式
      */
-    StoreStyleDTO getModelShopStyle();
+    StoreStyleDTO getModelShopStyle(Long accountId);
 }
