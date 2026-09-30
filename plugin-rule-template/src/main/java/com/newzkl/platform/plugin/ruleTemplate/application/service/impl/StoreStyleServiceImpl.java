@@ -1,14 +1,13 @@
 package com.newzkl.platform.plugin.ruleTemplate.application.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.biz.store.domain.store.service.StoreDomain;
+import com.newzkl.platform.base.biz.store.domain.adapt.repository.StoreRepository;
 import com.newzkl.platform.base.biz.store.model.store.entity.StoreDTO;
 import com.newzkl.platform.base.biz.store.model.store.entity.StoreStyleInfo;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleService;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.ModelShopRepository;
@@ -38,9 +37,9 @@ import java.util.List;
 public class StoreStyleServiceImpl implements StoreStyleService {
 
     private final StoreStyleDomain storeStyleDomain;
-    private final StoreDomain storeDomain;
     private final ModelShopDomain modelShopDomain;
     private final ModelShopRepository modelShopRepository;
+    private final StoreRepository storeRepository;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -72,7 +71,7 @@ public class StoreStyleServiceImpl implements StoreStyleService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void useStyle(String styleCode) {
-        StoreDTO store = storeDomain.store(SecurityUtils.getAccountId());
+        StoreDTO store = storeRepository.store(SecurityUtils.getAccountId());
         if (store == null) {
             throw new PlatformException(BaseErrorCode.PARAM, "无门店，请注册渠道商或购买数智门店");
         }
@@ -112,7 +111,7 @@ public class StoreStyleServiceImpl implements StoreStyleService {
         }
         store.setStyleCode(storeStyle.getStyleCode());
         store.setStyleInfo(TransferUtils.transfer(storeStyle, StoreStyleInfo::new));
-        storeDomain.storeUpdate(store);
+        storeRepository.storeEdit(store);
         log.info("使用样式成功，样式编码：{}", styleCode);
     }
 
