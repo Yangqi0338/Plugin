@@ -152,50 +152,13 @@ public class ModelShopDomainImpl implements ModelShopDomain {
 
     @Override
     public List<ModelShopStyleRes> queryModelShopList() {
-        List<ModelShopStyleRes> modelShopStyleVOList = new ArrayList<>();
-
-        // 添加已上线的样板店
-        ModelShopQuery query = new ModelShopQuery();
-        query.setAuditState(AuditEnum.State.SUCCESS);
-        query.setState(CommonEnum.YesOrNo.YES);
-        List<ModelShopDTO> modelShops = modelShopRepository.queryByModelShopList(query);
-        if (CollectionUtil.isNotEmpty(modelShops)) {
-            modelShopStyleVOList.addAll(TransferUtils.transfers(modelShops, ModelShopStyleRes::new));
-        }
-
-        if (modelShopStyleVOList.isEmpty()) {
-            return modelShopStyleVOList;
-        }
-
-        // 批量查询样式信息
-        List<String> styleCodeList = modelShopStyleVOList.stream()
-                .map(ModelShopStyleRes::getStyleCode)
-                .filter(Objects::nonNull)
-                .distinct()
-                .collect(Collectors.toList());
-        List<StoreStyleDTO> storeStyleList = storeStyleRepository.getByStoreStyleList(styleCodeList);
-        Map<String, StoreStyleDTO> styleMap = CollectionUtil.isEmpty(storeStyleList)
-                ? Collections.emptyMap()
-                : storeStyleList.stream().collect(Collectors.toMap(StoreStyleDTO::getStyleCode, Function.identity(), (a, b) -> a));
-
-        // 查询当前登录用户的门店
-        StoreDTO storeDTO = storeRepository.storeByChannelId(SecurityUtils.getAccountId());
-        Long storeModelShopId = (storeDTO != null && storeDTO.getStyleInfo() != null) ? storeDTO.getStyleInfo().getId() : null;
-
-        // 填充样式数据及使用状态
-        modelShopStyleVOList.forEach(item -> {
-            StoreStyleDTO storeStyle = styleMap.get(item.getStyleCode());
-            if (storeStyle != null) {
-                item.setStyleContent(storeStyle.getStyleContent());
-                item.setGoodsIdList(StrUtil.split(storeStyle.getGoodsIdListStr(), ',', -1, true, NumberUtil::parseLong));
-                item.setPreviewImage(storeStyle.getPreviewImage());
-            }
-            if (ObjectUtil.equals(item.getId(), storeModelShopId)) {
-                item.setInUse(true);
-            }
+        StoreStyleQuery query = new StoreStyleQuery();
+        query.setIsModelShop(CommonEnum.YesOrNo.NO);
+        query.resetQueryList();
+        Page<StoreStyleDTO> page = storeStyleRepository.storeStylePage(query);
+        return TransferUtils.transfers(page.getRecords(), ModelShopStyleRes::new, (dto, res)-> {
+            res.setInUse(dto.getState() == StoreStyleEnum.State.ACTIVE);
         });
-
-        return modelShopStyleVOList;
     }
 
     @Override
