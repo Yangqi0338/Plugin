@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
  * <p>一条业务数据的存证快照, 存内容摘要 hash + 存证编号。伪存证阶段 chainTxHash 为 null,
  * 真链阶段回填链上交易 hash</p>
  *
- * @author KC
+ * @author noah
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
@@ -26,14 +26,40 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String clientId;
 
     /**
-     * 存证业务类型 (ORDER/GOODS/USER_CONSUME)
+     * 存证业务类型码
+     *
+     * @ext 取值见 {@code EvidenceBizType}; 与 bizNo 联合唯一作幂等键, 同一事件重发据此判重跳过
      */
-    private String bizType;
+    private Integer bizType;
 
     /**
      * 存证业务编号 (订单号/商品ID/用户ID)
      */
     private String bizNo;
+
+    /**
+     * 存证状态 (WAIT/SUCCESS/FAIL)
+     *
+     * @ext 取值见 EvidenceStateEnum; 存量行为"成功才插", 默认值按 SUCCESS 兼容
+     */
+    private String evidenceState;
+
+    /**
+     * 失败重试次数
+     */
+    private Integer retryCount;
+
+    /**
+     * 最近一次失败原因
+     */
+    private String failReason;
+
+    /**
+     * 事件原文 JSON 快照
+     *
+     * @ext 定时任务重试提交时的存证内容来源, 与发送时事件保持一致
+     */
+    private String content;
 
     /**
      * 关联租户ID
@@ -56,7 +82,7 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String summary;
 
     /**
-     * 存证编号 (CKC-{yyyyMMdd}-{序号})
+     * 存证编号 CKC-{yyyyMMdd}-{雪花ID36进制} (落库时即生成, 双射唯一可反解)
      */
     private String evidenceNo;
 

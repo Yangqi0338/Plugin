@@ -24,7 +24,7 @@ import cn.hutool.core.util.StrUtil;
  *
  * <p>存证 + 基础查询, 走大接口模式。证书/核验流水后续阶段补</p>
  *
- * @author KC
+ * @author noah
  */
 @RestController
 @RequestMapping("/blockchain/evidence")
@@ -65,7 +65,7 @@ public class EvidenceController {
     @PostMapping("/jsonPageQuery")
     public PlatformResult<IPage<BlockEvidenceDO>> jsonPageQuery(@RequestBody EvidenceQuery query) {
         LambdaQueryWrapper<BlockEvidenceDO> wrapper = new LambdaQueryWrapper<BlockEvidenceDO>()
-                .eq(StrUtil.isNotBlank(query.getBizType()), BlockEvidenceDO::getBizType, query.getBizType())
+                .eq(query.getBizType() != null, BlockEvidenceDO::getBizType, query.getBizType())
                 .eq(StrUtil.isNotBlank(query.getBizNo()), BlockEvidenceDO::getBizNo, query.getBizNo())
                 .eq(StrUtil.isNotBlank(query.getEvidenceNo()), BlockEvidenceDO::getEvidenceNo, query.getEvidenceNo())
                 .eq(query.getUserId() != null, BlockEvidenceDO::getUserId, query.getUserId())

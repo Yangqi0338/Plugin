@@ -20,11 +20,6 @@
             <scope>compile</scope>
         </dependency>
         <dependency>
-            <groupId>com.newzkl.platform</groupId>
-            <artifactId>plugin-blockchain-facade</artifactId>
-            <version>${plugin.revision}</version>
-        </dependency>
-        <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>core-utils</artifactId>
         </dependency>
@@ -35,6 +30,20 @@
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>ddd-action</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base.core</groupId>
+            <artifactId>core-mq-infrastructure</artifactId>
+        </dependency>
+        <!-- CKC 真链存证走 forest HTTP 客户端 (CkcChainApi @ForestClient), 版本由 Base BOM 管理 -->
+        <dependency>
+            <groupId>com.dtflys.forest</groupId>
+            <artifactId>forest-spring-boot3-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 

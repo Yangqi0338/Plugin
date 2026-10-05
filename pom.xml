@@ -26,6 +26,7 @@
         <module>plugin-mmt</module>
         <module>plugin-rule-template</module>
         <module>plugin-openapi</module>
+        <module>plugin-blockchain</module>
     </modules>
 
     <properties>

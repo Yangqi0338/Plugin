@@ -1,0 +1,42 @@
+package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
+
+import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * {@code EvidenceSubmitApiImpl} 行为测试
+ *
+ * <p>纯 JUnit 5 + Mockito, 验证出站端口对存证介质的透传委托</p>
+ *
+ * @author noah
+ */
+@ExtendWith(MockitoExtension.class)
+@DisplayName("存证提交端口实现: 委托 EvidenceClient")
+class EvidenceSubmitApiImplTest {
+
+    @Mock
+    private EvidenceClient evidenceClient;
+
+    @InjectMocks
+    private EvidenceSubmitApiImpl evidenceSubmitApi;
+
+    @Test
+    @DisplayName("submit: 透传 bizNo+摘要+meta 至存证介质并返回链上 hash")
+    void submit_delegatesToClient() {
+        when(evidenceClient.submit("9527", "hash-abc", "meta")).thenReturn("tx-xyz");
+
+        String chainTxHash = evidenceSubmitApi.submit("9527", "hash-abc", "meta");
+
+        assertEquals("tx-xyz", chainTxHash);
+        verify(evidenceClient).submit("9527", "hash-abc", "meta");
+    }
+}
