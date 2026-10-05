@@ -156,6 +156,6 @@ public class StoreStyleController {
      */
     @GetMapping("/getModelShopStyle")
     public PlatformResult<StoreStyleDTO> getModelShopStyle() {
-        return PlatformResult.success(storeStyleService.getModelShopStyle());
+        return PlatformResult.success(storeStyleService.getModelShopStyle(SecurityUtils.getAccountId()));
     }
 }

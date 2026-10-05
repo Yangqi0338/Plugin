@@ -2,15 +2,14 @@ package com.newzkl.platform.plugin.ruleTemplate.model.query;
 
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
-import com.newzkl.platform.base.common.core.utils.generator.BusinessCode;
-import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.query.PageQuery;
 import lombok.Data;
-import org.dromara.autotable.annotation.Index;
+
+import java.util.List;
 
 /**
- * 门店样式领域对象
+ * 门店样式查询对象
  */
 @Data
 public class StoreStyleQuery extends PageQuery {
@@ -25,6 +24,7 @@ public class StoreStyleQuery extends PageQuery {
      * 状态
      */
     private StoreStyleEnum.State state;
+    private StoreStyleEnum.State stateNot;
 
     /**
      * 创建人ID
@@ -39,7 +39,10 @@ public class StoreStyleQuery extends PageQuery {
     /**
      * 样式code
      */
-    private String styleCode;
+    private List<String> styleCodeList;
+    public void setStyleCode(String styleCode) {
+        this.styleCodeList = doWrapperList(styleCodeList, styleCode);
+    }
 
     /**
      * 是否是样板店

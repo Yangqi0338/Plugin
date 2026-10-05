@@ -37,26 +37,8 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
     private final StoreStyleDAO storeStyleDAO;
 
     @Override
-    public Page<StoreStyleDTO> storeStylePage(StoreStyleQuery req) {
-        LambdaQueryWrapper<StoreStyleDO> wrapper = new BaseLambdaQueryWrapper<StoreStyleDO>()
-                .notEmptyEq(StoreStyleDO::getState, req.getState())
-                .notEmptyEq(StoreStyleDO::getCreatorId, req.getCreatorId())
-                .notEmptyEq(StoreStyleDO::getClient, req.getClient())
-                .notEmptyEq(StoreStyleDO::getModelShopId, req.getModelShopId())
-                .notEmptyEq(StoreStyleDO::getIsModelShop, req.getIsModelShop())
-                .orderByDesc(StoreStyleDO::getId);
-
-        // 多字段模糊查询
-        if (StrUtil.isNotBlank(req.getSearchContent())) {
-            wrapper.and(w -> w
-                    .eq(StoreStyleDO::getStyleCode, req.getSearchContent())
-                    .or()
-                    .like(StoreStyleDO::getStyleName, req.getSearchContent())
-            );
-        }
-
-        // 执行分页查询
-        Page<StoreStyleDO> page = storeStyleDAO.selectPage(RepositorySupport.page(req), wrapper);
+    public Page<StoreStyleDTO> storeStylePage(StoreStyleQuery query) {
+        Page<StoreStyleDO> page = storeStyleDAO.selectPage(RepositorySupport.page(query), storeStyleDAO.getLw(query));
         return TransferUtils.transferPage(page, StoreStyleDTO.class);
     }
 

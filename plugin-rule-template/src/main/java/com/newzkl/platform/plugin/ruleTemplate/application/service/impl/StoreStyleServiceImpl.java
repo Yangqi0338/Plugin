@@ -148,17 +148,22 @@ public class StoreStyleServiceImpl implements StoreStyleService {
     }
 
     @Override
-    public List<ModelShopStyleRes> queryStoreStyleList(StoreStyleQuery query) {
-        List<StoreStyleRes> result = new ArrayList<>();
-        
-        // 查询渠道商自己的样式
-        Page<StoreStyleRes> page = storeStyleDomain.storeStylePage(query);
-        if (page != null && page.getRecords() != null) {
-            result.addAll(page.getRecords());
+    public StoreStyleDTO getModelShopStyle(Long accountId) {
+        String styleCode = null;
+        Long storeId = null;
+        if (SecurityUtils.getClient() == AccountEnum.Client.USER) {
+            // 其他端: 取账户绑定的默认门店
+            storeId = storeAccountDomain.getDefultStoreId(accountId);
+        } else if (SecurityUtils.getClient() == AccountEnum.Client.CHANNEL) {
+            storeId = accountId;
         }
-        
-        // 查询可用的样板店样式
-        return modelShopDomain.queryModelShopList();
+        if (storeId != null) {
+            StoreDTO store = storeDomain.store(storeId);
+            if (store != null) {
+                styleCode = store.getStyleCode();
+            }
+        }
+        return storeStyleDomain.getDefaultStyle(styleCode);
     }
 
     @Override
