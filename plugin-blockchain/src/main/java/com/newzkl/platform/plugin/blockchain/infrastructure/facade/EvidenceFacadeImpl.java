@@ -49,7 +49,7 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
         String evidenceNo = generateEvidenceNo();
         BlockEvidenceDO entity = new BlockEvidenceDO();
         entity.setClientId(evidenceClient.clientId());
-        entity.setBizType(bizType.getCode());
+        entity.setBizType(bizType);
         entity.setBizNo(request.getBizNo());
         entity.setTenantId(request.getClientId());
         entity.setUserId(request.getUserId());

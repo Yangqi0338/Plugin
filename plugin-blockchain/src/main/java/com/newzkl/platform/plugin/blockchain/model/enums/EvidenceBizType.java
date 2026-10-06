@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.blockchain.model.enums;
 
+import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
+import lombok.Getter;
 
 /**
  * 存证业务类型
@@ -11,6 +13,7 @@ import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
  *
  * @author noah
  */
+@Getter
 public enum EvidenceBizType {
 
     /**
@@ -31,20 +34,43 @@ public enum EvidenceBizType {
     /**
      * 渠道商注册 (账户注册事件 identity=1002)
      */
-    CHANNEL_REGISTER(4, "渠道商注册", MQ.Tag.ACCOUNT_REGISTERED);
+    CHANNEL_REGISTER(4, "渠道商注册", MQ.Tag.ACCOUNT_REGISTERED),
+
+    /**
+     * 退货审核通过
+     */
+    REFUND_PASS(5, "退货审核通过", MQ.Tag.REFUND_PASS);
 
     /**
      * 业务类型码 (落库值)
+     *
+     * @ext @EnumValue 指定落库存数值码, 而非枚举名
+     * -- GETTER --
+     *  取业务类型码
+     *
+     * @return 业务类型码 (落库值)
+
      */
+    @EnumValue
     private final int code;
 
     /**
      * 业务类型描述 (展示用)
+     * -- GETTER --
+     *  取业务类型描述
+     *
+     * @return 业务类型描述
+
      */
     private final String desc;
 
     /**
      * 来源事件键 (MQ tag, 发送方共享常量)
+     * -- GETTER --
+     *  取来源事件键
+     *
+     * @return 来源事件键 (MQ tag)
+
      */
     private final String event;
 
@@ -52,33 +78,6 @@ public enum EvidenceBizType {
         this.code = code;
         this.desc = desc;
         this.event = event;
-    }
-
-    /**
-     * 取业务类型码
-     *
-     * @return 业务类型码 (落库值)
-     */
-    public int getCode() {
-        return code;
-    }
-
-    /**
-     * 取业务类型描述
-     *
-     * @return 业务类型描述
-     */
-    public String getDesc() {
-        return desc;
-    }
-
-    /**
-     * 取来源事件键
-     *
-     * @return 来源事件键 (MQ tag)
-     */
-    public String getEvent() {
-        return event;
     }
 
     /**

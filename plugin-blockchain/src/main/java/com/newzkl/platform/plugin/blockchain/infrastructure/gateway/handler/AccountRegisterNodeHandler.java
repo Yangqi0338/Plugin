@@ -1,23 +1,29 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
-import cn.hutool.json.JSONObject;
+import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.biz.account.application.service.AccountService;
+import com.newzkl.platform.base.biz.account.model.res.AccountAggRes;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
  * 账户注册上链节点
  *
- * <p>同一事件按 identity 细分: 1001 供应商 / 1002 渠道商上链,
- * 1000 会员与未知身份不上链(原 identity 白名单语义)</p>
+ * <p>按 accountId 查账号聚合取身份: 供应商/渠道商上链, 会员与其它身份不上链
+ * (原 identity 白名单语义, 数据源由负载字段改为账号单据)</p>
  *
  * @author noah
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class AccountRegisterNodeHandler extends AbstractEvidenceNodeHandler {
 
     /**
@@ -31,26 +37,15 @@ public class AccountRegisterNodeHandler extends AbstractEvidenceNodeHandler {
     private static final EvidenceBizType BIZ_TYPE_CHANNEL = EvidenceBizType.CHANNEL_REGISTER;
 
     /**
-     * 负载中业务编号字段名
+     * 聚合查询回填的身份槽 (会员槽一并回填用于区分, 但会员本身不上链)
      */
-    private static final String BIZ_NO_FIELD = "accountId";
+    private static final List<AccountEnum.Identity> QUERY_IDENTITIES = List.of(
+            AccountEnum.Identity.MEMBER, AccountEnum.Identity.SUPPLIER, AccountEnum.Identity.CHANNEL);
 
     /**
-     * 负载中身份细分字段名
-     *
-     * @ext 取值对应 AccountEnum.Identity 的 code (1000 会员 / 1001 供应商 / 1002 渠道商)
+     * 账号查询服务
      */
-    private static final String IDENTITY_FIELD = "identity";
-
-    /**
-     * 供应商身份码
-     */
-    private static final long IDENTITY_SUPPLIER = 1001L;
-
-    /**
-     * 渠道商身份码
-     */
-    private static final long IDENTITY_CHANNEL = 1002L;
+    private final AccountService accountService;
 
     @Override
     public String event() {
@@ -58,35 +53,40 @@ public class AccountRegisterNodeHandler extends AbstractEvidenceNodeHandler {
         return BIZ_TYPE_SUPPLIER.getEvent();
     }
 
-    /**
-     * 按 identity 细分组装: 命中供应商/渠道商才上链
-     */
     @Override
-    public Optional<BlockEvidenceDTO> build(String message, JSONObject payload) {
-        Long identity = payload.getLong(IDENTITY_FIELD);
-        EvidenceBizType bizType = resolveBizType(identity);
-        if (bizType == null) {
-            return Optional.empty();
-        }
-        return baseRecord(message, payload, bizType, BIZ_NO_FIELD);
+    protected String bizNoField() {
+        return "accountId";
     }
 
     /**
-     * 身份码映射存证业务类型
-     *
-     * @param identity 身份码 (null 视为不上链)
-     * @return 存证业务类型 (白名单外返回 null)
+     * 按账号身份细分组装: 命中供应商/渠道商才上链
      */
-    private EvidenceBizType resolveBizType(Long identity) {
-        if (identity == null) {
-            return null;
+    @Override
+    protected Optional<BlockEvidenceDTO> assemble(String bizNo) {
+        try {
+            AccountAggRes account = accountService.aggDetail(QUERY_IDENTITIES, Long.parseLong(bizNo));
+            List<AccountEnum.Identity> identities = account.getIdentityList();
+            if (identities == null) {
+                log.warn("账号身份查询为空, 不产生存证记录, accountId : {}", bizNo);
+                return Optional.empty();
+            }
+            EvidenceBizType bizType;
+            if (identities.contains(AccountEnum.Identity.SUPPLIER)) {
+                bizType = BIZ_TYPE_SUPPLIER;
+            } else if (identities.contains(AccountEnum.Identity.CHANNEL)) {
+                bizType = BIZ_TYPE_CHANNEL;
+            } else {
+                // 会员/未知身份不上链 (原白名单语义)
+                return Optional.empty();
+            }
+            BlockEvidenceDTO record = new BlockEvidenceDTO();
+            record.setBizType(bizType);
+            record.setSummary(StrUtil.format("{}：{}", bizType.getDesc(),
+                    StrUtil.blankToDefault(account.getRealName(), account.getNickname())));
+            return Optional.of(record);
+        } catch (Exception e) {
+            log.warn("账号单据查询失败, 跳过本次存证不阻断发送, accountId : {}", bizNo, e);
+            return Optional.empty();
         }
-        if (identity == IDENTITY_SUPPLIER) {
-            return BIZ_TYPE_SUPPLIER;
-        }
-        if (identity == IDENTITY_CHANNEL) {
-            return BIZ_TYPE_CHANNEL;
-        }
-        return null;
     }
 }

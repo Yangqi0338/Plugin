@@ -7,8 +7,9 @@ import java.util.List;
 /**
  * 知链存证领域端口
  *
- * <p>发送侧幂等落库 + 定时任务回填式存证的编排入口, 供 {@code BlockchainMQProducer} /
- * {@code BlockchainEvidenceJob} 调用</p>
+ * <p>发送侧幂等落库 + 定时任务"预查→上链→事务提交"的编排入口, 供
+ * {@code BlockchainMQProducer} / {@code BlockchainEvidenceJob} 调用。
+ * 多实例并发由调用方以分布式锁(业务类型:业务编号)防护</p>
  *
  * @author noah
  */
@@ -17,10 +18,10 @@ public interface EvidenceDomain {
     /**
      * 发送前幂等落一条待上链记录
      *
-     * <p>按 (tag, bizNo) 判重: 已存在返回 false 且不重复插入(重发场景);
+     * <p>按 (bizType, bizNo) 判重: 已存在返回 false 且不重复插入(重发场景);
      * 记录插入失败抛异常, 由调用方决定是否阻断发送</p>
      *
-     * @param record 待上链记录(含 tag/bizType/bizNo/content 快照)
+     * @param record 待上链记录(含 bizType/bizNo/summary)
      * @return 首次落库返回 true, 已存在返回 false
      */
     boolean preEvidence(BlockEvidenceDTO record);
@@ -34,53 +35,26 @@ public interface EvidenceDomain {
     List<BlockEvidenceDTO> listWaiting(int limit);
 
     /**
-     * 拉取已上链待后置记录列表
+     * 处理一条待上链记录: 链上预查 → 提交上链 → 事务提交
      *
-     * @param limit 限量
-     * @return SUCCESS 状态记录列表 (后置重试路径扫描用)
-     */
-    List<BlockEvidenceDTO> listPosted(int limit);
-
-    /**
-     * 回填式存证: 对记录快照算摘要并提交存证介质, 成功后原行回填 SUCCESS
-     *
-     * <p>区别于 {@code EvidenceFacade#evidence}(提交+新插一行), 本方法只更新既有记录,
-     * 供定时任务对 WAIT 记录重试; retry_count 同时清零, 供后置处理重新计数</p>
+     * <p>流程: 先按存证编号查链, 已存在(上次提交成功但本地未回填的中断窗口)
+     * 直接取回交易 hash, 不重复上链; 不存在才提交。
+     * 成功后在同一事务内完成 回填 SUCCESS + 节点后置(业务表冗余)。
+     * 任一步失败原样上抛, 由调用方 {@code markFail} 计数重试;
+     * 调用方须先按 业务类型:业务编号 加分布式锁防多实例重复处理</p>
      *
      * @param record 待上链记录
      */
-    void submitEvidence(BlockEvidenceDTO record);
+    void process(BlockEvidenceDTO record);
 
     /**
-     * 节点后置处理: 按 tag 路由 handler 调 onSuccess, 完成后置 DONE
+     * 记录一次存证处理失败
      *
-     * <p>handler 抛异常原样上抛由调用方落 {@code markPostFail}; 已无 handler 的节点
-     * (实现类下线) 告警并照常置 DONE, 防记录永久卡在 SUCCESS</p>
-     *
-     * @param record 已上链记录 (SUCCESS 状态)
-     */
-    void postProcess(BlockEvidenceDTO record);
-
-    /**
-     * 记录一次存证失败
-     *
-     * <p>重试次数 +1 并落失败原因; 达到重试上限置 FAIL 终态, 否则保持 WAIT 等待下轮</p>
+     * <p>重试次数 +1 并落失败原因; 达到重试上限置 FAIL 终态, 否则回 WAIT 等待下轮。
+     * 链上可能已提交成功(事务失败场景), 重试经链上预查短路, 不会重复上链</p>
      *
      * @param id       记录 id
      * @param reason   失败原因
-     * @param maxRetry 重试上限
      */
-    void markFail(Long id, String reason, int maxRetry);
-
-    /**
-     * 记录一次后置处理失败
-     *
-     * <p>重试次数 +1 并落失败原因; 达到重试上限置 POST_FAIL 终态, 否则保持 SUCCESS 等待下轮;
-     * 链上存证不受影响, 仅后置未完成</p>
-     *
-     * @param id       记录 id
-     * @param reason   失败原因
-     * @param maxRetry 重试上限
-     */
-    void markPostFail(Long id, String reason, int maxRetry);
+    void markFail(Long id, String reason);
 }

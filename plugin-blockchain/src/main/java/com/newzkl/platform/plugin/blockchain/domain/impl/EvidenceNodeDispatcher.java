@@ -17,8 +17,8 @@ import java.util.Optional;
  * 上链节点分发器
  *
  * <p>收集 Spring 容器全部 {@link EvidenceNodeHandler} 按事件键建路由表(重复事件键启动即抛错),
- * 并统一完成负载 JSON 解析, handler 只管业务组装; 发送侧 {@code BlockchainMQProducer} 与
- * 任务侧 {@code EvidenceDomainImpl#postProcess} 均经此分发</p>
+ * 并统一完成负载 JSON 解析, handler 只管业务组装; 发送侧经 {@code BlockchainMQProducer},
+ * 任务侧上链成功后经 {@code EvidenceDomainImpl#dispatchOnSuccess} 回调节点后置</p>
  *
  * @author noah
  */
@@ -66,7 +66,7 @@ public class EvidenceNodeDispatcher {
         if (payload == null) {
             return Optional.empty();
         }
-        return handler.build(message, payload);
+        return handler.build(payload);
     }
 
     /**

@@ -19,10 +19,10 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -34,7 +34,8 @@ import static org.mockito.Mockito.when;
 /**
  * {@code EvidenceRepositoryImpl} 行为测试
  *
- * <p>纯 JUnit 5 + Mockito, mock DAO 验证单持久化动作与 DO&lt;-&gt;DTO 转换, 不连数据库</p>
+ * <p>纯 JUnit 5 + Mockito, mock DAO 验证单一持久化动作与 DO&lt;-&gt;DTO 转换, 不连数据库;
+ * wrapper 更新断言 SQL set 段</p>
  *
  * @author noah
  */
@@ -61,11 +62,11 @@ class EvidenceRepositoryImplTest {
     private BlockEvidenceDO sampleDO() {
         BlockEvidenceDO entity = new BlockEvidenceDO();
         entity.setId(100L);
-        entity.setBizType(EvidenceBizType.GOODS_AUDIT.getCode());
+        entity.setBizType(EvidenceBizType.GOODS_AUDIT);
         entity.setBizNo("9527");
-        entity.setEvidenceState("WAIT");
+        entity.setEvidenceState(EvidenceStateEnum.WAIT);
         entity.setRetryCount(0);
-        entity.setContent("{\"spuId\":9527}");
+        entity.setSummary("商品审核通过摘要");
         return entity;
     }
 
@@ -73,9 +74,9 @@ class EvidenceRepositoryImplTest {
     @DisplayName("create: DTO 转 DO 插入, 返回回填的 id")
     void create_transfersAndInserts_returnsId() {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
-        record.setBizType(EvidenceBizType.GOODS_AUDIT.getCode());
+        record.setBizType(EvidenceBizType.GOODS_AUDIT);
         record.setBizNo("9527");
-        record.setContent("{\"spuId\":9527}");
+        record.setSummary("商品审核通过摘要");
         doAnswer(invocation -> {
             BlockEvidenceDO entity = invocation.getArgument(0);
             entity.setId(88L);
@@ -87,9 +88,9 @@ class EvidenceRepositoryImplTest {
         assertEquals(88L, id);
         ArgumentCaptor<BlockEvidenceDO> captor = ArgumentCaptor.forClass(BlockEvidenceDO.class);
         verify(blockEvidenceDAO).insert(captor.capture());
-        assertEquals(EvidenceBizType.GOODS_AUDIT.getCode(), captor.getValue().getBizType());
+        assertEquals(EvidenceBizType.GOODS_AUDIT, captor.getValue().getBizType());
         assertEquals("9527", captor.getValue().getBizNo());
-        assertEquals("{\"spuId\":9527}", captor.getValue().getContent());
+        assertEquals("商品审核通过摘要", captor.getValue().getSummary());
     }
 
     @Test
@@ -98,12 +99,12 @@ class EvidenceRepositoryImplTest {
         when(blockEvidenceDAO.selectOne(any())).thenReturn(sampleDO());
 
         BlockEvidenceDTO record = evidenceRepository.findByBizTypeAndBizNo(
-                EvidenceBizType.GOODS_AUDIT.getCode(), "9527");
+                EvidenceBizType.GOODS_AUDIT, "9527");
 
         assertNotNull(record);
         assertEquals(100L, record.getId());
-        assertEquals("WAIT", record.getEvidenceState());
-        assertEquals("{\"spuId\":9527}", record.getContent());
+        assertEquals(EvidenceStateEnum.WAIT, record.getEvidenceState());
+        assertEquals("商品审核通过摘要", record.getSummary());
     }
 
     @Test
@@ -111,7 +112,7 @@ class EvidenceRepositoryImplTest {
     void findByBizTypeAndBizNo_miss_returnsNull() {
         when(blockEvidenceDAO.selectOne(any())).thenReturn(null);
 
-        assertNull(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT.getCode(), "9527"));
+        assertNull(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT, "9527"));
     }
 
     @Test
@@ -130,31 +131,32 @@ class EvidenceRepositoryImplTest {
     void listByState_transfersList() {
         when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
 
-        List<BlockEvidenceDTO> list = evidenceRepository.listByState(EvidenceStateEnum.WAIT.getCode(), 100);
+        List<BlockEvidenceDTO> list = evidenceRepository.listByState(EvidenceStateEnum.WAIT, 100);
 
         assertEquals(1, list.size());
         assertEquals(100L, list.get(0).getId());
-        assertEquals("WAIT", list.get(0).getEvidenceState());
+        assertEquals(EvidenceStateEnum.WAIT, list.get(0).getEvidenceState());
     }
 
     @Test
-    @DisplayName("updateResult: 回填 hash 并置 SUCCESS + evidenceTime, retry_count 清零重计后置重试")
+    @DisplayName("updateResult: 回填 hash 置 SUCCESS, 清失败标记并清零 retry_count")
     void updateResult_fillsFieldsAndMarksSuccess() {
-        when(blockEvidenceDAO.updateById(any(BlockEvidenceDO.class))).thenReturn(1);
-        LocalDateTime before = LocalDateTime.now();
+        when(blockEvidenceDAO.update(any(Wrapper.class))).thenReturn(1);
 
-        boolean updated = evidenceRepository.updateResult(100L, "hash-abc", null);
+        boolean updated = evidenceRepository.updateResult(100L, "hash-abc", "tx-abc");
 
         assertTrue(updated);
-        ArgumentCaptor<BlockEvidenceDO> captor = ArgumentCaptor.forClass(BlockEvidenceDO.class);
-        verify(blockEvidenceDAO).updateById(captor.capture());
-        BlockEvidenceDO entity = captor.getValue();
-        assertEquals(100L, entity.getId());
-        assertEquals("hash-abc", entity.getContentHash());
-        assertEquals(EvidenceStateEnum.SUCCESS.getCode(), entity.getEvidenceState());
-        assertEquals(0, entity.getRetryCount());
-        assertNotNull(entity.getEvidenceTime());
-        assertTrue(!entity.getEvidenceTime().isBefore(before));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<LambdaUpdateWrapper<BlockEvidenceDO>> captor =
+                ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
+        verify(blockEvidenceDAO).update(captor.capture());
+        String sqlSet = captor.getValue().getSqlSet();
+        assertTrue(sqlSet.contains("content_hash"));
+        assertTrue(sqlSet.contains("chain_tx_hash"));
+        assertTrue(sqlSet.contains("evidence_state"));
+        assertTrue(sqlSet.contains("retry_count"));
+        assertTrue(sqlSet.contains("fail_reason"));
+        assertTrue(sqlSet.contains("evidence_time"));
     }
 
     @Test
@@ -162,15 +164,14 @@ class EvidenceRepositoryImplTest {
     void updateRetry_setsReasonStateAndIncrementsRetry() {
         when(blockEvidenceDAO.update(any(Wrapper.class))).thenReturn(1);
 
-        boolean updated = evidenceRepository.updateRetry(100L, "boom", "WAIT");
+        boolean updated = evidenceRepository.updateRetry(100L, "boom", EvidenceStateEnum.WAIT);
 
         assertTrue(updated);
         @SuppressWarnings("unchecked")
         ArgumentCaptor<LambdaUpdateWrapper<BlockEvidenceDO>> captor =
                 ArgumentCaptor.forClass(LambdaUpdateWrapper.class);
         verify(blockEvidenceDAO).update(captor.capture());
-        LambdaUpdateWrapper<BlockEvidenceDO> wrapper = captor.getValue();
-        String sqlSet = wrapper.getSqlSet();
+        String sqlSet = captor.getValue().getSqlSet();
         assertTrue(sqlSet.contains("fail_reason"));
         assertTrue(sqlSet.contains("evidence_state"));
         assertTrue(sqlSet.contains("retry_count"));

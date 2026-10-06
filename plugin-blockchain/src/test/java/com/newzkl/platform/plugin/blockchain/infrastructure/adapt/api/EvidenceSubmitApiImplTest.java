@@ -30,13 +30,23 @@ class EvidenceSubmitApiImplTest {
     private EvidenceSubmitApiImpl evidenceSubmitApi;
 
     @Test
-    @DisplayName("submit: 透传 bizNo+摘要+meta 至存证介质并返回链上 hash")
+    @DisplayName("submit: 透传 evidenceNo+摘要+meta 至存证介质并返回链上 hash")
     void submit_delegatesToClient() {
-        when(evidenceClient.submit("9527", "hash-abc", "meta")).thenReturn("tx-xyz");
+        when(evidenceClient.submit("CKC-20261006-1a2b3c", "hash-abc", "meta")).thenReturn("tx-xyz");
 
-        String chainTxHash = evidenceSubmitApi.submit("9527", "hash-abc", "meta");
+        String chainTxHash = evidenceSubmitApi.submit("CKC-20261006-1a2b3c", "hash-abc", "meta");
 
         assertEquals("tx-xyz", chainTxHash);
-        verify(evidenceClient).submit("9527", "hash-abc", "meta");
+        verify(evidenceClient).submit("CKC-20261006-1a2b3c", "hash-abc", "meta");
+    }
+
+    @Test
+    @DisplayName("queryChainTxHash: 透传预查至存证介质")
+    void queryChainTxHash_delegatesToClient() {
+        when(evidenceClient.queryChainTxHash("CKC-20261006-1a2b3c"))
+                .thenReturn(java.util.Optional.of("tx-xyz"));
+
+        assertEquals(java.util.Optional.of("tx-xyz"),
+                evidenceSubmitApi.queryChainTxHash("CKC-20261006-1a2b3c"));
     }
 }

@@ -11,7 +11,6 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,8 +33,6 @@ class EvidenceNodeDispatcherTest {
 
         private Optional<BlockEvidenceDTO> result = Optional.empty();
 
-        private String lastMessage;
-
         private JSONObject lastPayload;
 
         @Override
@@ -44,8 +41,7 @@ class EvidenceNodeDispatcherTest {
         }
 
         @Override
-        public Optional<BlockEvidenceDTO> build(String message, JSONObject payload) {
-            lastMessage = message;
+        public Optional<BlockEvidenceDTO> build(JSONObject payload) {
             lastPayload = payload;
             return result;
         }
@@ -85,7 +81,6 @@ class EvidenceNodeDispatcherTest {
 
         assertTrue(record.isPresent());
         assertEquals(expected, record.get());
-        assertEquals("{\"spuId\":9527}", handler.lastMessage);
         assertEquals(9527, handler.lastPayload.getInt("spuId"));
     }
 
@@ -98,7 +93,6 @@ class EvidenceNodeDispatcherTest {
         Optional<BlockEvidenceDTO> record = dispatcher.build("goods:spu:audit:pass", "plain-text");
 
         assertTrue(record.isEmpty());
-        assertNull(handler.lastMessage);
     }
 
     @Test

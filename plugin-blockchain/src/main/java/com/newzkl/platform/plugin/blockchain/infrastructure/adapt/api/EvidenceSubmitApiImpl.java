@@ -20,7 +20,12 @@ public class EvidenceSubmitApiImpl implements EvidenceSubmitApi {
     private final EvidenceClient evidenceClient;
 
     @Override
-    public String submit(String bizNo, String contentHash, String meta) {
-        return evidenceClient.submit(bizNo, contentHash, meta);
+    public String submit(String evidenceNo, String contentHash, String meta) {
+        return evidenceClient.submit(evidenceNo, contentHash, meta);
+    }
+
+    @Override
+    public java.util.Optional<String> queryChainTxHash(String evidenceNo) {
+        return evidenceClient.queryChainTxHash(evidenceNo);
     }
 }

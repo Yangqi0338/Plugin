@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.blockchain.domain.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -29,7 +30,7 @@ public class EvidenceRepositoryImpl implements EvidenceRepository {
     private final BlockEvidenceDAO blockEvidenceDAO;
 
     @Override
-    public BlockEvidenceDTO findByBizTypeAndBizNo(Integer bizType, String bizNo) {
+    public BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo) {
         BlockEvidenceDO entity = blockEvidenceDAO.selectOne(new LambdaQueryWrapper<BlockEvidenceDO>()
                 .eq(BlockEvidenceDO::getBizType, bizType)
                 .eq(BlockEvidenceDO::getBizNo, bizNo)
@@ -51,7 +52,7 @@ public class EvidenceRepositoryImpl implements EvidenceRepository {
     }
 
     @Override
-    public List<BlockEvidenceDTO> listByState(String state, Integer limit) {
+    public List<BlockEvidenceDTO> listByState(EvidenceStateEnum state, Integer limit) {
         LambdaQueryWrapper<BlockEvidenceDO> wrapper = new LambdaQueryWrapper<BlockEvidenceDO>()
                 .eq(BlockEvidenceDO::getEvidenceState, state)
                 .orderByAsc(BlockEvidenceDO::getId);
@@ -64,27 +65,20 @@ public class EvidenceRepositoryImpl implements EvidenceRepository {
 
     @Override
     public boolean updateResult(Long id, String contentHash, String chainTxHash) {
-        BlockEvidenceDO entity = new BlockEvidenceDO();
-        entity.setId(id);
-        entity.setContentHash(contentHash);
-        entity.setChainTxHash(chainTxHash);
-        entity.setEvidenceState(EvidenceStateEnum.SUCCESS.getCode());
-        // 上链成功后 retry_count 归零, 供节点后置处理重新计数
-        entity.setRetryCount(0);
-        entity.setEvidenceTime(LocalDateTime.now());
-        return blockEvidenceDAO.updateById(entity) > 0;
+        // 显式置空 fail_reason: 清掉历史失败原因, 成功记录不留陈旧告警信息
+        return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
+                .set(BlockEvidenceDO::getContentHash, contentHash)
+                .set(BlockEvidenceDO::getChainTxHash, chainTxHash)
+                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.SUCCESS)
+                // 上链成功后 retry_count 归零
+                .set(BlockEvidenceDO::getRetryCount, 0)
+                .set(BlockEvidenceDO::getFailReason, null)
+                .set(BlockEvidenceDO::getEvidenceTime, LocalDateTime.now())
+                .eq(BlockEvidenceDO::getId, id)) > 0;
     }
 
     @Override
-    public boolean updateState(Long id, String state) {
-        BlockEvidenceDO entity = new BlockEvidenceDO();
-        entity.setId(id);
-        entity.setEvidenceState(state);
-        return blockEvidenceDAO.updateById(entity) > 0;
-    }
-
-    @Override
-    public boolean updateRetry(Long id, String failReason, String state) {
+    public boolean updateRetry(Long id, String failReason, EvidenceStateEnum state) {
         return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
                 .set(BlockEvidenceDO::getFailReason, failReason)
                 .set(BlockEvidenceDO::getEvidenceState, state)

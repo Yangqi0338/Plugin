@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.domain.adapt.api;
 
+import java.util.Optional;
+
 /**
  * 存证提交出站端口
  *
@@ -12,10 +14,21 @@ public interface EvidenceSubmitApi {
     /**
      * 提交内容摘要至存证介质
      *
-     * @param bizNo       存证业务编号 (真链作客户侧唯一编号/审计锚点)
+     * @param evidenceNo  存证编号 (链侧唯一编号/审计锚点, 预查幂等键, 全局唯一)
      * @param contentHash 内容摘要 hash (SHA-256 十六进制)
-     * @param meta        扩展信息 JSON (可空; 如 tag/bizType 追溯定位字段, 不放原文)
+     * @param meta        扩展信息 JSON (可空; 如 bizType/bizNo 追溯定位字段, 不放原文)
      * @return 链上交易 hash (伪存证阶段为 null)
      */
-    String submit(String bizNo, String contentHash, String meta);
+    String submit(String evidenceNo, String contentHash, String meta);
+
+    /**
+     * 按存证编号查询链上交易 hash
+     *
+     * <p>提交前预查, 防"链上已提交成功但本地回填前中断"的重复上链;
+     * 伪存证阶段恒为 empty</p>
+     *
+     * @param evidenceNo 存证编号
+     * @return 链上交易 hash (empty 表示链上不存在)
+     */
+    Optional<String> queryChainTxHash(String evidenceNo);
 }

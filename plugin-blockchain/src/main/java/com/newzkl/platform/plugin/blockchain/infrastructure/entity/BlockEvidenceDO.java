@@ -2,6 +2,8 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseIdDO;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -30,7 +32,7 @@ public class BlockEvidenceDO extends BaseIdDO {
      *
      * @ext 取值见 {@code EvidenceBizType}; 与 bizNo 联合唯一作幂等键, 同一事件重发据此判重跳过
      */
-    private Integer bizType;
+    private EvidenceBizType bizType;
 
     /**
      * 存证业务编号 (订单号/商品ID/用户ID)
@@ -38,11 +40,11 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String bizNo;
 
     /**
-     * 存证状态 (WAIT/SUCCESS/FAIL)
+     * 存证状态码
      *
-     * @ext 取值见 EvidenceStateEnum; 存量行为"成功才插", 默认值按 SUCCESS 兼容
+     * @ext 取值见 {@code EvidenceStateEnum} (1 待上链/2 链上已存/3 上链失败/4 后置完成)
      */
-    private String evidenceState;
+    private EvidenceStateEnum evidenceState;
 
     /**
      * 失败重试次数
@@ -53,13 +55,6 @@ public class BlockEvidenceDO extends BaseIdDO {
      * 最近一次失败原因
      */
     private String failReason;
-
-    /**
-     * 事件原文 JSON 快照
-     *
-     * @ext 定时任务重试提交时的存证内容来源, 与发送时事件保持一致
-     */
-    private String content;
 
     /**
      * 关联租户ID

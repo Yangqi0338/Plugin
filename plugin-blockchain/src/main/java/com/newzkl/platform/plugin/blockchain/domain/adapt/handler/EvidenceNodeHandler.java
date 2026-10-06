@@ -27,22 +27,23 @@ public interface EvidenceNodeHandler {
     String event();
 
     /**
-     * 个性化组装待上链记录
+     * 组装待上链记录 (模板方法)
      *
-     * <p>默认摘要对象为 message 原文(保证已存记录 hash 可 verify), 需差异化摘要内容时
-     * 覆写 content 即可; 身份过滤/缺业务编号等不命中场景返回 empty, 不产生脏记录</p>
+     * <p>常规节点继承 {@code AbstractEvidenceNodeHandler}, 只实现 {@code bizNoField()}
+     * 与 {@code assemble()}: 基类提取业务编号并兜底回填 bizNo, 子类按业务编号
+     * 查业务单据组装上链信息。直接实现本接口时自行回填 bizNo,
+     * 身份过滤/缺业务编号等不命中场景返回 empty, 不产生脏记录</p>
      *
-     * @param message 消息负载原文
      * @param payload 消息负载解析后的 JSON (分发器统一解析, 解析失败不会进入本方法)
      * @return 待上链记录 (不命中返回 empty)
      */
-    Optional<BlockEvidenceDTO> build(String message, JSONObject payload);
+    Optional<BlockEvidenceDTO> build(JSONObject payload);
 
     /**
-     * 上链成功后置处理
+     * 上链成功后置处理 (业务表冗余上链信息)
      *
-     * <p>由定时任务在链上存证回填成功后调用; 失败会按重试上限反复重入,
-     * 实现必须幂等(at-least-once); 抛异常只推进自身重试状态, 不影响已完成的链上存证</p>
+     * <p>与存证记录置 SUCCESS 在同一事务内执行, 失败整体回滚由任务重试;
+     * 重试会再次进入本方法, 实现必须幂等(at-least-once)</p>
      *
      * @param record 已上链记录 (含 evidenceNo/chainTxHash)
      */

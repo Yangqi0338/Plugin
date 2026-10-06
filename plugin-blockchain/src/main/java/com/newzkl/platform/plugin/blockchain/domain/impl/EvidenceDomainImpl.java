@@ -2,12 +2,12 @@ package com.newzkl.platform.plugin.blockchain.domain.impl;
 
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
-import cn.hutool.crypto.SecureUtil;
 import cn.hutool.json.JSONObject;
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
+import com.newzkl.platform.plugin.blockchain.infrastructure.config.BlockchainEvidenceProperties;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
@@ -15,7 +15,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,8 +25,9 @@ import java.util.List;
 /**
  * 知链存证领域实现
  *
- * <p>编排持久化端口与存证提交端口: 发送侧幂等落库、任务侧回填式存证、失败重试推进。
- * 存证编号在落库时即由雪花算法生成, WAIT 记录起即可对外追溯, 上链成功仅回填 hash/交易 hash</p>
+ * <p>编排持久化端口与存证提交端口: 发送侧幂等落库; 任务侧"链上预查 → 提交上链 →
+ * 事务提交(回填 SUCCESS + 节点后置业务冗余)", 预查防重复上链, 多实例并发由调用方分布式锁防护。
+ * 存证编号在落库时即由雪花算法生成, WAIT 记录起即可对外追溯</p>
  *
  * @author noah
  */
@@ -32,7 +35,6 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class EvidenceDomainImpl implements EvidenceDomain {
-
     /**
      * 存证编号前缀
      */
@@ -44,6 +46,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     private final EvidenceNodeDispatcher evidenceNodeDispatcher;
 
+    private final PlatformTransactionManager transactionManager;
+
     /**
      * 发送前幂等落一条待上链记录
      *
@@ -53,8 +57,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     @Transactional
     @Override
     public boolean preEvidence(BlockEvidenceDTO record) {
-        if (StrUtil.isEmpty(record.getEvidenceState())) {
-            record.setEvidenceState(EvidenceStateEnum.WAIT.getCode());
+        if (record.getEvidenceState() == null) {
+            record.setEvidenceState(EvidenceStateEnum.WAIT);
         }
         record.setEvidenceNo(generateEvidenceNo());
         if (evidenceRepository.findByBizTypeAndBizNo(record.getBizType(), record.getBizNo()) != null) {
@@ -72,36 +76,51 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     @Override
     public List<BlockEvidenceDTO> listWaiting(int limit) {
-        return evidenceRepository.listByState(EvidenceStateEnum.WAIT.getCode(), limit);
+        return evidenceRepository.listByState(EvidenceStateEnum.WAIT, limit);
     }
 
     @Override
-    public List<BlockEvidenceDTO> listPosted(int limit) {
-        return evidenceRepository.listByState(EvidenceStateEnum.SUCCESS.getCode(), limit);
+    public void process(BlockEvidenceDTO record) {
+        // TODO 哈希源待定: 原 content 字段已删, contentHash 暂为空值透传, 定稿后在此补计算
+        String contentHash = record.getContentHash();
+        // 链上预查: 上次提交成功但本地未回填的中断窗口, 直接取回交易 hash 不重复上链
+        String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getEvidenceNo())
+                .orElseGet(() -> evidenceSubmitApi.submit(record.getEvidenceNo(), contentHash, buildMeta(record)));
+        commitSuccess(record, contentHash, chainTxHash);
     }
 
-    @Override
-    public void submitEvidence(BlockEvidenceDTO record) {
-        String contentHash = SecureUtil.sha256(StrUtil.nullToEmpty(record.getContent()));
-        String chainTxHash = evidenceSubmitApi.submit(record.getBizNo(), contentHash, buildMeta(record));
-        evidenceRepository.updateResult(record.getId(), contentHash, chainTxHash);
-        log.info("上链存证成功, id : {}, bizType : {}, bizNo : {}, evidenceNo : {}",
+    /**
+     * 事务提交上链结果: 回填 SUCCESS 与 节点后置(业务表冗余)原子生效
+     *
+     * <p>用编程式事务: 上链为不可回滚的外部调用, 必须先于事务完成;
+     * 事务只包本地回填与业务冗余两写。失败由调用方 markFail 计数重试,
+     * 重试经链上预查短路不会重复上链; onSuccess 实现仍须幂等(at-least-once)</p>
+     *
+     * @param record 已上链成功的记录
+     * @param contentHash 内容摘要 hash
+     * @param chainTxHash 链上交易 hash (伪存证为 null)
+     */
+    private void commitSuccess(BlockEvidenceDTO record, String contentHash, String chainTxHash) {
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.execute(status -> {
+            evidenceRepository.updateResult(record.getId(), contentHash, chainTxHash);
+            dispatchOnSuccess(record);
+            return true;
+        });
+        log.info("上链存证完成, id : {}, bizType : {}, bizNo : {}, evidenceNo : {}",
                 record.getId(), record.getBizType(), record.getBizNo(), record.getEvidenceNo());
     }
 
-    @Override
-    public void postProcess(BlockEvidenceDTO record) {
-        EvidenceBizType bizType = EvidenceBizType.of(record.getBizType());
-        if (bizType == null) {
-            log.warn("节点后置处理未知 bizType(脏数据?), bizType : {}, id : {}",
-                    record.getBizType(), record.getId());
-        } else {
-            evidenceNodeDispatcher.route(bizType.getEvent()).ifPresentOrElse(
-                    handler -> handler.onSuccess(record),
-                    () -> log.warn("节点后置处理无对应 handler(实现类已下线?), event : {}, id : {}",
-                            bizType.getEvent(), record.getId()));
-        }
-        evidenceRepository.updateState(record.getId(), EvidenceStateEnum.DONE.getCode());
+    /**
+     * 按业务类型路由节点后置处理 (业务表冗余上链信息)
+     *
+     * @param record 已回填 SUCCESS 的记录
+     */
+    private void dispatchOnSuccess(BlockEvidenceDTO record) {
+        EvidenceBizType bizType = record.getBizType();
+        evidenceNodeDispatcher.route(bizType.getEvent()).ifPresentOrElse(
+                handler -> handler.onSuccess(record),
+                () -> log.warn("节点后置处理无对应 handler(实现类已下线?), event : {}, id : {}", bizType.getEvent(), record.getId()));
     }
 
     /**
@@ -114,8 +133,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * @return meta JSON 串
      */
     private String buildMeta(BlockEvidenceDTO record) {
-        JSONObject meta = new JSONObject().set("bizType", record.getBizType());
-        EvidenceBizType bizType = EvidenceBizType.of(record.getBizType());
+        EvidenceBizType bizType = record.getBizType();
+        JSONObject meta = new JSONObject().set("bizType", bizType == null ? null : bizType.getCode());
         if (bizType != null) {
             meta.set("bizNode", bizType.name()).set("event", bizType.getEvent());
         }
@@ -123,31 +142,13 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     @Override
-    public void markFail(Long id, String reason, int maxRetry) {
-        advanceRetry(id, reason, maxRetry,
-                EvidenceStateEnum.WAIT.getCode(), EvidenceStateEnum.FAIL.getCode());
-    }
-
-    @Override
-    public void markPostFail(Long id, String reason, int maxRetry) {
-        advanceRetry(id, reason, maxRetry,
-                EvidenceStateEnum.SUCCESS.getCode(), EvidenceStateEnum.POST_FAIL.getCode());
-    }
-
-    /**
-     * 重试推进公共流程
-     *
-     * @param id         记录 id
-     * @param reason     失败原因
-     * @param maxRetry   重试上限
-     * @param retryState 未达上限的续待状态 (WAIT / SUCCESS)
-     * @param failState  达到上限的终态 (FAIL / POST_FAIL)
-     */
-    private void advanceRetry(Long id, String reason, int maxRetry, String retryState, String failState) {
+    public void markFail(Long id, String reason) {
         BlockEvidenceDTO record = evidenceRepository.findById(id);
         boolean reachLimit = record != null && record.getRetryCount() != null
-                && record.getRetryCount() + 1 >= maxRetry;
-        String nextState = reachLimit ? failState : retryState;
+                && record.getRetryCount() + 1 >= BlockchainEvidenceProperties.maxRetry;
+        EvidenceStateEnum nextState = reachLimit
+                ? EvidenceStateEnum.FAIL
+                : EvidenceStateEnum.WAIT;
         evidenceRepository.updateRetry(id, reason, nextState);
     }
 
@@ -155,7 +156,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 生成存证编号 {@code CKC-{yyyyMMdd}-{雪花ID36进制}}
      *
      * <p>日期段人可读; 序号段为雪花 ID 的 36 进制串(双射变换, 唯一性无损, 可反解回数字),
- * 较十进制 19 位缩至约 12 位, 与 {@code EvidenceFacadeImpl} 落同一列同规则</p>
+     * 较十进制 19 位缩至约 12 位, 与 {@code EvidenceFacadeImpl} 落同一列同规则</p>
      *
      * @return 存证编号
      */

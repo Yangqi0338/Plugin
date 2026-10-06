@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.blockchain.domain;
 
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
 
 import java.util.List;
 
@@ -14,13 +16,13 @@ import java.util.List;
 public interface EvidenceRepository {
 
     /**
-     * 按 (业务类型码, 业务编号) 查存证记录
+     * 按 (业务类型, 业务编号) 查存证记录
      *
-     * @param bizType 存证业务类型码 (幂等键半边)
+     * @param bizType 存证业务类型 (幂等键半边)
      * @param bizNo   存证业务编号
      * @return 存证记录 (不存在返回 null)
      */
-    BlockEvidenceDTO findByBizTypeAndBizNo(Integer bizType, String bizNo);
+    BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo);
 
     /**
      * 按 id 查存证记录
@@ -45,7 +47,7 @@ public interface EvidenceRepository {
      * @param limit 限量 (null 不限量)
      * @return 记录列表
      */
-    List<BlockEvidenceDTO> listByState(String state, Integer limit);
+    List<BlockEvidenceDTO> listByState(EvidenceStateEnum state, Integer limit);
 
     /**
      * 回填存证成功结果
@@ -60,15 +62,6 @@ public interface EvidenceRepository {
     boolean updateResult(Long id, String contentHash, String chainTxHash);
 
     /**
-     * 更新记录状态
-     *
-     * @param id    记录 id
-     * @param state 目标状态
-     * @return 是否更新成功
-     */
-    boolean updateState(Long id, String state);
-
-    /**
      * 回填失败信息并推进状态
      *
      * @param id         记录 id
@@ -76,5 +69,5 @@ public interface EvidenceRepository {
      * @param state      目标状态 (WAIT 续待 / FAIL 终态)
      * @return 是否更新成功
      */
-    boolean updateRetry(Long id, String failReason, String state);
+    boolean updateRetry(Long id, String failReason, EvidenceStateEnum state);
 }
