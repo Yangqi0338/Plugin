@@ -3,11 +3,13 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
+import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
 import com.newzkl.platform.base.biz.order.model.vo.OrderAggVO;
 import com.newzkl.platform.base.biz.order.model.vo.OrderVO;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,9 +21,12 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -30,11 +35,14 @@ import static org.mockito.Mockito.when;
  * @author noah
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("订单支付节点: 事件固定 + 按 orderId 查交易单组装")
+@DisplayName("订单支付节点: 事件固定 + 按 orderId 查交易单组装 + 上链成功回写订单")
 class GoodsOrderPayNodeHandlerTest {
 
     @Mock
     private QueryService orderQueryService;
+
+    @Mock
+    private OrderRepository orderRepository;
 
     @InjectMocks
     private GoodsOrderPayNodeHandler handler;
@@ -91,5 +99,50 @@ class GoodsOrderPayNodeHandlerTest {
         Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj("{}"));
 
         assertTrue(record.isEmpty());
+    }
+
+    @Test
+    @DisplayName("onSuccess: 按订单主键回写存证三字段 (状态码/编号/交易hash)")
+    void onSuccess_marksOrderEvidence() {
+        BlockEvidenceDTO record = new BlockEvidenceDTO();
+        record.setBizType(EvidenceBizType.ORDER_PAY);
+        record.setBizNo("88");
+        record.setEvidenceState(EvidenceStateEnum.SUCCESS);
+        record.setEvidenceNo("CKC-20261007-kw9x2pq4f7r");
+        record.setChainTxHash("0x7ac2_f103");
+
+        handler.onSuccess(record);
+
+        verify(orderRepository).markEvidence(88L, EvidenceStateEnum.SUCCESS,
+                "CKC-20261007-kw9x2pq4f7r", "0x7ac2_f103");
+    }
+
+    @Test
+    @DisplayName("onSuccess: 伪存证交易 hash 为 null 照常透传")
+    void onSuccess_nullChainTxHash_passesThrough() {
+        BlockEvidenceDTO record = new BlockEvidenceDTO();
+        record.setBizType(EvidenceBizType.ORDER_PAY);
+        record.setBizNo("88");
+        record.setEvidenceState(EvidenceStateEnum.SUCCESS);
+        record.setEvidenceNo("CKC-20261007-kw9x2pq4f7r");
+        record.setChainTxHash(null);
+
+        assertDoesNotThrow(() -> handler.onSuccess(record));
+
+        verify(orderRepository).markEvidence(88L, EvidenceStateEnum.SUCCESS,
+                "CKC-20261007-kw9x2pq4f7r", null);
+    }
+
+    @Test
+    @DisplayName("onSuccess: bizNo 非数字异常上抛 (不吞, 触发整体回滚重试)")
+    void onSuccess_nonNumericBizNo_throws() {
+        BlockEvidenceDTO record = new BlockEvidenceDTO();
+        record.setBizType(EvidenceBizType.ORDER_PAY);
+        record.setBizNo("OD20261006001");
+        record.setEvidenceState(EvidenceStateEnum.SUCCESS);
+        record.setEvidenceNo("CKC-20261007-kw9x2pq4f7r");
+        record.setChainTxHash("0x7ac2_f103");
+
+        assertThrows(NumberFormatException.class, () -> handler.onSuccess(record));
     }
 }

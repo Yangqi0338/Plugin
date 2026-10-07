@@ -12,7 +12,7 @@ import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -106,6 +106,10 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         transactionTemplate.execute(status -> {
             evidenceRepository.updateResult(record.getId(), contentHash, chainTxHash);
+            // 回填内存对象使 record 与库内行一致, 节点 onSuccess 可读取链上结果
+            record.setContentHash(contentHash);
+            record.setChainTxHash(chainTxHash);
+            record.setEvidenceState(EvidenceStateEnum.SUCCESS);
             dispatchOnSuccess(record);
             return true;
         });

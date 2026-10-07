@@ -5,7 +5,7 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHandler;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -200,6 +200,24 @@ class EvidenceDomainImplTest {
         evidenceDomain.process(record);
 
         verify(evidenceNodeHandler).onSuccess(record);
+    }
+
+    @Test
+    @DisplayName("process: 分发 onSuccess 前回填内存 record (chainTxHash/contentHash/SUCCESS), handler 可读链上结果")
+    void process_backfillsRecordBeforeDispatch() {
+        BlockEvidenceDTO record = waitingRecord();
+        record.setContentHash("preset-hash");
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
+        when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
+        record.setChainTxHash(null);
+        record.setEvidenceState(EvidenceStateEnum.WAIT);
+
+        evidenceDomain.process(record);
+
+        assertEquals("tx-abc", record.getChainTxHash());
+        assertEquals("preset-hash", record.getContentHash());
+        assertEquals(EvidenceStateEnum.SUCCESS, record.getEvidenceState());
     }
 
     @Test
