@@ -87,6 +87,8 @@ blockchain:
 
 记录只落 bizType 数值码；事件键由 `EvidenceBizType` 枚举反查（上链 meta 三件套自包含可读），不单独落库。
 
+首个接入 onSuccess 的是订单支付节点：上链成功后把存证三字段（evidenceState/evidenceNo/chainTxHash）按订单主键冗余回交易单行（`OrderRepository.markEvidence`，与存证记录置 SUCCESS 同事务），订单列表"链上存证"列直接读订单行渲染，字段空 = 存证排队中。存证状态枚举 `EvidenceStateEnum` 已收敛至 Base core-model 单一副本（`com.newzkl.platform.base.common.core.model.enums`），插件与业务模块共用同值域。
+
 渠道商分润结算事件由 biz-finance 结算入账事务末尾投递（`PayProvider.channelSettle` → `finance:channel:income`），bizNo=渠道商账号，结算单号为来源交易单号。
 
 供应商结算（`order:settle:done`，XxlJob 每日按供应商结算）暂未接入——账单级"按月按店铺"结算流程尚未落地，落地后按上表方式接入。证书中心业务落地后由签发动作投递 `certificate:issued`（tag 已在 `MQ.Tag` 预埋），节点即生效。门店审核等业务流程落地后同样接入。
