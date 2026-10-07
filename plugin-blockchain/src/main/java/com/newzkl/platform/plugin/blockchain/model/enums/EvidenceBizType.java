@@ -39,7 +39,17 @@ public enum EvidenceBizType {
     /**
      * 退货审核通过
      */
-    REFUND_PASS(5, "退货审核通过", MQ.Tag.REFUND_PASS);
+    REFUND_PASS(5, "退货审核通过", MQ.Tag.REFUND_PASS),
+
+    /**
+     * 渠道商分润结算 (结算分润入账事件, 结算单号 = 来源交易单号)
+     */
+    CHANNEL_SETTLE(6, "渠道商分润结算", MQ.Tag.FINANCE_CHANNEL_INCOME),
+
+    /**
+     * 证书签发 (证书中心签发事件, 业务未落地先预埋: tag 已定, 负载契约待业务实现后定稿)
+     */
+    CERTIFICATE_ISSUE(7, "证书签发", MQ.Tag.CERTIFICATE_ISSUED);
 
     /**
      * 业务类型码 (落库值)

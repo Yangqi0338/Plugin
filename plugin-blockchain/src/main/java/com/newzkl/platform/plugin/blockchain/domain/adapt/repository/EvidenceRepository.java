@@ -1,8 +1,10 @@
-package com.newzkl.platform.plugin.blockchain.domain;
+package com.newzkl.platform.plugin.blockchain.domain.adapt.repository;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 
 import java.util.List;
 
@@ -60,6 +62,14 @@ public interface EvidenceRepository {
      * @return 是否更新成功
      */
     boolean updateResult(Long id, String contentHash, String chainTxHash);
+
+    /**
+     * 按筛选条件分页查存证记录
+     *
+     * @param query 筛选条件 (bizType/bizNo/evidenceNo/userId, 含分页参数)
+     * @return 存证记录分页
+     */
+    IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query);
 
     /**
      * 回填失败信息并推进状态

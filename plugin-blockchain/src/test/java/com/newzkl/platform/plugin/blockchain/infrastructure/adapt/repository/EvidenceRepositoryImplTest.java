@@ -3,12 +3,15 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.repository;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.conditions.Wrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -175,5 +178,23 @@ class EvidenceRepositoryImplTest {
         assertTrue(sqlSet.contains("fail_reason"));
         assertTrue(sqlSet.contains("evidence_state"));
         assertTrue(sqlSet.contains("retry_count"));
+    }
+
+    @Test
+    @DisplayName("pageByQuery: 分页查 DO 转 DTO 分页, 总数与记录一并转换")
+    void pageByQuery_transfersPage() {
+        Page<BlockEvidenceDO> source = new Page<>(1, 10, 1);
+        source.setRecords(List.of(sampleDO()));
+        when(blockEvidenceDAO.selectPage(any(Page.class), any(Wrapper.class))).thenReturn(source);
+
+        EvidenceQuery query = new EvidenceQuery();
+        query.setBizType(1);
+        query.setBizNo("9527");
+        IPage<BlockEvidenceDTO> page = evidenceRepository.pageByQuery(query);
+
+        assertEquals(1, page.getTotal());
+        assertEquals(1, page.getRecords().size());
+        assertEquals(100L, page.getRecords().get(0).getId());
+        assertEquals(EvidenceStateEnum.WAIT, page.getRecords().get(0).getEvidenceState());
     }
 }

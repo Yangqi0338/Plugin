@@ -1,11 +1,12 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
-import com.newzkl.platform.plugin.blockchain.domain.EvidenceRepository;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHandler;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -156,15 +157,15 @@ class EvidenceDomainImplTest {
     @DisplayName("process: 链上预查不存在才提交, 以 evidenceNo 为链侧幂等键")
     void process_notOnChain_submitsThenCommits() {
         BlockEvidenceDTO record = waitingRecord();
-        when(evidenceSubmitApi.queryChainTxHash("CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
-        when(evidenceSubmitApi.submit(eq("CKC-20261006-1a2b3c"), eq("preset-hash"), anyString()))
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(eq(EvidenceBizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), anyString()))
                 .thenReturn("tx-abc");
         record.setContentHash("preset-hash");
 
         evidenceDomain.process(record);
 
         ArgumentCaptor<String> metaCaptor = ArgumentCaptor.forClass(String.class);
-        verify(evidenceSubmitApi).submit(eq("CKC-20261006-1a2b3c"), eq("preset-hash"), metaCaptor.capture());
+        verify(evidenceSubmitApi).submit(eq(EvidenceBizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), metaCaptor.capture());
         assertTrue(metaCaptor.getValue().contains("\"bizType\":1"));
         assertTrue(metaCaptor.getValue().contains("\"bizNode\":\"GOODS_AUDIT\""));
         assertTrue(metaCaptor.getValue().contains("\"event\":\"goods:spu:audit:pass\""));
@@ -178,12 +179,12 @@ class EvidenceDomainImplTest {
     void process_alreadyOnChain_skipsSubmit() {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
-        when(evidenceSubmitApi.queryChainTxHash("CKC-20261006-1a2b3c"))
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
         evidenceDomain.process(record);
 
-        verify(evidenceSubmitApi, never()).submit(anyString(), anyString(), anyString());
+        verify(evidenceSubmitApi, never()).submit(any(), anyString(), anyString(), anyString());
         verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
     }
 
@@ -192,8 +193,8 @@ class EvidenceDomainImplTest {
     void process_commit_routesHandlerOnSuccess() {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
-        when(evidenceSubmitApi.queryChainTxHash("CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
-        when(evidenceSubmitApi.submit(anyString(), anyString(), anyString())).thenReturn("tx-abc");
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
 
         evidenceDomain.process(record);
@@ -206,8 +207,8 @@ class EvidenceDomainImplTest {
     void process_noHandler_stillCommits() {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
-        when(evidenceSubmitApi.queryChainTxHash("CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
-        when(evidenceSubmitApi.submit(anyString(), anyString(), anyString())).thenReturn("tx-abc");
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.empty());
 
         evidenceDomain.process(record);
@@ -234,5 +235,15 @@ class EvidenceDomainImplTest {
         evidenceDomain.markFail(100L, "boom");
 
         verify(evidenceRepository).updateRetry(eq(100L), eq("boom"), eq(EvidenceStateEnum.FAIL));
+    }
+
+    @Test
+    @DisplayName("pageByQuery: 透传仓储分页查询")
+    void pageByQuery_delegates() {
+        EvidenceQuery query = new EvidenceQuery();
+
+        evidenceDomain.pageByQuery(query);
+
+        verify(evidenceRepository).pageByQuery(query);
     }
 }

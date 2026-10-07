@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.action.job;
 
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
-import com.newzkl.platform.plugin.blockchain.infrastructure.config.BlockchainEvidenceProperties;
+import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.RequiredArgsConstructor;

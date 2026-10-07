@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.client.ckc;
 
 import com.dtflys.forest.http.ForestRequest;
 import com.dtflys.forest.interceptor.Interceptor;
-import com.newzkl.platform.plugin.blockchain.infrastructure.config.BlockchainEvidenceProperties;
+import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 

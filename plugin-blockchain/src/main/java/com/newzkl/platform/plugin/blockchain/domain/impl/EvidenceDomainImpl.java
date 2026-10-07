@@ -3,13 +3,15 @@ package com.newzkl.platform.plugin.blockchain.domain.impl;
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
-import com.newzkl.platform.plugin.blockchain.domain.EvidenceRepository;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
-import com.newzkl.platform.plugin.blockchain.infrastructure.config.BlockchainEvidenceProperties;
+import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -84,8 +86,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         // TODO 哈希源待定: 原 content 字段已删, contentHash 暂为空值透传, 定稿后在此补计算
         String contentHash = record.getContentHash();
         // 链上预查: 上次提交成功但本地未回填的中断窗口, 直接取回交易 hash 不重复上链
-        String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getEvidenceNo())
-                .orElseGet(() -> evidenceSubmitApi.submit(record.getEvidenceNo(), contentHash, buildMeta(record)));
+        String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo())
+                .orElseGet(() -> evidenceSubmitApi.submit(record.getBizType(), record.getEvidenceNo(), contentHash, buildMeta(record)));
         commitSuccess(record, contentHash, chainTxHash);
     }
 
@@ -150,6 +152,11 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 ? EvidenceStateEnum.FAIL
                 : EvidenceStateEnum.WAIT;
         evidenceRepository.updateRetry(id, reason, nextState);
+    }
+
+    @Override
+    public IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query) {
+        return evidenceRepository.pageByQuery(query);
     }
 
     /**

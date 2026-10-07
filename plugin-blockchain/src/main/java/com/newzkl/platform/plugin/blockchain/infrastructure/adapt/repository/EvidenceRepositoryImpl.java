@@ -1,14 +1,18 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.repository;
 
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaUpdateWrapper;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.plugin.blockchain.domain.EvidenceRepository;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -75,6 +79,21 @@ public class EvidenceRepositoryImpl implements EvidenceRepository {
                 .set(BlockEvidenceDO::getFailReason, null)
                 .set(BlockEvidenceDO::getEvidenceTime, LocalDateTime.now())
                 .eq(BlockEvidenceDO::getId, id)) > 0;
+    }
+
+    @Override
+    public IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query) {
+        LambdaQueryWrapper<BlockEvidenceDO> wrapper = new LambdaQueryWrapper<BlockEvidenceDO>()
+                .eq(query.getBizType() != null, BlockEvidenceDO::getBizType, query.getBizType())
+                .eq(StrUtil.isNotBlank(query.getBizNo()), BlockEvidenceDO::getBizNo, query.getBizNo())
+                .eq(StrUtil.isNotBlank(query.getEvidenceNo()), BlockEvidenceDO::getEvidenceNo, query.getEvidenceNo())
+                .eq(query.getUserId() != null, BlockEvidenceDO::getUserId, query.getUserId())
+                .orderByDesc(BlockEvidenceDO::getEvidenceTime);
+        IPage<BlockEvidenceDO> source = blockEvidenceDAO.selectPage(
+                new Page<>(query.getPageNo(), query.getPageSize()), wrapper);
+        Page<BlockEvidenceDTO> page = new Page<>(source.getCurrent(), source.getSize(), source.getTotal());
+        page.setRecords(TransferUtils.transfers(source.getRecords(), BlockEvidenceDTO.class));
+        return page;
     }
 
     @Override

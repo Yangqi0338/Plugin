@@ -45,7 +45,7 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
     public EvidenceResult evidence(EvidenceRequest request) {
         EvidenceBizType bizType = parseBizType(request.getBizType());
         String contentHash = SecureUtil.sha256(StrUtil.nullToEmpty(request.getContent()));
-        String chainTxHash = evidenceClient.submit(request.getBizNo(), contentHash, request.getSummary());
+        String chainTxHash = evidenceClient.submit(bizType, request.getBizNo(), contentHash, request.getSummary());
         String evidenceNo = generateEvidenceNo();
         BlockEvidenceDO entity = new BlockEvidenceDO();
         entity.setClientId(evidenceClient.clientId());

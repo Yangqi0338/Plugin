@@ -5,7 +5,7 @@
 ## 机制
 
 - **发送侧**：`BlockchainMQProducer`（`@Primary` 继承 core-mq `AbstractMQProducer`）在 `syncSend` 前经 `EvidenceNodeDispatcher` 按事件键分发到节点 handler 组装记录，命中则幂等落一条 WAIT 记录（(biz_type, biz_no) 唯一）再放行原发送逻辑；落库失败阻断发送。`asyncSend` 异步路径不经过本钩子（不上链）
-- **上链任务**：XxlJob `blockchainEvidence`（建议 1 分钟）单任务闭环：扫 WAIT → 逐条按 **业务类型:业务编号 加 Redisson 分布式锁**（抢锁失败本轮跳过，多实例防重复处理）→ **链上预查**（按存证编号查链，已存在直接取回交易 hash 不重复上链，覆盖"提交成功但本地未回填即中断"的窗口）→ 提交上链 → **事务提交**（回填 SUCCESS + 节点后置业务表冗余，同一事务原子生效）
+- **上链任务**：XxlJob `blockchainEvidence`（建议 1 分钟）单任务闭环：扫 WAIT → 逐条按 **业务类型:业务编号 加 Redisson 分布式锁**（抢锁失败本轮跳过，多实例防重复处理）→ **链上预查**（按存证编号查链，已存在直接取回交易 hash 不重复上链，覆盖"提交成功但本地未回填即中断"的窗口；查询失败按链上不存在继续提交，介质侧唯一编号幂等兜底）→ 提交上链 → **事务提交**（回填 SUCCESS + 节点后置业务表冗余，同一事务原子生效）
 - **失败重试**：预查/提交/事务任一步失败 → `markFail` 计数；未超限回 WAIT 下轮重试（链上预查短路防重复上链），超限置 FAIL 人工介入。处理中 JVM 中断的记录停在 WAIT，由下轮任务经链上预查短路重做，无卡死风险
 - 依赖本插件的应用自动接管全部同步 MQ 发送；未依赖的应用不受影响（单 bean 无 @Primary 冲突）
 
@@ -71,7 +71,7 @@ blockchain:
 
 - 换链 = 改 `provider`，业务代码（Producer/Job/Domain）零改动
 - 新接别家链 = 在 `infrastructure/client/<链名>/` 平替一个 Forest 接口 + 签名拦截器 + 一个 `EvidenceClient` 实现类（对照 `ckc/` 包）
-- CKC 对接：`/api/order_hash/create`（order_no=存证编号 evidenceNo 全局唯一作链侧幂等键、hash=摘要、meta=bizType/bizNode/event 三件套），返回 `chain_id` 落 chain_tx_hash；查询接口（预查防重复上链）待联调后接入，字段名以联调文档为准
+- CKC 对接（提交与预查均按业务类型路由）：通用摘要走 `/api/order_hash/create` + 预查 `/api/order_hash/query`（order_no=存证编号 evidenceNo 全局唯一作链侧幂等键、hash=摘要、meta=bizType/bizNode/event 三件套）；证书类 CERTIFICATE_ISSUE 走 `/api/cert/create` + 预查 `/api/cert/query`（cert_id 暂取 evidenceNo，title 暂取业务类型描述；user_id/scene 等归属字段待证书业务契约定稿与联调后补充），返回 `chain_id` 落 chain_tx_hash；证书接口字段名为公开文档参考值，以联调文档为准
 
 ## 已接入节点
 
@@ -82,7 +82,11 @@ blockchain:
 | account:registered | SUPPLIER_REGISTER（3） | accountId | biz-account `AccountService.aggDetail`（身份含供应商） |
 | account:registered | CHANNEL_REGISTER（4） | accountId | biz-account `AccountService.aggDetail`（身份含渠道商） |
 | refund:pass | REFUND_PASS（5） | id | biz-order `RefundRepository.refund` |
+| finance:channel:income | CHANNEL_SETTLE（6） | accountId | 直读负载（结算单号+金额随事件自带，不查单据） |
+| certificate:issued | CERTIFICATE_ISSUE（7） | certNo | 预留节点（证书业务未落地，负载含 certNo 即组装，契约待业务定稿） |
 
 记录只落 bizType 数值码；事件键由 `EvidenceBizType` 枚举反查（上链 meta 三件套自包含可读），不单独落库。
 
-门店审核、结算对账单等业务流程落地后按上表方式接入。
+渠道商分润结算事件由 biz-finance 结算入账事务末尾投递（`PayProvider.channelSettle` → `finance:channel:income`），bizNo=渠道商账号，结算单号为来源交易单号。
+
+供应商结算（`order:settle:done`，XxlJob 每日按供应商结算）暂未接入——账单级"按月按店铺"结算流程尚未落地，落地后按上表方式接入。证书中心业务落地后由签发动作投递 `certificate:issued`（tag 已在 `MQ.Tag` 预埋），节点即生效。门店审核等业务流程落地后同样接入。

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -27,10 +28,10 @@ public class MysqlEvidenceClient implements EvidenceClient {
     }
 
     /**
-     * 伪存证: 无链上提交, 链上交易 hash 为 null; bizNo/meta 仅真链实现使用
+     * 伪存证: 无链上提交, 链上交易 hash 为 null; bizType/evidenceNo/meta 仅真链实现使用
      */
     @Override
-    public String submit(String bizNo, String contentHash, String meta) {
+    public String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta) {
         return null;
     }
 }

@@ -2,8 +2,11 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
+
+import java.util.Optional;
 
 /**
  * 存证提交出站端口实现
@@ -20,12 +23,12 @@ public class EvidenceSubmitApiImpl implements EvidenceSubmitApi {
     private final EvidenceClient evidenceClient;
 
     @Override
-    public String submit(String evidenceNo, String contentHash, String meta) {
-        return evidenceClient.submit(evidenceNo, contentHash, meta);
+    public String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta) {
+        return evidenceClient.submit(bizType, evidenceNo, contentHash, meta);
     }
 
     @Override
-    public java.util.Optional<String> queryChainTxHash(String evidenceNo) {
-        return evidenceClient.queryChainTxHash(evidenceNo);
+    public Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
+        return evidenceClient.queryChainTxHash(bizType, evidenceNo);
     }
 }

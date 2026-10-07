@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+
 /**
  * 存证底层客户端 SPI (内部)
  *
@@ -21,25 +23,28 @@ public interface EvidenceClient {
     /**
      * 提交内容 hash 到存证介质
      *
-     * <p>伪存证阶段无实际提交(返回 null); 真链阶段返回链上交易 hash</p>
+     * <p>伪存证阶段无实际提交(返回 null); 真链阶段按业务类型路由平台接口
+     * (如 CKC 证书类走 /api/cert/create, 其余走 /api/order_hash/create)</p>
      *
+     * @param bizType     存证业务类型 (路由介质侧接口用)
      * @param evidenceNo  存证编号 (链侧唯一编号/审计锚点, 与预查幂等键一致)
      * @param contentHash 内容摘要 hash
      * @param meta        扩展信息 JSON (可空; 追溯定位字段, 不放原文)
      * @return 链上交易 hash (伪存证阶段为 null)
      */
-    String submit(String evidenceNo, String contentHash, String meta);
+    String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta);
 
     /**
      * 按存证编号查询链上交易 hash (提交前预查, 防中断后重复上链)
      *
-     * <p>伪存证阶段恒为 empty; CKC 查询接口待联调确认字段名后接入,
-     * 接入前返回 empty(与未预查等价, 只多一次重复提交, 不影响正确性)</p>
+     * <p>伪存证阶段恒为 empty; 查询失败(介质异常/编号未上链)也返回 empty,
+     * 不阻断提交路径, 由介质侧唯一编号幂等兜底</p>
      *
+     * @param bizType    存证业务类型 (路由介质侧查询接口用)
      * @param evidenceNo 存证编号
      * @return 链上交易 hash (empty 表示链上不存在)
      */
-    default java.util.Optional<String> queryChainTxHash(String evidenceNo) {
+    default java.util.Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
         return java.util.Optional.empty();
     }
 }

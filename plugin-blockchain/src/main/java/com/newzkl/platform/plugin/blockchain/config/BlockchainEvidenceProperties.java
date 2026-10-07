@@ -1,4 +1,4 @@
-package com.newzkl.platform.plugin.blockchain.infrastructure.config;
+package com.newzkl.platform.plugin.blockchain.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;

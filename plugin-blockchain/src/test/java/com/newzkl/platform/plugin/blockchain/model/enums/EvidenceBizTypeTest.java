@@ -17,13 +17,15 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 class EvidenceBizTypeTest {
 
     @Test
-    @DisplayName("码值契约: 1 商品审核 / 2 订单支付 / 3 供应商注册 / 4 渠道商注册 / 5 退货审核")
+    @DisplayName("码值契约: 1 商品审核 / 2 订单支付 / 3 供应商注册 / 4 渠道商注册 / 5 退货审核 / 6 渠道商分润结算 / 7 证书签发")
     void codes_areStable() {
         assertEquals(1, EvidenceBizType.GOODS_AUDIT.getCode());
         assertEquals(2, EvidenceBizType.ORDER_PAY.getCode());
         assertEquals(3, EvidenceBizType.SUPPLIER_REGISTER.getCode());
         assertEquals(4, EvidenceBizType.CHANNEL_REGISTER.getCode());
         assertEquals(5, EvidenceBizType.REFUND_PASS.getCode());
+        assertEquals(6, EvidenceBizType.CHANNEL_SETTLE.getCode());
+        assertEquals(7, EvidenceBizType.CERTIFICATE_ISSUE.getCode());
     }
 
     @Test
@@ -34,6 +36,8 @@ class EvidenceBizTypeTest {
         assertEquals("account:registered", EvidenceBizType.SUPPLIER_REGISTER.getEvent());
         assertEquals("account:registered", EvidenceBizType.CHANNEL_REGISTER.getEvent());
         assertEquals("refund:pass", EvidenceBizType.REFUND_PASS.getEvent());
+        assertEquals("finance:channel:income", EvidenceBizType.CHANNEL_SETTLE.getEvent());
+        assertEquals("certificate:issued", EvidenceBizType.CERTIFICATE_ISSUE.getEvent());
     }
 
     @Test
