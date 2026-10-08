@@ -1,17 +1,11 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopDataQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.ApplyModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.AuditModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.ModelShopUpdateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopDataRes;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopRes;
-
-import java.util.List;
 
 /**
  * @author niu
@@ -39,12 +33,6 @@ public interface ModelShopDomain {
      * @return
      */
     Page<ModelShopRes> queryModelShopPage(ModelShopQuery req);
-
-    /**
-     * 样板店列表
-     * 脉脉通展示
-     */
-    List<ModelShopStyleRes> queryModelShopList();
 
     /**
      * 删除样板店

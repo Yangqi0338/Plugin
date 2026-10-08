@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.ruleTemplate.infrastructure.dao;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.newzkl.platform.base.common.ddd.model.dto.ExecutorDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 
@@ -23,21 +24,17 @@ public interface ModelShopDAO extends BaseMapper<ModelShopDO> {
      * @return BaseLambdaQueryWrapper查询包装器
      */
     default BaseLambdaQueryWrapper<ModelShopDO> getLw(ModelShopQuery query) {
-        if (query == null) {
-            return new BaseLambdaQueryWrapper<>();
-        }
-
         BaseLambdaQueryWrapper<ModelShopDO> wrapper = new BaseLambdaQueryWrapper<>();
-        wrapper.notNullEq(ModelShopDO::getId, query.getId());
-        wrapper.notNullEq(ModelShopDO::getChannelId, query.getChannelId());
-        wrapper.notEmptyLike(ModelShopDO::getModelShopName, query.getModelShopName());
-        wrapper.notNullEq(ModelShopDO::getChannelId, query.getChannelId());
-        wrapper.notNullEq(ModelShopDO::getAuditState, query.getAuditState());
-        wrapper.notEmptyEq(ModelShopDO::getStyleCode, query.getStyleCode());
-        wrapper.notNullEq(ModelShopDO::getCreatorId, query.getCreatorId());
-        wrapper.notNullEq(ModelShopDO::getState, query.getState());
-        wrapper.between(ModelShopDO::getCreateTime, query.getCreateTime());
-        wrapper.orderByDesc(ModelShopDO::getId);
+
+        wrapper.notEmptyIn(ModelShopDO::getId, query.getIdList())
+                .notEmptyLike(ModelShopDO::getModelShopName, query.getModelShopName())
+                .notNullEq(ModelShopDO::getAuditState, query.getAuditState())
+                .notEmptyEq(ModelShopDO::getStyleCode, query.getStyleCode())
+                .notNullEq(ModelShopDO::getCreatorId, query.getCreatorId())
+                .jsonLike(ModelShopDO::getExecutor, "createName", query.getCreateName())
+                .notNullEq(ModelShopDO::getState, query.getState())
+                .between(ModelShopDO::getCreateTime, query.getCreateTime())
+                .orderByDesc(ModelShopDO::getId);
         return wrapper;
     }
 }

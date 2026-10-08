@@ -19,12 +19,6 @@ import org.dromara.mpe.autofill.annotation.JsonSerializable;
 public class ModelShopDO extends BaseDO {
 
     /**
-     * 渠道商id
-     */
-    @Index
-    private Long channelId;
-
-    /**
      * 样板店名称
      */
     @Index
@@ -57,14 +51,14 @@ public class ModelShopDO extends BaseDO {
      */
     private CommonEnum.YesOrNo state;
 
-    /**
-     * 源门店样式信息
-     */
-    @JsonSerializable
-    private ModelStyleInfo modelStyleInfo;
 
     /**
-     * 源门店样式内容信息
+     * 源样式code
+     */
+    private String sourceStyleCode;
+
+    /**
+     * 源门店样式
      */
     @JsonSerializable
     private ModelStyleContentInfo modelStyleContentInfo;

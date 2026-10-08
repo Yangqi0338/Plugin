@@ -41,10 +41,6 @@ public class ModelShopQuery extends BizPageQuery {
      * 创建人id
      */
     private Long creatorId;
-    /**
-     * 渠道商id
-     */
-    private Long channelId;
 
     /**
      * 创建人名

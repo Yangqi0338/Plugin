@@ -1,29 +1,19 @@
 package com.newzkl.platform.plugin.ruleTemplate.action;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.ModelShopDomain;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopDataQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.ApplyModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.AuditModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.ModelShopUpdateReq;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopDataRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopRes;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
-import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * 样板店相关接口 (装修模板规则引擎)

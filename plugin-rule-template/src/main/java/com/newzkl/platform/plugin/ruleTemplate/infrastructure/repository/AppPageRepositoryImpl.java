@@ -15,6 +15,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 /**
  * 小程序页面路由仓储实现
  *
@@ -30,7 +32,7 @@ public class AppPageRepositoryImpl extends RepositorySupport implements AppPageR
     @Override
     public Page<AppPageDTO> page(AppPageQuery query) {
         LambdaQueryWrapper<AppPageDO> wrapper = new BaseLambdaQueryWrapper<AppPageDO>()
-                .notEmptyEq(AppPageDO::getPageType, query.getPageType())
+                .notEmptyEq(AppPageDO::getType, query.getType())
                 .orderByDesc(AppPageDO::getId);
 
         // 多字段模糊查询
@@ -55,7 +57,10 @@ public class AppPageRepositoryImpl extends RepositorySupport implements AppPageR
 
     @Override
     public void create(AppPageDTO appPage) {
-        appPageDAO.insert(TransferUtils.transfer(appPage, AppPageDO::new));
+        AppPageDO appPageDO = TransferUtils.transfer(appPage, AppPageDO::new);
+        appPageDAO.insert(appPageDO);
+        // 回填主键, 供 linkAppPage 拿新建页面 id 回写关联
+        appPage.setId(appPageDO.getId());
     }
 
     @Override
@@ -66,5 +71,10 @@ public class AppPageRepositoryImpl extends RepositorySupport implements AppPageR
     @Override
     public void deleteById(Long id) {
         appPageDAO.deleteById(id);
+    }
+
+    @Override
+    public List<AppPageDTO> listByIds(List<Long> ids) {
+        return TransferUtils.transfers(appPageDAO.selectBatchIds(ids), AppPageDTO.class);
     }
 }

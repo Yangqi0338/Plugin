@@ -1,9 +1,8 @@
 package com.newzkl.platform.plugin.ruleTemplate.application.service;
 
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.AppPageRes;
 
 import java.util.List;
 
@@ -15,19 +14,11 @@ import java.util.List;
 public interface StoreStyleService {
 
     /**
-     * 复制门店样式
+     * 创建门店样式(带样板店时复制样板店铺货行上架 + 扣商品位)
      *
-     * @param sourceStyleCode 源样式编码
-     * @return 新样式编码
+     * @param req 新增入参
      */
-    String copyStyle(String sourceStyleCode);
-
-    /**
-     * 删除门店样式
-     *
-     * @param styleCode 样式编码
-     */
-    void deleteStyle(String styleCode);
+    void create(StoreStyleReq req);
 
     /**
      * 使用门店样式
@@ -44,15 +35,19 @@ public interface StoreStyleService {
     void setDefaultStyle(String styleCode);
 
     /**
-     * 查询门店样式列表（包含样板店）
-     *
-     * @param query 查询条件
-     * @return 样式列表
-     */
-    List<ModelShopStyleRes> queryStoreStyleList(StoreStyleQuery query);
-
-    /**
      * 获取门店样式
      */
     StoreStyleDTO getModelShopStyle(Long accountId);
+
+    /**
+     * 按样式code取关联的页面路由列表
+     *
+     * <p>取样式 pageRouteIdList, 批量查 app_page 全字段返回;
+     * pageStyleCodeList 仅报表标识, 不进本出参</p>
+     *
+     * @param styleCode 样式编码
+     * @return 页面路由列表, 恒非 null
+     */
+    List<AppPageRes> getPageRoutes(String styleCode);
+
 }

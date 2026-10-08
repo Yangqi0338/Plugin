@@ -4,11 +4,17 @@ import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 源门店样式内容信息
  */
 @Data
 public class ModelStyleContentInfo {
+    /**
+     * 样式名称
+     */
+    private String styleName;
     /**
      * 主色
      */
@@ -26,9 +32,9 @@ public class ModelStyleContentInfo {
      */
     private String styleContent;
     /**
-     * 商品id集合
+     * 商品id
      */
-    private String goodsIdListStr;
+    private List<Long> goodsIdList;
     /**
      * 预览图
      */

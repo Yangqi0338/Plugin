@@ -4,7 +4,7 @@ import com.newzkl.platform.base.biz.order.model.event.RefundStateEvent;
 import com.newzkl.platform.base.biz.order.model.support.api.openapi.ApiRefundStateEvent;
 import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsumer;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
-import com.newzkl.platform.base.common.ddd.model.enums.finance.RefundEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.RefundEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 
 import java.util.Collections;

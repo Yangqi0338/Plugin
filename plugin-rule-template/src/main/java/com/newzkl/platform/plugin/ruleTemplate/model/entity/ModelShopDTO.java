@@ -4,6 +4,8 @@ import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import lombok.Data;
+import org.dromara.autotable.annotation.Index;
+import org.dromara.mpe.autofill.annotation.JsonSerializable;
 
 /**
  * @author 样板店
@@ -51,12 +53,13 @@ public class ModelShopDTO extends BaseDTO {
     private Integer useStoreNum;
 
     /**
-     * 源门店样式信息
+     * 源样式code
      */
-    private ModelStyleInfo modelStyleInfo;
+    private String sourceStyleCode;
 
     /**
-     * 源门店样式内容信息
+     * 源门店样式
      */
+    @JsonSerializable
     private ModelStyleContentInfo modelStyleContentInfo;
 }

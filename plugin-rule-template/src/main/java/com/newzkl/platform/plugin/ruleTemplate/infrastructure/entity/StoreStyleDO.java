@@ -1,8 +1,11 @@
 package com.newzkl.platform.plugin.ruleTemplate.infrastructure.entity;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
+import com.newzkl.platform.base.common.core.mybatis.handler.CharSequenceCommaListTypeHandler;
+import com.newzkl.platform.base.common.core.mybatis.handler.NumberCommaListTypeHandler;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCode;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
@@ -14,11 +17,13 @@ import org.dromara.autotable.annotation.Index;
 import org.dromara.autotable.annotation.mysql.MysqlTypeConstant;
 import org.dromara.mpe.autofill.annotation.DefaultValue;
 
+import java.util.List;
+
 /**
  * 门店样式领域对象
  */
 @Data
-@TableName
+@TableName(autoResultMap = true)
 public class StoreStyleDO extends BaseDO {
 
     /**
@@ -27,28 +32,28 @@ public class StoreStyleDO extends BaseDO {
     @Index
     @BusinessCode(BusinessType.STORE_STYLE)
     private String styleCode;
-    
+
     /**
      * 样式名称
      */
     private String styleName;
-    
+
     /**
      * 主色
      */
     @Index
     private String essentialColour;
-    
+
     /**
      * 辅色
      */
     private String auxiliaryColor;
-    
+
     /**
      * 描述
      */
     private String packageDescribe;
-    
+
     /**
      * 状态
      */
@@ -87,9 +92,22 @@ public class StoreStyleDO extends BaseDO {
     private String styleContent;
 
     /**
-     * 商品id集合
+     * 商品id集合, 存库逗号拼接(goods_id_list_str), 取出自动解码为 List
      */
-    private String goodsIdListStr;
+    @TableField(value = "goods_id_list_str", typeHandler = NumberCommaListTypeHandler.class)
+    private List<Long> goodsIdList;
+
+    /**
+     * 页面路由id集合(app_page.id), 存库逗号拼接(page_route_id_list_str), 取出自动解码为 List
+     */
+    @TableField(value = "page_route_id_list_str", typeHandler = NumberCommaListTypeHandler.class)
+    private List<Long> pageRouteIdList;
+
+    /**
+     * 页面样式code集合, 存库逗号拼接(page_style_code_list_str), 取出自动解码为 List
+     */
+    @TableField(value = "page_style_code_list_str", typeHandler = CharSequenceCommaListTypeHandler.class)
+    private List<String> pageStyleCodeList;
 
     /**
      * 预览图

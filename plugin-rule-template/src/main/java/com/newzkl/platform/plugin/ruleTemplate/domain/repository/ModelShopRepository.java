@@ -3,11 +3,8 @@ package com.newzkl.platform.plugin.ruleTemplate.domain.repository;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.req.AuditModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopRes;
-
-import java.util.List;
 
 /**
  * @author niu
@@ -20,35 +17,29 @@ public interface ModelShopRepository {
      * 新增样板店
      * @return
      */
-    void create(ModelShopDTO modelShop);
-
-    /**
-     * 修改样板店
-     * @return
-     */
-    void update(ModelShopDTO modelShop);
+    void save(ModelShopDTO modelShop);
 
     /**
      * 查询样板店分页
      * @param query
      * @return
      */
-    Page<ModelShopRes> queryModelShopPage(ModelShopQuery query);
+    Page<ModelShopRes> page(ModelShopQuery query);
 
     /**
      * 查询样板店
      */
-    ModelShopDTO queryByModelShop(ModelShopQuery query);
+    ModelShopDTO detail(ModelShopQuery query);
 
     /**
-     * 查询样板店集合
+     * 查询样板店
      */
-    List<ModelShopDTO> queryByModelShopList(ModelShopQuery query);
+    ModelShopDTO detail(Long id);
 
     /**
      * 删除样板店
      */
-    void deleteModelShop(Long id);
+    void delete(Long id);
 
     /**
      * 样板店计数增减

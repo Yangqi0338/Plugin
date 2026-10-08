@@ -23,5 +23,5 @@ public class AppPageQuery extends PageQuery {
     /**
      * 页面类型
      */
-    private StoreStyleEnum.PageType pageType;
+    private StoreStyleEnum.PageType type;
 }

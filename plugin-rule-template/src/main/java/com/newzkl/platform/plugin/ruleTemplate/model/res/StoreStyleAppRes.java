@@ -1,27 +1,22 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.res;
 
+import com.newzkl.platform.base.common.ddd.model.res.BaseRes;
 import lombok.Data;
 
 import java.util.List;
 
 /**
- * 样板店样式VO
+ * 样板店样式出参
+ *
+ * <p>由 plugin {@code ModelShopStyleRes} 改名迁入(D10), 内容不变</p>
  */
 @Data
-public class ModelShopStyleRes {
-
-    /** 主键ID */
-    private Long id;
+public class StoreStyleAppRes extends BaseRes {
 
     /**
      * 样板店名称
      */
     private String modelShopName;
-
-    /**
-     * 样板店描述
-     */
-    private String modelDescription;
 
     /**
      * 样式code

@@ -3,10 +3,8 @@ package com.newzkl.platform.plugin.ruleTemplate.infrastructure.repository;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
-import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaUpdateWrapper;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.dao.ModelShopDAO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.req.AuditModelShopReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.ModelShopQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopRes;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.ModelShopRepository;
@@ -34,34 +32,29 @@ public class ModelShopRepositoryImpl extends RepositorySupport implements ModelS
 
 
     @Override
-    public void create(ModelShopDTO modelShop) {
-        modelShopDAO.insert(TransferUtils.transfer(modelShop, ModelShopDO::new));
+    public void save(ModelShopDTO modelShop) {
+        modelShopDAO.insertOrUpdate(TransferUtils.transfer(modelShop, ModelShopDO::new));
     }
 
     @Override
-    public void update(ModelShopDTO modelShop) {
-        modelShopDAO.updateById(TransferUtils.transfer(modelShop, ModelShopDO::new));
-    }
-
-    @Override
-    public Page<ModelShopRes> queryModelShopPage(ModelShopQuery query) {
+    public Page<ModelShopRes> page(ModelShopQuery query) {
         BaseLambdaQueryWrapper<ModelShopDO> wrapper = modelShopDAO.getLw(query);
         Page<ModelShopDO> page = modelShopDAO.selectPage(RepositorySupport.page(query), wrapper);
         return TransferUtils.transferPage(page, ModelShopRes::new);
     }
 
     @Override
-    public ModelShopDTO queryByModelShop(ModelShopQuery query) {
+    public ModelShopDTO detail(ModelShopQuery query) {
         return TransferUtils.transfer(getOne(modelShopDAO, modelShopDAO.getLw(query)), ModelShopDTO.class);
     }
 
     @Override
-    public List<ModelShopDTO> queryByModelShopList(ModelShopQuery query) {
-        return TransferUtils.transfers(modelShopDAO.selectList(modelShopDAO.getLw(query)), ModelShopDTO::new);
+    public ModelShopDTO detail(Long id) {
+        return TransferUtils.transfer(modelShopDAO.selectById(id), ModelShopDTO.class);
     }
 
     @Override
-    public void deleteModelShop(Long id) {
+    public void delete(Long id) {
         modelShopDAO.deleteById(id);
     }
 

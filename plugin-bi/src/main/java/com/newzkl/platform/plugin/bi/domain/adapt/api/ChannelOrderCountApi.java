@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.adapt.api;
 
-import com.newzkl.platform.base.common.ddd.model.enums.finance.RefundEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.RefundEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 
 import java.util.Collection;

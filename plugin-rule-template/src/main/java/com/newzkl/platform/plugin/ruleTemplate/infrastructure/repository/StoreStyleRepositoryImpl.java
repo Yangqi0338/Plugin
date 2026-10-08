@@ -1,30 +1,18 @@
 package com.newzkl.platform.plugin.ruleTemplate.infrastructure.repository;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.common.ddd.model.dto.ExecutorDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
-import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
-import com.newzkl.platform.base.common.core.model.exception.PlatformException;
-import com.newzkl.platform.base.common.core.model.properties.SysProperties;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.dao.StoreStyleDAO;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.entity.StoreStyleDO;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
-
-import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 门店样式仓储实现
@@ -43,12 +31,13 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
     }
 
     @Override
-    public void create(StoreStyleDTO storeStyle) {
+    public StoreStyleDTO create(StoreStyleDTO storeStyle) {
         StoreStyleDO entity = TransferUtils.transfer(storeStyle, StoreStyleDO::new);
         if (entity.getIsModelShop() == null) {
             entity.setIsModelShop(CommonEnum.YesOrNo.NO);
         }
         storeStyleDAO.insert(entity);
+        return TransferUtils.transfer(entity, StoreStyleDTO.class);
     }
 
     @Override
@@ -58,18 +47,14 @@ public class StoreStyleRepositoryImpl extends RepositorySupport implements Store
                 .notEmptyEq(StoreStyleDO::getId, storeStyle.getId())
         );
     }
+
     @Override
-    public StoreStyleDTO getByStyleCode(String styleCode) {
-        return TransferUtils.transfer(storeStyleDAO.selectOne(new BaseLambdaQueryWrapper<StoreStyleDO>().eq(StoreStyleDO::getStyleCode, styleCode)), StoreStyleDTO::new);
+    public StoreStyleDTO detail(StoreStyleQuery query) {
+        return TransferUtils.transfer(getOne(storeStyleDAO, storeStyleDAO.getLw(query)), StoreStyleDTO.class);
     }
 
     @Override
-    public void deleteCopyStyle(String styleCode) {
-        storeStyleDAO.delete(new BaseLambdaQueryWrapper<StoreStyleDO>().eq(StoreStyleDO::getStyleCode, styleCode).eq(StoreStyleDO::getCreatorId, SecurityUtils.getAccountId()));
-    }
-
-    @Override
-    public List<StoreStyleDTO> getByStoreStyleList(List<String> storeStyleList) {
-        return TransferUtils.transfers(storeStyleDAO.selectList(new BaseLambdaQueryWrapper<StoreStyleDO>().in(StoreStyleDO::getStyleCode, storeStyleList)), StoreStyleDTO::new);
+    public int delete(StoreStyleQuery query) {
+        return storeStyleDAO.delete(storeStyleDAO.getLw(query));
     }
 }

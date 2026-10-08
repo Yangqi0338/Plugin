@@ -1,6 +1,9 @@
 package com.newzkl.platform.plugin.ruleTemplate.action;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleAppRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.req.CodeCommand;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
@@ -11,11 +14,8 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleService;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleCreateReq;
-import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleUpdateReq;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.ModelShopStyleRes;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.AppPageRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.validation.annotation.Validated;
@@ -26,8 +26,7 @@ import java.util.List;
 /**
  * 门店样式控制器
  *
- * <p>迁移自 Base {@code com.newzkl.platform.base.biz.store.action.controller.StoreStyleController},
- * 端点路径与 HTTP 方法逐字保留。新增复制、删除、发布、使用功能。</p>
+ * <p>端点路径与 HTTP 方法逐字保留(基线 new-scm)。契约类落 biz-store-model(Base 有契约, plugin 有实现)。</p>
  *
  * @author KC
  */
@@ -65,8 +64,8 @@ public class StoreStyleController {
      */
     @PostMapping("/create")
     @FuncPermission("新增门店样式")
-    public PlatformResult<Void> create(@Validated @RequestBody StoreStyleCreateReq req) {
-        storeStyleDomain.create(req);
+    public PlatformResult<Void> create(@Validated @RequestBody StoreStyleReq req) {
+        storeStyleService.create(req);
         return PlatformResult.success();
     }
 
@@ -78,7 +77,8 @@ public class StoreStyleController {
      */
     @PostMapping("/updateByCode")
     @FuncPermission("修改门店样式")
-    public PlatformResult<Void> updateByCode(@Validated @RequestBody StoreStyleUpdateReq req) {
+    public PlatformResult<Void> updateByCode(@Validated @RequestBody StoreStyleReq req) {
+        req.setModelShopId(null);
         storeStyleDomain.updateByCode(req);
         return PlatformResult.success();
     }
@@ -96,29 +96,29 @@ public class StoreStyleController {
 
     /**
      * 复制门店样式
-     * @return 样式详情
+     * @return 新样式编码
      */
     @PostMapping("/copy")
     @FuncPermission("复制门店样式")
-    public PlatformResult<String> copyStyle(@RequestBody CodeCommand command) {
-        String newStyleCode = storeStyleService.copyStyle(command.getCode());
+    public PlatformResult<StoreStyleDTO> copyStyle(@RequestBody CodeCommand command) {
+        StoreStyleDTO newStyleCode = storeStyleDomain.copyStyle(command.getCode());
         return PlatformResult.success(newStyleCode);
     }
 
     /**
      * 删除门店样式
-     * @return 样式详情
+     * @return 成功结果
      */
     @PostMapping("/delete")
     @FuncPermission("删除门店样式")
     public PlatformResult<Void> deleteStyle(@RequestBody CodeCommand command) {
-        storeStyleService.deleteStyle(command.getCode());
+        storeStyleDomain.delete(command.getCode());
         return PlatformResult.success();
     }
 
     /**
      * 使用门店样式
-     * @return 样式详情
+     * @return 成功结果
      */
     @PostMapping("/use")
     @FuncPermission("使用门店样式")
@@ -129,7 +129,7 @@ public class StoreStyleController {
 
     /**
      * 设置默认门店样式（只有 Admin 和 Mmt_channel 能够调用）
-     * @return 样式详情
+     * @return 成功结果
      */
     @RoleLimit(client = {AccountEnum.Client.MMT_CHANNEL, AccountEnum.Client.ADMIN})
     @PostMapping("/setDefaultStyle")
@@ -140,13 +140,13 @@ public class StoreStyleController {
     }
 
     /**
-     * 查询门店样式列表
-     * @return 样式详情
+     * APP查询门店样式列表
+     * @return 样式列表(含样板店)
      */
     @PostMapping("/list")
     @FuncPermission("查询门店样式列表")
-    public PlatformResult<List<ModelShopStyleRes>> list(@RequestBody StoreStyleQuery query) {
-        return PlatformResult.success(storeStyleService.queryStoreStyleList(query));
+    public PlatformResult<List<StoreStyleAppRes>> list(@RequestBody StoreStyleQuery query) {
+        return PlatformResult.success(storeStyleDomain.queryStoreStyleAppList(query));
     }
 
     /**
@@ -157,5 +157,16 @@ public class StoreStyleController {
     @GetMapping("/getModelShopStyle")
     public PlatformResult<StoreStyleDTO> getModelShopStyle() {
         return PlatformResult.success(storeStyleService.getModelShopStyle(SecurityUtils.getAccountId()));
+    }
+
+    /**
+     * 按样式 code 取关联的页面路由列表(D10)
+     *
+     * @param styleCode 样式编码
+     * @return 页面路由列表
+     */
+    @GetMapping("/getPageRoutes")
+    public PlatformResult<List<AppPageRes>> getPageRoutes(@RequestParam String styleCode) {
+        return PlatformResult.success(storeStyleService.getPageRoutes(styleCode));
     }
 }

@@ -184,7 +184,6 @@ public class PalletGoodsService {
         spuVO.setSearchKey(StrUtil.join(",", sellingPoints));
         spuVO.setImg(CollUtil.getFirst(imageList));
         spuVO.setChannelType(SpuEnum.ChannelType.OUT);
-        spuVO.setGoodsType(SpuEnum.SaleType.REAL.getCode());
         spuVO.setAccountId(Long.valueOf(SpuEnum.SpuChannelSource.HDH.getCode()));
         spuVO.getExpand().setCategoryName(StrJoiner.of(" / ").setNullMode(StrJoiner.NullMode.IGNORE)
                 .append(item.getFirstCateName())

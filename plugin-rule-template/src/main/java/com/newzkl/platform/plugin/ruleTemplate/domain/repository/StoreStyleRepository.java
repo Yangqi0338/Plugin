@@ -1,29 +1,34 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.repository;
 
+import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleRes;
-
-import java.util.List;
 
 /**
  * 门店样式仓储接口
+ *
+ * <p>model 契约类直用 biz-store-model(D2), 不再重复造 DTO</p>
  */
 public interface StoreStyleRepository {
+
     Page<StoreStyleDTO> storeStylePage(StoreStyleQuery query);
 
-    void create(StoreStyleDTO storeStyle);
+    StoreStyleDTO create(StoreStyleDTO storeStyle);
 
     void update(StoreStyleDTO storeStyle);
 
-    List<StoreStyleDTO> getByStoreStyleList(List<String> storeStyleList);
+    StoreStyleDTO detail(StoreStyleQuery query);
 
-    StoreStyleDTO getByStyleCode(String storeStyle);
+    default StoreStyleDTO detail(String styleCode) {
+        if (StrUtil.isBlank(styleCode)) return null;
+        StoreStyleQuery query = new StoreStyleQuery();
+        query.setStyleCode(styleCode);
+        return detail(query);
+    }
 
     /**
-     * 删除复制的样板店模板
+     * 删除样式
      */
-    void deleteCopyStyle(String styleCode);
-
+    int delete(StoreStyleQuery query);
 }

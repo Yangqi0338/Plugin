@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.res;
 
-import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.ModelShopDTO;
 import lombok.Data;

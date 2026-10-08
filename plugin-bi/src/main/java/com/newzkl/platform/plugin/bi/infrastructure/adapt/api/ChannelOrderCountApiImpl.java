@@ -1,10 +1,9 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.order.facade.OrderFacade;
-import com.newzkl.platform.base.common.ddd.model.enums.finance.RefundEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.RefundEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelOrderCountApi;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 

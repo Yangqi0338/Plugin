@@ -25,7 +25,7 @@ public interface StoreStyleDAO extends BaseMapper<StoreStyleDO> {
 
         return new BaseLambdaQueryWrapper<>(StoreStyleDO.class)
                 .notEmptyEq(StoreStyleDO::getState, query.getState())
-                .notNullNe(StoreStyleDO::getState, query.getState())
+                .notNullNe(StoreStyleDO::getState, query.getStateNot())
                 .notEmptyEq(StoreStyleDO::getCreatorId, query.getCreatorId())
                 .notEmptyEq(StoreStyleDO::getClient, query.getClient())
                 .notEmptyEq(StoreStyleDO::getModelShopId, query.getModelShopId())
