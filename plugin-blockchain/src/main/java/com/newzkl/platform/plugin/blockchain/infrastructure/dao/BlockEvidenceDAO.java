@@ -7,7 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 /**
  * 知链存证记录 DAO
  *
- * @author KC
+ * @author noah
  */
 @Mapper
 public interface BlockEvidenceDAO extends BaseMapper<BlockEvidenceDO> {

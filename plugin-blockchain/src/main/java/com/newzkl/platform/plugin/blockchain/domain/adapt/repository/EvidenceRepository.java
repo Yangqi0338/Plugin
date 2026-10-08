@@ -1,0 +1,83 @@
+package com.newzkl.platform.plugin.blockchain.domain.adapt.repository;
+
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
+
+import java.util.List;
+
+/**
+ * 存证记录持久化端口
+ *
+ * <p>收发 {@link BlockEvidenceDTO}, 屏蔽 DO/DAO 细节; 一个方法只命中一次持久化 IO</p>
+ *
+ * @author noah
+ */
+public interface EvidenceRepository {
+
+    /**
+     * 按 (业务类型, 业务编号) 查存证记录
+     *
+     * @param bizType 存证业务类型 (幂等键半边)
+     * @param bizNo   存证业务编号
+     * @return 存证记录 (不存在返回 null)
+     */
+    BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo);
+
+    /**
+     * 按 id 查存证记录
+     *
+     * @param id 记录 id
+     * @return 存证记录 (不存在返回 null)
+     */
+    BlockEvidenceDTO findById(Long id);
+
+    /**
+     * 插入存证记录
+     *
+     * @param record 存证记录
+     * @return 记录 id
+     */
+    Long create(BlockEvidenceDTO record);
+
+    /**
+     * 按状态拉取存证记录
+     *
+     * @param state 存证状态
+     * @param limit 限量 (null 不限量)
+     * @return 记录列表
+     */
+    List<BlockEvidenceDTO> listByState(EvidenceStateEnum state, Integer limit);
+
+    /**
+     * 回填存证成功结果
+     *
+     * <p>存证编号落库时已生成, 此处仅回填摘要与链上结果</p>
+     *
+     * @param id          记录 id
+     * @param contentHash 内容摘要 hash
+     * @param chainTxHash 链上交易 hash (伪存证为 null)
+     * @return 是否更新成功
+     */
+    boolean updateResult(Long id, String contentHash, String chainTxHash);
+
+    /**
+     * 按筛选条件分页查存证记录
+     *
+     * @param query 筛选条件 (bizType/bizNo/evidenceNo/userId, 含分页参数)
+     * @return 存证记录分页
+     */
+    IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query);
+
+    /**
+     * 回填失败信息并推进状态
+     *
+     * @param id         记录 id
+     * @param failReason 失败原因
+     * @param state      目标状态 (WAIT 续待 / FAIL 终态)
+     * @return 是否更新成功
+     */
+    boolean updateRetry(Long id, String failReason, EvidenceStateEnum state);
+}

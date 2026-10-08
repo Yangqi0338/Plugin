@@ -1,12 +1,15 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+
 /**
  * 存证底层客户端 SPI (内部)
  *
- * <p>抽象"把内容 hash 提交到存证介质"这一步。MVP 走 {@link MysqlEvidenceClient} 伪存证,
- * 真链阶段新增 ThirdPartyChainClient 并 @Primary 覆盖, 上层 domain 零改动</p>
+ * <p>抽象"把内容 hash 提交到存证介质"这一步。实现类按
+ * {@code blockchain.evidence.chain.provider} 条件装配 (mysql=伪存证默认 / ckc=中国知链),
+ * 换链只增删实现类, 调用方与上层 domain 零改动</p>
  *
- * @author KC
+ * @author noah
  */
 public interface EvidenceClient {
 
@@ -20,10 +23,28 @@ public interface EvidenceClient {
     /**
      * 提交内容 hash 到存证介质
      *
-     * <p>伪存证阶段无实际提交(返回 null); 真链阶段返回链上交易 hash</p>
+     * <p>伪存证阶段无实际提交(返回 null); 真链阶段按业务类型路由平台接口
+     * (如 CKC 证书类走 /api/cert/create, 其余走 /api/order_hash/create)</p>
      *
+     * @param bizType     存证业务类型 (路由介质侧接口用)
+     * @param evidenceNo  存证编号 (链侧唯一编号/审计锚点, 与预查幂等键一致)
      * @param contentHash 内容摘要 hash
+     * @param meta        扩展信息 JSON (可空; 追溯定位字段, 不放原文)
      * @return 链上交易 hash (伪存证阶段为 null)
      */
-    String submit(String contentHash);
+    String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta);
+
+    /**
+     * 按存证编号查询链上交易 hash (提交前预查, 防中断后重复上链)
+     *
+     * <p>伪存证阶段恒为 empty; 查询失败(介质异常/编号未上链)也返回 empty,
+     * 不阻断提交路径, 由介质侧唯一编号幂等兜底</p>
+     *
+     * @param bizType    存证业务类型 (路由介质侧查询接口用)
+     * @param evidenceNo 存证编号
+     * @return 链上交易 hash (empty 表示链上不存在)
+     */
+    default java.util.Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
+        return java.util.Optional.empty();
+    }
 }

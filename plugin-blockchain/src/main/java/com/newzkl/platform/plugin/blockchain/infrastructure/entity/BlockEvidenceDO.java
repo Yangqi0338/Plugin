@@ -2,6 +2,8 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseIdDO;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -13,7 +15,7 @@ import java.time.LocalDateTime;
  * <p>一条业务数据的存证快照, 存内容摘要 hash + 存证编号。伪存证阶段 chainTxHash 为 null,
  * 真链阶段回填链上交易 hash</p>
  *
- * @author KC
+ * @author noah
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
@@ -26,14 +28,33 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String clientId;
 
     /**
-     * 存证业务类型 (ORDER/GOODS/USER_CONSUME)
+     * 存证业务类型码
+     *
+     * @ext 取值见 {@code EvidenceBizType}; 与 bizNo 联合唯一作幂等键, 同一事件重发据此判重跳过
      */
-    private String bizType;
+    private EvidenceBizType bizType;
 
     /**
      * 存证业务编号 (订单号/商品ID/用户ID)
      */
     private String bizNo;
+
+    /**
+     * 存证状态码
+     *
+     * @ext 取值见 {@code EvidenceStateEnum} (1 待上链/2 链上已存/3 上链失败/4 后置完成)
+     */
+    private EvidenceStateEnum evidenceState;
+
+    /**
+     * 失败重试次数
+     */
+    private Integer retryCount;
+
+    /**
+     * 最近一次失败原因
+     */
+    private String failReason;
 
     /**
      * 关联租户ID
@@ -56,7 +77,7 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String summary;
 
     /**
-     * 存证编号 (CKC-{yyyyMMdd}-{序号})
+     * 存证编号 CKC-{yyyyMMdd}-{雪花ID36进制} (落库时即生成, 双射唯一可反解)
      */
     private String evidenceNo;
 
