@@ -23,6 +23,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -147,35 +148,26 @@ public class StoreStyleServiceImpl implements StoreStyleService {
     }
 
     @Override
-    public List<ModelShopStyleRes> queryStoreStyleList(StoreStyleQuery query) {
-        //fixme 临时返回空列表
-        return List.of();
+    public StoreStyleDTO getModelShopStyle(Long accountId) {
+        String styleCode = null;
+        Long storeId = null;
+        if (SecurityUtils.getClient() == AccountEnum.Client.USER) {
+            // 其他端: 取账户绑定的默认门店
+            storeId = storeAccountDomain.getDefultStoreId(accountId);
+        } else if (SecurityUtils.getClient() == AccountEnum.Client.CHANNEL) {
+            storeId = accountId;
+        }
+        if (storeId != null) {
+            StoreDTO store = storeDomain.store(storeId);
+            if (store != null) {
+                styleCode = store.getStyleCode();
+            }
+        }
+        return storeStyleDomain.getDefaultStyle(styleCode);
     }
 
     @Override
-    public StoreStyleDTO getModelShopStyle(Long accountId) {
-//        String styleCode = null;
-//        Long storeId = null;
-//        if (SecurityUtils.getClient() == AccountEnum.Client.USER) {
-//            // 其他端: 取账户绑定的默认门店
-//            storeId = storeAccountDomain.getDefultStoreId(accountId);
-//        } else if (SecurityUtils.getClient() == AccountEnum.Client.CHANNEL) {
-//            storeId = accountId;
-//        }
-//        if (storeId != null) {
-//            StoreDTO store = storeDomain.store(storeId);
-//            if (store != null) {
-//                styleCode = store.getStyleCode();
-//            }
-//        }
-//        return storeStyleDomain.getDefaultStyle(styleCode);
-        //fixme 临时返回 null
-        return null;
+    public StoreStyleDTO getModelShopStyle() {
+        return storeStyleDomain.getDefaultStyle(null);
     }
-
-    //fixme 临时注释
-//    @Override
-//    public StoreStyleDTO getModelShopStyle() {
-//        return storeStyleDomain.getDefaultStyle(null);
-//    }
 }
