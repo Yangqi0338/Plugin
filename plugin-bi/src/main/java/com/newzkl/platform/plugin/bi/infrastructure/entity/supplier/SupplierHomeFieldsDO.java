@@ -12,8 +12,6 @@ import java.math.BigDecimal;
 public abstract class SupplierHomeFieldsDO extends BIBaseDO {
     /** 在架供货 SKU */
     protected Integer onShelfSkuCount;
-    /** 待审核数 */
-    protected Integer pendingAuditCount;
     /** 已分发市场数 */
     protected Integer distributedMarketCount;
     /** 覆盖渠道数 */

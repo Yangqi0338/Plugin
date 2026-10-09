@@ -2,11 +2,14 @@ package com.newzkl.platform.plugin.bi.application.service.impl;
 
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateUtil;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.redis.RedisEnum;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
+import com.newzkl.platform.plugin.bi.application.support.SupplierHomeAssembler;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
@@ -40,6 +43,8 @@ public class SupplierServiceImpl implements SupplierService {
     
     private final SupplierStatDomain supplierStatDomain;
 
+    private final SupplierHomeAssembler supplierHomeAssembler;
+
     private final GoodsSalesStatDomain goodsSalesStatDomain;
 
     // ==================== 供应商 HOME ====================
@@ -47,12 +52,17 @@ public class SupplierServiceImpl implements SupplierService {
     @Override
     public HomeOverviewRes supplierHome() {
         Long accountId = SecurityUtils.getAccountId();
-        return BiCache.getOrSet(RedisEnum.Key.BI_SUPPLIER_OVERVIEW.getCode(accountId), BiProperties.supplierCacheTtl, () -> {
+        if (accountId == null) {
+            throw new PlatformException(BaseErrorCode.PARAM, "供应商账号不能为空");
+        }
+        HomeOverviewRes overview = BiCache.getOrSet(RedisEnum.Key.BI_SUPPLIER_OVERVIEW.getCode(accountId),
+                BiProperties.supplierCacheTtl, () -> {
             SupplierHomeQuery query = new SupplierHomeQuery();
             // 数据隔离: 只统计当前登录供应商自己的宽表增量行
             query.setUserId(accountId);
             return supplierStatDomain.home(query);
         });
+        return supplierHomeAssembler.assemble(accountId, overview);
     }
 
     // ==================== 供应商待办 ====================

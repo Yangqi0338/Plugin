@@ -18,7 +18,9 @@ public class HomeOverviewRes implements Serializable {
      */
     private Integer onShelfSkuCount;
 
-    /** 待审核(个)
+    /**
+     * 当前待审核商品数量
+     * @ext 按供应商账号统计审核状态为 AUDITING 的 SPU 数量，单位个
      */
     private Integer pendingAuditCount;
 

@@ -52,16 +52,6 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     }
 
     @Override
-    public void onSpuAuditSubmit(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId) {
-        writePendingAuditChange(accountId, spuId, 1, BiEventType.SUPPLIER_SPU_AUDIT_SUBMIT, occurredAt, eventId);
-    }
-
-    @Override
-    public void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId) {
-        writePendingAuditChange(accountId, spuId, -1, BiEventType.SUPPLIER_SPU_AUDIT_FINISH, occurredAt, eventId);
-    }
-
-    @Override
     public void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId) {
         if (supplierId == null || orderId == null) {
             log.warn("[BI][supplier] 供货订单事件缺少归属账号, 跳过: supplierId={}, orderId={}", supplierId, orderId);
@@ -246,26 +236,5 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     private String settleMonth(LocalDateTime occurredAt) {
         LocalDateTime time = occurredAt != null ? occurredAt : LocalDateTime.now();
         return time.format(MONTH_KEY_FORMATTER);
-    }
-
-    /**
-     * 待审核数量的增量落库
-     *
-     * <p>提交审核 +1、审核完成(通过/拒绝/终止) -1; 动作判定与归属账号均由生产方完成</p>
-     *
-     * @param delta 带符号增量: 提交 +1, 审核完成 -1
-     */
-    private void writePendingAuditChange(Long accountId, Long spuId, int delta, BiEventType eventType,
-                                         LocalDateTime occurredAt, String eventId) {
-        if (accountId == null || spuId == null) {
-            log.warn("[BI][supplier] 审核事件缺少归属账号, 跳过: accountId={}, spuId={}, eventType={}",
-                    accountId, spuId, eventType);
-            return;
-        }
-        SupplierHomeDO entity = new SupplierHomeDO();
-        entity.setPendingAuditCount(delta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, spuId, eventType, occurredAt, eventId);
-        log.info("[BI][supplier] 待审核变更: supplierId={}, spuId={}, eventType={}, delta={}",
-                accountId, spuId, eventType, delta);
     }
 }

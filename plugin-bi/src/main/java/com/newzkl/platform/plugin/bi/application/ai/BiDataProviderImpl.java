@@ -10,6 +10,7 @@ import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.DerivedMetric;
 import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.FieldMeta;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.plugin.bi.application.support.SupplierHomeAssembler;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
@@ -53,6 +54,7 @@ import java.util.Map;
 public class BiDataProviderImpl implements BiDataProvider {
 
     private final SupplierStatDomain supplierStatDomain;
+    private final SupplierHomeAssembler supplierHomeAssembler;
     private final ChannelStatDomain channelStatDomain;
     private final AdminStatDomain adminStatDomain;
     private final BiStatSumDomain statSumDomain;
@@ -97,9 +99,7 @@ public class BiDataProviderImpl implements BiDataProvider {
     // ==================== 供应商查询实现（桥接 SupplierStatDomain）====================
 
     private List<Map<String, Object>> querySupplierHome(Long accountId) {
-        SupplierHomeQuery query = new SupplierHomeQuery();
-        query.setUserId(accountId);
-        HomeOverviewRes res = supplierStatDomain.home(query);
+        HomeOverviewRes res = supplierHomeAssembler.assemble(accountId);
         return List.of(BeanUtil.beanToMap(res));
     }
 

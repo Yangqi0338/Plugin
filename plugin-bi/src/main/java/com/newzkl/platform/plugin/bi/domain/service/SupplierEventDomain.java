@@ -8,10 +8,9 @@ import java.util.List;
 /**
  * 供应商侧(supplier)BI 事件领域服务
  *
- * <p>维护 supplier HOME 四类增量: ①「在架供货SKU」消费 SKU 进出"在架集合"的事件
- * (SPU 上下架、审核通过直接上架、在架期间的 SKU 增删); ②「待审核」消费 SPU 提交审核与
- * 审核完成(通过/拒绝/终止)事件; ③「本月供货订单」消费供货订单支付成功事件;
- * ④「本月结算金额」消费结算完成事件。
+ * <p>维护 supplier HOME 三类增量: ①「在架供货SKU」消费 SKU 进出"在架集合"的事件
+ * (SPU 上下架、审核通过直接上架、在架期间的 SKU 增删); ②「本月供货订单」消费供货订单支付成功事件;
+ * ③「本月结算金额」消费结算完成事件
  * 生产端已完成状态判定、归属去重与金额单位处理并随事件带账号, 故本服务不判状态、不反查业务域,
  * 只做增量累加与落库</p>
  *
@@ -41,26 +40,6 @@ public interface SupplierEventDomain {
      * @param eventId    事件ID(数据库级幂等键)
      */
     void onSkuDelete(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt, String eventId);
-
-    /**
-     * SPU 提交审核: 待审核 +1
-     *
-     * @param accountId  归属供应商账号(由生产方携带)
-     * @param spuId      SPU 主键
-     * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
-     */
-    void onSpuAuditSubmit(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId);
-
-    /**
-     * SPU 审核完成(通过/拒绝/终止): 待审核 -1
-     *
-     * @param accountId  归属供应商账号(由生产方携带)
-     * @param spuId      SPU 主键
-     * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
-     */
-    void onSpuAuditFinished(Long accountId, Long spuId, LocalDateTime occurredAt, String eventId);
 
     /**
      * 供货订单支付成功: 本月供货订单 +1, 同时待办「等待发货」+1
