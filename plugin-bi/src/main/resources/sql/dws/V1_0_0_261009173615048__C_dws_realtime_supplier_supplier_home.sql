@@ -1,7 +1,6 @@
 CREATE TABLE `dws_realtime_supplier_supplier_home` (
   `id` bigint NOT NULL COMMENT '主键ID',
   `on_shelf_sku_count` int NULL COMMENT '在架供货 SKU',
-  `pending_audit_count` int NULL COMMENT '待审核数',
   `distributed_market_count` int NULL COMMENT '已分发市场数',
   `covered_channel_count` int NULL COMMENT '覆盖渠道数',
   `month_supply_order_count` int NULL COMMENT '本月供货订单数',

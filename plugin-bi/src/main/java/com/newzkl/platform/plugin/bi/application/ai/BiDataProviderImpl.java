@@ -10,6 +10,7 @@ import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.DerivedMetric;
 import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.FieldMeta;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.plugin.bi.application.support.SupplierHomeAssembler;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
@@ -53,6 +54,7 @@ import java.util.Map;
 public class BiDataProviderImpl implements BiDataProvider {
 
     private final SupplierStatDomain supplierStatDomain;
+    private final SupplierHomeAssembler supplierHomeAssembler;
     private final ChannelStatDomain channelStatDomain;
     private final AdminStatDomain adminStatDomain;
     private final BiStatSumDomain statSumDomain;
@@ -97,9 +99,7 @@ public class BiDataProviderImpl implements BiDataProvider {
     // ==================== 供应商查询实现（桥接 SupplierStatDomain）====================
 
     private List<Map<String, Object>> querySupplierHome(Long accountId) {
-        SupplierHomeQuery query = new SupplierHomeQuery();
-        query.setUserId(accountId);
-        HomeOverviewRes res = supplierStatDomain.home(query);
+        HomeOverviewRes res = supplierHomeAssembler.assemble(accountId);
         return List.of(BeanUtil.beanToMap(res));
     }
 
@@ -115,12 +115,12 @@ public class BiDataProviderImpl implements BiDataProvider {
         query.setUserId(accountId);
         // 从 request 解析排序和 limit
         // 排序指标取 orderBy.field(元数据指标名), 非 direction; domain 只认 count=销量, 其余=货款金额
-        String sortField = request.orderBy() == null || request.orderBy().isEmpty()
-                ? null : request.orderBy().get(0).field();
+        String sortField = request.getOrderBy() == null || request.getOrderBy().isEmpty()
+                ? null : request.getOrderBy().get(0).getField();
         query.setSortBy("salesCount".equals(sortField) ? "count" : "supply_amount");
         int limit = 10;
-        if (request.limit() != null && request.limit() > 0) {
-            limit = request.limit();
+        if (request.getLimit() != null && request.getLimit() > 0) {
+            limit = request.getLimit();
         }
         query.setLimit(limit);
 
@@ -132,8 +132,8 @@ public class BiDataProviderImpl implements BiDataProvider {
         SupplierHomeQuery query = new SupplierHomeQuery();
         query.setUserId(accountId);
         // 从 request 解析时间范围
-        query.setStartTime(DateUtil.date(request.dateFrom()));
-        query.setEndTime(DateUtil.date(request.dateTo()));
+        query.setStartTime(DateUtil.date(request.getDateFrom()));
+        query.setEndTime(DateUtil.date(request.getDateTo()));
 
         List<SettleTrendItemRes> trends = supplierStatDomain.settleTrend(query);
         return trends.stream().map(BeanUtil::beanToMap).toList();
@@ -199,9 +199,9 @@ public class BiDataProviderImpl implements BiDataProvider {
     private List<Map<String, Object>> queryAdminHomeTrend(BiQueryRequest request) {
         AdminHomeTradeQuery query = new AdminHomeTradeQuery();
         // 未指定区间时默认近7日(含今天)
-        query.setStartTime(request.dateFrom() != null ? toDateTime(request.dateFrom())
+        query.setStartTime(request.getDateFrom() != null ? toDateTime(request.getDateFrom())
                 : DateUtil.beginOfDay(DateUtil.offsetDay(DateUtil.date(), -6)));
-        query.setEndTime(request.dateTo() != null ? toDateTime(request.dateTo()) : DateUtil.date());
+        query.setEndTime(request.getDateTo() != null ? toDateTime(request.getDateTo()) : DateUtil.date());
 
         List<HomeTrendItemRes> trends = adminStatDomain.homeTrend(query);
         return trends.stream().map(BeanUtil::beanToMap).toList();

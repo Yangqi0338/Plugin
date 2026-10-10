@@ -65,7 +65,7 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
 
         // 当前值类: 实时(今天) + 全量日表
         SupplierHomeQuery totalQuery = new SupplierHomeQuery();
-        totalQuery.addSumField("on_shelf_sku_count", "pending_audit_count", "distributed_market_count",
+        totalQuery.addSumField("on_shelf_sku_count", "distributed_market_count",
                 "covered_channel_count", "settlement_rate");
         BizCountMap totalMap = statSumDomain.sum(SupplierHomeDO.class, supplierId, BiStatRange.TOTAL, totalQuery);
         if (totalMap != null) {

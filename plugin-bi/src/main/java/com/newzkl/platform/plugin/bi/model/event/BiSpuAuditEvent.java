@@ -11,7 +11,7 @@ import java.time.LocalDateTime;
  * SPU 审核事件
  *
  * <p>BI 侧镜像 goods 域的 {@code SpuAuditEvent}, 只保留统计需要的字段, 按字段名反序列化；
- * 提交/通过/拒绝/终止四个 tag 共用本负载, 动作由 tag 区分</p>
+ * 审核通过/拒绝/终止三个 tag 共用本负载, 动作由 tag 区分</p>
  */
 @Data
 @AllArgsConstructor
