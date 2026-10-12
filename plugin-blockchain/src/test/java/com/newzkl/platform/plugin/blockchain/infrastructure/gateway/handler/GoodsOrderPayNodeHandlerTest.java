@@ -67,7 +67,6 @@ class GoodsOrderPayNodeHandlerTest {
     void build_queriesOrderAndAssembles() {
         OrderVO orderVO = new OrderVO();
         orderVO.setOrderNo("OD20261006001");
-        orderVO.setPayAmount(Money.of(new BigDecimal("12.34")));
         OrderAggVO agg = new OrderAggVO();
         agg.setOrderVO(orderVO);
         when(orderQueryService.orderAggVOList(any())).thenReturn(pageOf(agg));

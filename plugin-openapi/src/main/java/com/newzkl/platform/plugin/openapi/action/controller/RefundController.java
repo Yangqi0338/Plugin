@@ -3,7 +3,7 @@ package com.newzkl.platform.plugin.openapi.action.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ExpressEnum;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiFreightAddressReq;
-import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundAggVO;
+import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundRes;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundFreightAddressVO;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundFreightReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundReq;
@@ -107,9 +107,9 @@ public class RefundController {
      * 查询售后详情
      */
     @PostMapping("detail")
-    public PlatformResult<ApiRefundAggVO> detail(@Validated @RequestBody RefundCmd.RefundId refundId) {
+    public PlatformResult<ApiRefundRes> detail(@Validated @RequestBody RefundCmd.RefundId refundId) {
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
-        ApiRefundAggVO detailVO = refundService.detail(accountId, refundId.getRefundId());
+        ApiRefundRes detailVO = refundService.detail(accountId, refundId.getRefundId());
         return PlatformResult.success(detailVO);
     }
 }

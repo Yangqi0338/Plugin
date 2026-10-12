@@ -1,13 +1,12 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.req;
 
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 
 /**
  * 申请样板店请求
  *
  * @author niu
- * @date 2024/4/7 16:14
  */
 @Data
 public class ApplyModelShopReq {
@@ -24,9 +23,9 @@ public class ApplyModelShopReq {
     private String modelDescription;
 
     /**
-     * 源门店样式编码
+     * 源样式模板ID
      */
-    @NotBlank
-    private String styleCode;
+    @NotNull
+    private Long templateId;
 
 }

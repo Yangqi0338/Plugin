@@ -27,7 +27,7 @@ public class BiRefundPassEvent implements Serializable {
     private Long goodsId;
 
     /** 退款金额
-     * @ext 生产方负载为 Money(元数值), 反序列化按元解读
+     * @ext 按元解读
      */
     private Money refundAmount;
 

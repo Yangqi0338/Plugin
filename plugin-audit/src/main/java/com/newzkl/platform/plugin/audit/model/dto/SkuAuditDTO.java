@@ -12,7 +12,7 @@ import java.util.List;
  * SKU 工单变更体
  *
  * <p>只收 SKU 可改列, 字段与写侧 {@code SkuDTO} 同名同类型, 保证 TransferUtils 平移不丢字段。
- * 价格统一 Money, 审核录价按 tempId 回填 salePrice</p>
+ * 价格统一使用金额字段, 审核录价按 tempId 回填 salePrice</p>
  *
  * @author KC
  */

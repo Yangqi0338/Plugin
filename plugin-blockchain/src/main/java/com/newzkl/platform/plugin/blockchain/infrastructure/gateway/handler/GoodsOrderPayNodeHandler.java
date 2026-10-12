@@ -69,7 +69,7 @@ public class GoodsOrderPayNodeHandler extends AbstractEvidenceNodeHandler {
             BlockEvidenceDTO record = new BlockEvidenceDTO();
             record.setBizType(BIZ_TYPE);
             record.setSummary(StrUtil.format("交易单 {} 支付成功，支付金额 {} 元",
-                    agg.getOrderVO().getOrderNo(), agg.getOrderVO().getPayAmount().getAmount().toPlainString()));
+                    agg.getOrderVO().getOrderNo(), agg.getOrderVO().getAmount().getPayAmount()));
             return Optional.of(record);
         } catch (Exception e) {
             log.warn("交易单据查询失败, 跳过本次存证不阻断发送, orderId : {}", bizNo, e);

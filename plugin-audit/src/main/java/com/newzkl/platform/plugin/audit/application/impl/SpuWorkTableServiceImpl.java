@@ -4,8 +4,9 @@ import cn.hutool.core.map.MapUtil;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SkuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
-import com.newzkl.platform.base.biz.market.facade.StoreGoodsFacade;
-import com.newzkl.platform.base.biz.market.facade.model.UpDownReq;
+import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
+import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
+import com.newzkl.platform.base.biz.store.facade.model.UpDownReq;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
@@ -38,7 +39,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
 
     private final SpuWorkTableDomain spuWorkTableDomain;
     private final SpuDomain spuDomain;
-    private final StoreGoodsFacade distributionFacade;
+    private final StoreGoodsDomain storeGoodsDomain;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -123,10 +124,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
      * @param spuId SPU 主键
      */
     private void distribution(Long spuId) {
-        UpDownReq event = new UpDownReq();
-        event.setEnable(SpuEnum.State.PLATFORM_DOWN);
-        event.setSpuIdList(Collections.singletonList(spuId));
-        distributionFacade.upDownEvent(event);
+        storeGoodsDomain.upDownEvent(SpuEnum.State.PLATFORM_DOWN, Collections.singletonList(spuId));
     }
 
     /**

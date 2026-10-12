@@ -9,7 +9,6 @@ import jakarta.validation.constraints.NotNull;
  * 审核样板店req
  *
  * @author niu
- * @date 2024/4/7 16:02
  */
 @Data
 public class AuditModelShopReq {

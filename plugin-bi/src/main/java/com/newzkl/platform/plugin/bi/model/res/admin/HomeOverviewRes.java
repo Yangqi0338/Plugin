@@ -71,7 +71,7 @@ public class HomeOverviewRes implements Serializable {
      */
     private Integer yesterdayNewGoodsCount;
 
-    // ==================== 提升比值(动态计算, 不入库) ====================
+    // ==================== 提升比值(动态计算) ====================
 
     /** 交易额较昨日提升比(%) */
     public BigDecimal getGmvMom() {

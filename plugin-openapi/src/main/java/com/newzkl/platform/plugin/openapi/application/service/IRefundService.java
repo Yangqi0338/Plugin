@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.openapi.application.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiFreightAddressReq;
-import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundAggVO;
+import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundRes;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundFreightAddressVO;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundFreightReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundReq;
@@ -35,5 +35,5 @@ public interface IRefundService {
 
     Page<ApiRefundVO> list(Long accountId, ApiRefundReq apiRefundReq);
 
-    ApiRefundAggVO detail(Long accountId, Long refundId);
+    ApiRefundRes detail(Long accountId, Long refundId);
 }

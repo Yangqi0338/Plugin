@@ -45,7 +45,7 @@ public class BiSupplyGoodsSoldEvent implements Serializable {
      */
     private Integer count;
 
-    /** 供货额(正数; 生产方负载为 Money, 反序列化按元解读)
+    /** 供货额(正数; 按元解读)
      */
     private Money salesAmount;
 

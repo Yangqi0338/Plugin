@@ -31,7 +31,7 @@ public class BiSettleDoneEvent implements Serializable {
     private Long supplierId;
 
     /** 结算金额
-     * @ext 生产方负载为 Money(元数值), 反序列化按元解读
+     * @ext 按元解读
      */
     private Money settleAmount;
 

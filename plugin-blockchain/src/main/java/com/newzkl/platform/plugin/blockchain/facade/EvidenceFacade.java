@@ -17,7 +17,7 @@ public interface EvidenceFacade {
     /**
      * 存证
      *
-     * <p>对请求内容算摘要 hash, 生成存证编号后落库(或上链), 返回存证结果</p>
+     * <p>对请求内容算摘要 hash, 生成存证编号并提交存证介质, 返回存证结果</p>
      *
      * @param request 存证请求
      * @return 存证结果 (含存证编号 + 内容 hash)

@@ -7,8 +7,8 @@ import lombok.Getter;
 /**
  * 存证业务类型
  *
- * <p>记录上唯一的节点判别字段, 数值码落库; 枚举同时持有来源事件键, 与 event 的关联
- * 在此一处维护——路由与幂等键均由 bizType 反查 event 推导, tag 不再落库。
+ * <p>记录上唯一的节点判别字段, 枚举同时持有来源事件键, 与 event 的关联
+ * 在此一处维护——路由与幂等键均由 bizType 反查 event 推导。
  * 账户注册事件按 identity 细分为供应商/渠道商两个码, 故同事件对应多码</p>
  *
  * @author noah
@@ -52,13 +52,13 @@ public enum EvidenceBizType {
     CERTIFICATE_ISSUE(7, "证书签发", MQ.Tag.CERTIFICATE_ISSUED);
 
     /**
-     * 业务类型码 (落库值)
+     * 业务类型码
      *
-     * @ext @EnumValue 指定落库存数值码, 而非枚举名
+     * @ext 序列化使用数值码, 而非枚举名
      * -- GETTER --
      *  取业务类型码
      *
-     * @return 业务类型码 (落库值)
+     * @return 业务类型码
 
      */
     @EnumValue
@@ -93,7 +93,7 @@ public enum EvidenceBizType {
     /**
      * 按码解析枚举
      *
-     * @param code 业务类型码 (落库值)
+     * @param code 业务类型码
      * @return 对应枚举 (null 或未知码返回 null)
      */
     public static EvidenceBizType of(Integer code) {

@@ -31,7 +31,7 @@ public class BlockEvidenceDTO implements Serializable {
      * 存证业务类型码
      *
      * @ext 取值见 {@code EvidenceBizType} (1 商品审核/2 订单支付/3 供应商注册/4 渠道商注册);
-     * 来源事件经枚举反查, 不再单独落库
+     * 来源事件经枚举反查
      */
     private EvidenceBizType bizType;
 
@@ -78,7 +78,7 @@ public class BlockEvidenceDTO implements Serializable {
     private String summary;
 
     /**
-     * 存证编号 CKC-{yyyyMMdd}-{雪花ID36进制} (落库时即生成, 双射唯一可反解)
+     * 存证编号 CKC-{yyyyMMdd}-{雪花ID36进制} (生成后唯一可反解)
      */
     private String evidenceNo;
 

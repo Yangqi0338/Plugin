@@ -56,7 +56,7 @@ public class BiOrderGoodsSoldItem implements Serializable {
     private Integer spuChannelType;
 
     /** 货款额
-     * @ext 供货方口径金额; 生产方负载为 Money, 反序列化按元解读
+     * @ext 供货方口径金额; 按元解读
      */
     private Money supplierAmount;
 

@@ -17,7 +17,7 @@ public class EvidenceRequest implements Serializable {
     /**
      * 存证业务类型
      *
-     * @ext 传 {@code EvidenceBizType} 枚举名 (如 GOODS_AUDIT), 实现侧转数值码落库, 非法名 fail-fast
+     * @ext 传 {@code EvidenceBizType} 枚举名 (如 GOODS_AUDIT), 非法名 fail-fast
      */
     private String bizType;
 

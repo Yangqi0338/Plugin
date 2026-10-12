@@ -23,7 +23,7 @@ public class BiOrderCreatedEvent implements Serializable {
     private Long orderId;
 
     /** 订单交易额(下单时, 由生产方携带)
-     * @ext 生产方负载为元数值, 反序列化按元解读
+     * @ext 按元解读
      */
     private Money amount;
 

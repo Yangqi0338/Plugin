@@ -26,7 +26,7 @@ public class BiChannelIncomeEvent implements Serializable {
     private Long settleOrderNo;
 
     /** 分润金额(结算入账额)
-     * @ext 生产方负载为元数值, 反序列化按元解读
+     * @ext 按元解读
      */
     private Money amount;
 

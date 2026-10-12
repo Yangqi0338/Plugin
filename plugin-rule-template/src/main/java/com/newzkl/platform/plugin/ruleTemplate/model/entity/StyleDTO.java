@@ -1,0 +1,66 @@
+package com.newzkl.platform.plugin.ruleTemplate.model.entity;
+
+import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import jakarta.validation.constraints.NotNull;
+import lombok.Data;
+
+import java.util.List;
+
+/**
+ * 门店样式领域对象
+ *
+ */
+@Data
+public class StyleDTO extends BaseDTO {
+    /**
+     * 样式code
+     */
+    private String styleCode;
+
+    /**
+     * 样式名称
+     */
+    private String styleName;
+
+    /**
+     * 主色
+     */
+    private String essentialColour;
+
+    /**
+     * 辅色
+     */
+    private String auxiliaryColor;
+
+    /**
+     * 状态
+     */
+    private StoreStyleEnum.State state;
+
+    /**
+     * 页面类型：HOME_PAGE首页
+     */
+    @NotNull
+    private StoreStyleEnum.PageType pageType;
+
+    /**
+     * 样式内容
+     */
+    private String styleContent;
+
+    /**
+     * 商品id集合
+     */
+    private List<Long> goodsIdList;
+
+    /**
+     * 预览图
+     */
+    private String previewImage;
+
+    /**
+     * 所属模板ID
+     */
+    private Long templateId;
+}

@@ -14,7 +14,7 @@ import lombok.EqualsAndHashCode;
  * SPU 销量由 SKU 行聚合而得</p>
  *
  * <p>本表为平台全局事实, 不按账号主体分表, 故 {@code userId} 恒空; 端隔离由查询侧按维度列施加。
- * 金额字段为 {@link Money}, 落库 BIGINT(分)</p>
+ * 金额字段(分)</p>
  *
  * <p>表名由 {@code @BITableName} + 实体名解析, 实时表和日表均参与归档</p>
  */

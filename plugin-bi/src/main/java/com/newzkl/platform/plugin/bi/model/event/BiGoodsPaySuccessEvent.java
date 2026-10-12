@@ -30,7 +30,7 @@ public class BiGoodsPaySuccessEvent implements Serializable {
     private Long goodsId;
 
     /** 支付金额
-     * @ext 生产方负载为元数值, 反序列化按元解读
+     * @ext 按元解读
      */
     private Money amount;
 

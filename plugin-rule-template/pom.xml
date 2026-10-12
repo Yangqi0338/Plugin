@@ -25,14 +25,18 @@
 
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-store-application</artifactId>
+            <artifactId>biz-store-domain</artifactId>
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-store-infrastructure</artifactId>
+            <artifactId>biz-store-facade</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>ddd-infrastructure</artifactId>
         </dependency>
 
-        <!-- useStyle 选品链路(D5): 铺货复制 + 商品位扣减 -->
+        <!-- 保存选品链路：铺货 + 商品位扣减 -->
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-market-facade</artifactId>
@@ -40,6 +44,11 @@
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-finance-facade</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>
