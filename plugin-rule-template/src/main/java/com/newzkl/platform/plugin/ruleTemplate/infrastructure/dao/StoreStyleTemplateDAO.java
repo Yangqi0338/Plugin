@@ -5,7 +5,6 @@ import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnu
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
-import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleTemplateQuery;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.entity.StoreStyleTemplateDO;
 import org.apache.ibatis.annotations.Mapper;
@@ -22,9 +21,6 @@ public interface StoreStyleTemplateDAO extends BaseMapper<StoreStyleTemplateDO> 
         BaseLambdaQueryWrapper<StoreStyleTemplateDO> wrapper = new BaseLambdaQueryWrapper<>(StoreStyleTemplateDO.class);
         if (query == null) {
             return wrapper;
-        }
-        if (query.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP) {
-            query.setCreatorId(SecurityUtils.getAccountId());
         }
         wrapper.notEmptyIn(StoreStyleTemplateDO::getId, query.getIdList())
                 .notEmptyLike(StoreStyleTemplateDO::getModelShopName, query.getModelShopName())

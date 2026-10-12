@@ -1,14 +1,10 @@
 package com.newzkl.platform.plugin.ruleTemplate.infrastructure.repository;
 
-import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
-
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
-import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTemplateRepository;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.dao.StoreStyleTemplateDAO;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.entity.StoreStyleTemplateDO;
@@ -72,20 +68,6 @@ public class StoreStyleTemplateRepositoryImpl extends RepositorySupport implemen
     /**
      * {@inheritDoc}
      */
-    @Override
-    public StoreStyleTemplateDTO detail(Long id) {
-        StoreStyleTemplateDO entity = modelShopDAO.selectById(id);
-        if (entity == null) {
-            return null;
-        }
-        AccountEnum.Client client = SecurityUtils.getClient();
-        boolean privileged = client == AccountEnum.Client.ADMIN || client == AccountEnum.Client.MMT_CHANNEL;
-        if (!privileged && entity.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP
-                && !java.util.Objects.equals(entity.getCreatorId(), SecurityUtils.getAccountId())) {
-            return null;
-        }
-        return TransferUtils.transfer(entity, StoreStyleTemplateDTO.class);
-    }
     /**
      * {@inheritDoc}
      */

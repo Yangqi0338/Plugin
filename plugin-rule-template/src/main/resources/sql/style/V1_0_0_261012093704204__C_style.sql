@@ -1,0 +1,21 @@
+CREATE TABLE `style` (
+  `id` bigint NOT NULL COMMENT '主键ID',
+  `style_code` varchar(255) NULL COMMENT 'styleCode',
+  `style_name` varchar(255) NULL COMMENT 'styleName',
+  `essential_colour` varchar(255) NULL COMMENT 'essentialColour',
+  `auxiliary_color` varchar(255) NULL COMMENT 'auxiliaryColor',
+  `state` int NULL COMMENT 'state[0禁用,1启用,2激活]',
+  `page_type` varchar(9) NULL COMMENT 'pageType[HOME_PAGE首页,ACTIVE活动页]',
+  `style_content` text NULL COMMENT 'styleContent',
+  `goods_id_list_str` varchar(255) NULL COMMENT 'goodsIdList',
+  `preview_image` varchar(255) NULL COMMENT 'previewImage',
+  `template_id` bigint NULL COMMENT 'templateId',
+  `executor` json NULL COMMENT '操作人信息',
+  `update_time` datetime NULL COMMENT '更新时间',
+  `del_flag` int NULL DEFAULT 0 COMMENT '逻辑删除标记(正常 0, 删除为 NULL(确保唯一索引生效))',
+  `creator_id` bigint NULL COMMENT '创建人id',
+  `create_time` datetime NULL COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  INDEX `auto_idx_style_essential_colour`(`essential_colour`) COMMENT 'essentialColour',
+  INDEX `auto_idx_style_style_code`(`style_code`) COMMENT 'styleCode'
+) COMMENT = 'StyleDO表';

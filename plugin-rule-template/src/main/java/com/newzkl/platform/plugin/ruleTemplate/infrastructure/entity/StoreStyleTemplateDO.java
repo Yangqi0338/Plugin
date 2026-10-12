@@ -81,7 +81,8 @@ public class StoreStyleTemplateDO extends BaseDO {
     /**
      * 源创建人ID
      */
-    private Long sourceCreatorId;
+    @TableField("source_creator_id")
+    private Long modelShopCreatorId;
     /**
      * 源模板ID
      */

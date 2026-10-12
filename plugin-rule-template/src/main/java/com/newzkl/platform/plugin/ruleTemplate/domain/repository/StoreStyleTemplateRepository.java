@@ -52,16 +52,6 @@ public interface StoreStyleTemplateRepository {
     StoreStyleTemplateDTO detail(StoreStyleTemplateQuery query);
 
     /**
-     * 按主键读取模板详情
-     *
-     * <p>主数据为模板；不额外装配样式列表</p>
-     *
-     * @param id 模板主键
-     * @return 模板详情，不存在时为 null
-     */
-    StoreStyleTemplateDTO detail(Long id);
-
-    /**
      * 按主键删除模板
      *
      * @param id 待删除的模板主键

@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.ruleTemplate.application.service.impl;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import cn.hutool.core.util.ObjectUtil;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
@@ -64,9 +65,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
             Set<Long> goods = new LinkedHashSet<>();
             for (String styleCode : template.getStyleCodeList()) {
                 StyleDTO style = styleDomain.requireOwned(styleCode);
-                if (style.getGoodsIdList() != null) {
-                    goods.addAll(style.getGoodsIdList());
-                }
+                goods.addAll(ObjectUtil.defaultIfNull(style.getGoodsIdList(), List.of()));
             }
             if (!goods.isEmpty()) {
                 Long sourceChannelId = template.getModelShopCreatorId();
@@ -83,7 +82,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
     public List<StoreStyleTemplateAppRes> list(StoreStyleTemplateQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         if (accountId == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存");
+            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
         }
         query.setType(null);
         query.setCreatorId(accountId);
@@ -143,13 +142,11 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         for (StoreStyleTemplateDTO active : templateRepository.page(activeQuery).getRecords()) {
             active.setState(StoreStyleTemplateEnum.State.ENABLE);
             templateRepository.save(active);
-            if (active.getStyleCodeList() != null) {
-                for (String activeCode : active.getStyleCodeList()) {
-                    StyleDTO activeStyle = styleRepository.detail(activeCode);
-                    if (activeStyle != null && activeStyle.getState() == StoreStyleEnum.State.ACTIVE) {
-                        activeStyle.setState(StoreStyleEnum.State.ENABLE);
-                        styleRepository.update(activeStyle);
-                    }
+            for (String activeCode : active.getStyleCodeList()) {
+                StyleDTO activeStyle = styleRepository.detail(activeCode);
+                if (activeStyle != null && activeStyle.getState() == StoreStyleEnum.State.ACTIVE) {
+                    activeStyle.setState(StoreStyleEnum.State.ENABLE);
+                    styleRepository.update(activeStyle);
                 }
             }
         }
@@ -160,19 +157,12 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         if (store == null) {
             throw new PlatformException(BaseErrorCode.PARAM, "当前账号没有门店");
         }
-        List<Long> allGoods = new ArrayList<>();
-        StoreStyleTemplateQuery detailQuery = new StoreStyleTemplateQuery();
-        detailQuery.setId(template.getId());
-        StoreStyleTemplateDTO current = templateRepository.detail(detailQuery);
-        if (current.getStyleCodeList() != null) {
-            for (String code : current.getStyleCodeList()) {
-                StyleDTO style = styleRepository.detail(code);
-                if (style != null && style.getGoodsIdList() != null) {
-                    allGoods.addAll(style.getGoodsIdList());
-                }
+        Set<Long> allGoods = new LinkedHashSet<>();
+        for (String code : template.getStyleCodeList()) {
+            StyleDTO style = styleRepository.detail(code);
+            allGoods.addAll(ObjectUtil.defaultIfNull(style.getGoodsIdList(), List.of()));
             }
-        }
-        goodsApi.shelfGoods(channelId, allGoods.stream().filter(Objects::nonNull).distinct().toList());
+        goodsApi.shelfGoods(channelId, new ArrayList<>(allGoods));
         storeApi.updateStyleCode(store.id(), styleCode);
         template.setState(StoreStyleTemplateEnum.State.ACTIVE);
         templateRepository.save(template);
@@ -194,11 +184,6 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        if (goods.isEmpty()) {
-            return;
-        }
-
-        if (goods.isEmpty()) return;
         goodsApi.syncStoreGoods(template.getModelShopCreatorId(), SecurityUtils.getAccountId(), goods);
     }
 
@@ -224,11 +209,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
             query.resetQuerySingle();
             StoreStyleTemplateDTO defaultTemplate = templateRepository.detail(query);
             style = defaultTemplate == null ? null : styleRepository.detail(defaultTemplate.getStyleCode());
-            if (style != null && (style.getState() == StoreStyleEnum.State.DISABLE
-                    || style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE
-                    || !Objects.equals(style.getTemplateId(), defaultTemplate.getId())
-                    || defaultTemplate.getStyleCodeList() == null
-                    || !defaultTemplate.getStyleCodeList().contains(style.getCode()))) {
+            if (style != null && style.getState() == StoreStyleEnum.State.DISABLE) {
                 return null;
             }
         }
@@ -238,14 +219,12 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
 
         // 已删除的样式字段只在小程序兼容响应中由模板补回。
         StoreStyleAppDetailRes result = TransferUtils.transfer(style, StoreStyleAppDetailRes.class);
-        StoreStyleTemplateDTO template = templateRepository.detail(style.getTemplateId());
+        StoreStyleTemplateDTO template = templateDomain.detail(style.getTemplateId());
         if (template != null) {
             result.setPackageDescribe(template.getModelDescription());
-            if (template.getStyleCodeList() != null) {
-                result.setPageStyleCodeList(template.getStyleCodeList().stream()
-                        .filter(code -> !Objects.equals(code, style.getCode()))
-                        .toList());
-            }
+            result.setPageStyleCodeList(template.getStyleCodeList().stream()
+                    .filter(code -> !Objects.equals(code, style.getCode()))
+                    .toList());
         }
         return result;
     }

@@ -49,7 +49,7 @@ public class StyleDomainImpl implements StyleDomain {
     public Page<StyleRes> page(StyleQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         if (accountId == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存");
+            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
         }
         query.setCreatorId(accountId);
         if (query.getTemplateId() != null) {
@@ -69,7 +69,7 @@ public class StyleDomainImpl implements StyleDomain {
             throw new PlatformException(BaseErrorCode.PARAM, "页面类型不能为空");
         }
         if (req.getState() == StoreStyleEnum.State.ACTIVE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "请使用模板use设置发布状");
+            throw new PlatformException(BaseErrorCode.PARAM, "请使用模板use设置发布状态");
         }
 
         StyleDTO style = TransferUtils.transfer(req, StyleDTO::new);
@@ -98,11 +98,11 @@ public class StyleDomainImpl implements StyleDomain {
     public void updateByCode(StyleReq req) {
         StyleDTO old = requireOwned(req.getCode());
         if (req.getState() == StoreStyleEnum.State.ACTIVE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "请使用模板use设置发布状");
+            throw new PlatformException(BaseErrorCode.PARAM, "请使用模板use设置发布状态");
         }
         if (req.getTemplateId() != null
                 && !Objects.equals(old.getTemplateId(), req.getTemplateId())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不能移动至其他模");
+            throw new PlatformException(BaseErrorCode.PARAM, "样式不能移动至其他模板");
         }
         StoreStyleTemplateDTO template = detail(old.getTemplateId());
         if (Objects.equals(template.getStyleCode(), old.getCode())
@@ -139,7 +139,7 @@ public class StyleDomainImpl implements StyleDomain {
         query.setTemplateId(template.getId());
         query.setCreatorId(SecurityUtils.getAccountId());
         if (styleRepository.delete(query) <= 0) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不存");
+            throw new PlatformException(BaseErrorCode.PARAM, "样式不存在");
         }
 
         List<String> codes = template.getStyleCodeList() == null
@@ -182,11 +182,11 @@ public class StyleDomainImpl implements StyleDomain {
     public StyleDTO requireOwned(String styleCode) {
         StyleDTO style = styleRepository.detail(styleCode);
         if (style == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不存");
+            throw new PlatformException(BaseErrorCode.PARAM, "样式不存在");
         }
         detail(style.getTemplateId());
         if (!Objects.equals(style.getCreatorId(), SecurityUtils.getAccountId())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "无权操作该样");
+            throw new PlatformException(BaseErrorCode.PARAM, "无权操作该样式");
         }
         return style;
     }
@@ -204,7 +204,7 @@ public class StyleDomainImpl implements StyleDomain {
         StoreStyleTemplateDTO template = detail(style.getTemplateId());
         if (template.getStyleCodeList() == null
                 || !template.getStyleCodeList().contains(styleCode)) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不在模板列表");
+            throw new PlatformException(BaseErrorCode.PARAM, "样式不在模板列表中");
         }
 
         if (!Objects.equals(template.getStyleCode(), styleCode)) {
@@ -231,16 +231,19 @@ public class StyleDomainImpl implements StyleDomain {
         if (id == null) {
             throw new PlatformException(BaseErrorCode.PARAM, "模板ID不能为空");
         }
-        StoreStyleTemplateDTO template = templateRepository.detail(id);
+        StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
+        query.setId(id);
+        query.resetQuerySingle();
+        StoreStyleTemplateDTO template = templateRepository.detail(query);
         if (template == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板不存");
+            throw new PlatformException(BaseErrorCode.PARAM, "模板不存在");
         }
         if (template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样板店快照不可编");
+            throw new PlatformException(BaseErrorCode.PARAM, "样板店快照不可编辑");
         }
         if (SecurityUtils.getAccountId() == null
                 || !Objects.equals(template.getCreatorId(), SecurityUtils.getAccountId())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "无权操作该模");
+            throw new PlatformException(BaseErrorCode.PARAM, "无权操作该模板");
         }
         return template;
     }

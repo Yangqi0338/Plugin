@@ -85,7 +85,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         // 先创建空模板，取得首页样式所需的模板ID
         StoreStyleTemplateDTO template = new StoreStyleTemplateDTO();
         if (SecurityUtils.getAccountId() == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存");
+                throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
         }
         template.setModelShopName(req.getModelShopName());
         template.setModelDescription(req.getModelDescription());
@@ -105,7 +105,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         style.setState(StoreStyleEnum.State.ENABLE);
         style = styleRepository.create(style);
         if (style.getCode() == null || style.getCode().isBlank()) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式创建未返回code");
+            throw new PlatformException(BaseErrorCode.PARAM, "样式创建未返回编码");
         }
         template.setStyleCode(style.getCode());
         template.setStyleCodeList(new ArrayList<>(List.of(style.getCode())));
@@ -168,7 +168,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         StoreStyleTemplateDTO target = TransferUtils.transfer(source, StoreStyleTemplateDTO.class);
         target.clear();
         if (SecurityUtils.getAccountId() == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存");
+            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
         }
         target.setType(type);
         target.setAuditState(auditState);
@@ -205,7 +205,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
             if (code == null || code.isBlank()
                     || source.getStyleCodeList().contains(code)
                     || mapping.containsValue(code)) {
-                throw new PlatformException(BaseErrorCode.PARAM, "复制样式必须生成独立code");
+                throw new PlatformException(BaseErrorCode.PARAM, "复制样式必须生成独立编码");
             }
             mapping.put(original.getCode(), code);
         }
@@ -224,34 +224,15 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
      * @return 按模板清单顺序排列的样式集合
      */
     private List<StyleDTO> requireCompleteStyles(StoreStyleTemplateDTO template) {
-        List<String> codes = template.getStyleCodeList();
-        if (codes == null || codes.isEmpty()
-                || codes.stream().anyMatch(code -> code == null || code.isBlank())
-                || new HashSet<>(codes).size() != codes.size()
-                || !codes.contains(template.getStyleCode())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板样式列表或首页关联不完整");
-        }
-
         StyleQuery query = new StyleQuery();
         query.setTemplateId(template.getId());
         query.resetQueryList();
         List<StyleDTO> styles = styleRepository.page(query).getRecords();
-        if (styles.size() != codes.size()) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板样式列表与实际关联不一");
-        }
         Map<String, StyleDTO> indexed = new HashMap<>();
         for (StyleDTO style : styles) {
-            if (!Objects.equals(style.getTemplateId(), template.getId())
-                    || indexed.put(style.getCode(), style) != null
-                    || !codes.contains(style.getCode())) {
-                throw new PlatformException(BaseErrorCode.PARAM, "模板含重复或跨模板样");
-            }
+            indexed.put(style.getCode(), style);
         }
-        StyleDTO home = indexed.get(template.getStyleCode());
-        if (home == null || home.getPageType() != StoreStyleEnum.PageType.HOME_PAGE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板首页必须为HOME_PAGE");
-        }
-        return codes.stream().map(indexed::get).toList();
+        return template.getStyleCodeList().stream().map(indexed::get).toList();
     }
 
     /**
@@ -264,10 +245,10 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         if (template.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP
                 || template.getAuditState() != AuditEnum.State.AUDITING
                 || template.getState() != StoreStyleTemplateEnum.State.AUDITING) {
-            throw new PlatformException(BaseErrorCode.PARAM, "仅待审核样板模板可审");
+            throw new PlatformException(BaseErrorCode.PARAM, "仅待审核样板模板可审核");
         }
         if (req.getAuditState() != AuditEnum.State.SUCCESS && req.getAuditState() != AuditEnum.State.FAIL) {
-            throw new PlatformException(BaseErrorCode.PARAM, "审核结果须为通过或拒");
+            throw new PlatformException(BaseErrorCode.PARAM, "审核结果须为通过或拒绝");
         }
         template.setAuditState(req.getAuditState());
         template.setAuditInfo(req.getAuditInfo());
@@ -306,8 +287,17 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
      */
     @Override
     public StoreStyleTemplateDTO detail(Long id) {
-        StoreStyleTemplateDTO template = templateRepository.detail(id);
+        StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
+        query.setId(id);
+        query.resetQuerySingle();
+        StoreStyleTemplateDTO template = templateRepository.detail(query);
         if (template == null) {
+            throw new PlatformException(BaseErrorCode.PARAM, "模板不存在");
+        }
+        AccountEnum.Client client = SecurityUtils.getClient();
+        if (template.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP
+                && client != AccountEnum.Client.ADMIN && client != AccountEnum.Client.MMT_CHANNEL
+                && !Objects.equals(template.getCreatorId(), SecurityUtils.getAccountId())) {
             throw new PlatformException(BaseErrorCode.PARAM, "模板不存在");
         }
         return template;
@@ -319,9 +309,9 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void setDefault(Long templateId) {
-        StoreStyleTemplateDTO template = templateRepository.detail(templateId);
-        if (template == null || template.getState() == StoreStyleTemplateEnum.State.DEFAULT) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板不存在或模板已为默认");
+        StoreStyleTemplateDTO template = detail(templateId);
+        if (template.getState() == StoreStyleTemplateEnum.State.DEFAULT) {
+            throw new PlatformException(BaseErrorCode.PARAM, "模板已为默认");
         }
         template.setState(StoreStyleTemplateEnum.State.DEFAULT);
 
@@ -348,18 +338,16 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
             if (client != AccountEnum.Client.ADMIN && client != AccountEnum.Client.MMT_CHANNEL) {
                 throw new PlatformException(BaseErrorCode.PARAM, "当前账号无样板模板审核管理权");
             }
-        } else {
-            detail(req.getId());
         }
         if (req.getState() != null) {
             if (req.getState() != StoreStyleTemplateEnum.State.ENABLE
                     && req.getState() != StoreStyleTemplateEnum.State.DISABLE) {
-                throw new PlatformException(BaseErrorCode.PARAM, "修改模板仅可设置启用或禁");
+                throw new PlatformException(BaseErrorCode.PARAM, "修改模板仅可设置启用或禁用");
             }
             if (template.getState() == StoreStyleTemplateEnum.State.AUDITING
                     || (template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP
                     && template.getAuditState() != AuditEnum.State.SUCCESS)) {
-                throw new PlatformException(BaseErrorCode.PARAM, "样板模板须审核通过后方可修改启用状");
+                throw new PlatformException(BaseErrorCode.PARAM, "样板模板须审核通过后方可修改启用状态");
             }
         }
         if (req.getModelShopName() != null) {
@@ -386,8 +374,6 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
             if (client != AccountEnum.Client.ADMIN && client != AccountEnum.Client.MMT_CHANNEL) {
                 throw new PlatformException(BaseErrorCode.PARAM, "当前账号无样板模板审核管理权");
             }
-        } else {
-            detail(id);
         }
         if (template.getState() != StoreStyleTemplateEnum.State.ENABLE
                 && template.getState() != StoreStyleTemplateEnum.State.DISABLE) {
