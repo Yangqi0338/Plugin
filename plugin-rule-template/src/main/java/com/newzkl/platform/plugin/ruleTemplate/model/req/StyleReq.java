@@ -19,14 +19,14 @@ public class StyleReq extends BaseReq {
      * 编码
      */
     @NotNull(groups = {UpdateCommand.class})
-    private String styleCode;
+    private String code;
 
     /**
      * 样式名称
      */
     @NotNull
     @Size(max = 20)
-    private String styleName;
+    private String name;
 
     /**
      * 主色

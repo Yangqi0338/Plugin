@@ -93,7 +93,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
                 (template, result) -> {
                     StyleDTO home = styleRepository.detail(template.getStyleCode());
                     if (home != null && Objects.equals(home.getTemplateId(), template.getId())) {
-                        result.setStyleContent(home.getStyleContent());
+                    result.setStyleContent(home.getStyleContent());
                         result.setGoodsIdList(home.getGoodsIdList());
                         result.setPreviewImage(home.getPreviewImage());
                         result.setInUse(home.getState() == StoreStyleEnum.State.ACTIVE);
@@ -228,7 +228,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
                     || style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE
                     || !Objects.equals(style.getTemplateId(), defaultTemplate.getId())
                     || defaultTemplate.getStyleCodeList() == null
-                    || !defaultTemplate.getStyleCodeList().contains(style.getStyleCode()))) {
+                    || !defaultTemplate.getStyleCodeList().contains(style.getCode()))) {
                 return null;
             }
         }
@@ -243,7 +243,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
             result.setPackageDescribe(template.getModelDescription());
             if (template.getStyleCodeList() != null) {
                 result.setPageStyleCodeList(template.getStyleCodeList().stream()
-                        .filter(code -> !Objects.equals(code, style.getStyleCode()))
+                        .filter(code -> !Objects.equals(code, style.getCode()))
                         .toList());
             }
         }

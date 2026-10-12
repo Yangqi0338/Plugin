@@ -15,7 +15,7 @@ public class StyleInfo extends BaseInfo {
     /**
      * 样式编码
      */
-    private String styleCode;
+    private String code;
 
     /**
      * 样式名称

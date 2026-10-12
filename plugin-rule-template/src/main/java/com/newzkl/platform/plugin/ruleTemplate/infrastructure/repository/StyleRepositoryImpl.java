@@ -50,12 +50,12 @@ public class StyleRepositoryImpl extends RepositorySupport implements StyleRepos
     @Override
     public void update(StyleDTO storeStyle) {
         if (storeStyle == null
-                || (storeStyle.getId() == null && StrUtil.isBlank(storeStyle.getStyleCode()))) {
+                || (storeStyle.getId() == null && StrUtil.isBlank(storeStyle.getCode()))) {
             throw new IllegalArgumentException("更新样式须指定ID或样式编码");
         }
 
         storeStyleDAO.update(TransferUtils.transfer(storeStyle, StyleDO::new), new BaseLambdaQueryWrapper<StyleDO>()
-                .notEmptyEq(StyleDO::getStyleCode, storeStyle.getStyleCode())
+                .notEmptyEq(StyleDO::getCode, storeStyle.getCode())
                 .notEmptyEq(StyleDO::getId, storeStyle.getId())
         );
     }

@@ -19,7 +19,7 @@ import org.dromara.mpe.autofill.annotation.DefaultValue;
  * 门店样式模板持久化对象
  */
 @Data
-@TableName(value = "store_style_template", autoResultMap = true)
+@TableName(autoResultMap = true)
 public class StoreStyleTemplateDO extends BaseDO {
 
     /**

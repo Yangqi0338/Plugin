@@ -100,15 +100,15 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         // 创建独立首页，再将首页code回绑到模板及样式清单
         StyleDTO style = new StyleDTO();
         style.setTemplateId(template.getId());
-        style.setStyleName("首页");
+        style.setName("首页");
         style.setPageType(StoreStyleEnum.PageType.HOME_PAGE);
         style.setState(StoreStyleEnum.State.ENABLE);
         style = styleRepository.create(style);
-        if (style.getStyleCode() == null || style.getStyleCode().isBlank()) {
+        if (style.getCode() == null || style.getCode().isBlank()) {
             throw new PlatformException(BaseErrorCode.PARAM, "样式创建未返回code");
         }
-        template.setStyleCode(style.getStyleCode());
-        template.setStyleCodeList(new ArrayList<>(List.of(style.getStyleCode())));
+        template.setStyleCode(style.getCode());
+        template.setStyleCodeList(new ArrayList<>(List.of(style.getCode())));
         return templateRepository.save(template);
     }
 
@@ -195,19 +195,19 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
             StyleDTO copy = TransferUtils.transfer(original, StyleDTO.class);
             copy.clear();
             copy.setTemplateId(target.getId());
-            copy.setStyleCode(null);
+            copy.setCode(null);
             copy.setState(StoreStyleEnum.State.ENABLE);
             copy.setGoodsIdList(original.getGoodsIdList() == null
                     ? null
                     : new ArrayList<>(original.getGoodsIdList()));
             copy = styleRepository.create(copy);
-            String code = copy.getStyleCode();
+            String code = copy.getCode();
             if (code == null || code.isBlank()
                     || source.getStyleCodeList().contains(code)
                     || mapping.containsValue(code)) {
                 throw new PlatformException(BaseErrorCode.PARAM, "复制样式必须生成独立code");
             }
-            mapping.put(original.getStyleCode(), code);
+            mapping.put(original.getCode(), code);
         }
         // 按源清单顺序回绑新 code，并保留源模板所选首页。
         target.setStyleCode(mapping.get(source.getStyleCode()));
@@ -242,8 +242,8 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         Map<String, StyleDTO> indexed = new HashMap<>();
         for (StyleDTO style : styles) {
             if (!Objects.equals(style.getTemplateId(), template.getId())
-                    || indexed.put(style.getStyleCode(), style) != null
-                    || !codes.contains(style.getStyleCode())) {
+                    || indexed.put(style.getCode(), style) != null
+                    || !codes.contains(style.getCode())) {
                 throw new PlatformException(BaseErrorCode.PARAM, "模板含重复或跨模板样");
             }
         }
@@ -286,6 +286,9 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     public Page<StoreStyleTemplateRes> page(StoreStyleTemplateQuery query) {
         if (query.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP) {
             query.setCreatorId(SecurityUtils.getAccountId());
+        } else if (SecurityUtils.getClient() != AccountEnum.Client.ADMIN
+                && SecurityUtils.getClient() != AccountEnum.Client.MMT_CHANNEL) {
+            query.setState(StoreStyleTemplateEnum.State.ENABLE);
         }
 
         Page<StoreStyleTemplateRes> page = templateRepository.page(query);
@@ -305,7 +308,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     public StoreStyleTemplateDTO detail(Long id) {
         StoreStyleTemplateDTO template = templateRepository.detail(id);
         if (template == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板不存");
+            throw new PlatformException(BaseErrorCode.PARAM, "模板不存在");
         }
         return template;
     }

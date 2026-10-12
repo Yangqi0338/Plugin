@@ -25,7 +25,7 @@ public interface StyleDAO extends BaseMapper<StyleDO> {
                 .notNullEq(StyleDO::getState, query.getState())
                 .notNullNe(StyleDO::getState, query.getStateNot())
                 .notNullEq(StyleDO::getCreatorId, query.getCreatorId())
-                .notEmptyIn(StyleDO::getStyleCode, query.getStyleCodeList())
-                .likeList(query.getSearchContent(), StyleDO::getStyleCode, StyleDO::getStyleName);
+                .notEmptyIn(StyleDO::getCode, query.getCodeList())
+                .likeList(query.getSearchContent(), StyleDO::getCode, StyleDO::getName);
     }
 }

@@ -35,9 +35,9 @@ public class StyleQuery extends PageQuery {
     /**
      * 样式code
      */
-    private List<String> styleCodeList;
-    public void setStyleCode(String styleCode) {
-        this.styleCodeList = doWrapperList(styleCodeList, styleCode);
+    private List<String> codeList;
+    public void setCode(String code) {
+        this.codeList = doWrapperList(codeList, code);
     }
     /**
      * 主键ID

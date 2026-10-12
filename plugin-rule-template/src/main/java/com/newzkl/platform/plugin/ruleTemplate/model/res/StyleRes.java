@@ -15,12 +15,12 @@ public class StyleRes extends BaseRes {
     /**
      * 样式code
      */
-    private String styleCode;
+    private String code;
 
     /**
      * 样式名称
      */
-    private String styleName;
+    private String name;
 
     /**
      * 主色

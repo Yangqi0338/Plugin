@@ -8,6 +8,7 @@ import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTemplateRepository;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.dao.StoreStyleTemplateDAO;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.entity.StoreStyleTemplateDO;
@@ -77,7 +78,9 @@ public class StoreStyleTemplateRepositoryImpl extends RepositorySupport implemen
         if (entity == null) {
             return null;
         }
-        if (entity.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP
+        AccountEnum.Client client = SecurityUtils.getClient();
+        boolean privileged = client == AccountEnum.Client.ADMIN || client == AccountEnum.Client.MMT_CHANNEL;
+        if (!privileged && entity.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP
                 && !java.util.Objects.equals(entity.getCreatorId(), SecurityUtils.getAccountId())) {
             return null;
         }

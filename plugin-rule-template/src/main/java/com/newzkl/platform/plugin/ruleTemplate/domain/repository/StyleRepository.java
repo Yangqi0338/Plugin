@@ -59,7 +59,7 @@ public interface StyleRepository {
         }
 
         StyleQuery query = new StyleQuery();
-        query.setStyleCode(styleCode);
+        query.setCode(styleCode);
         return detail(query);
     }
 

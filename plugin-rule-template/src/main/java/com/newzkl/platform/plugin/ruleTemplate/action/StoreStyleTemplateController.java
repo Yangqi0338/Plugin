@@ -223,7 +223,7 @@ public class StoreStyleTemplateController {
     }
 
     /**
-     * 样板店模板分页，type 区分普通模板与样板模板
+     * 样板店模板分页
      *
      * <p>NO 默认强制查询当前创建人的模板；YES 对普通用户仅返回审核通过且启用的样板模板</p>
      *
@@ -233,7 +233,6 @@ public class StoreStyleTemplateController {
      * @return 模板分页，含每个模板的简易 styleList（id、styleCode、name、pageType）
      */
     @PostMapping("/queryModelShopPage")
-    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
     public PlatformResult<Page<StoreStyleTemplateRes>> modelShopPage(@RequestBody StoreStyleTemplateQuery query) {
         query.setType(StoreStyleTemplateEnum.Type.MODEL_SHOP);
         return PlatformResult.success(templateDomain.page(query));

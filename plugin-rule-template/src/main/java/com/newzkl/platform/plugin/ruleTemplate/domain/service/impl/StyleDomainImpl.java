@@ -74,7 +74,7 @@ public class StyleDomainImpl implements StyleDomain {
 
         StyleDTO style = TransferUtils.transfer(req, StyleDTO::new);
         style.clear();
-        style.setStyleCode(null);
+        style.setCode(null);
 
         style.setState(StoreStyleEnum.State.ENABLE);
         style = styleRepository.create(style);
@@ -82,8 +82,8 @@ public class StyleDomainImpl implements StyleDomain {
         List<String> codes = template.getStyleCodeList() == null
                 ? new ArrayList<>()
                 : new ArrayList<>(template.getStyleCodeList());
-        if (!codes.contains(style.getStyleCode())) {
-            codes.add(style.getStyleCode());
+        if (!codes.contains(style.getCode())) {
+            codes.add(style.getCode());
         }
         template.setStyleCodeList(codes);
         templateRepository.save(template);
@@ -96,7 +96,7 @@ public class StyleDomainImpl implements StyleDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateByCode(StyleReq req) {
-        StyleDTO old = requireOwned(req.getStyleCode());
+        StyleDTO old = requireOwned(req.getCode());
         if (req.getState() == StoreStyleEnum.State.ACTIVE) {
             throw new PlatformException(BaseErrorCode.PARAM, "请使用模板use设置发布状");
         }
@@ -105,7 +105,7 @@ public class StyleDomainImpl implements StyleDomain {
             throw new PlatformException(BaseErrorCode.PARAM, "样式不能移动至其他模");
         }
         StoreStyleTemplateDTO template = detail(old.getTemplateId());
-        if (Objects.equals(template.getStyleCode(), old.getStyleCode())
+        if (Objects.equals(template.getStyleCode(), old.getCode())
                 && req.getPageType() != null
                 && req.getPageType() != StoreStyleEnum.PageType.HOME_PAGE) {
             throw new PlatformException(BaseErrorCode.PARAM, "默认首页不能修改页面类型");
@@ -135,7 +135,7 @@ public class StyleDomainImpl implements StyleDomain {
         }
 
         StyleQuery query = new StyleQuery();
-        query.setStyleCode(styleCode);
+        query.setCode(styleCode);
         query.setTemplateId(template.getId());
         query.setCreatorId(SecurityUtils.getAccountId());
         if (styleRepository.delete(query) <= 0) {
@@ -160,7 +160,7 @@ public class StyleDomainImpl implements StyleDomain {
         }
         StyleQuery query = new StyleQuery();
         query.resetQuerySingle();
-        query.setStyleCode(styleCode);
+        query.setCode(styleCode);
         query.setState(StoreStyleEnum.State.ACTIVE);
 
         List<StyleDTO> styles = styleRepository.page(query).getRecords();

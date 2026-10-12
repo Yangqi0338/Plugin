@@ -19,7 +19,7 @@ import java.util.List;
  * 门店样式领域对象
  */
 @Data
-@TableName(value = "style", autoResultMap = true)
+@TableName(autoResultMap = true)
 public class StyleDO extends BaseDO {
 
     /**
@@ -27,12 +27,12 @@ public class StyleDO extends BaseDO {
      */
     @Index
     @BusinessCode(BusinessType.STORE_STYLE)
-    private String styleCode;
+    private String code;
 
     /**
      * 样式名称
      */
-    private String styleName;
+    private String name;
 
     /**
      * 主色
@@ -64,7 +64,7 @@ public class StyleDO extends BaseDO {
     /**
      * 商品id集合, 存库逗号拼接(goods_id_list_str), 取出自动解码为 List
      */
-    @TableField(value = "goods_id_list_str", typeHandler = NumberCommaListTypeHandler.class)
+    @TableField(typeHandler = NumberCommaListTypeHandler.class)
     private List<Long> goodsIdList;
 
     /**
