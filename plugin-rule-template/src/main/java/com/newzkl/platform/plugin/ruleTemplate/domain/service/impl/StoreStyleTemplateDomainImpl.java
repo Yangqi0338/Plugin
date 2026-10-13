@@ -241,7 +241,15 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void auditModelShop(AuditModelShopReq req) {
-        StoreStyleTemplateDTO template = detail(req.getId());
+        StoreStyleTemplateQuery templateQuery = new StoreStyleTemplateQuery();
+        templateQuery.setId(req.getId());
+        templateQuery.resetQuerySingle();
+
+        AccountEnum.Client client = SecurityUtils.getClient();
+        if (client == AccountEnum.Client.ADMIN || client == AccountEnum.Client.MMT_CHANNEL) {
+            templateQuery.setType(StoreStyleTemplateEnum.Type.MODEL_SHOP);
+        }
+        StoreStyleTemplateDTO template = templateRepository.detail(templateQuery);
         if (template.getType() != StoreStyleTemplateEnum.Type.MODEL_SHOP
                 || template.getAuditState() != AuditEnum.State.AUDITING
                 || template.getState() != StoreStyleTemplateEnum.State.AUDITING) {
@@ -368,13 +376,15 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
-        StoreStyleTemplateDTO template = detail(id);
-        if (template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP) {
-            AccountEnum.Client client = SecurityUtils.getClient();
-            if (client != AccountEnum.Client.ADMIN && client != AccountEnum.Client.MMT_CHANNEL) {
-                throw new PlatformException(BaseErrorCode.PARAM, "当前账号无样板模板审核管理权");
-            }
+        StoreStyleTemplateQuery templateQuery = new StoreStyleTemplateQuery();
+        templateQuery.setId(id);
+        templateQuery.resetQuerySingle();
+
+        AccountEnum.Client client = SecurityUtils.getClient();
+        if (client == AccountEnum.Client.ADMIN || client == AccountEnum.Client.MMT_CHANNEL) {
+            templateQuery.setType(StoreStyleTemplateEnum.Type.MODEL_SHOP);
         }
+        StoreStyleTemplateDTO template = templateRepository.detail(templateQuery);
         if (template.getState() != StoreStyleTemplateEnum.State.ENABLE
                 && template.getState() != StoreStyleTemplateEnum.State.DISABLE) {
             throw new PlatformException(BaseErrorCode.PARAM, "仅启用或禁用模板可删除");

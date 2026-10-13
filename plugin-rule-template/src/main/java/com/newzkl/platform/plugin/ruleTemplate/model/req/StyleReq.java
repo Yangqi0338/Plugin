@@ -13,7 +13,7 @@ import java.util.List;
  * 门店样式新增入参
  */
 @Data
-public class StyleReq extends BaseReq {
+public class StyleReq {
 
     /**
      * 编码

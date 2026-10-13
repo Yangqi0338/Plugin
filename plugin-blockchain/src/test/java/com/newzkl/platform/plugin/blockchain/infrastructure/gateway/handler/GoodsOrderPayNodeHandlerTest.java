@@ -4,9 +4,8 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
-import com.newzkl.platform.base.biz.order.model.vo.OrderAggVO;
+import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.base.biz.order.model.vo.OrderVO;
-import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
@@ -17,7 +16,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,8 +48,8 @@ class GoodsOrderPayNodeHandlerTest {
     /**
      * 构造单条结果的交易单分页
      */
-    private Page<OrderAggVO> pageOf(OrderAggVO agg) {
-        Page<OrderAggVO> page = new Page<>();
+    private Page<OrderRes> pageOf(OrderRes agg) {
+        Page<OrderRes> page = new Page<>();
         page.setRecords(List.of(agg));
         return page;
     }
@@ -67,7 +65,7 @@ class GoodsOrderPayNodeHandlerTest {
     void build_queriesOrderAndAssembles() {
         OrderVO orderVO = new OrderVO();
         orderVO.setOrderNo("OD20261006001");
-        OrderAggVO agg = new OrderAggVO();
+        OrderRes agg = new OrderRes();
         agg.setOrderVO(orderVO);
         when(orderQueryService.orderAggVOList(any())).thenReturn(pageOf(agg));
         String message = "{\"orderId\":88,\"amount\":1234}";
@@ -83,7 +81,7 @@ class GoodsOrderPayNodeHandlerTest {
     @Test
     @DisplayName("交易单据查询为空: 不产生存证记录")
     void build_orderNotFound_returnsEmpty() {
-        Page<OrderAggVO> emptyPage = new Page<>();
+        Page<OrderRes> emptyPage = new Page<>();
         emptyPage.setRecords(List.of());
         when(orderQueryService.orderAggVOList(any())).thenReturn(emptyPage);
 

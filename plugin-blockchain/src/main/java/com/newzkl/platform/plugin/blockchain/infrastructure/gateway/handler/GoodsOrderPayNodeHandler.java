@@ -6,7 +6,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
 import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
-import com.newzkl.platform.base.biz.order.model.vo.OrderAggVO;
+import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import lombok.RequiredArgsConstructor;
@@ -60,16 +60,16 @@ public class GoodsOrderPayNodeHandler extends AbstractEvidenceNodeHandler {
         try {
             OrderQuery query = new OrderQuery();
             query.setOrderIdList(List.of(Long.parseLong(bizNo)));
-            Page<OrderAggVO> page = orderQueryService.orderAggVOList(query);
+            Page<OrderRes> page = orderQueryService.orderAggVOList(query);
             if (page == null || CollUtil.isEmpty(page.getRecords())) {
                 log.warn("交易单据查询为空, 不产生存证记录, orderId : {}", bizNo);
                 return Optional.empty();
             }
-            OrderAggVO agg = page.getRecords().get(0);
+            OrderRes agg = page.getRecords().get(0);
             BlockEvidenceDTO record = new BlockEvidenceDTO();
             record.setBizType(BIZ_TYPE);
             record.setSummary(StrUtil.format("交易单 {} 支付成功，支付金额 {} 元",
-                    agg.getOrderVO().getOrderNo(), agg.getOrderVO().getAmount().getPayAmount()));
+                    agg.getOrderNo(), agg.getAmount().getPayAmount()));
             return Optional.of(record);
         } catch (Exception e) {
             log.warn("交易单据查询失败, 跳过本次存证不阻断发送, orderId : {}", bizNo, e);
