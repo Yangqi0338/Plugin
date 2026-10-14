@@ -2,13 +2,13 @@ package com.newzkl.platform.plugin.ruleTemplate.action;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.req.CodeCommand;
-import com.newzkl.platform.base.common.core.model.check.UpdateCommand;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StyleQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleUpdateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StyleRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -44,7 +44,7 @@ public class StyleController {
      * @param query 样式筛选与分页条件，可按模板、页面类型及状态筛选
      * @return 当前账号的样式分页
      */
-    @PostMapping("/storeStylePage")
+    @PostMapping("/page")
     public PlatformResult<Page<StyleRes>> page(@Validated @RequestBody StyleQuery query) {
         return PlatformResult.success(styleDomain.page(query));
     }
@@ -73,7 +73,7 @@ public class StyleController {
      */
     @PostMapping("/updateByCode")
     @FuncPermission("修改门店样式")
-    public PlatformResult<Void> save(@Validated(UpdateCommand.class) @RequestBody StyleReq req) {
+    public PlatformResult<Void> save(@Validated @RequestBody StyleUpdateReq req) {
         styleDomain.updateByCode(req);
         return PlatformResult.success();
     }
@@ -88,7 +88,7 @@ public class StyleController {
      */
     @GetMapping("/getByStyleCode")
     public PlatformResult<StyleDTO> getByStyleCode(@RequestParam String storeStyleCode) {
-        return PlatformResult.success(styleDomain.requireOwned(storeStyleCode));
+        return PlatformResult.success(styleDomain.detail(storeStyleCode));
     }
 
     /**

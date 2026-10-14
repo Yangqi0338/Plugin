@@ -14,10 +14,10 @@ import jakarta.validation.constraints.NotNull;
 public class AuditModelShopReq {
 
     /**
-     * 样板店ID
+     * 样板店编码
      */
     @NotNull
-    private Long id;
+    private String code;
 
     /**
      * 审核状态
@@ -30,3 +30,4 @@ public class AuditModelShopReq {
     private String auditInfo;
 
 }
+

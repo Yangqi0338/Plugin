@@ -66,7 +66,7 @@ class GoodsOrderPayNodeHandlerTest {
         OrderVO orderVO = new OrderVO();
         orderVO.setOrderNo("OD20261006001");
         OrderRes agg = new OrderRes();
-        agg.setOrderVO(orderVO);
+//        agg.setOrderVO(orderVO);
         when(orderQueryService.orderAggVOList(any())).thenReturn(pageOf(agg));
         String message = "{\"orderId\":88,\"amount\":1234}";
 

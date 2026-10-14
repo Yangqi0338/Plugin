@@ -1,10 +1,13 @@
 package com.newzkl.platform.plugin.ruleTemplate.infrastructure.dao;
 
+import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleTemplateQuery;
 import com.newzkl.platform.plugin.ruleTemplate.infrastructure.entity.StoreStyleTemplateDO;
 import org.apache.ibatis.annotations.Mapper;
@@ -18,26 +21,46 @@ public interface StoreStyleTemplateDAO extends BaseMapper<StoreStyleTemplateDO> 
      * 依据模板 ID、名称、首页编码、归属及审核条件构建查询，不注入当前用户
      */
     default BaseLambdaQueryWrapper<StoreStyleTemplateDO> getLw(StoreStyleTemplateQuery query) {
-        BaseLambdaQueryWrapper<StoreStyleTemplateDO> wrapper = new BaseLambdaQueryWrapper<>(StoreStyleTemplateDO.class);
-        if (query == null) {
-            return wrapper;
+        String codePrefix = BusinessType.STORE_STYLE_TEMPLATE.getPrefix();
+        String code = query.getCode();
+        if (StrUtil.isNotBlank(code) && !StrUtil.startWith(code, codePrefix)) {
+            query.setCode(codePrefix + code);
         }
+        BaseLambdaQueryWrapper<StoreStyleTemplateDO> wrapper = new BaseLambdaQueryWrapper<>(StoreStyleTemplateDO.class);
         wrapper.notEmptyIn(StoreStyleTemplateDO::getId, query.getIdList())
-                .notEmptyLike(StoreStyleTemplateDO::getModelShopName, query.getModelShopName())
+                .notEmptyLikeRight(StoreStyleTemplateDO::getCode, query.getCode())
+                .notEmptyLike(StoreStyleTemplateDO::getName, query.getName())
                 .notNullEq(StoreStyleTemplateDO::getType, query.getType())
-                .notNullNe(StoreStyleTemplateDO::getType,
-                        query.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP
-                                ? null : StoreStyleTemplateEnum.Type.MODEL_SHOP)
                 .notNullEq(StoreStyleTemplateDO::getAuditState, query.getAuditState())
                 .notEmptyEq(StoreStyleTemplateDO::getStyleCode, query.getStyleCode())
-                .notNullEq(StoreStyleTemplateDO::getCreatorId, query.getCreatorId())
-                .jsonLike(StoreStyleTemplateDO::getExecutor, "createName", query.getCreateName())
-                .notNullEq(StoreStyleTemplateDO::getState, query.getState())
                 .notNullNe(StoreStyleTemplateDO::getState, query.getStateNot())
                 .notEmptyIn(StoreStyleTemplateDO::getState, query.getStateList())
+                .notEmptyIn(StoreStyleTemplateDO::getCreatorId, query.getAccountIdList())
+                .notEmptyEq(StoreStyleTemplateDO::getIsModelShop, query.getIsModelShop())
                 .between(StoreStyleTemplateDO::getCreateTime, query.getCreateTime())
                 .orderByDesc(StoreStyleTemplateDO::getId);
         return wrapper;
     }
+
+    default BaseLambdaQueryWrapper<StoreStyleTemplateDO> getCodeLw(String code, StoreStyleTemplateQuery query) {
+        String codePrefix = BusinessType.STORE_STYLE_TEMPLATE.getPrefix();
+        if (StrUtil.isNotBlank(code) && !StrUtil.startWith(code, codePrefix)) {
+            code = codePrefix + code;
+        }
+        BaseLambdaQueryWrapper<StoreStyleTemplateDO> wrapper = new BaseLambdaQueryWrapper<>(StoreStyleTemplateDO.class);
+        wrapper.notEmptyEq(StoreStyleTemplateDO::getCode, code);
+        if (query != null) {
+            wrapper
+                    .notNullEq(StoreStyleTemplateDO::getType, query.getType())
+                    .notNullEq(StoreStyleTemplateDO::getAuditState, query.getAuditState())
+                    .notEmptyEq(StoreStyleTemplateDO::getStyleCode, query.getStyleCode())
+                    .notNullNe(StoreStyleTemplateDO::getState, query.getStateNot())
+                    .notEmptyIn(StoreStyleTemplateDO::getState, query.getStateList())
+                    .notEmptyEq(StoreStyleTemplateDO::getIsModelShop, query.getIsModelShop());
+        }
+        return wrapper;
+    }
+
 }
+
 

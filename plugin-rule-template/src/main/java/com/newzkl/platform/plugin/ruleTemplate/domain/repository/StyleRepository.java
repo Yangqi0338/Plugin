@@ -71,3 +71,4 @@ public interface StyleRepository {
      */
     int delete(StyleQuery query);
 }
+

@@ -25,12 +25,22 @@ public interface StoreStyleTemplateDomain {
     StoreStyleTemplateDTO create(StoreStyleTemplateReq req);
 
     /**
+     * 使用已审核启用的样板模板创建个人引用模板。
+     *
+     * <p>一次完成模板、样式及选品复制，并发布模板创建节点</p>
+     *
+     * @param req 模板创建请求，必须包含样板模板编码
+     * @return 已创建的个人引用模板
+     */
+    StoreStyleTemplateDTO useModelShop(StoreStyleTemplateReq req);
+
+    /**
      * 将个人模板或可用样板模板完整复制为个人模板。
      *
-     * @param templateId 本人模板或审核通过且启用的样板模板 ID
+     * @param code 本人模板或审核通过且启用的样板模板 ID
      * @return 含全部独立样式及首页编码的新个人模板
      */
-    StoreStyleTemplateDTO copy(Long templateId);
+    StoreStyleTemplateDTO copy(String code);
 
     /**
      * 申请将个人模板作为样板模板。
@@ -63,16 +73,16 @@ public interface StoreStyleTemplateDomain {
      * @param id 模板 ID
      * @return 已存在的模板
      */
-    StoreStyleTemplateDTO detail(Long id);
+    StoreStyleTemplateDTO detail(String code);
 
     /**
      * 设置系统默认模板。
      *
      * <p>仅管理端可操作，原 DEFAULT 模板降为 ENABLE，所选模板设为 DEFAULT，样式状态不变。</p>
      *
-     * @param templateId 模板 ID
+     * @param code 模板 code
      */
-    void setDefault(Long templateId);
+    void setDefault(String code);
 
     /**
      * 更新样式模板信息。
@@ -86,5 +96,6 @@ public interface StoreStyleTemplateDomain {
      *
      * @param id 模板 ID，模板内不得存在已发布样式
      */
-    void delete(Long id);
+    void delete(String code);
+
 }

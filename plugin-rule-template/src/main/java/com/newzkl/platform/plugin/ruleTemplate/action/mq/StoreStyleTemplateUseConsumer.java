@@ -32,3 +32,4 @@ public class StoreStyleTemplateUseConsumer extends AbstractMessageMQPushConsumer
         templateRepository.incrementNum(event.templateId(), 0, 1);
     }
 }
+

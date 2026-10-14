@@ -39,7 +39,17 @@ public interface StoreStyleTemplateRepository {
      * @param query 模板类型、状态、创建人及分页条件
      * @return 模板分页
      */
-    Page<StoreStyleTemplateRes> page(StoreStyleTemplateQuery query);
+    Page<StoreStyleTemplateDTO> page(StoreStyleTemplateQuery query);
+
+    /**
+     * 按筛选条件读取单个模板
+     *
+     * <p>主数据为模板；不额外装配样式列表</p>
+     *
+     * @param code 模板筛选条件
+     * @return 匹配的模板，不存在时为 null
+     */
+    StoreStyleTemplateDTO detail(String code);
 
     /**
      * 按筛选条件读取单个模板
@@ -54,9 +64,9 @@ public interface StoreStyleTemplateRepository {
     /**
      * 按主键删除模板
      *
-     * @param id 待删除的模板主键
+     * @param code 待删除的模板主键
      */
-    void delete(Long id);
+    void deleteByCode(String code);
 
     /**
      * 累加模板的门店数与使用门店数

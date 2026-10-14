@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.action;
 
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -52,7 +53,7 @@ public class StoreStyleTemplateController {
     private final StoreStyleTemplateService templateService;
 
     /**
-     * 将首页所属模板设为系统默认模板
+     * 将模板设为系统默认模板
      *
      * <p>仅管理端可操作，所选模板须启用，原 DEFAULT 模板降为 ENABLE，样式状态不变</p>
      *
@@ -61,13 +62,13 @@ public class StoreStyleTemplateController {
      */
     @PostMapping("/setDefault")
     @FuncPermission("设置默认门店样式")
-    public PlatformResult<Void> setDefault(@Valid @RequestBody IdCommand command) {
-        templateDomain.setDefault(command.getId());
+    public PlatformResult<Void> setDefault(@Valid @RequestBody CodeCommand command) {
+        templateDomain.setDefault(command.getCode());
         return PlatformResult.success();
     }
 
     /**
-     * 空建模板，或从已审核且启用的样板模板创建个人模板
+     * [创建模板] 空建模板，或从已审核且启用的样板模板创建个人模板
      *
      * <p>空建时同步创建 HOME_PAGE；套用时复制全部样式并重建首页编码与样式列表
      * 新模板 type 为 REFERENCE，样式回绑新模板 ID</p>
@@ -81,20 +82,20 @@ public class StoreStyleTemplateController {
     }
 
     /**
-     * 按模板 ID 查询模板详情
+     * 模板详情
      *
      * <p>查询结果为空时由上游调用方按业务处理</p>
      *
-     * @param id 模板 ID
+     * @param code 模板 ID
      * @return 模板详情
      */
     @GetMapping("/detail")
-    public PlatformResult<StoreStyleTemplateDTO> detail(@RequestParam Long id) {
-        return PlatformResult.success(templateDomain.detail(id));
+    public PlatformResult<StoreStyleTemplateRes> detail(@RequestParam String code) {
+        return PlatformResult.success(templateService.detail(code));
     }
 
     /**
-     * 修改模板名称、描述或启用状态
+     * 模板修改
      *
      * <p>个人模板仅创建人可修改；样板模板仅管理端可修改</p>
      *
@@ -106,6 +107,7 @@ public class StoreStyleTemplateController {
         templateDomain.update(req);
         return PlatformResult.success();
     }
+
 
     /**
      * 模板分页
@@ -119,7 +121,6 @@ public class StoreStyleTemplateController {
      */
     @PostMapping("/page")
     public PlatformResult<Page<StoreStyleTemplateRes>> page(@RequestBody StoreStyleTemplateQuery query) {
-        query.setType(null);
         return PlatformResult.success(templateDomain.page(query));
     }
 
@@ -129,29 +130,29 @@ public class StoreStyleTemplateController {
      *
      * <p>个人模板仅创建人可删除，样板模板仅管理端可删除；模板仅 ENABLE 或 DISABLE 状态可删除</p>
      *
-     * @param id 待删除模板 ID
+     * @param code 待删除模板 ID
      * @return 删除成功结果
      */
     @GetMapping("/delete")
-    public PlatformResult<Void> delete(@RequestParam Long id) {
-        templateDomain.delete(id);
+    public PlatformResult<Void> delete(@RequestParam String code) {
+        templateDomain.delete(code);
         return PlatformResult.success();
     }
 
     /**
-     * 复制当前账号模板或可用样板模板的全部样式
+     * 复制模板的全部样式
      *
      * @param command 源模板绑定的首页编码，支持 code 或 codeList 首项
      * @return 新个人模板，含重建的首页与全部样式编码
      */
     @PostMapping("/copy")
     @FuncPermission("复制门店样式")
-    public PlatformResult<StoreStyleTemplateDTO> copy(@RequestBody IdCommand command) {
-        return PlatformResult.success(templateDomain.copy(command.getId()));
+    public PlatformResult<StoreStyleTemplateDTO> copy(@RequestBody CodeCommand command) {
+        return PlatformResult.success(templateService.copy(command.getCode()));
     }
 
     /**
-     * 使用样板模板首页，或发布当前账号的首页样式
+     * 发布当前账号的门店首页样式
      *
      * <p>样板首页先复制完整模板、保存选品再发布；个人模板发布已绑定首页</p>
      *
@@ -160,13 +161,13 @@ public class StoreStyleTemplateController {
      */
     @PostMapping("/use")
     @FuncPermission("使用门店样式")
-    public PlatformResult<Void> use(@RequestBody IdCommand command) {
-        templateService.use(command.getId());
+    public PlatformResult<Void> use(@RequestBody CodeCommand command) {
+        templateService.use(command.getCode());
         return PlatformResult.success();
     }
 
     /**
-     * 查询小程序当前账号的全部非样板模板展示列表
+     * 查询当前账号的全部模板可展示列表
      *
      * <p>主数据 StoreStyleTemplate，附带绑定首页的展示信息</p>
      *
@@ -180,7 +181,7 @@ public class StoreStyleTemplateController {
     }
 
     /**
-     * 查询小程序当前账号的已发布首页样式
+     * 查询当前账号的已发布首页样式
      *
      * <p>会员取绑定的默认门店，渠道商取自身门店；未绑定样式编码时沿用历史 DEFAULT 兜底
      * 保留无入参及历史响应字段，styleContent 仍为 JSON 字符串</p>
@@ -195,7 +196,7 @@ public class StoreStyleTemplateController {
     }
 
     /**
-     * 将当前账号的个人模板申请为样板店
+     * 将个人模板申请为样板店
      *
      * <p>复制模板及全部样式为独立快照，type 为样板店模板、审核状态为 AUDITING；源模板不变</p>
      *
@@ -208,7 +209,7 @@ public class StoreStyleTemplateController {
     }
 
     /**
-     * 审核待审核的样板模板快照
+     * 审核样板店模板
      *
      * <p>仅管理端可操作，结果须为 SUCCESS 或 FAIL；审核不再次复制样式</p>
      *
@@ -234,7 +235,8 @@ public class StoreStyleTemplateController {
      */
     @PostMapping("/queryModelShopPage")
     public PlatformResult<Page<StoreStyleTemplateRes>> modelShopPage(@RequestBody StoreStyleTemplateQuery query) {
-        query.setType(StoreStyleTemplateEnum.Type.MODEL_SHOP);
+        query.setIsModelShop(CommonEnum.YesOrNo.YES);
         return PlatformResult.success(templateDomain.page(query));
     }
 }
+

@@ -29,3 +29,4 @@ public class LocalMessageApiImpl implements LocalMessageApi {
         MQUtil.send(MQ.Tag.STORE_STYLE_TEMPLATE_USE, event);
     }
 }
+

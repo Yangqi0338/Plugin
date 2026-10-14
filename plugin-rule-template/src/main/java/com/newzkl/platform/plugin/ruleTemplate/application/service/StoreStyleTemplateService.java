@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleTemplateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleAppDetailRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleTemplateAppRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleTemplateRes;
 import java.util.List;
 
 /**
@@ -22,22 +23,18 @@ public interface StoreStyleTemplateService {
      */
     StoreStyleTemplateDTO create(StoreStyleTemplateReq req);
 
+    StoreStyleTemplateRes detail(String code);
+
+    StoreStyleTemplateDTO copy(String code);
+
     /**
      * 使用模板首页
      *
      * <p>样板模板先复制为个人模板再选品发布，个人模板直接发布绑定首页</p>
      *
-     * @param templateId 模板id
+     * @param code 模板id
      */
-    void use(Long templateId);
-
-    /**
-     * 为模板样式保存执行商品选品
-     *
-     * @param goodsIdList 商品列表
-     * @param template 模板
-     */
-    void selectGoods(List<Long> goodsIdList, StoreStyleTemplateDTO template);
+    void use(String code);
 
     /**
      * 获取当前账号全部非样板模板的 APP 展示列表
@@ -55,3 +52,4 @@ public interface StoreStyleTemplateService {
      */
     StoreStyleAppDetailRes getStyle(Long accountId);
 }
+

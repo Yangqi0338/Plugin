@@ -4,8 +4,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StyleQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleUpdateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StyleRes;
-import java.util.List;
 
 /**
  * 样式领域服务，管理模板内样式、归属校验及默认首页切换
@@ -28,11 +28,19 @@ public interface StyleDomain {
      */
     StyleDTO create(StyleReq req);
     /**
+     * 复制样式到指定模板并生成新编码。
+     *
+     * @param source 源样式
+     * @param templateCode 目标模板编码
+     * @return 新样式
+     */
+    StyleDTO copy(StyleDTO source, String templateCode);
+    /**
      * 按编码更新本人样式，保留模板归属与创建人
      *
      * @param req 样式编码及更新内容；默认首页须保留 HOME_PAGE 类型
      */
-    void updateByCode(StyleReq req);
+    void updateByCode(StyleUpdateReq req);
     /**
      * 删除本人模板中的非默认首页样式，并移除模板编码列表中的关联
      *
@@ -50,21 +58,12 @@ public interface StyleDomain {
      */
     StyleDTO getActiveStyle(String styleCode);
     /**
-     * 按样式编码读取详情
-     *
-     * <p>主数据为样式；此方法不校验账号归属</p>
-     *
-     * @param styleCode 待查询的样式编码
-     * @return 样式详情，不存在或编码为空时为 null
-     */
-    StyleDTO getByStyleCode(String styleCode);
-    /**
      * 读取并校验样式及所属模板均可由当前账号编辑
      *
      * @param styleCode 待校验的样式编码
      * @return 通过归属校验的样式
      */
-    StyleDTO requireOwned(String styleCode);
+    StyleDTO detail(String styleCode);
 
     /**
      * 将模板内 HOME_PAGE 样式设为默认首页，并停用原首页的激活状态

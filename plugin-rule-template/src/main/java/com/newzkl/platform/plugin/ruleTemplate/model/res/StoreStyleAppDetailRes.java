@@ -45,15 +45,8 @@ public class StoreStyleAppDetailRes extends BaseDTO {
      */
     private List<Long> goodsIdList;
     /**
-     * 历史页面路由集合，已取消页面业务
-     */
-    private List<Long> pageRouteIdList = List.of();
-    /**
-     * 历史关联样式集合，取模板其它样式编码
-     */
-    private List<String> pageStyleCodeList = List.of();
-    /**
      * 预览图
      */
     private String previewImage;
 }
+

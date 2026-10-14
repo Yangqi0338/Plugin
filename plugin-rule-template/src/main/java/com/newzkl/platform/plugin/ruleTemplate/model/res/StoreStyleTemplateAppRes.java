@@ -12,7 +12,7 @@ public class StoreStyleTemplateAppRes extends BaseRes {
     /**
      * 模板名称
      */
-    private String modelShopName;
+    private String name;
     /**
      * 模板绑定的首页编码
      */
@@ -34,3 +34,4 @@ public class StoreStyleTemplateAppRes extends BaseRes {
      */
     private String previewImage;
 }
+

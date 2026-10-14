@@ -1,7 +1,9 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.query;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 import com.newzkl.platform.base.common.ddd.model.query.BizPageQuery;
@@ -20,17 +22,15 @@ import java.util.List;
 @EqualsAndHashCode(callSuper = true)
 @Data
 public class StoreStyleTemplateQuery extends BizPageQuery {
+    /**
+     * 模板业务编码
+     */
+    private String code;
 
     /**
      * 审核状态
      */
     private AuditEnum.State auditState;
-
-    /**
-     * 状态
-     * @ext 取值范围: -1=默认, 0=禁用, 1=启用, 2=待审核
-     */
-    private StoreStyleTemplateEnum.State state;
 
     /**
      * 排除的模板状态
@@ -42,6 +42,10 @@ public class StoreStyleTemplateQuery extends BizPageQuery {
      */
     private List<StoreStyleTemplateEnum.State> stateList;
 
+    public void setState(StoreStyleTemplateEnum.State state) {
+        this.stateList = doWrapperList(stateList, state);
+    }
+
     /**
      * 样式code
      */
@@ -50,7 +54,7 @@ public class StoreStyleTemplateQuery extends BizPageQuery {
     /**
      * 样板店名称
      */
-    private String modelShopName;
+    private String name;
 
     /**
      * 创建人id
@@ -63,11 +67,24 @@ public class StoreStyleTemplateQuery extends BizPageQuery {
     private String createName;
 
     /**
-     * 是否样板店
+     * 类型
      */
     private StoreStyleTemplateEnum.Type type;
+
+    /**
+     * 是否查询样板店模板
+     */
+    private CommonEnum.YesOrNo isModelShop;
+
     /**
      * 源模板ID
      */
-    private Long modelShopId;
+    private String modelShopCode;
+
+    /**
+     * 放行
+     */
+    @JsonIgnore
+    private CommonEnum.YesOrNo filter;
 }
+

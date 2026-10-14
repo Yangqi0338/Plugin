@@ -16,12 +16,6 @@ import java.util.List;
 public class StyleReq {
 
     /**
-     * 编码
-     */
-    @NotNull(groups = {UpdateCommand.class})
-    private String code;
-
-    /**
      * 样式名称
      */
     @NotNull
@@ -63,7 +57,8 @@ public class StyleReq {
      */
     private StoreStyleEnum.PageType pageType;
     /**
-     * 所属模板ID
+     * 所属模板 编码
      */
-    private Long templateId;
+    private String templateCode;
 }
+

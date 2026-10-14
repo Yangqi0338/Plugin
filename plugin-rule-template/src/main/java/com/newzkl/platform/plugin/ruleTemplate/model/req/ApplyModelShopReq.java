@@ -15,17 +15,18 @@ public class ApplyModelShopReq {
     /**
      * 样板店名称
      */
-    private String modelShopName;
+    private String name;
 
     /**
      * 样板店描述
      */
-    private String modelDescription;
+    private String description;
 
     /**
      * 源样式模板ID
      */
     @NotNull
-    private Long templateId;
+    private String templateCode;
 
 }
+

@@ -16,16 +16,13 @@ public interface StyleDAO extends BaseMapper<StyleDO> {
      */
     default BaseLambdaQueryWrapper<StyleDO> getLw(StyleQuery query) {
         BaseLambdaQueryWrapper<StyleDO> wrapper = new BaseLambdaQueryWrapper<>(StyleDO.class);
-        if (query == null) {
-            return wrapper;
-        }
         return wrapper.notNullEq(StyleDO::getId, query.getId())
-                .notNullEq(StyleDO::getTemplateId, query.getTemplateId())
+                .notNullEq(StyleDO::getTemplateCode, query.getTemplateCode())
                 .notNullEq(StyleDO::getPageType, query.getPageType())
                 .notNullEq(StyleDO::getState, query.getState())
                 .notNullNe(StyleDO::getState, query.getStateNot())
-                .notNullEq(StyleDO::getCreatorId, query.getCreatorId())
                 .notEmptyIn(StyleDO::getCode, query.getCodeList())
                 .likeList(query.getSearchContent(), StyleDO::getCode, StyleDO::getName);
     }
 }
+

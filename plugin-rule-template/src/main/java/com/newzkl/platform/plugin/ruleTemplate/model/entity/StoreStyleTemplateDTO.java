@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.entity;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
@@ -12,14 +13,18 @@ import java.util.List;
 @Data
 public class StoreStyleTemplateDTO extends BaseDTO {
     /**
+     * 模板业务编码
+     */
+    private String code;
+    /**
      * 模板名称
      */
-    private String modelShopName;
+    private String name;
 
     /**
      * 模板描述
      */
-    private String modelDescription;
+    private String description;
 
     /**
      * 审核状态
@@ -65,5 +70,12 @@ public class StoreStyleTemplateDTO extends BaseDTO {
     /**
      * 样板店ID
      */
-    private Long modelShopId;
+    private String modelShopCode;
+
+    /**
+     * 是否是样板店模板
+     */
+    private CommonEnum.YesOrNo isModelShop;
+
 }
+

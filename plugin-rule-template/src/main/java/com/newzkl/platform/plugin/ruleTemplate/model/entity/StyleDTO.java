@@ -60,7 +60,8 @@ public class StyleDTO extends BaseDTO {
     private String previewImage;
 
     /**
-     * 所属模板ID
+     * 所属模板编码
      */
-    private Long templateId;
+    private String templateCode;
 }
+

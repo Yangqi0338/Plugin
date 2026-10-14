@@ -76,3 +76,4 @@ public class StyleRepositoryImpl extends RepositorySupport implements StyleRepos
         return storeStyleDAO.delete(storeStyleDAO.getLw(query));
     }
 }
+

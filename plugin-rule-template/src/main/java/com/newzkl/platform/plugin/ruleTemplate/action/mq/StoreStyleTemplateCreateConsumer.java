@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.ruleTemplate.action.mq;
 import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsumer;
 import com.newzkl.platform.base.common.core.mq.infrastructure.consumer.AbstractMessageMQPushConsumer;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTemplateRepository;
+import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.event.TemplateCreatedEvent;
 import lombok.RequiredArgsConstructor;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
@@ -30,8 +31,9 @@ public class StoreStyleTemplateCreateConsumer extends AbstractMessageMQPushConsu
             return;
         }
         if (event.sourceTemplateId() != null
-                && event.type() == com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum.Type.REFERENCE) {
+                && event.type() == StoreStyleTemplateEnum.Type.REFERENCE) {
             templateRepository.incrementNum(event.sourceTemplateId(), 1, 0);
         }
     }
 }
+

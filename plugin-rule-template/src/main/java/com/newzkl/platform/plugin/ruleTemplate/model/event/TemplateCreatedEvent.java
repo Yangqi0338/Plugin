@@ -12,3 +12,4 @@ import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnu
 public record TemplateCreatedEvent(Long templateId, Long sourceTemplateId,
                                    StoreStyleTemplateEnum.Type type) {
 }
+

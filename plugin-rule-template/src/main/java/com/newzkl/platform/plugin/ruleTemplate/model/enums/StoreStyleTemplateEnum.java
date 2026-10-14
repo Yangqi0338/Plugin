@@ -55,3 +55,4 @@ public final class StoreStyleTemplateEnum {
         private final String value;
     }
 }
+

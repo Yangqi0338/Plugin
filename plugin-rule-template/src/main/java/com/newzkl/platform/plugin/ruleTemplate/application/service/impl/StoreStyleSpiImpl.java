@@ -32,3 +32,4 @@ public class StoreStyleSpiImpl implements StoreStyleSpi {
         return TransferUtils.transfer(styleDomain.getActiveStyle(styleCode), StoreStyleInfo.class);
     }
 }
+

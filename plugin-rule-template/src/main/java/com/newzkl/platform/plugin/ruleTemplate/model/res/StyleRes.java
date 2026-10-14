@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.model.res;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.base.common.ddd.model.res.BaseRes;
 import lombok.Data;
@@ -58,7 +59,8 @@ public class StyleRes extends BaseRes {
     private String previewImage;
 
     /**
-     * 所属模板ID
+     * 是否为模板默认首页样式
      */
-    private Long templateId;
+    private CommonEnum.YesOrNo isHome;
 }
+

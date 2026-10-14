@@ -1,40 +1,39 @@
 package com.newzkl.platform.plugin.ruleTemplate.application.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.ObjectUtil;
+import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.biz.store.facade.model.StoreInfoRpcVO;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import cn.hutool.core.util.ObjectUtil;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
-import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleTemplateService;
-import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StoreApi;
-import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StoreBinding;
-import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StyleGoodsApi;
 import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.LocalMessageApi;
-import com.newzkl.platform.plugin.ruleTemplate.model.event.TemplateUsedEvent;
-import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
+import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StoreApi;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTemplateRepository;
-import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
+import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleTemplateDomain;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleTemplateDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleReq;
-import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleTemplateReq;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
+import com.newzkl.platform.plugin.ruleTemplate.model.event.TemplateUsedEvent;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleTemplateQuery;
-import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleTemplateAppRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.query.StyleQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.req.StoreStyleTemplateReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleAppDetailRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleTemplateAppRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleTemplateRes;
+import com.newzkl.platform.plugin.ruleTemplate.model.res.StyleInfo;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.ArrayList;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.Objects;
+import java.util.*;
 
 /**
  * 门店样式模板应用服务
@@ -51,7 +50,6 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
     private final StyleRepository styleRepository;
     private final StoreStyleTemplateRepository templateRepository;
     private final StoreApi storeApi;
-    private final StyleGoodsApi goodsApi;
     private final LocalMessageApi localMessageApi;
 
     /**
@@ -60,19 +58,35 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public StoreStyleTemplateDTO create(StoreStyleTemplateReq req) {
-        StoreStyleTemplateDTO template = templateDomain.create(req);
-        if (req.getModelShopId() != null) {
-            Set<Long> goods = new LinkedHashSet<>();
-            for (String styleCode : template.getStyleCodeList()) {
-                StyleDTO style = styleDomain.requireOwned(styleCode);
-                goods.addAll(ObjectUtil.defaultIfNull(style.getGoodsIdList(), List.of()));
-            }
-            if (!goods.isEmpty()) {
-                Long sourceChannelId = template.getModelShopCreatorId();
-                goodsApi.syncStoreGoods(sourceChannelId, SecurityUtils.getAccountId(), new ArrayList<>(goods));
-            }
-        }
-        return template;
+        StoreStyleTemplateDTO template = req.getModelShopCode() == null || req.getModelShopCode().isBlank()
+                ? templateDomain.create(req)
+                : templateDomain.useModelShop(req);
+        return toRes(template);
+    }
+
+    @Override
+    public StoreStyleTemplateRes detail(String code) {
+        return toRes(templateDomain.detail(code));
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public StoreStyleTemplateDTO copy(String code) {
+        return templateDomain.copy(code);
+    }
+
+    private StoreStyleTemplateRes toRes(StoreStyleTemplateDTO template) {
+        StoreStyleTemplateRes result = TransferUtils.transfer(template, StoreStyleTemplateRes::new);
+        StyleQuery query = new StyleQuery();
+        query.setTemplateCode(template.getCode());
+        query.resetQueryList();
+        List<StyleDTO> styles = styleRepository.page(query).getRecords();
+        result.setStyleList(TransferUtils.transfers(styles, StyleInfo::new, (source, target) -> target.setIsHome(
+                Objects.equals(source.getCode(), template.getStyleCode())
+                        ? com.newzkl.platform.base.common.core.model.enums.CommonEnum.YesOrNo.YES
+                        : com.newzkl.platform.base.common.core.model.enums.CommonEnum.YesOrNo.NO)));
+        result.setGoodsNum((int) styles.stream().flatMap(style -> ObjectUtil.defaultIfNull(style.getGoodsIdList(), List.<Long>of()).stream()).distinct().count());
+        return result;
     }
 
     /**
@@ -84,16 +98,12 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         if (accountId == null) {
             throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
         }
-        query.setType(null);
-        query.setCreatorId(accountId);
-        query.setStateNot(StoreStyleTemplateEnum.State.AUDITING);
         query.resetQueryList();
         return TransferUtils.transfers(templateRepository.page(query).getRecords(), StoreStyleTemplateAppRes::new,
                 (template, result) -> {
                     StyleDTO home = styleRepository.detail(template.getStyleCode());
-                    if (home != null && Objects.equals(home.getTemplateId(), template.getId())) {
-                    result.setStyleContent(home.getStyleContent());
-                        result.setGoodsIdList(home.getGoodsIdList());
+                    if (home != null) {
+                        result.setStyleContent(home.getStyleContent());
                         result.setPreviewImage(home.getPreviewImage());
                         result.setInUse(home.getState() == StoreStyleEnum.State.ACTIVE);
                     }
@@ -105,17 +115,16 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public void use(Long templateId) {
-        StoreStyleTemplateDTO template = templateDomain.detail(templateId);
+    public void use(String code) {
+        StoreStyleTemplateDTO template = detail(code);
         if (template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP) {
             throw new PlatformException(BaseErrorCode.PARAM, "样板店模板不允许发布");
         }
-        StyleDTO style = styleDomain.requireOwned(template.getStyleCode());
+        StyleDTO style = styleDomain.detail(template.getStyleCode());
         if (style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE) {
             throw new PlatformException(BaseErrorCode.PARAM, "模板未关联首页");
         }
-        if (template.getState() != StoreStyleTemplateEnum.State.ENABLE
-                || style.getState() == StoreStyleEnum.State.DISABLE) {
+        if (template.getState() != StoreStyleTemplateEnum.State.ENABLE) {
             throw new PlatformException(BaseErrorCode.PARAM, "错误的模板或首页状态");
         }
 
@@ -136,24 +145,23 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
 
         Long channelId = SecurityUtils.getAccountId();
         StoreStyleTemplateQuery activeQuery = new StoreStyleTemplateQuery();
-        activeQuery.setCreatorId(channelId);
         activeQuery.setState(StoreStyleTemplateEnum.State.ACTIVE);
         activeQuery.resetQueryList();
         for (StoreStyleTemplateDTO active : templateRepository.page(activeQuery).getRecords()) {
             active.setState(StoreStyleTemplateEnum.State.ENABLE);
             templateRepository.save(active);
-            for (String activeCode : active.getStyleCodeList()) {
-                StyleDTO activeStyle = styleRepository.detail(activeCode);
-                if (activeStyle != null && activeStyle.getState() == StoreStyleEnum.State.ACTIVE) {
-                    activeStyle.setState(StoreStyleEnum.State.ENABLE);
-                    styleRepository.update(activeStyle);
-                }
+
+            // 首页置为非活动
+            StyleDTO activeStyle = styleRepository.detail(active.getStyleCode());
+            if (activeStyle != null && activeStyle.getState() == StoreStyleEnum.State.ACTIVE) {
+                activeStyle.setState(StoreStyleEnum.State.ENABLE);
+                styleRepository.update(activeStyle);
             }
         }
         StyleDTO home = styleRepository.detail(styleCode);
         home.setState(StoreStyleEnum.State.ACTIVE);
         styleRepository.update(home);
-        StoreBinding store = storeApi.storeByChannelId(channelId);
+        StoreInfoRpcVO store = storeApi.storeByChannelId(channelId);
         if (store == null) {
             throw new PlatformException(BaseErrorCode.PARAM, "当前账号没有门店");
         }
@@ -162,29 +170,10 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
             StyleDTO style = styleRepository.detail(code);
             allGoods.addAll(ObjectUtil.defaultIfNull(style.getGoodsIdList(), List.of()));
             }
-        goodsApi.shelfGoods(channelId, new ArrayList<>(allGoods));
-        storeApi.updateStyleCode(store.id(), styleCode);
+        storeApi.shelfGoods(channelId, new ArrayList<>(allGoods));
+        storeApi.updateStyleCode(store.getId(), styleCode);
         template.setState(StoreStyleTemplateEnum.State.ACTIVE);
         templateRepository.save(template);
-    }
-
-    /**
-     * 为样式保存执行选品，扣位数量只按尚未铺货的去重商品计算
-     *
-     * <p>普通模板直接选品；有样板来源时，将源渠道已有商品复制铺货，其它商品走普通选品
-     * 渠道锁覆盖过滤、扣位与铺货，直到外层事务完成才释放</p>
-     *
-     * @param goodsIdList 本次商品列表
-     * @param template 模板
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void selectGoods(List<Long> goodsIdList, StoreStyleTemplateDTO template) {
-        List<Long> goods = goodsIdList == null ? List.of() : goodsIdList.stream()
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
-        goodsApi.syncStoreGoods(template.getModelShopCreatorId(), SecurityUtils.getAccountId(), goods);
     }
 
     /**
@@ -199,35 +188,28 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
             storeId = accountId;
         }
 
-        StoreBinding store = storeId == null ? null : storeApi.storeById(storeId);
+        StoreInfoRpcVO store = storeApi.store(storeId);
         StyleDTO style;
-        if (store != null && store.styleCode() != null && !store.styleCode().isBlank()) {
-            style = styleDomain.getActiveStyle(store.styleCode());
+        String styleCode = store.getStyleCode();
+        if (StrUtil.isBlank(styleCode)) {
+            style = styleDomain.getActiveStyle(styleCode);
         } else {
             StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
+            query.setFilter(CommonEnum.YesOrNo.NO);
             query.setState(StoreStyleTemplateEnum.State.DEFAULT);
             query.resetQuerySingle();
-            StoreStyleTemplateDTO defaultTemplate = templateRepository.detail(query);
+            StoreStyleTemplateDTO defaultTemplate = CollUtil.getFirst(templateRepository.page(query).getRecords());
             style = defaultTemplate == null ? null : styleRepository.detail(defaultTemplate.getStyleCode());
-            if (style != null && style.getState() == StoreStyleEnum.State.DISABLE) {
-                return null;
-            }
         }
         if (style == null) {
             return null;
         }
 
         // 已删除的样式字段只在小程序兼容响应中由模板补回。
-        StoreStyleAppDetailRes result = TransferUtils.transfer(style, StoreStyleAppDetailRes.class);
-        StoreStyleTemplateDTO template = templateDomain.detail(style.getTemplateId());
-        if (template != null) {
-            result.setPackageDescribe(template.getModelDescription());
-            result.setPageStyleCodeList(template.getStyleCodeList().stream()
-                    .filter(code -> !Objects.equals(code, style.getCode()))
-                    .toList());
-        }
-        return result;
+        StoreStyleAppDetailRes transfer = TransferUtils.transfer(style, StoreStyleAppDetailRes.class);
+        transfer.setStyleCode(style.getCode());
+        transfer.setStyleName(style.getName());
+        return transfer;
     }
 
 }
-

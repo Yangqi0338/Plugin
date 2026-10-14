@@ -7,3 +7,4 @@ package com.newzkl.platform.plugin.ruleTemplate.model.event;
  */
 public record TemplateUsedEvent(Long templateId) {
 }
+

@@ -18,4 +18,9 @@ public class StoreStyleTemplateRes extends StoreStyleTemplateDTO {
      * 模板内样式简要列表，空模板返回空列表
      */
     private List<StyleInfo> styleList = new ArrayList<>();
+    /**
+     * 模板首页样式预览图
+     */
+    private String previewImage;
 }
+
