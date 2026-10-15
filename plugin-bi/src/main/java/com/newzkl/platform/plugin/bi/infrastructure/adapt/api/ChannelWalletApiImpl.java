@@ -3,11 +3,11 @@ package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
 import com.newzkl.platform.base.biz.finance.facade.model.PurseBalanceRpcVO;
 import com.newzkl.platform.base.common.ddd.facade.AccountPurseRpcQuery;
+import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
 import com.newzkl.platform.plugin.bi.model.dto.ChannelWalletInfo;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -20,7 +20,7 @@ import java.util.List;
 @Component
 public class ChannelWalletApiImpl implements ChannelWalletApi {
 
-    @Autowired
+    @RpcReference
     private PurseFacade purseFacade;
 
     @Override

@@ -2,7 +2,13 @@ package com.newzkl.platform.plugin.ruleTemplate.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.store.facade.StoreFacade;
 import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
+import com.newzkl.platform.base.biz.store.facade.model.ChannelGoodsRpcQuery;
+import com.newzkl.platform.base.biz.store.facade.model.DefaultStoreRpcQuery;
+import com.newzkl.platform.base.biz.store.facade.model.ModelShopSyncRpcReq;
+import com.newzkl.platform.base.biz.store.facade.model.StoreChannelRpcQuery;
 import com.newzkl.platform.base.biz.store.facade.model.StoreInfoRpcVO;
+import com.newzkl.platform.base.biz.store.facade.model.StoreRpcQuery;
+import com.newzkl.platform.base.biz.store.facade.model.StoreStyleCodeRpcReq;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StoreApi;
 import org.springframework.stereotype.Component;
@@ -33,7 +39,7 @@ public class StoreApiImpl implements StoreApi {
     @Override
     public StoreInfoRpcVO store(Long storeId) {
         if (storeId == null) return new StoreInfoRpcVO();
-        return storeFacade.storeById(storeId);
+        return storeFacade.storeById(StoreRpcQuery.of(storeId));
     }
 
     /**
@@ -41,7 +47,7 @@ public class StoreApiImpl implements StoreApi {
      */
     @Override
     public StoreInfoRpcVO storeByChannelId(Long channelId) {
-        return storeFacade.storeByChannelId(channelId);
+        return storeFacade.storeByChannelId(StoreChannelRpcQuery.of(channelId));
     }
 
     /**
@@ -49,7 +55,7 @@ public class StoreApiImpl implements StoreApi {
      */
     @Override
     public Long defaultStoreId(Long accountId) {
-        return storeFacade.defaultStoreId(accountId);
+        return storeFacade.defaultStoreId(DefaultStoreRpcQuery.of(accountId));
     }
 
     /**
@@ -57,7 +63,7 @@ public class StoreApiImpl implements StoreApi {
      */
     @Override
     public void updateStyleCode(Long storeId, String styleCode) {
-        storeFacade.updateStyleCode(storeId, styleCode);
+        storeFacade.updateStyleCode(StoreStyleCodeRpcReq.of(storeId, styleCode));
     }
 
     /**
@@ -65,7 +71,7 @@ public class StoreApiImpl implements StoreApi {
      */
     @Override
     public void syncStoreGoods(Long sourceChannelId, Long channelId, List<Long> goodsIds) {
-        storeGoodsFacade.syncModelShopGoods(sourceChannelId, channelId, goodsIds);
+        storeGoodsFacade.syncModelShopGoods(ModelShopSyncRpcReq.of(sourceChannelId, channelId, goodsIds));
     }
 
     /**
@@ -73,9 +79,9 @@ public class StoreApiImpl implements StoreApi {
      */
     @Override
     public void shelfGoods(Long channelId, List<Long> goodsIds) {
-        List<Long> pending = storeGoodsFacade.filterNotDistributedGoodsIds(channelId, goodsIds);
+        List<Long> pending = storeGoodsFacade.filterNotDistributedGoodsIds(ChannelGoodsRpcQuery.of(channelId, goodsIds));
         if (!pending.isEmpty()) {
-            storeGoodsFacade.selectStyleGoods(channelId, pending);
+            storeGoodsFacade.selectStyleGoods(ChannelGoodsRpcQuery.of(channelId, pending));
         }
     }
 }

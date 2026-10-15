@@ -2,7 +2,9 @@ package com.newzkl.platform.plugin.blockchain.facade;
 
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRequest;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceResult;
+import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRpcQuery;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceStatusVO;
+import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceVerifyRpcQuery;
 
 /**
  * 知链存证对外契约 (provider facade)
@@ -27,17 +29,16 @@ public interface EvidenceFacade {
     /**
      * 按存证编号查询存证状态
      *
-     * @param evidenceNo 存证编号
+     * @param query 存证查询入参(存证编号)
      * @return 存证状态视图 (不存在返回 null)
      */
-    EvidenceStatusVO query(String evidenceNo);
+    EvidenceStatusVO query(EvidenceRpcQuery query);
 
     /**
      * 校验内容 hash 与存证记录是否一致
      *
-     * @param evidenceNo  存证编号
-     * @param contentHash 待校验内容 hash
+     * @param query 核验入参(存证编号 + 待校验内容 hash)
      * @return 一致返回 true
      */
-    boolean verifyHash(String evidenceNo, String contentHash);
+    boolean verifyHash(EvidenceVerifyRpcQuery query);
 }

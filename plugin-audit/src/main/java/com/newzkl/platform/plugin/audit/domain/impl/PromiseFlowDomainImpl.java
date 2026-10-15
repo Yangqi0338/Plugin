@@ -2,9 +2,11 @@ package com.newzkl.platform.plugin.audit.domain.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
+import com.newzkl.platform.base.biz.finance.facade.model.SupplierPromiseRpcReq;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.constant.SupplierErrorCode;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.plugin.audit.domain.PromiseFlowDomain;
@@ -28,7 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class PromiseFlowDomainImpl implements PromiseFlowDomain {
 
     private final PromiseFlowRepository promiseFlowRepository;
-    private final PurseFacade purseFacade;
+
+    @RpcReference
+    private PurseFacade purseFacade;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -46,7 +50,7 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
         promiseFlow.setAuditState(skip ? AuditEnum.State.SUCCESS : AuditEnum.State.AUDITING);
         promiseFlow.setId(promiseFlowRepository.promiseFlowSave(promiseFlow));
         if (skip) {
-            purseFacade.promiseRecharge(promiseFlow.getAccountId(), promiseFlow.getAmount());
+            purseFacade.promiseRecharge(SupplierPromiseRpcReq.of(promiseFlow.getAccountId(), promiseFlow.getAmount()));
         }
         return promiseFlow;
     }
@@ -77,7 +81,7 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
         edit.setAuditState(AuditEnum.State.SUCCESS);
         promiseFlowRepository.promiseFlowEdit(edit);
         // 给供应商保证金账户充值 (增额 + 落动账记录), finance 侧一体完成
-        purseFacade.promiseRecharge(current.getAccountId(), current.getAmount());
+        purseFacade.promiseRecharge(SupplierPromiseRpcReq.of(current.getAccountId(), current.getAmount()));
         return current.getAmount();
     }
 

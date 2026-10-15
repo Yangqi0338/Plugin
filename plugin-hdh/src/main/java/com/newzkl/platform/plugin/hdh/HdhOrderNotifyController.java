@@ -5,6 +5,7 @@ import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.biz.order.facade.OrderFacade;
 import com.newzkl.platform.base.biz.order.facade.model.hdh.OrderCallbackRequest;
 import com.newzkl.platform.base.biz.order.facade.model.hdh.OrderCallbackResponse;
+import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.properties.PalletProperties;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class HdhOrderNotifyController {
 
-    private final OrderFacade orderFacade;
+    @RpcReference
+    private OrderFacade orderFacade;
 
     /**
      * 会订货订单状态回调 三方推送订单状态 → OrderFacade 状态机流转 + 发货

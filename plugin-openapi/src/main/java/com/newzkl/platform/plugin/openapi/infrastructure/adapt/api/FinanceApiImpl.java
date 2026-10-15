@@ -1,9 +1,10 @@
 package com.newzkl.platform.plugin.openapi.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
+import com.newzkl.platform.base.biz.finance.facade.model.ChannelBalanceSyncRpcReq;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.plugin.openapi.domain.adapt.api.FinanceApi;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -17,13 +18,13 @@ import java.math.BigDecimal;
  * @author KC
  */
 @Component("openApiFinanceApi")
-@RequiredArgsConstructor
 public class FinanceApiImpl implements FinanceApi {
 
-    private final PurseFacade purseFacade;
+    @RpcReference
+    private PurseFacade purseFacade;
 
     @Override
     public void channelSyncByDownStream(Long accountId, BigDecimal amount) {
-        purseFacade.channelBalanceSync(accountId, amount == null ? null : Money.of(amount));
+        purseFacade.channelBalanceSync(ChannelBalanceSyncRpcReq.of(accountId, amount == null ? null : Money.of(amount)));
     }
 }

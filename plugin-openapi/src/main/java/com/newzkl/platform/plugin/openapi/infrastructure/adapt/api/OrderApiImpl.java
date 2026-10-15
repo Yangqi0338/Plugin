@@ -4,10 +4,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.facade.OrderFacade;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderAggVO;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderConfirmReq;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderConfirmRpcReq;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderDetailRpcQuery;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderFreightReq;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderFreightRpcQuery;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderListRpcQuery;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderRes;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderStateRpcQuery;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitReq;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitRpcReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderVO;
 import com.newzkl.platform.base.biz.order.facade.model.order.OrderStateVO;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
@@ -36,31 +42,31 @@ public class OrderApiImpl implements OrderApi {
 
     @Override
     public ApiOrderRes submit(Long accountId, ApiOrderSubmitReq orderReq) {
-        return orderFacade.apiSubmitOrder(accountId, orderReq);
+        return orderFacade.apiSubmitOrder(ApiOrderSubmitRpcReq.of(accountId, orderReq));
     }
 
     @Override
     public Page<ApiOrderVO> list(Long accountId, ApiOrderReq apiOrderReq) {
-        return orderFacade.apiList(accountId, apiOrderReq);
+        return orderFacade.apiList(ApiOrderListRpcQuery.of(accountId, apiOrderReq));
     }
 
     @Override
     public ApiOrderAggVO detail(Long accountId, String outOrderNo) {
-        return orderFacade.apiDetail(accountId, outOrderNo);
+        return orderFacade.apiDetail(ApiOrderDetailRpcQuery.of(accountId, outOrderNo));
     }
 
     @Override
     public void confirm(Long accountId, ApiOrderConfirmReq confirmReq) {
-        orderFacade.apiConfirm(accountId, confirmReq);
+        orderFacade.apiConfirm(ApiOrderConfirmRpcReq.of(accountId, confirmReq));
     }
 
     @Override
     public Long freight(Long accountId, ApiOrderFreightReq orderReq) {
-        return orderFacade.apiFreight(accountId, orderReq);
+        return orderFacade.apiFreight(ApiOrderFreightRpcQuery.of(accountId, orderReq));
     }
 
     @Override
     public List<OrderStateVO> orderState(Long accountId, List<String> outOrderNoList) {
-        return orderFacade.apiOrderState(accountId, outOrderNoList);
+        return orderFacade.apiOrderState(ApiOrderStateRpcQuery.of(accountId, outOrderNoList));
     }
 }

@@ -8,7 +8,9 @@ import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.blockchain.facade.EvidenceFacade;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRequest;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceResult;
+import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRpcQuery;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceStatusVO;
+import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceVerifyRpcQuery;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
@@ -70,7 +72,8 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
     }
 
     @Override
-    public EvidenceStatusVO query(String evidenceNo) {
+    public EvidenceStatusVO query(EvidenceRpcQuery query) {
+        String evidenceNo = query.getEvidenceNo();
         BlockEvidenceDO entity = findByEvidenceNo(evidenceNo);
         if (entity == null) {
             return null;
@@ -80,7 +83,9 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
     }
 
     @Override
-    public boolean verifyHash(String evidenceNo, String contentHash) {
+    public boolean verifyHash(EvidenceVerifyRpcQuery query) {
+        String evidenceNo = query.getEvidenceNo();
+        String contentHash = query.getContentHash();
         BlockEvidenceDO entity = findByEvidenceNo(evidenceNo);
         return entity != null && StrUtil.equals(entity.getContentHash(), contentHash);
     }

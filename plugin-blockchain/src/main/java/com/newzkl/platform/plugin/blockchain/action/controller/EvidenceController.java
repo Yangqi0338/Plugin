@@ -6,7 +6,9 @@ import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.facade.EvidenceFacade;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRequest;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceResult;
+import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRpcQuery;
 import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceStatusVO;
+import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class EvidenceController {
 
-    private final EvidenceFacade evidenceFacade;
+    @RpcReference
+    private EvidenceFacade evidenceFacade;
 
     private final EvidenceDomain evidenceDomain;
 
@@ -50,7 +53,7 @@ public class EvidenceController {
      */
     @PostMapping("/detail")
     public PlatformResult<EvidenceStatusVO> detail(@RequestBody EvidenceQuery query) {
-        return PlatformResult.success(evidenceFacade.query(query.getEvidenceNo()));
+        return PlatformResult.success(evidenceFacade.query(EvidenceRpcQuery.of(query.getEvidenceNo())));
     }
 
     /**

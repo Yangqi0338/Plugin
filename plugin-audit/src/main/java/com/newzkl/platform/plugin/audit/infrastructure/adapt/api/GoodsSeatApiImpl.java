@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.audit.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.finance.facade.GoodsSeatFacade;
+import com.newzkl.platform.base.biz.finance.facade.model.SupplierGoodsSeatRpcReq;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.plugin.audit.domain.adapt.api.GoodsSeatApi;
 import lombok.extern.slf4j.Slf4j;
@@ -23,11 +24,11 @@ public class GoodsSeatApiImpl implements GoodsSeatApi {
 
     @Override
     public void subGoodsSeatForSpuSubmit(Long supplierId, String spuCode) {
-        goodsSeatFacade.supplierSubmitSubGoodsSeat(supplierId, spuCode);
+        goodsSeatFacade.supplierSubmitSubGoodsSeat(SupplierGoodsSeatRpcReq.of(supplierId, spuCode));
     }
 
     @Override
     public void addGoodsSeatForAuditFail(Long supplierId, String spuCode) {
-        goodsSeatFacade.goodsAuditFailAddGoodsSeat(supplierId, spuCode);
+        goodsSeatFacade.goodsAuditFailAddGoodsSeat(SupplierGoodsSeatRpcReq.of(supplierId, spuCode));
     }
 }

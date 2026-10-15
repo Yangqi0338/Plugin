@@ -191,7 +191,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         StoreInfoRpcVO store = storeApi.store(storeId);
         StyleDTO style;
         String styleCode = store.getStyleCode();
-        if (StrUtil.isBlank(styleCode)) {
+        if (StrUtil.isNotBlank(styleCode)) {
             style = styleDomain.getActiveStyle(styleCode);
         } else {
             StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
