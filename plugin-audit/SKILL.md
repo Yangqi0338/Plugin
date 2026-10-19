@@ -3,7 +3,7 @@ name: plugin-audit
 description: plugin-audit 插件扩展域 施工手册。涉及该 Maven 单元的需求分析、代码修改、评审、排障或跨单元协作时必须使用；按能力加载 rules/docs，并用 CodeGraph 取得真实代码关系。
 compatibility: Java 21, Maven, CodeGraph
 author: project-platform
-version: "1.1"
+version: "1.2"
 ---
 
 # plugin-audit 施工手册
@@ -34,6 +34,8 @@ version: "1.1"
 | 能力 B | 修改已有链路或接口 | rules/docs/codegraph-query-guide.md | callers/callees/impact | 关系未破坏、兼容性 |
 | 能力 C | 报错、数据异常、链路中断 | rules/docs/troubleshooting.md | route -> service -> repository | 复现证据、根因、回归 |
 | 能力 D | 提交前规范检查 | rules/docs/review-checklist.md | 变更文件与影响图 | 分层、依赖、测试、文档 |
+| 能力 E | 新增或修改 Controller、消息、任务、RPC/Facade | rules/docs/endpoint-catalog.md | CodeGraph route/handler | 入口契约、权限和下游关系 |
+| 能力 F | 维护本单元知识与问题台账 | rules/docs/README.md | SKILL.md、rules、docs | 事实来源、状态和证据可追溯 |
 
 能力名称、端点和链路只可在取得证据后补充；本表是路由，不替代能力事实。
 
@@ -149,4 +151,4 @@ CodeGraph 查询：
 
 ## 相关单元
 
-涉及其他 biz-*、plugin-*、ddd-* 或 core-* 时，先读取对方根目录 SKILL.md 与相关 rules/docs；跨单元调用必须通过公开契约。Java 改动加载 ddd-architecture、java-architecture。
+涉及 biz-*、plugin-* 或 core-* 时，读取对方对应 SKILL.md 与 rules/docs；涉及 common/ddd 下任一分层目录时，统一读取 common/ddd/SKILL.md 与 common/ddd/rules/docs。跨单元调用必须通过公开契约。Java 改动加载 ddd-architecture、java-architecture。
