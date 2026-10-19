@@ -7,6 +7,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import com.newzkl.platform.base.common.ddd.action.duplicate.CachedBodyRequestWrapper;
 import org.springframework.stereotype.Component;
 
 
@@ -27,17 +28,14 @@ public class HttpServletRequestReplacedFilter implements Filter {
 
     @Override
     public void doFilter(ServletRequest servletRequest, ServletResponse servletResponse, FilterChain filterChain) throws IOException, ServletException {
-        ServletRequest requestWrapper = null;
-        if(servletRequest instanceof HttpServletRequest) {
-            requestWrapper = new RequestWrapper((HttpServletRequest) servletRequest);
+        // 请求体流只能读一次, 此处换成可重读的缓存包装, 下游签名校验与 @RequestBody 绑定皆能再取报文;
+        // 防重复提交过滤器已包装过的直接放行, 勿双重包装
+        if (servletRequest instanceof HttpServletRequest httpRequest
+                && !(servletRequest instanceof CachedBodyRequestWrapper)) {
+            filterChain.doFilter(new CachedBodyRequestWrapper(httpRequest), servletResponse);
+            return;
         }
-        //获取请求中的流如何，将取出来的字符串，再次转换成流，然后把它放入到新request对象中。
-        // 在chain.doFiler方法中传递新的request对象
-        if(requestWrapper == null) {
-            filterChain.doFilter(servletRequest, servletResponse);
-        } else {
-            filterChain.doFilter(requestWrapper, servletResponse);
-        }
+        filterChain.doFilter(servletRequest, servletResponse);
     }
 
     @Override

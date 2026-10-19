@@ -1,0 +1,79 @@
+package com.newzkl.platform.plugin.audit.application.impl;
+
+import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
+import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
+import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.plugin.audit.application.SpuAuditService;
+import com.newzkl.platform.plugin.audit.domain.adapt.api.GoodsSeatApi;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Map;
+
+/**
+ * SPU 审核应用服务实现
+ *
+ * @author KC
+ */
+@Service("auditPluginSpuAuditService")
+@RequiredArgsConstructor
+public class SpuAuditServiceImpl implements SpuAuditService {
+
+    private final SpuDomain spuDomain;
+    private final GoodsQueryService goodsQueryService;
+    private final GoodsSeatApi goodsSeatApi;
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Long submit(Long spuId) {
+        SpuVO spuVO = requireSpu(spuId, false);
+        Long supplierId = SecurityUtils.getAccountId();
+        ThrowsException.isFalse(supplierId.equals(spuVO.getAccountId()), BaseErrorCode.PARAM, "只能提交本供应商的SPU");
+        // CAS 守卫在 domain 内: 仅 未提交/已拒绝/已终止 可流转, 重复提交在此抛错, 不会触达扣位RPC
+        spuDomain.spuSubmit(spuId);
+        goodsSeatApi.subGoodsSeatForSpuSubmit(supplierId, spuVO.getCode());
+        return spuId;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void pass(Long spuId, Map<Long, String> skuSalePriceMap) {
+        SpuVO spuVO = requireSpu(spuId, true);
+        spuDomain.spuAuditSuccess(spuVO, skuSalePriceMap);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void refuse(Long spuId, String reason) {
+        SpuVO spuVO = requireSpu(spuId, false);
+        // CAS 守卫在 domain 内: 仅待审核可拒绝, 重复拒绝在此抛错, 不会触达返还RPC
+        spuDomain.spuAuditFail(spuVO, reason);
+        goodsSeatApi.addGoodsSeatForAuditFail(spuVO.getAccountId(), spuVO.getCode());
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void stop(Long spuId) {
+        SpuVO spuVO = requireSpu(spuId, false);
+        // CAS 守卫在 domain 内: 仅待审核可终止, 重复终止在此抛错, 不会触达返还RPC
+        spuDomain.spuAuditStop(spuVO);
+        goodsSeatApi.addGoodsSeatForAuditFail(spuVO.getAccountId(), spuVO.getCode());
+    }
+
+    /**
+     * 读取SPU并校验存在
+     *
+     * @param spuId         SPU主键
+     * @param needExtraInfo 是否加载SKU与属性等关联数据
+     * @return SPU视图
+     */
+    private SpuVO requireSpu(Long spuId, Boolean needExtraInfo) {
+        SpuVO spuVO = goodsQueryService.spuVO(spuId, needExtraInfo);
+        ThrowsException.isTrue(spuVO == null, BaseErrorCode.NODATA, "SPU");
+        return spuVO;
+    }
+}

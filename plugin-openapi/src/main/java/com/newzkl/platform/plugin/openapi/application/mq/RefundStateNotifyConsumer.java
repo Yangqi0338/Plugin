@@ -4,6 +4,7 @@ import com.newzkl.platform.base.biz.order.model.event.RefundStateEvent;
 import com.newzkl.platform.base.biz.order.model.support.api.openapi.ApiRefundStateEvent;
 import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsumer;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.order.RefundEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 
@@ -33,16 +34,6 @@ public class RefundStateNotifyConsumer extends AbstractDeveloperNotifyConsumer<R
 
     @Override
     protected Object body(RefundStateEvent message, Map<String, Object> extMap) {
-        return new ApiRefundStateEvent(message.getRefundId(), code(message.getSourceState()), code(message.getNewState()));
-    }
-
-    /**
-     * 枚举状态转对外契约的 Integer
-     *
-     * @param state 状态枚举
-     * @return 状态码 入参为 null 时返回 null
-     */
-    private static Integer code(RefundEnum.State state) {
-        return state == null ? null : state.getCode();
+        return new ApiRefundStateEvent(message.getRefundId(), message.getSourceState(), message.getNewState());
     }
 }
