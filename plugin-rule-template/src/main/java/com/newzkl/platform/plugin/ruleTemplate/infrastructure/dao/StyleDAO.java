@@ -13,6 +13,9 @@ import org.apache.ibatis.annotations.Mapper;
 public interface StyleDAO extends BaseMapper<StyleDO> {
     /**
      * 依据样式 ID、模板、页面类型、状态及编码构建显式查询条件
+     *
+     * <p>编码条件走 {@code codeList} (单元素时等价于等值), 更新定位复用同一方法:
+     * 仅设置 {@code id} 与 {@code codeList} 即可还原原 {@code getLwByCodeAndId} 语义</p>
      */
     default BaseLambdaQueryWrapper<StyleDO> getLw(StyleQuery query) {
         BaseLambdaQueryWrapper<StyleDO> wrapper = new BaseLambdaQueryWrapper<>(StyleDO.class);

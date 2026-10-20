@@ -7,8 +7,7 @@ import java.util.List;
 /**
  * 货盘 SPU 查询条件
  *
- * <p>迁自 new-scm scm-goods {@code PalletSpuQuery}, 承接 palletSpuPage/palletSpu 入参。
- * 仅支持会订货渠道 (spuChannelSource=2)</p>
+ * <p>仅支持会订货渠道 (spuChannelSource=2)</p>
  *
  * @author KC
  */

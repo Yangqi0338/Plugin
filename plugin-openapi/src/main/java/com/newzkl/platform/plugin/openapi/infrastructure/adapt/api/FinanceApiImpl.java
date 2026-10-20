@@ -13,7 +13,7 @@ import java.math.BigDecimal;
  * 财务跨域出站端口实现
  *
  * <p>直调 Base biz-finance {@code PurseFacade}; 入参为元, 由 {@code Money.of(BigDecimal)}
- * 换算为分, 对等旧 {@code IAccountPurseApi.channelSyncByDownStream} 的 {@code amount * 100}</p>
+ * 换算为分</p>
  *
  * @author KC
  */

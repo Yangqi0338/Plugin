@@ -5,8 +5,7 @@ import java.math.BigDecimal;
 /**
  * 财务跨域出站端口
  *
- * <p>openapi 插件对 biz-finance 域钱包能力的调用收敛于此, 对等旧
- * {@code @DubboReference IAccountPurseApi}</p>
+ * <p>openapi 插件对 biz-finance 域钱包能力的调用收敛于此</p>
  *
  * @author KC
  */

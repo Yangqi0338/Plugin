@@ -15,8 +15,7 @@ import java.util.List;
 /**
  * 售后跨域出站端口
  *
- * <p>openapi 插件对 biz-order 域售后能力的调用收敛于此, 对等旧
- * {@code @DubboReference IRefundFacade}</p>
+ * <p>openapi 插件对 biz-order 域售后能力的调用收敛于此</p>
  *
  * @author KC
  */

@@ -41,14 +41,7 @@ import java.util.stream.Collectors;
 /**
  * 货盘选品服务
  *
- * <p>迁自 new-scm scm-goods {@code GoodsQueryServiceImpl} 的 palletSpuPage/palletSpuDetail/palletCategoryPage,
- * 走会订货 {@link HuiDingHuoApiUtils} 外部 API 取商品/分类, 转 Base SpuVO/CategoryLayerVO</p>
- *
- * <p>⚠️ 契约变更: 源返 PageHelper PageInfo, 本仓按 rules/Architecture.md 改 MyBatis-Plus Page
- * (records/total/current/size)</p>
- *
- * <p>⚠️ 能力降级: 源 buildSpuVOByHdhItem 末尾用 spuRepository.spuIdByQuery 按 outSpuId 反查本系统
- * 已选品 SPU 回填 choose 标识, plugin-hdh 无 biz-goods spuId 反查端口, choose 恒 false (登记 deferred)</p>
+ * <p>走会订货 {@link HuiDingHuoApiUtils} 外部 API 取商品/分类, 转 Base SpuVO/CategoryLayerVO</p>
  *
  * @author KC
  */
@@ -160,9 +153,6 @@ public class PalletGoodsService {
 
     /**
      * 会订货商品转 Base SpuVO
-     *
-     * <p>价格由源 int(分) 改 Money.of(cent); channelType 由 int 改 SpuEnum.ChannelType 枚举;
-     * choose 因缺 spuId 反查端口恒 false (deferred)</p>
      *
      * @param item         会订货商品
      * @param channelTypes 渠道类型过滤

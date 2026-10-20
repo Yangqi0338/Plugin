@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * 会订货商品回调控制器
  *
  * <p>接收会订货平台推送的商品数据事件, 经 {@link ThirdPartyGoodsRecordProcessor} 派发到
- * 会订货商品同步策略。迁移自 new-scm {@code HuiDingHuoNotifyController.hdhGoodsEvent}。
+ * 会订货商品同步策略。
  * 回调不做鉴权(三方直连), 由 HdhCallBackFilter 验签保证</p>
  *
  * @author KC

@@ -18,12 +18,7 @@ import java.util.List;
 /**
  * 货盘选品控制器
  *
- * <p>迁自 new-scm scm-goods SpuController(palletSpuPage/palletSpu) + CategoryController(palletCategoryList),
- * URL 逐字不变。会订货外链能力聚于本插件, 从 biz-goods 迁出</p>
- *
- * <p>⚠️ 出参契约: 源 palletSpuPage 返 PageHelper PageInfo, 本仓按 rules/Architecture.md 改
- * MyBatis-Plus Page; palletCategoryList 源用 ScmUtil.listToTree 二次建树, 本实现在
- * buildCategoryVOByHdhCategory 内递归子树, 直返顶层列表</p>
+ * <p>会订货外链能力聚于本插件</p>
  *
  * @author KC
  */

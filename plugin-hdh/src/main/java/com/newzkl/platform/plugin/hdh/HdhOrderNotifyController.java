@@ -20,11 +20,10 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>接收会订货平台推送的订单状态变更, 委托 {@link OrderFacade#handleStatusCallback} 完成
  * 三方状态码映射 → 订单状态机校验转换 → (到货态)按外部SKU反查内部SKU发货。
- * 迁移自 new-scm {@code HuiDingHuoNotifyController.orderStatusCallback} 的 HDH 同步分支。
  * 回调不做鉴权(三方直连), 由 HdhCallBackFilter 验签保证</p>
  *
  * <p>跨域约束: plugin 不得直连 biz-order domain, 回调业务逻辑落 biz-order
- * {@code OrderFacadeImpl.handleStatusCallback}, 本控制器仅经 facade 转发 (恢复 slug21 设计原意)。</p>
+ * {@code OrderFacadeImpl.handleStatusCallback}, 本控制器仅经 facade 转发。</p>
  *
  * <p>中泽 D 平台转发: userOrderNum 以 "D" 开头的订单属中泽 D 平台采购单, 不经本平台订单域处理,
  * 直接 HTTP 转发至 {@code PalletProperties.zzDOrderUrl} (透传原始报文)。</p>

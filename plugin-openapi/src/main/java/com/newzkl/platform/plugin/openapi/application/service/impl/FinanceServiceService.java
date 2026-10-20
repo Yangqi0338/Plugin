@@ -11,8 +11,7 @@ import java.math.BigDecimal;
 /**
  * 财富同步服务
  *
- * <p>渠道商下游充值金额同步, 转调 biz-finance 钱包能力, 对等旧 scm
- * {@code IAccountPurseApi.channelSyncByDownStream}
+ * <p>渠道商下游充值金额同步, 转调 biz-finance 钱包能力
  */
 @Service("openApiFinanceService")
 @RequiredArgsConstructor

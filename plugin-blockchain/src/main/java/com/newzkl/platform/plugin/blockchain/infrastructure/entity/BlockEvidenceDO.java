@@ -29,8 +29,6 @@ public class BlockEvidenceDO extends BaseIdDO {
 
     /**
      * 存证业务类型码
-     *
-     * @ext 取值见 {@code EvidenceBizType}; 与 bizNo 联合唯一作幂等键, 同一事件重发据此判重跳过
      */
     private EvidenceBizType bizType;
 
@@ -41,8 +39,6 @@ public class BlockEvidenceDO extends BaseIdDO {
 
     /**
      * 存证状态码
-     *
-     * @ext 取值见 {@code EvidenceStateEnum} (1 待上链/2 链上已存/3 上链失败/4 后置完成)
      */
     private EvidenceStateEnum evidenceState;
 

@@ -18,7 +18,12 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface StoreStyleTemplateDAO extends BaseMapper<StoreStyleTemplateDO> {
     /**
-     * 依据模板 ID、名称、首页编码、归属及审核条件构建查询，不注入当前用户
+     * 依据模板 ID(集合) 构建查询条件
+     *
+     * <p>主键定位复用 {@code query.idList} (单元素时等价于主键等值), 不再单独提供按 ID 方法</p>
+     *
+     * @param query 查询条件
+     * @return 查询条件
      */
     default BaseLambdaQueryWrapper<StoreStyleTemplateDO> getLw(StoreStyleTemplateQuery query) {
         String codePrefix = BusinessType.STORE_STYLE_TEMPLATE.getPrefix();
