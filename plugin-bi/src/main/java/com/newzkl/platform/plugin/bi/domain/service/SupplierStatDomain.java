@@ -13,7 +13,7 @@ public interface SupplierStatDomain {
 	/** 供应商 HOME 总览(实时 SUM) */
 	HomeOverviewRes home(SupplierHomeQuery query);
 	
-	/** 供应商待办总览(5 项当前存量, 实时 + 全量日表 SUM) */
+	/** 供应商待办总览(3 项当前存量, 直读订单/售后/工单业务事实表) */
 	TodoOverviewRes todo(SupplierHomeQuery query);
 
 	/** 供应商供货结算趋势(按月份; 只统计 query.startTime~endTime 闭区间整天内的结算行) */

@@ -14,7 +14,6 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -62,7 +61,6 @@ public class DwsDayArchiveTask {
             MonthSummaryDO.class,
             SupplierHomeDO.class,
             SupplierSettleTrendDO.class,
-            SupplierTodoDO.class,
             SupplierGoodsSalesDO.class,
             GoodsSalesDO.class,
             MarketGoodsSalesDO.class,

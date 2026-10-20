@@ -39,15 +39,6 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-finance-facade</artifactId>
         </dependency>
-        <dependency>
-            <groupId>com.newzkl.platform.Base.core</groupId>
-            <artifactId>core-mq-domain</artifactId>
-        </dependency>
-        <!-- 工单提交/审核终结后投递 MQ(供 BI 实时宽表消费), 端口实现在 infrastructure/adapt/api -->
-        <dependency>
-            <groupId>com.newzkl.platform.Base.core</groupId>
-            <artifactId>core-mq-infrastructure</artifactId>
-        </dependency>
 
         <!-- ===== 基座 ===== -->
         <dependency>

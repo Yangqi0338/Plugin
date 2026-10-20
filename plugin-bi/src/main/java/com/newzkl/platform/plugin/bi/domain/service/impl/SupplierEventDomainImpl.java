@@ -8,7 +8,6 @@ import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -61,78 +60,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         entity.setMonthSupplyOrderCount(1);
         eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, orderId,
                 BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
-
-        // 同一事件的第二张宽表: 待办「等待发货」+1(粒度同为订单 × 供应商, 生产端已去重)
-        SupplierTodoDO todo = new SupplierTodoDO();
-        todo.setWaitDeliveryCount(1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, orderId,
-                BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
-        log.info("[BI][supplier] 本月供货订单 +1 / 等待发货 +1: supplierId={}, orderId={}", supplierId, orderId);
-    }
-
-    @Override
-    public void onSupplyOrderDelivered(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId) {
-        if (supplierId == null || orderId == null) {
-            log.warn("[BI][supplier] 供货发货事件缺少归属账号, 跳过: supplierId={}, orderId={}", supplierId, orderId);
-            return;
-        }
-        SupplierTodoDO todo = new SupplierTodoDO();
-        todo.setWaitDeliveryCount(-1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, orderId,
-                BiEventType.SUPPLIER_SUPPLY_ORDER_DELIVERED, occurredAt, eventId);
-        log.info("[BI][supplier] 等待发货 -1: supplierId={}, orderId={}", supplierId, orderId);
-    }
-
-    @Override
-    public void onRefundApply(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId) {
-        if (supplierId == null || refundId == null) {
-            log.warn("[BI][supplier] 售后申请事件缺少归属账号, 跳过: supplierId={}, refundId={}", supplierId, refundId);
-            return;
-        }
-        SupplierTodoDO todo = new SupplierTodoDO();
-        todo.setAfterSaleCount(1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, refundId,
-                BiEventType.SUPPLIER_REFUND_APPLY, occurredAt, eventId);
-        log.info("[BI][supplier] 售后单数量 +1: supplierId={}, refundId={}", supplierId, refundId);
-    }
-
-    @Override
-    public void onRefundFinish(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId) {
-        if (supplierId == null || refundId == null) {
-            log.warn("[BI][supplier] 售后结束事件缺少归属账号, 跳过: supplierId={}, refundId={}", supplierId, refundId);
-            return;
-        }
-        SupplierTodoDO todo = new SupplierTodoDO();
-        todo.setAfterSaleCount(-1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, supplierId, refundId,
-                BiEventType.SUPPLIER_REFUND_FINISH, occurredAt, eventId);
-        log.info("[BI][supplier] 售后单数量 -1: supplierId={}, refundId={}", supplierId, refundId);
-    }
-
-    @Override
-    public void onWorkTableSubmit(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId) {
-        if (accountId == null || workTableId == null) {
-            log.warn("[BI][supplier] 工单提交事件缺少归属账号, 跳过: accountId={}, workTableId={}", accountId, workTableId);
-            return;
-        }
-        SupplierTodoDO todo = new SupplierTodoDO();
-        todo.setPendingWorkOrderCount(1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId, workTableId,
-                BiEventType.SUPPLIER_WORKTABLE_SUBMIT, occurredAt, eventId);
-        log.info("[BI][supplier] 待审核工单 +1: supplierId={}, workTableId={}", accountId, workTableId);
-    }
-
-    @Override
-    public void onWorkTableFinish(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId) {
-        if (accountId == null || workTableId == null) {
-            log.warn("[BI][supplier] 工单终结事件缺少归属账号, 跳过: accountId={}, workTableId={}", accountId, workTableId);
-            return;
-        }
-        SupplierTodoDO todo = new SupplierTodoDO();
-        todo.setPendingWorkOrderCount(-1);
-        eventWriteDomain.write(todo, AccountEnum.Client.SUPPLIER, accountId, workTableId,
-                BiEventType.SUPPLIER_WORKTABLE_FINISH, occurredAt, eventId);
-        log.info("[BI][supplier] 待审核工单 -1: supplierId={}, workTableId={}", accountId, workTableId);
+        log.info("[BI][supplier] 本月供货订单 +1: supplierId={}, orderId={}", supplierId, orderId);
     }
 
     @Override

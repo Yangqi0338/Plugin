@@ -40,7 +40,7 @@ public class SupplierController {
     /**
      * 供应商待办总览
      *
-     * @return 供应商待办数据(等待发货/售后单/库存紧张/商品售罄/待审核工单)
+     * @return 供应商待办数据(等待发货/售后单/待审核工单)
      */
     @PostMapping("/todo")
     public PlatformResult<TodoOverviewRes> todo() {

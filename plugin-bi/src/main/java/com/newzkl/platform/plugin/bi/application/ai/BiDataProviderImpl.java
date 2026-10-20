@@ -246,8 +246,6 @@ public class BiDataProviderImpl implements BiDataProvider {
                 List.of(
                         metric("waitDeliveryCount", "INTEGER", "等待发货数量", "单"),
                         metric("afterSaleCount", "INTEGER", "售后单数量", "单"),
-                        metric("stockWarnCount", "INTEGER", "库存紧张数量", "件"),
-                        metric("soldOutCount", "INTEGER", "商品售罄数量", "件"),
                         metric("pendingWorkOrderCount", "INTEGER", "待审核工单数量", "单")
                 ),
                 List.of(), List.of()

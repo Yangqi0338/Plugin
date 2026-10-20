@@ -42,4 +42,12 @@ public interface SpuWorkTableRepository {
      * @return 工单审批数据, 未命中返回 null
      */
     SpuWorkTableDTO workTable(Long workTableId);
+
+    /**
+     * 统计指定申请人账号的待审核工单数
+     *
+     * @param accountId 申请人账号(供应商)
+     * @return 审核状态为待审核(AUDITING)的工单数, 账号为空返回 0
+     */
+    long countAuditing(Long accountId);
 }
