@@ -1,4 +1,5 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.repository;
+import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
@@ -19,7 +20,7 @@ import java.util.Objects;
  */
 @Repository
 @RequiredArgsConstructor
-public class StatUnionRepositoryImpl implements StatUnionRepository {
+public class StatUnionRepositoryImpl extends RepositorySupport implements StatUnionRepository {
 
     private final UnionWideTableDAO unionWideTableDAO;
 

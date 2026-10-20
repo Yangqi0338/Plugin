@@ -1,7 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.repository;
+import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
-import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaUpdateWrapper;
@@ -29,16 +28,16 @@ import java.util.List;
  */
 @Repository
 @RequiredArgsConstructor
-public class EvidenceRepositoryImpl implements EvidenceRepository {
+public class EvidenceRepositoryImpl extends RepositorySupport implements EvidenceRepository {
 
     private final BlockEvidenceDAO blockEvidenceDAO;
 
     @Override
     public BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo) {
-        BlockEvidenceDO entity = blockEvidenceDAO.selectOne(new LambdaQueryWrapper<BlockEvidenceDO>()
-                .eq(BlockEvidenceDO::getBizType, bizType)
-                .eq(BlockEvidenceDO::getBizNo, bizNo)
-                .last("limit 1"));
+        EvidenceQuery query = new EvidenceQuery();
+        query.setBizType(bizType);
+        query.setBizNo(bizNo);
+        BlockEvidenceDO entity = getOne(blockEvidenceDAO, blockEvidenceDAO.getLw(query));
         return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
     }
 
@@ -57,40 +56,36 @@ public class EvidenceRepositoryImpl implements EvidenceRepository {
 
     @Override
     public List<BlockEvidenceDTO> listByState(EvidenceStateEnum state, Integer limit) {
-        LambdaQueryWrapper<BlockEvidenceDO> wrapper = new LambdaQueryWrapper<BlockEvidenceDO>()
-                .eq(BlockEvidenceDO::getEvidenceState, state)
-                .orderByAsc(BlockEvidenceDO::getId);
-        if (limit != null) {
-            wrapper.last("limit " + limit);
-        }
-        List<BlockEvidenceDO> list = blockEvidenceDAO.selectList(wrapper);
-        return TransferUtils.transfers(list, BlockEvidenceDTO.class);
+        EvidenceQuery query = new EvidenceQuery();
+        query.setEvidenceState(state);
+        query.resetQueryList(limit);
+        Page<BlockEvidenceDO> page = blockEvidenceDAO.selectPage(RepositorySupport.page(query), blockEvidenceDAO.getLw(query));
+        return TransferUtils.transfers(page.getRecords(), BlockEvidenceDTO.class);
     }
 
     @Override
     public boolean updateResult(Long id, String contentHash, String chainTxHash) {
+        // 主查询主键条件仅在非空时拼入, 空主键原语义为命中 0 行, 此处显式短路避免误更新全表
+        if (id == null) {
+            return false;
+        }
+        EvidenceQuery query = new EvidenceQuery();
+        query.setId(id);
         // 显式置空 fail_reason: 清掉历史失败原因, 成功记录不留陈旧告警信息
-        return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
+        return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
                 .set(BlockEvidenceDO::getContentHash, contentHash)
                 .set(BlockEvidenceDO::getChainTxHash, chainTxHash)
                 .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.SUCCESS)
                 // 上链成功后 retry_count 归零
                 .set(BlockEvidenceDO::getRetryCount, 0)
                 .set(BlockEvidenceDO::getFailReason, null)
-                .set(BlockEvidenceDO::getEvidenceTime, LocalDateTime.now())
-                .eq(BlockEvidenceDO::getId, id)) > 0;
+                .set(BlockEvidenceDO::getEvidenceTime, LocalDateTime.now())) > 0;
     }
 
     @Override
     public IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query) {
-        LambdaQueryWrapper<BlockEvidenceDO> wrapper = new LambdaQueryWrapper<BlockEvidenceDO>()
-                .eq(query.getBizType() != null, BlockEvidenceDO::getBizType, query.getBizType())
-                .eq(StrUtil.isNotBlank(query.getBizNo()), BlockEvidenceDO::getBizNo, query.getBizNo())
-                .eq(StrUtil.isNotBlank(query.getEvidenceNo()), BlockEvidenceDO::getEvidenceNo, query.getEvidenceNo())
-                .eq(query.getUserId() != null, BlockEvidenceDO::getUserId, query.getUserId())
-                .orderByDesc(BlockEvidenceDO::getEvidenceTime);
-        IPage<BlockEvidenceDO> source = blockEvidenceDAO.selectPage(
-                new Page<>(query.getPageNo(), query.getPageSize()), wrapper);
+        Page<BlockEvidenceDO> source = blockEvidenceDAO.selectPage(
+                RepositorySupport.page(query), blockEvidenceDAO.getLw(query));
         Page<BlockEvidenceDTO> page = new Page<>(source.getCurrent(), source.getSize(), source.getTotal());
         page.setRecords(TransferUtils.transfers(source.getRecords(), BlockEvidenceDTO.class));
         return page;
@@ -98,10 +93,16 @@ public class EvidenceRepositoryImpl implements EvidenceRepository {
 
     @Override
     public boolean updateRetry(Long id, String failReason, EvidenceStateEnum state) {
-        return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
-                .set(BlockEvidenceDO::getFailReason, failReason)
-                .set(BlockEvidenceDO::getEvidenceState, state)
-                .setIncrBy(BlockEvidenceDO::getRetryCount, 1)
-                .eq(BlockEvidenceDO::getId, id)) > 0;
+        // 主查询主键条件仅在非空时拼入, 空主键原语义为命中 0 行, 此处显式短路避免误更新全表
+        if (id == null) {
+            return false;
+        }
+        EvidenceQuery query = new EvidenceQuery();
+        query.setId(id);
+        BaseLambdaUpdateWrapper<BlockEvidenceDO> lw = blockEvidenceDAO.getLw(query).toUpdate();
+        lw.set(BlockEvidenceDO::getFailReason, failReason)
+                .set(BlockEvidenceDO::getEvidenceState, state);
+        lw.setIncrBy(BlockEvidenceDO::getRetryCount, 1);
+        return blockEvidenceDAO.update(lw) > 0;
     }
 }

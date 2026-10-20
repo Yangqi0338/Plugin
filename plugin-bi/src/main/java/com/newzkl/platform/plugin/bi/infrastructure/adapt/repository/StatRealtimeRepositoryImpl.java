@@ -1,4 +1,5 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.repository;
+import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
@@ -30,7 +31,7 @@ import java.util.Objects;
  */
 @Repository
 @RequiredArgsConstructor
-public class StatRealtimeRepositoryImpl implements StatRealtimeRepository {
+public class StatRealtimeRepositoryImpl extends RepositorySupport implements StatRealtimeRepository {
 
     private final RealtimeWideTableDAO realtimeDAO;
 

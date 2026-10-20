@@ -1,4 +1,5 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.repository;
+import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
 import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
@@ -25,7 +26,7 @@ import java.util.Objects;
  */
 @Repository
 @RequiredArgsConstructor
-public class StatDayRepositoryImpl implements StatDayRepository {
+public class StatDayRepositoryImpl extends RepositorySupport implements StatDayRepository {
 
     private final DayWideTableDAO dayDAO;
 
