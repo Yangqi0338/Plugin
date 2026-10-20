@@ -23,9 +23,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * BI 应用编排服务
@@ -107,18 +105,6 @@ public class ChannelServiceImpl implements ChannelService {
     }
 
     // ==================== 渠道商商品销售 ====================
-
-    /** 渠道商铺货商品销量; 数据实时变化, 不做整方法缓存 */
-    @Override
-    public List<GoodsSalesItemRes> channelGoodsSales(GoodsSalesReq req) {
-        Long accountId = SecurityUtils.getAccountId();
-        if (accountId == null) {
-            log.warn("[BI][channel] 铺货商品销量查询缺少登录账号, 拒绝跨渠道商聚合");
-            return new ArrayList<>();
-        }
-        // 数据隔离: 维度过滤按当前登录渠道商账号注入(不接受请求传入)
-        return goodsSalesStatDomain.goodsSales(GoodsSalesQuery.of(req, Map.<String, Object>of("channel_id", accountId)));
-    }
 
     /** 渠道商选品商品销量: 与平台商品中心同口径(全局), 故不加维度过滤 */
     @Override

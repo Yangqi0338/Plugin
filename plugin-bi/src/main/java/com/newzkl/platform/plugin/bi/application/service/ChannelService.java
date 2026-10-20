@@ -21,14 +21,6 @@ public interface ChannelService {
 	ChannelOrderTodoRes channelOrderTodo();
 
 	/**
-	 * 渠道商铺货商品(按渠道商归属关联)的总销量/金额
-	 *
-	 * @param req 排序/粒度/条数请求(可空)
-	 * @return 商品销售项列表(按当前登录渠道商隔离)
-	 */
-	List<GoodsSalesItemRes> channelGoodsSales(GoodsSalesReq req);
-
-	/**
 	 * 渠道商选品商品(SPU)的总销量/金额
 	 *
 	 * <p>与平台商品中心同口径(全局聚合), 不按渠道商归属过滤</p>
