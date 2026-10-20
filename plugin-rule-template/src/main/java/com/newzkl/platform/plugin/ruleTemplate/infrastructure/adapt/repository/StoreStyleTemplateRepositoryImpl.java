@@ -1,4 +1,4 @@
-package com.newzkl.platform.plugin.ruleTemplate.infrastructure.repository;
+package com.newzkl.platform.plugin.ruleTemplate.infrastructure.adapt.repository;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
@@ -130,9 +130,9 @@ public class StoreStyleTemplateRepositoryImpl extends RepositorySupport implemen
             return;
         }
 
-        styleTemplateDAO.update(null, new BaseLambdaQueryWrapper<StoreStyleTemplateDO>()
-                .notEmptyEq(StoreStyleTemplateDO::getId, id)
-                .toUpdate()
+        StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
+        query.setId(id);
+        styleTemplateDAO.update(null, styleTemplateDAO.getLw(query).toUpdate()
                 .setIncrBy(StoreStyleTemplateDO::getStoreNum, storeDelta)
                 .setIncrBy(StoreStyleTemplateDO::getUseStoreNum, useStoreDelta)
         );

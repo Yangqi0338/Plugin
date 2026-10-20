@@ -1,4 +1,5 @@
-package com.newzkl.platform.plugin.openapi.infrastructure.repository;
+package com.newzkl.platform.plugin.openapi.infrastructure.adapt.repository;
+import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
@@ -19,7 +20,7 @@ import org.springframework.stereotype.Repository;
 */
 @Repository
 @RequiredArgsConstructor
-public class DeveloperRepositoryImpl implements IDeveloperRepository {
+public class DeveloperRepositoryImpl extends RepositorySupport implements IDeveloperRepository {
 
     private final DeveloperDAO developerDAO;
     private final DeveloperAssembler developerAssembler;

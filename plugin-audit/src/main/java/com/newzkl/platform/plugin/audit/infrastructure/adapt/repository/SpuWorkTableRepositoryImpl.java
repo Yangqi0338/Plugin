@@ -1,4 +1,4 @@
-package com.newzkl.platform.plugin.audit.infrastructure.repository;
+package com.newzkl.platform.plugin.audit.infrastructure.adapt.repository;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
@@ -18,7 +18,7 @@ import org.springframework.stereotype.Repository;
  */
 @Repository
 @RequiredArgsConstructor
-public class SpuWorkTableRepositoryImpl implements SpuWorkTableRepository {
+public class SpuWorkTableRepositoryImpl extends RepositorySupport implements SpuWorkTableRepository {
 
     private final SpuWorkTableDAO spuWorkTableDAO;
 

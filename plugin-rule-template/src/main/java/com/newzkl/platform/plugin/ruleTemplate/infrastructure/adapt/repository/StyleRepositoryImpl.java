@@ -1,8 +1,7 @@
-package com.newzkl.platform.plugin.ruleTemplate.infrastructure.repository;
+package com.newzkl.platform.plugin.ruleTemplate.infrastructure.adapt.repository;
 
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
@@ -54,10 +53,11 @@ public class StyleRepositoryImpl extends RepositorySupport implements StyleRepos
             throw new IllegalArgumentException("更新样式须指定ID或样式编码");
         }
 
-        storeStyleDAO.update(TransferUtils.transfer(storeStyle, StyleDO::new), new BaseLambdaQueryWrapper<StyleDO>()
-                .notEmptyEq(StyleDO::getCode, storeStyle.getCode())
-                .notEmptyEq(StyleDO::getId, storeStyle.getId())
-        );
+        StyleQuery query = new StyleQuery();
+        query.setId(storeStyle.getId());
+        query.setCode(storeStyle.getCode());
+        storeStyleDAO.update(TransferUtils.transfer(storeStyle, StyleDO::new),
+                storeStyleDAO.getLw(query));
     }
 
     /**

@@ -1,6 +1,9 @@
 package com.newzkl.platform.plugin.blockchain.model.query;
 
+import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.query.BizPageQuery;
 import com.newzkl.platform.base.common.ddd.model.query.PageQuery;
+import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -11,14 +14,12 @@ import lombok.EqualsAndHashCode;
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
-public class EvidenceQuery extends PageQuery {
+public class EvidenceQuery extends BizPageQuery {
 
     /**
      * 存证业务类型码
-     *
-     * @ext 取值见 {@code EvidenceBizType} (1 商品审核/2 订单支付/3 供应商注册/4 渠道商注册)
      */
-    private Integer bizType;
+    private EvidenceBizType bizType;
 
     /**
      * 存证业务编号
@@ -31,7 +32,7 @@ public class EvidenceQuery extends PageQuery {
     private String evidenceNo;
 
     /**
-     * 关联用户ID
+     * 存证状态码
      */
-    private Long userId;
+    private EvidenceStateEnum evidenceState;
 }
