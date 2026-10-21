@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.bi.infrastructure.config;
 
 import com.baomidou.mybatisplus.annotation.TableName;
-import com.newzkl.platform.plugin.bi.application.task.DwsDayArchiveTask;
+import com.newzkl.platform.plugin.bi.action.job.DwsDayArchiveTask;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.TableNameResolver;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import lombok.extern.slf4j.Slf4j;
