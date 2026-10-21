@@ -77,9 +77,10 @@ public class AdminServiceImpl implements AdminService {
                 () -> adminStatDomain.monthSummary(new AdminMonthSummaryQuery()));
     }
 
-    /** AI 智能中心·概览(累计值实时查, 不缓存) */
+    /** AI 智能中心·概览(带缓存) */
     @Override
     public AiOverviewRes aiOverview() {
-        return adminStatDomain.aiOverview(new AiOverviewQuery());
+        return BiCache.getOrSet(RedisEnum.Key.BI_ADMIN_AI_OVERVIEW.getCode(), BiProperties.overviewCacheTtl,
+                () -> adminStatDomain.aiOverview(new AiOverviewQuery()));
     }
 }
