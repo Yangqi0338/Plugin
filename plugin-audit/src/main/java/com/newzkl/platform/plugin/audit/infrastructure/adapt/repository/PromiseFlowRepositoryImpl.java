@@ -24,44 +24,44 @@ public class PromiseFlowRepositoryImpl extends RepositorySupport implements Prom
 
     @Override
     public Long promiseFlowSave(PromiseFlow promiseFlow) {
-        PromiseFlowDO promiseFlowDO = TransferUtils.transfer(promiseFlow, PromiseFlowDO::new);
+        PromiseFlowDO promiseFlowDO = TransferUtils.transfer(promiseFlow, PromiseFlowDO.class);
         promiseFlowDAO.insert(promiseFlowDO);
         return promiseFlowDO.getId();
     }
 
     @Override
     public int promiseFlowEdit(PromiseFlow promiseFlow) {
-        return promiseFlowDAO.updateById(TransferUtils.transfer(promiseFlow, PromiseFlowDO::new));
+        return promiseFlowDAO.updateById(TransferUtils.transfer(promiseFlow, PromiseFlowDO.class));
     }
 
     @Override
     public int promiseFlowResubmit(PromiseFlow promiseFlow) {
-        return promiseFlowDAO.resubmit(TransferUtils.transfer(promiseFlow, PromiseFlowDO::new));
+        return promiseFlowDAO.resubmit(TransferUtils.transfer(promiseFlow, PromiseFlowDO.class));
     }
 
     @Override
     public Page<PromiseFlow> promiseFlowPage(PromiseFlowQuery query) {
         Page<PromiseFlowDO> page = promiseFlowDAO.selectPage(RepositorySupport.page(query), promiseFlowDAO.getLw(query));
-        return TransferUtils.transferPage(page, PromiseFlow::new);
+        return TransferUtils.transferPage(page, PromiseFlow.class);
     }
 
     @Override
     public PromiseFlow promiseFlow(Long promiseFlowId) {
-        return TransferUtils.transfer(promiseFlowDAO.selectById(promiseFlowId), PromiseFlow::new);
+        return TransferUtils.transfer(promiseFlowDAO.selectById(promiseFlowId), PromiseFlow.class);
     }
 
     @Override
     public PromiseFlow pendingPromiseFlow(Long accountId) {
-        return TransferUtils.transfer(promiseFlowDAO.pendingFlow(accountId), PromiseFlow::new);
+        return TransferUtils.transfer(promiseFlowDAO.pendingFlow(accountId), PromiseFlow.class);
     }
 
     @Override
     public PromiseFlow reusablePromiseFlow(Long accountId) {
-        return TransferUtils.transfer(promiseFlowDAO.reusableFlow(accountId), PromiseFlow::new);
+        return TransferUtils.transfer(promiseFlowDAO.reusableFlow(accountId), PromiseFlow.class);
     }
 
     @Override
     public PromiseFlow latestPromiseFlow(Long accountId) {
-        return TransferUtils.transfer(promiseFlowDAO.latestFlow(accountId), PromiseFlow::new);
+        return TransferUtils.transfer(promiseFlowDAO.latestFlow(accountId), PromiseFlow.class);
     }
 }
