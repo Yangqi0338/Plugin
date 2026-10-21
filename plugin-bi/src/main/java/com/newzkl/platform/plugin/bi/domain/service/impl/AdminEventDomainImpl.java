@@ -30,7 +30,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     // ==================== 真实事件(已接 tag) ====================
-    /** 商品订单支付成功: OverviewDO(支付金额/支付订单, 首页实时概况) + MonthSummaryDO(本月订单数) */
+    /** 商品订单支付成功: OverviewDO(支付金额/支付订单, 首页实时概况) */
     @Override
     public void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, Money amount,
                                   LocalDateTime occurredAt, String eventId) {
@@ -38,15 +38,10 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         overview.setPayAmount(amount);
         overview.setPayOrderCount(1);
         eventWriteDomain.write(overview, client, null, orderId, BiEventType.ORDER_PAY, occurredAt, eventId);
-
-        // 本月累计: 订单支付时 +1
-        MonthSummaryDO month = new MonthSummaryDO();
-        month.setOrderCount(1);
-        eventWriteDomain.write(month, client, null, orderId, BiEventType.ORDER_PAY, occurredAt, eventId);
-        log.info("[BI] 商品订单支付: orderId={}, payAmount={}, 本月订单数+1", orderId, amount);
+        log.info("[BI] 商品订单支付: orderId={}, payAmount={}", orderId, amount);
     }
 
-    /** 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1 + TradeDO.amount(近7日交易趋势) */
+    /** 订单创建(下单): OverviewDO.gmv+amount + orderCount+1 + MonthSummaryDO 同口径累计 + TradeDO.amount(近7日交易趋势) */
     @Override
     public void onOrderCreated(AccountEnum.Client client, Long orderId, Money amount,
                                LocalDateTime occurredAt, String eventId) {
@@ -54,6 +49,12 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         overview.setGmv(amount);
         overview.setOrderCount(1);
         eventWriteDomain.write(overview, client, null, orderId, BiEventType.ORDER_CREATE, occurredAt, eventId);
+
+        // 本月累计与首页「今日交易额/今日订单数」保持下单口径一致
+        MonthSummaryDO month = new MonthSummaryDO();
+        month.setGmv(amount);
+        month.setOrderCount(1);
+        eventWriteDomain.write(month, client, null, orderId, BiEventType.ORDER_CREATE, occurredAt, eventId);
 
         // 近7日交易趋势 / 月度GMV趋势: 下单交易额 +amount(按业务日路由, 查历史走日表)
         TradeDO trade = new TradeDO();
