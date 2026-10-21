@@ -106,9 +106,5 @@ public class ChannelServiceImpl implements ChannelService {
 
     // ==================== 渠道商商品销售 ====================
 
-    /** 渠道商选品商品销量: 与平台商品中心同口径(全局), 故不加维度过滤 */
-    @Override
-    public List<GoodsSalesItemRes> channelSelectionGoodsSales(GoodsSalesReq req) {
-        return goodsSalesStatDomain.goodsSales(GoodsSalesQuery.of(req, null));
-    }
+
 }
