@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
 import com.newzkl.platform.base.biz.account.domain.service.SupplierClientDomain;
+import com.newzkl.platform.base.biz.account.model.dto.SupplierDTO;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
@@ -9,6 +10,7 @@ import com.newzkl.platform.plugin.audit.action.cmd.PromiseFlowSubmitCommand;
 import com.newzkl.platform.plugin.audit.application.PromiseAuditService;
 import com.newzkl.platform.plugin.audit.domain.PromiseFlowDomain;
 import com.newzkl.platform.plugin.audit.model.dto.PromiseFlow;
+import com.newzkl.platform.plugin.audit.model.res.PromisePendingRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,6 +68,18 @@ public class PromiseAuditServiceImpl implements PromiseAuditService {
         PromiseFlow flow = promiseFlowDomain.promiseFlow(promiseFlowId);
         // 仅待审核单可拒绝 (domain 内守卫), 越态抛错即不会触达主数据回写
         promiseFlowDomain.promiseRefuse(promiseFlowId, reason);
-        supplierClientDomain.promisePayAuditFail(flow.getAccountId(), reason);
+        // 9309: 拒绝原因已落保证金流水单, 主数据只回写保证金审核态, 不写 supplier.auditRefuseReason
+        supplierClientDomain.promisePayAuditFail(flow.getAccountId());
+    }
+
+    @Override
+    public PromisePendingRes pending(Long accountId) {
+        SupplierDTO supplier = supplierClientDomain.supplierBase(accountId);
+        PromisePendingRes res = new PromisePendingRes();
+        res.setAccountId(accountId);
+        res.setShouldPromisePayAmount(supplier == null ? null : supplier.getShouldPromisePayAmount());
+        res.setPendingFlow(promiseFlowDomain.pendingFlow(accountId));
+        res.setLatestFlow(promiseFlowDomain.latestFlow(accountId));
+        return res;
     }
 }

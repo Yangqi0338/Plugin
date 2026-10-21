@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.audit.application;
 
 import com.newzkl.platform.plugin.audit.action.cmd.PromiseFlowSubmitCommand;
+import com.newzkl.platform.plugin.audit.model.res.PromisePendingRes;
 
 /**
  * 保证金审核应用服务
@@ -57,4 +58,15 @@ public interface PromiseAuditService {
      * @param reason        拒绝原因
      */
     void refuse(Long promiseFlowId, String reason);
+
+    /**
+     * 供应商端查询保证金待缴信息 (9308)
+     *
+     * <p>返回应付保证金 (supplier 主数据) + 当前待缴单 (CUSTOM) + 最新一条流水
+     * (被拒时含拒绝原因), 供供应商端"待缴/缴费记录"卡片展示。accountId 由控制层取登录态传入</p>
+     *
+     * @param accountId 供应商账号ID
+     * @return 待缴信息
+     */
+    PromisePendingRes pending(Long accountId);
 }

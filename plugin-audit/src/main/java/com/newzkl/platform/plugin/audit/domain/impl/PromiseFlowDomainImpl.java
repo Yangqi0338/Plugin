@@ -52,11 +52,12 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
         boolean skip = purseFacade.skipPromiseAudit();
         // 跳过审核: 建单即通过并直接充值; 否则建单为待审核
         promiseFlow.setAuditState(skip ? AuditEnum.State.SUCCESS : AuditEnum.State.AUDITING);
-        // 审核通过时已预建待缴单: 复用该行更新为本次提交内容, 保证同一供应商仅一条保证金流水
-        PromiseFlow pending = promiseFlowRepository.pendingPromiseFlow(promiseFlow.getAccountId());
-        if (pending != null) {
-            promiseFlow.setId(pending.getId());
-            promiseFlowRepository.promiseFlowEdit(promiseFlow);
+        // 9307: 待缴单被拒后再次提交复用同一行 (CUSTOM/FAIL), 更新金额/类型/支付方式/凭证并清拒绝原因;
+        // 无待缴/被拒单才 insert。SUCCESS/AUDITING 不复用, 防覆盖已通过/审核中的单
+        PromiseFlow reusable = promiseFlowRepository.reusablePromiseFlow(promiseFlow.getAccountId());
+        if (reusable != null) {
+            promiseFlow.setId(reusable.getId());
+            promiseFlowRepository.promiseFlowResubmit(promiseFlow);
         } else {
             promiseFlow.setId(promiseFlowRepository.promiseFlowSave(promiseFlow));
         }
@@ -100,6 +101,16 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
     @Override
     public PromiseFlow promiseFlow(Long promiseFlowId) {
         return promiseFlowRepository.promiseFlow(promiseFlowId);
+    }
+
+    @Override
+    public PromiseFlow pendingFlow(Long accountId) {
+        return promiseFlowRepository.pendingPromiseFlow(accountId);
+    }
+
+    @Override
+    public PromiseFlow latestFlow(Long accountId) {
+        return promiseFlowRepository.latestPromiseFlow(accountId);
     }
 
     @Override

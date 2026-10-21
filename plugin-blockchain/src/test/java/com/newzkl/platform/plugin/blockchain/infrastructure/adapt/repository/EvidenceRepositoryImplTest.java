@@ -188,7 +188,7 @@ class EvidenceRepositoryImplTest {
         when(blockEvidenceDAO.selectPage(any(Page.class), any(Wrapper.class))).thenReturn(source);
 
         EvidenceQuery query = new EvidenceQuery();
-        query.setBizType(1);
+        query.setBizType(EvidenceBizType.GOODS_AUDIT);
         query.setBizNo("9527");
         IPage<BlockEvidenceDTO> page = evidenceRepository.pageByQuery(query);
 

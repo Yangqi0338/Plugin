@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.plugin.audit.action.cmd.PromiseAuditRefuseCommand;
@@ -11,6 +12,7 @@ import com.newzkl.platform.plugin.audit.action.cmd.PromiseFlowSubmitCommand;
 import com.newzkl.platform.plugin.audit.application.PromiseAuditService;
 import com.newzkl.platform.plugin.audit.model.dto.PromiseFlow;
 import com.newzkl.platform.plugin.audit.model.query.PromiseFlowQuery;
+import com.newzkl.platform.plugin.audit.model.res.PromisePendingRes;
 import com.newzkl.platform.plugin.audit.domain.PromiseFlowDomain;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -55,16 +57,33 @@ public class PromiseAuditController {
     }
 
     /**
+     * 供应商端查询保证金待缴信息
+     *
+     * <p>9308: 返回应付保证金 + 当前待缴单(CUSTOM) + 最新流水(被拒时含拒绝原因),
+     * accountId 取登录态, 供应商只能看自己</p>
+     *
+     * @return 待缴信息
+     */
+    @RoleLimit(client = AccountEnum.Client.SUPPLIER)
+    @PostMapping("/pending")
+    public PlatformResult<PromisePendingRes> pending() {
+        return PlatformResult.success(promiseAuditService.pending(SecurityUtils.getAccountId()));
+    }
+
+    /**
      * 保证金审核列表
      *
-     * <p>审核列表排除未提交态: 前端未指定审核态时兜底为待审核/通过/未通过三态, 指定则按前端条件筛</p>
+     * <p>审核列表排除未提交态: 前端未指定审核态且非待缴页签时兜底为待审核/通过/未通过三态,
+     * 指定则按前端条件筛。9308: {@code pendingOnly=true} 为「待缴」页签, 查 CUSTOM(待缴未提交)
+     * + FAIL(被拒待重提), 此时不做三态兜底</p>
      *
      * @param query 查询条件
      * @return 分页结果
      */
     @PostMapping("/page")
     public PlatformResult<Page<PromiseFlow>> page(@RequestBody PromiseFlowQuery query) {
-        if (query.getAuditState() == null && CollUtil.isEmpty(query.getAuditStateList())) {
+        if (!Boolean.TRUE.equals(query.getPendingOnly())
+                && query.getAuditState() == null && CollUtil.isEmpty(query.getAuditStateList())) {
             query.setAuditStateList(List.of(AuditEnum.State.AUDITING, AuditEnum.State.SUCCESS, AuditEnum.State.FAIL));
         }
         return PlatformResult.success(promiseFlowDomain.promiseFlowPage(query));

@@ -20,7 +20,8 @@ public interface PromiseFlowDomain {
      *
      * <p>供应商填金额 + 上传凭证提交。读供应商全局配置决定是否跳过审核: 跳过则建单即通过并直接充值;
      * 否则建单为待审核。返回落库后的流水单 (含主键与最终审核态) 供编排层据审核态分派供应商主数据回写。
-     * 若该账号已有审核通过时预建的待缴单, 复用该行更新为本次提交内容, 不新增第二行</p>
+     * 若该账号已有待缴/被拒 (CUSTOM/FAIL) 单, 复用该行更新为本次提交内容 (含清空历史拒绝原因),
+     * 不新增第二行</p>
      *
      * @param promiseFlow 保证金流水
      * @return 落库后的保证金流水
@@ -55,6 +56,27 @@ public interface PromiseFlowDomain {
      * @return 保证金流水
      */
     PromiseFlow promiseFlow(Long promiseFlowId);
+
+    /**
+     * 按账号查当前待缴流水单 (CUSTOM)
+     *
+     * <p>供应商端"待缴"展示用: 审核通过后平台预建、供应商尚未提交的流水行。</p>
+     *
+     * @param accountId 供应商账号ID
+     * @return 待缴流水单, 无则 null
+     */
+    PromiseFlow pendingFlow(Long accountId);
+
+    /**
+     * 按账号查最新一条保证金流水 (含拒绝原因)
+     *
+     * <p>供应商端展示最近一次缴费状态: CUSTOM=待缴、FAIL=被拒待重提 (带 {@code auditRefuseReason})、
+     * AUDITING=审核中、SUCCESS=已缴。</p>
+     *
+     * @param accountId 供应商账号ID
+     * @return 最新流水单, 无则 null
+     */
+    PromiseFlow latestFlow(Long accountId);
 
     /**
      * 保证金审核通过

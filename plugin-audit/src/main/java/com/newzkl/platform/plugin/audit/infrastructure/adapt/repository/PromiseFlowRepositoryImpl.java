@@ -35,6 +35,11 @@ public class PromiseFlowRepositoryImpl extends RepositorySupport implements Prom
     }
 
     @Override
+    public int promiseFlowResubmit(PromiseFlow promiseFlow) {
+        return promiseFlowDAO.resubmit(TransferUtils.transfer(promiseFlow, PromiseFlowDO::new));
+    }
+
+    @Override
     public Page<PromiseFlow> promiseFlowPage(PromiseFlowQuery query) {
         Page<PromiseFlowDO> page = promiseFlowDAO.selectPage(RepositorySupport.page(query), promiseFlowDAO.getLw(query));
         return TransferUtils.transferPage(page, PromiseFlow::new);
@@ -48,5 +53,15 @@ public class PromiseFlowRepositoryImpl extends RepositorySupport implements Prom
     @Override
     public PromiseFlow pendingPromiseFlow(Long accountId) {
         return TransferUtils.transfer(promiseFlowDAO.pendingFlow(accountId), PromiseFlow::new);
+    }
+
+    @Override
+    public PromiseFlow reusablePromiseFlow(Long accountId) {
+        return TransferUtils.transfer(promiseFlowDAO.reusableFlow(accountId), PromiseFlow::new);
+    }
+
+    @Override
+    public PromiseFlow latestPromiseFlow(Long accountId) {
+        return TransferUtils.transfer(promiseFlowDAO.latestFlow(accountId), PromiseFlow::new);
     }
 }

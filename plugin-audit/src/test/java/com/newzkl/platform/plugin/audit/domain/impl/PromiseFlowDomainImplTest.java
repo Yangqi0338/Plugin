@@ -117,12 +117,12 @@ class PromiseFlowDomainImplTest {
     @DisplayName("提交保证金: 复用待缴单更新, 不新增第二行")
     void submitReusesPendingFlow() {
         when(purseFacade.skipPromiseAudit()).thenReturn(false);
-        when(promiseFlowRepository.pendingPromiseFlow(ACCOUNT_ID)).thenReturn(pendingFlow());
+        when(promiseFlowRepository.reusablePromiseFlow(ACCOUNT_ID)).thenReturn(pendingFlow());
 
         PromiseFlow submitted = promiseFlowDomain.submitPromiseFlow(submitFlow());
 
         ArgumentCaptor<PromiseFlow> captor = ArgumentCaptor.forClass(PromiseFlow.class);
-        verify(promiseFlowRepository).promiseFlowEdit(captor.capture());
+        verify(promiseFlowRepository).promiseFlowResubmit(captor.capture());
         verify(promiseFlowRepository, never()).promiseFlowSave(any());
         PromiseFlow edit = captor.getValue();
         assertEquals(PENDING_ID, edit.getId());
@@ -134,19 +134,47 @@ class PromiseFlowDomainImplTest {
     }
 
     /**
+     * 9307: 待缴单被拒 (auditState=FAIL) 后再次提交必须复用同一行, 置回 AUDITING 并清拒绝原因
+     */
+    @Test
+    @DisplayName("提交保证金: 被拒单复用同一行, 置 AUDITING 并清拒绝原因")
+    void submitReusesRefusedFlow() {
+        PromiseFlow refused = pendingFlow();
+        refused.setAuditState(AuditEnum.State.FAIL);
+        refused.setAuditRefuseReason("凭证不清晰");
+        when(purseFacade.skipPromiseAudit()).thenReturn(false);
+        when(promiseFlowRepository.reusablePromiseFlow(ACCOUNT_ID)).thenReturn(refused);
+
+        PromiseFlow submitted = promiseFlowDomain.submitPromiseFlow(submitFlow());
+
+        ArgumentCaptor<PromiseFlow> captor = ArgumentCaptor.forClass(PromiseFlow.class);
+        verify(promiseFlowRepository).promiseFlowResubmit(captor.capture());
+        verify(promiseFlowRepository, never()).promiseFlowSave(any());
+        verify(promiseFlowRepository, never()).promiseFlowEdit(any());
+        PromiseFlow edit = captor.getValue();
+        assertEquals(PENDING_ID, edit.getId());
+        assertEquals(AuditEnum.State.AUDITING, edit.getAuditState());
+        assertEquals(Money.of("5000"), edit.getAmount());
+        assertEquals("cert.jpg", edit.getCertificateUrl());
+        // 拒绝原因由 repository.resubmit 的显式 UPDATE 置 null (单测在 repository 层校验)
+        assertNull(edit.getAuditRefuseReason());
+        assertEquals(PENDING_ID, submitted.getId());
+    }
+
+    /**
      * 提交时无待缴单: 原逻辑 insert
      */
     @Test
     @DisplayName("提交保证金: 无待缴单则 insert")
     void submitInsertsWithoutPending() {
         when(purseFacade.skipPromiseAudit()).thenReturn(false);
-        when(promiseFlowRepository.pendingPromiseFlow(ACCOUNT_ID)).thenReturn(null);
+        when(promiseFlowRepository.reusablePromiseFlow(ACCOUNT_ID)).thenReturn(null);
         when(promiseFlowRepository.promiseFlowSave(any())).thenReturn(FLOW_ID);
 
         PromiseFlow submitted = promiseFlowDomain.submitPromiseFlow(submitFlow());
 
         verify(promiseFlowRepository).promiseFlowSave(any());
-        verify(promiseFlowRepository, never()).promiseFlowEdit(any());
+        verify(promiseFlowRepository, never()).promiseFlowResubmit(any());
         assertEquals(FLOW_ID, submitted.getId());
         assertEquals(AuditEnum.State.AUDITING, submitted.getAuditState());
     }
@@ -158,14 +186,29 @@ class PromiseFlowDomainImplTest {
     @DisplayName("提交保证金: 跳过审核时复用待缴单置 SUCCESS 并充值")
     void submitReusesPendingAndSkipsAudit() {
         when(purseFacade.skipPromiseAudit()).thenReturn(true);
-        when(promiseFlowRepository.pendingPromiseFlow(ACCOUNT_ID)).thenReturn(pendingFlow());
+        when(promiseFlowRepository.reusablePromiseFlow(ACCOUNT_ID)).thenReturn(pendingFlow());
 
         PromiseFlow submitted = promiseFlowDomain.submitPromiseFlow(submitFlow());
 
-        verify(promiseFlowRepository).promiseFlowEdit(any());
+        verify(promiseFlowRepository).promiseFlowResubmit(any());
         verify(promiseFlowRepository, never()).promiseFlowSave(any());
         verify(purseFacade).promiseRecharge(SupplierPromiseRpcReq.of(ACCOUNT_ID, Money.of("5000")));
         assertEquals(AuditEnum.State.SUCCESS, submitted.getAuditState());
+    }
+
+    /**
+     * 9308: 供应商端待缴/最新流水查询直接委托仓储
+     */
+    @Test
+    @DisplayName("供应商待缴查询: 委托仓储取待缴单与最新流水")
+    void pendingAndLatestDelegateRepository() {
+        PromiseFlow pending = pendingFlow();
+        PromiseFlow latest = pendingFlow();
+        when(promiseFlowRepository.pendingPromiseFlow(ACCOUNT_ID)).thenReturn(pending);
+        when(promiseFlowRepository.latestPromiseFlow(ACCOUNT_ID)).thenReturn(latest);
+
+        assertSame(pending, promiseFlowDomain.pendingFlow(ACCOUNT_ID));
+        assertSame(latest, promiseFlowDomain.latestFlow(ACCOUNT_ID));
     }
 
     /**

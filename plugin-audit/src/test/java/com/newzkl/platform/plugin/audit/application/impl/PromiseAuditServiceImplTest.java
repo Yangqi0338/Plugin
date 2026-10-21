@@ -100,4 +100,50 @@ class PromiseAuditServiceImplTest {
         verify(promiseFlowDomain).promisePass(70001L);
         verify(supplierClientDomain).promisePayAuditSuccess(ACCOUNT_ID, Money.of("5000"));
     }
+
+    /**
+     * 9309: 保证金拒绝只落流水单, 主数据回写不带拒绝原因 (接口已去掉原因入参)
+     */
+    @Test
+    @DisplayName("保证金审核拒绝: 拒绝原因只落流水, 主数据仅回写审核态")
+    void refuseKeepsReasonOnFlowOnly() {
+        com.newzkl.platform.plugin.audit.model.dto.PromiseFlow flow =
+                new com.newzkl.platform.plugin.audit.model.dto.PromiseFlow();
+        flow.setAccountId(ACCOUNT_ID);
+        when(promiseFlowDomain.promiseFlow(70001L)).thenReturn(flow);
+
+        promiseAuditService.refuse(70001L, "凭证不清晰");
+
+        verify(promiseFlowDomain).promiseRefuse(70001L, "凭证不清晰");
+        // 不再把保证金拒绝原因透传给 supplier 主数据
+        verify(supplierClientDomain).promisePayAuditFail(ACCOUNT_ID);
+    }
+
+    /**
+     * 9308: 供应商待缴信息 = 应付额 + 当前待缴单 + 最新流水
+     */
+    @Test
+    @DisplayName("待缴信息: 应付额取主数据, 待缴单/最新流水取流水域")
+    void pendingAssemblesSupplierAndFlows() {
+        Money shouldPay = Money.of("5000");
+        SupplierDTO supplier = new SupplierDTO();
+        supplier.setShouldPromisePayAmount(shouldPay);
+        com.newzkl.platform.plugin.audit.model.dto.PromiseFlow pending =
+                new com.newzkl.platform.plugin.audit.model.dto.PromiseFlow();
+        pending.setId(70000L);
+        com.newzkl.platform.plugin.audit.model.dto.PromiseFlow latest =
+                new com.newzkl.platform.plugin.audit.model.dto.PromiseFlow();
+        latest.setId(70001L);
+        when(supplierClientDomain.supplierBase(ACCOUNT_ID)).thenReturn(supplier);
+        when(promiseFlowDomain.pendingFlow(ACCOUNT_ID)).thenReturn(pending);
+        when(promiseFlowDomain.latestFlow(ACCOUNT_ID)).thenReturn(latest);
+
+        com.newzkl.platform.plugin.audit.model.res.PromisePendingRes res =
+                promiseAuditService.pending(ACCOUNT_ID);
+
+        assertEquals(ACCOUNT_ID, res.getAccountId());
+        assertEquals(shouldPay, res.getShouldPromisePayAmount());
+        assertEquals(pending, res.getPendingFlow());
+        assertEquals(latest, res.getLatestFlow());
+    }
 }
