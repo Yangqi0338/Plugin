@@ -29,12 +29,13 @@ public interface ChannelEventDomain {
      * 结算分润收益: ChannelHomeDO.income +amount(增量累计今日/昨日收益)
      *
      * @param client        统计端
-     * @param settleOrderNo 结算单据标识(事实单据主键, 用于明细追溯), 早期消息缺失时为 null
+     * @param orderId       订单主键(事实单据主键, 用于明细追溯), 早期消息缺失时为 null
+     * @param settleOrderNo 结算单据标识(订单号, 用于日志追溯)
      * @param accountId     归属渠道商账号
      * @param amount        分润金额
      * @param occurredAt    业务真实发生时间(分润入账时刻), 为 null 时退化为消费时间并告警
      * @param eventId       事件ID(数据库级幂等键)
      */
-    void onIncome(AccountEnum.Client client, Long settleOrderNo, Long accountId, Money amount,
+    void onIncome(AccountEnum.Client client, Long orderId, String settleOrderNo, Long accountId, Money amount,
                   LocalDateTime occurredAt, String eventId);
 }
