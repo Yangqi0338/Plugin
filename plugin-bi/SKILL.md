@@ -88,6 +88,7 @@ version: "1.2"
 | 类型 | 类/处理器 | Endpoint/Topic/Job | 触发条件 | 身份/权限 | 下游链路 | CodeGraph 证据 |
 |---|---|---|---|---|---|---|
 | HTTP | AdminController#aiOverview | POST /bi/admin/ai/overview | 前端加载 AI 智能中心概览 | 登录态 | AdminStatDomain#aiOverview + AiModelConfigApi | 源码核实 2026-10-20 |
+| HTTP | AdminController#todayCallCount | POST /bi/admin/ai/today-call-count | 前端加载今日调用次数 | 登录态 | AdminStatDomain#todayCallCount(仅实时表) | 源码核实 2026-10-21 |
 | MQ | AiGenerateBiConsumer | tag=ai:generate / group=ai-generate-bi-message | biz-ai 生图/生视频任务创建成功 | 无 | AdminEventDomain#onAiGenerate → AiOverviewDO | 源码核实 2026-10-20 |
 
 端点表只登记已确认的 route、消息消费者或任务入口。路径、HTTP 方法、参数、权限和调用方不得凭空填写。

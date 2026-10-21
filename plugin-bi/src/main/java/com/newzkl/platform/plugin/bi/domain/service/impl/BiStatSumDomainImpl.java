@@ -21,8 +21,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * BI 宽表按时间范围聚合领域服务实现
@@ -127,7 +131,7 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
             return realtimeMap;
         }
         BizCountMap dayMap = dayRepo.sum(entityClass, dayWrapper(userId, dimFilters, from, to), query);
-        return merge(realtimeMap, dayMap);
+        return merge(realtimeMap, dayMap, query);
     }
 
     /**
@@ -205,31 +209,72 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     /**
      * 合并实时表与日表的聚合结果
      *
-     * <p>非分组聚合(单行)逐字段相加; 分组聚合按"分组键"对齐后相加 —— 分组键取该行的全部
-     * **非数值字段**(分组列及其别名), 数值字段是聚合结果只参与累加。日表独有的分组(如某月只
-     * 出现在历史行)在实时结果里匹配不到, 直接追加。两份来源的排序互不相干, 分组查询的最终顺序
+     * <p>非分组聚合(单行)逐字段相加; 分组聚合按查询声明的分组列对齐后相加。分组列在 SQL 结果中的
+     * 键是 {@code count0} / {@code count1} 等别名, 不能按 Java 类型推断(主键类分组列同样是数值)。
+     * 日表独有的分组在实时结果里匹配不到时直接追加。两份来源的排序互不相干, 分组查询的最终顺序
      * 由调用方重排</p>
      */
-    private BizCountMap merge(BizCountMap realtimeMap, BizCountMap dayMap) {
+    private BizCountMap merge(BizCountMap realtimeMap, BizCountMap dayMap, QuerySupport query) {
         if (CollUtil.isEmpty(realtimeMap)) {
             return dayMap;
         }
         if (CollUtil.isEmpty(dayMap)) {
             return realtimeMap;
         }
-        if (realtimeMap.size() == 1 && dayMap.size() == 1) {
-            addInto(realtimeMap.get(0), dayMap.get(0));
+        List<String> groupKeys = groupKeys(query);
+        Set<String> groupValueKeys = groupValueKeys(query);
+        if (groupKeys.isEmpty()) {
+            // 非分组聚合每张表至多返回一行, 直接逐字段相加
+            addInto(realtimeMap.get(0), dayMap.get(0), groupValueKeys);
             return realtimeMap;
         }
         for (Map<String, Object> dayRow : dayMap) {
-            Map<String, Object> target = matchGroupRow(realtimeMap, dayRow);
+            Map<String, Object> target = matchGroupRow(realtimeMap, dayRow, groupKeys);
             if (target == null) {
                 realtimeMap.add(dayRow);
             } else {
-                addInto(target, dayRow);
+                addInto(target, dayRow, groupValueKeys);
             }
         }
         return realtimeMap;
+    }
+
+    /**
+     * 分组列在聚合结果中的键: SQL 按分组列顺序生成 {@code count0} / {@code count1} 别名,
+     * {@code count(*)} 的别名只用于计数, 不参与分组对齐
+     */
+    private List<String> groupKeys(QuerySupport query) {
+        List<String> keys = new ArrayList<>();
+        if (query == null || CollUtil.isEmpty(query.getGroupField())) {
+            return keys;
+        }
+        int aliasIndex = 0;
+        for (String field : query.getGroupField()) {
+            if (!query.getCountField().equals(field)) {
+                keys.add("count" + aliasIndex);
+            }
+            aliasIndex++;
+        }
+        return keys;
+    }
+
+    /**
+     * 分组值在结果中的全部键: {@code countN} 别名与原始分组列名, 合并累加时须跳过
+     */
+    private Set<String> groupValueKeys(QuerySupport query) {
+        Set<String> keys = new HashSet<>();
+        if (query == null || CollUtil.isEmpty(query.getGroupField())) {
+            return keys;
+        }
+        int aliasIndex = 0;
+        for (String field : query.getGroupField()) {
+            keys.add("count" + aliasIndex);
+            if (!query.getCountField().equals(field)) {
+                keys.add(field);
+            }
+            aliasIndex++;
+        }
+        return keys;
     }
 
     /**
@@ -237,9 +282,10 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
      *
      * @return 同组行; 没有同组返回 null
      */
-    private Map<String, Object> matchGroupRow(BizCountMap realtimeMap, Map<String, Object> dayRow) {
+    private Map<String, Object> matchGroupRow(BizCountMap realtimeMap, Map<String, Object> dayRow,
+                                              List<String> groupKeys) {
         for (Map<String, Object> row : realtimeMap) {
-            if (sameGroupKey(row, dayRow)) {
+            if (sameGroupKey(row, dayRow, groupKeys)) {
                 return row;
             }
         }
@@ -247,16 +293,13 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     }
 
     /**
-     * 判断两行是否同一分组: 以 dayRow 的非数值字段为分组键逐项比对
+     * 判断两行是否同一分组: 只比较查询声明的分组列, 聚合结果字段不参与
      */
-    private boolean sameGroupKey(Map<String, Object> row, Map<String, Object> dayRow) {
-        for (Map.Entry<String, Object> entry : dayRow.entrySet()) {
-            if (entry.getValue() instanceof Number || entry.getValue() instanceof Money) {
-                // 数值/金额字段是聚合结果, 不参与分组键
-                continue;
-            }
-            Object exists = row.get(entry.getKey());
-            if (exists == null || !String.valueOf(exists).equals(String.valueOf(entry.getValue()))) {
+    private boolean sameGroupKey(Map<String, Object> row, Map<String, Object> dayRow, List<String> groupKeys) {
+        for (String key : groupKeys) {
+            Object exists = row.get(key);
+            Object dayValue = dayRow.get(key);
+            if (exists == null ? dayValue != null : !String.valueOf(exists).equals(String.valueOf(dayValue))) {
                 return false;
             }
         }
@@ -264,11 +307,11 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     }
 
     /**
-     * 把 source 的数值字段累加进 target(缺失键直接放入)
+     * 把 source 的数值字段累加进 target(缺失键直接放入); 分组键只用于对齐, 不参与累加
      */
-    private void addInto(Map<String, Object> target, Map<String, Object> source) {
+    private void addInto(Map<String, Object> target, Map<String, Object> source, Set<String> groupValueKeys) {
         source.forEach((key, value) -> {
-            if (value == null) {
+            if (value == null || groupValueKeys.contains(key)) {
                 return;
             }
             Object exists = target.get(key);

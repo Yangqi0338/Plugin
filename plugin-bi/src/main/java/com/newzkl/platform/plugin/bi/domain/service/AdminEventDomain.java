@@ -20,7 +20,7 @@ public interface AdminEventDomain {
 
 
     /**
-     * 商品订单支付成功: OverviewDO(支付金额/支付订单) + MonthSummaryDO(本月订单数)
+     * 商品订单支付成功: OverviewDO(支付金额/支付订单)
      *
      * @param client     统计端
      * @param orderId    订单主键(事实单据主键, 用于明细追溯)
@@ -32,7 +32,9 @@ public interface AdminEventDomain {
                            LocalDateTime occurredAt, String eventId);
 
     /**
-     * 订单创建(下单): OverviewDO.gmv+amount(下单交易额) + orderCount+1(仅增不减, 非已支付订单)
+     * 订单创建(下单): OverviewDO.gmv+amount + orderCount+1 + MonthSummaryDO.gmv+amount + orderCount+1
+     *
+     * <p>本月累计与首页「今日交易额/今日订单数」同为下单口径, 均在创建时累计</p>
      *
      * @param client     统计端
      * @param orderId    订单主键(事实单据主键, 用于明细追溯)

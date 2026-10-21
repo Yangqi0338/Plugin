@@ -24,6 +24,7 @@ import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
 import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
@@ -177,6 +178,19 @@ public class AdminStatDomainImpl implements AdminStatDomain {
         res.setCallCount(aiOverview == null || aiOverview.getCallCount() == null ? 0 : aiOverview.getCallCount());
         res.setContentCount(aiOverview == null || aiOverview.getContentCount() == null
                 ? 0 : aiOverview.getContentCount());
+        return res;
+    }
+
+    /** 今日调用次数: 仅实时表当日数据, 无数据返回 0 */
+    @Override
+    public AiTodayCallCountRes todayCallCount(AiOverviewQuery query) {
+        query.addSumField("call_count");
+        BizCountMap countMap = biStatSumDomain.sum(AiOverviewDO.class, (Long) null, BiStatRange.TODAY, query);
+        AiOverviewDO aiOverview = countMap == null ? null
+                : CollUtil.getFirst(countMap.toList(AiOverviewDO.class));
+
+        AiTodayCallCountRes res = new AiTodayCallCountRes();
+        res.setCallCount(aiOverview == null || aiOverview.getCallCount() == null ? 0 : aiOverview.getCallCount());
         return res;
     }
 }
