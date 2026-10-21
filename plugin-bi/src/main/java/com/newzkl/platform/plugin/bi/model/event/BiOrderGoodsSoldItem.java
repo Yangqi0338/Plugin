@@ -45,16 +45,6 @@ public class BiOrderGoodsSoldItem implements Serializable {
     /** 购买件数 */
     private Integer count;
 
-    /** SKU 订单行状态
-     * @ext 取 {@code OrderEnum.State#getCode()}
-     */
-    private Integer orderState;
-
-    /** 商品渠道类型
-     * @ext 取 {@code SpuEnum.ChannelType#getCode()}
-     */
-    private Integer spuChannelType;
-
     /** 货款额
      * @ext 供货方口径金额; 按元解读
      */
