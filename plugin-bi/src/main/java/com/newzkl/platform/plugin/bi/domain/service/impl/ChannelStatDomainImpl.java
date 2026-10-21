@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
@@ -22,7 +23,9 @@ import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 渠道商侧(channel)统计领域服务
@@ -113,13 +116,12 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         return list;
     }
 
-    /** 渠道商本月交易走势(1~N 日, 逐日销售额/订单数) */
+    /** 渠道商本月交易走势(1~N 日, 逐日销售额/订单数, N = 今天) */
     @Override
     public List<TradeTrendItemRes> monthTrend(ChannelHomeQuery query) {
         LocalDate today = LocalDate.now();
         LocalDate first = today.withDayOfMonth(1);
-        LocalDate last = today.withDayOfMonth(today.lengthOfMonth());
-        List<TradeTrendItemRes> list = trend(first, last, query);
+        List<TradeTrendItemRes> list = trend(first, today, query);
         for (TradeTrendItemRes item : list) {
             item.setLabel(dayOfMonthLabel(item.getLabel()));
         }
@@ -127,11 +129,14 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
     }
 
     /**
-     * 交易走势通用聚合: 区间内按趋势日分组求和销售额/订单数
+     * 交易走势通用聚合: 区间内逐日销售额/订单数
+     *
+     * <p>宽表只落有交易的日期, 且实时表与日表合并后顺序不可靠; 故按完整日期序列重建结果,
+     * 无交易的日期补 0, 保证折线图点位连续且与日期一一对应</p>
      *
      * @param start 起始日(含)
      * @param end   结束日(含)
-     * @return 逐日聚合(趋势日→销售额/订单数), 无数据返回空列表
+     * @return 逐日聚合(日期→销售额/订单数), 账号缺失返回空列表
      */
     private List<TradeTrendItemRes> trend(LocalDate start, LocalDate end, ChannelHomeQuery query) {
         Long channelId = query.getUserId();
@@ -143,18 +148,26 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
         q.addField("trend_date");
         q.addSumField("sales_amount", "order_count");
         q.addGroupField("trend_date");
-        q.initSortField("trend_date", false);
         BizCountMap map = statSumDomain.sum(ChannelTradeTrendDO.class, channelId,
                 toDateTime(start.atStartOfDay()), toDateTime(end.atTime(23, 59, 59)), q);
-        if (map == null) {
-            return new ArrayList<>();
+
+        Map<String, ChannelTradeTrendDO> rowsByDate = new HashMap<>();
+        if (map != null) {
+            for (ChannelTradeTrendDO row : map.toList(ChannelTradeTrendDO.class)) {
+                if (row.getTrendDate() != null) {
+                    rowsByDate.put(row.getTrendDate(), row);
+                }
+            }
         }
+
         List<TradeTrendItemRes> list = new ArrayList<>();
-        for (ChannelTradeTrendDO row : map.toList(ChannelTradeTrendDO.class)) {
+        for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+            String date = day.toString();
+            ChannelTradeTrendDO row = rowsByDate.get(date);
             TradeTrendItemRes item = new TradeTrendItemRes();
-            item.setLabel(row.getTrendDate());
-            item.setSalesAmount(row.getSalesAmount());
-            item.setOrderCount(row.getOrderCount());
+            item.setLabel(date);
+            item.setSalesAmount(row == null || row.getSalesAmount() == null ? Money.ZERO : row.getSalesAmount());
+            item.setOrderCount(row == null || row.getOrderCount() == null ? 0 : row.getOrderCount());
             list.add(item);
         }
         return list;
