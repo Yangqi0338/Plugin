@@ -1,4 +1,4 @@
-package com.newzkl.platform.plugin.bi.application.task;
+package com.newzkl.platform.plugin.bi.action.job;
 
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
 import com.newzkl.platform.plugin.bi.application.service.DwsDayArchiveService;
