@@ -34,11 +34,6 @@ public class BiOrderGoodsSoldEvent implements Serializable {
     /** 归属门店主键 */
     private Long storeId;
 
-    /** 订单状态
-     * @ext 取 {@code OrderEnum.State#getCode()}
-     */
-    private Integer orderState;
-
     /** 业务真实发生时间(支付成功时刻, 由生产方携带) */
     private LocalDateTime occurredAt;
 
