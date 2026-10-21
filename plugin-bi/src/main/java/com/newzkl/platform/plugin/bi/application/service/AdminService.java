@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.application.service;
 
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
@@ -25,4 +26,7 @@ public interface AdminService {
 
     /** AI 智能中心概览: 智能体数量 + 累计调用次数 + 累计生成内容数量 */
     AiOverviewRes aiOverview();
+
+    /** AI 智能中心今日调用次数 */
+    AiTodayCallCountRes todayCallCount();
 }

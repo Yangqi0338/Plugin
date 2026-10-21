@@ -14,6 +14,7 @@ import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
 import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
@@ -82,5 +83,12 @@ public class AdminServiceImpl implements AdminService {
     public AiOverviewRes aiOverview() {
         return BiCache.getOrSet(RedisEnum.Key.BI_ADMIN_AI_OVERVIEW.getCode(), BiProperties.overviewCacheTtl,
                 () -> adminStatDomain.aiOverview(new AiOverviewQuery()));
+    }
+
+    /** AI 智能中心·今日调用次数(带缓存) */
+    @Override
+    public AiTodayCallCountRes todayCallCount() {
+        return BiCache.getOrSet(RedisEnum.Key.BI_ADMIN_AI_TODAY_CALL_COUNT.getCode(), BiProperties.overviewCacheTtl,
+                () -> adminStatDomain.todayCallCount(new AiOverviewQuery()));
     }
 }

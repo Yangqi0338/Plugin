@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.action.controller;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
@@ -65,5 +66,15 @@ public class AdminController {
     @PostMapping("/ai/overview")
     public PlatformResult<AiOverviewRes> aiOverview() {
         return PlatformResult.success(biAppService.aiOverview());
+    }
+
+    /**
+     * AI 智能中心今日调用次数
+     *
+     * @return 今日调用次数
+     */
+    @PostMapping("/ai/today-call-count")
+    public PlatformResult<AiTodayCallCountRes> todayCallCount() {
+        return PlatformResult.success(biAppService.todayCallCount());
     }
 }
