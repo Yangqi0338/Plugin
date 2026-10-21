@@ -20,6 +20,8 @@ import com.newzkl.platform.plugin.bi.model.dto.ChannelWalletInfo;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
+import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
@@ -92,6 +94,7 @@ public class BiDataProviderImpl implements BiDataProvider {
             case "admin_home_overview" -> queryAdminHomeOverview();
             case "admin_home_trend" -> queryAdminHomeTrend(request);
             case "admin_month_summary" -> queryAdminMonthSummary();
+            case "admin_ai_overview" -> queryAdminAiOverview();
             default -> List.of(Map.of("error", "未知的宽表: " + className));
         };
     }
@@ -219,6 +222,16 @@ public class BiDataProviderImpl implements BiDataProvider {
         return List.of(row);
     }
 
+    private List<Map<String, Object>> queryAdminAiOverview() {
+        AiOverviewRes res = adminStatDomain.aiOverview(new AiOverviewQuery());
+
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("agentCount", res.getAgentCount());
+        row.put("callCount", res.getCallCount());
+        row.put("contentCount", res.getContentCount());
+        return List.of(row);
+    }
+
     // ==================== 供应商宽表元数据 ====================
 
     private List<BiTableMeta> buildSupplierMetas() {
@@ -246,8 +259,6 @@ public class BiDataProviderImpl implements BiDataProvider {
                 List.of(
                         metric("waitDeliveryCount", "INTEGER", "等待发货数量", "单"),
                         metric("afterSaleCount", "INTEGER", "售后单数量", "单"),
-                        metric("stockWarnCount", "INTEGER", "库存紧张数量", "件"),
-                        metric("soldOutCount", "INTEGER", "商品售罄数量", "件"),
                         metric("pendingWorkOrderCount", "INTEGER", "待审核工单数量", "单")
                 ),
                 List.of(), List.of()
@@ -386,6 +397,19 @@ public class BiDataProviderImpl implements BiDataProvider {
                         metric("monthRefundAmount", "DECIMAL", "本月退款金额", "元"),
                         metric("monthMemberCount", "INTEGER", "本月新增会员", "人"),
                         metric("monthNewEnterCount", "INTEGER", "本月新入驻", "户")
+                ),
+                List.of(),
+                List.of()
+        ));
+
+        tables.add(new BiTableMeta(
+                "admin_ai_overview", "PLATFORM", "AI 智能中心概览（累计）",
+                List.of(),
+                List.of(), List.of(),
+                List.of(
+                        metric("agentCount", "INTEGER", "智能体数量", "个", "运行中的生图/生视频模型数, 实时取"),
+                        metric("callCount", "INTEGER", "累计调用次数", "次"),
+                        metric("contentCount", "INTEGER", "累计生成内容数量", "个")
                 ),
                 List.of(), List.of()
         ));

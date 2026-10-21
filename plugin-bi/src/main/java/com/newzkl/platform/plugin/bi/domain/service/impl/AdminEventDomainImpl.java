@@ -121,4 +121,15 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         eventWriteDomain.write(trade, client, userId, evidenceId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
         log.info("[BI] 上链存证: evidenceId={}, userId={}", evidenceId, userId);
     }
+
+    /** AI 生成任务创建: AiOverviewDO.callCount+1 + contentCount+1, 任务号作幂等键 */
+    @Override
+    public void onAiGenerate(Long accountId, String taskNo, LocalDateTime occurredAt) {
+        AiOverviewDO overview = new AiOverviewDO();
+        overview.setCallCount(1);
+        overview.setContentCount(1);
+        eventWriteDomain.write(overview, AccountEnum.Client.ADMIN, accountId, null, BiEventType.AI_GENERATE,
+                occurredAt, taskNo);
+        log.info("[BI] AI 生成任务: taskNo={}, 调用次数+1, 生成内容数量+1", taskNo);
+    }
 }

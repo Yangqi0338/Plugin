@@ -1,4 +1,4 @@
-package com.newzkl.platform.plugin.bi.infrastructure.entity.supplier;
+package com.newzkl.platform.plugin.bi.infrastructure.entity.admin;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
@@ -9,12 +9,12 @@ import org.dromara.autotable.annotation.TableIndexes;
 
 import java.time.LocalDate;
 
-/** SupplierTodo日宽表 */
+/** AiOverview日宽表 */
 @EqualsAndHashCode(callSuper = true)
 @Data
-@TableName("dws_day_supplier_supplier_todo")
+@TableName("dws_day_admin_ai_overview")
 @TableIndexes(@TableIndex(name = "biz_date", fields = {"bizDate"}))
-public class DwsDaySupplierTodoDO extends SupplierTodoFieldsDO {
+public class DwsDayAiOverviewDO extends AiOverviewFieldsDO {
 
     /** 业务日期 */
     @ColumnNotNull

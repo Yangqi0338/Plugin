@@ -78,4 +78,13 @@ public interface AdminEventDomain {
     /** 上链存证: OverviewDO.evidenceCount+1 + TradeDO.onChainCount+1 */
     void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId, LocalDateTime occurredAt,
                            String eventId);
+
+    /**
+     * AI 生成任务创建: AiOverviewDO.callCount+1(调用次数) + contentCount+1(生成内容数量)
+     *
+     * @param accountId  账号 ID(归属主体)
+     * @param taskNo     本平台任务号, 兼作宽表幂等键
+     * @param occurredAt 业务真实发生时间(任务创建时刻), 为 null 时退化为消费时间并告警
+     */
+    void onAiGenerate(Long accountId, String taskNo, LocalDateTime occurredAt);
 }

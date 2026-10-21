@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateUtil;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
@@ -10,14 +11,11 @@ import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.application.support.SupplierHomeAssembler;
-import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierGoodsApi;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
-import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
-import com.newzkl.platform.plugin.bi.model.req.goods.GoodsSalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesRankReq;
-import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
@@ -26,9 +24,9 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * BI 应用编排服务
@@ -45,7 +43,8 @@ public class SupplierServiceImpl implements SupplierService {
 
     private final SupplierHomeAssembler supplierHomeAssembler;
 
-    private final GoodsSalesStatDomain goodsSalesStatDomain;
+    /** 商品名称回查端口(宽表只存 id, 名称按当前值回查) */
+    private final SupplierGoodsApi supplierGoodsApi;
 
     // ==================== 供应商 HOME ====================
 
@@ -99,7 +98,7 @@ public class SupplierServiceImpl implements SupplierService {
         Long accountId = SecurityUtils.getAccountId();
         String sortBy = req == null ? null : req.getSortBy();
         String key = RedisEnum.Key.BI_SUPPLIER_GOODS_RANK.getCode(accountId, sortBy);
-        return BiCache.getOrSet(key, BiProperties.supplierCacheTtl, () -> {
+        List<GoodsSalesRankItemRes> ranks = BiCache.getOrSet(key, BiProperties.supplierCacheTtl, () -> {
             SupplierGoodsSalesQuery query = new SupplierGoodsSalesQuery();
             // 数据隔离: 只统计当前登录供应商自己的商品销售
             query.setUserId(accountId);
@@ -107,18 +106,9 @@ public class SupplierServiceImpl implements SupplierService {
             query.setSortBy(sortBy);
             return supplierStatDomain.goodsSalesRank(query);
         });
-    }
-
-    /** 供应商每个商品(SPU)的总销量/金额; 数据实时变化, 不做整方法缓存 */
-    @Override
-    public List<GoodsSalesItemRes> supplierGoodsSales(GoodsSalesReq req) {
-        Long accountId = SecurityUtils.getAccountId();
-        if (accountId == null) {
-            log.warn("[BI][supplier] 商品销量查询缺少登录账号, 拒绝跨供应商聚合");
-            return new ArrayList<>();
-        }
-        // 数据隔离: 维度过滤按当前登录供应商账号注入(不接受请求传入)
-        return goodsSalesStatDomain.goodsSales(GoodsSalesQuery.of(req, Map.<String, Object>of("supplier_id", accountId)));
+        // 名称属商品当前值, 不入聚合缓存: 每次按 id 批量回查回填
+        fillRankNames(ranks);
+        return ranks;
     }
 
     // ==================== 私有 ====================
@@ -130,5 +120,21 @@ public class SupplierServiceImpl implements SupplierService {
         DateTime now = DateUtil.date();
         query.setStartTime(DateUtil.beginOfDay(DateUtil.beginOfMonth(DateUtil.offsetMonth(now, -11))));
         query.setEndTime(DateUtil.endOfDay(now));
+    }
+
+    /** 按 spuId 批量回查商品名称, 回填排行项 */
+    private void fillRankNames(List<GoodsSalesRankItemRes> ranks) {
+        if (CollUtil.isEmpty(ranks)) {
+            return;
+        }
+        List<Long> spuIds = ranks.stream().map(GoodsSalesRankItemRes::getSpuId)
+                .filter(Objects::nonNull).distinct().toList();
+        if (spuIds.isEmpty()) {
+            return;
+        }
+        Map<Long, String> spuNameMap = supplierGoodsApi.spuNames(spuIds);
+        for (GoodsSalesRankItemRes item : ranks) {
+            item.setSpuName(spuNameMap.get(item.getSpuId()));
+        }
     }
 }

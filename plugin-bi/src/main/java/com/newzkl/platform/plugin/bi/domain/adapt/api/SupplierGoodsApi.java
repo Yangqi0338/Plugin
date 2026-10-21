@@ -1,5 +1,8 @@
 package com.newzkl.platform.plugin.bi.domain.adapt.api;
 
+import java.util.Collection;
+import java.util.Map;
+
 /**
  * 供应商商品查询端口
  */
@@ -12,4 +15,12 @@ public interface SupplierGoodsApi {
      * @return 待审核商品数量
      */
     long countPendingAudit(Long accountId);
+
+    /**
+     * 按 SPU 主键批量回查商品名称
+     *
+     * @param spuIds SPU 主键集合
+     * @return spuId → 商品名称; 未命中的主键不含键
+     */
+    Map<Long, String> spuNames(Collection<Long> spuIds);
 }

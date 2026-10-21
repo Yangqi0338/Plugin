@@ -14,7 +14,6 @@ import com.newzkl.platform.base.common.ddd.model.constant.SupplierErrorCode;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.plugin.audit.domain.SpuWorkTableDomain;
-import com.newzkl.platform.plugin.audit.domain.adapt.api.SpuWorkTableEventApi;
 import com.newzkl.platform.plugin.audit.domain.adapt.repository.SpuWorkTableRepository;
 import com.newzkl.platform.plugin.audit.model.dto.SkuAuditDTO;
 import com.newzkl.platform.plugin.audit.model.dto.SpuAuditDTO;
@@ -24,7 +23,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +41,6 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
 
     private final SpuWorkTableRepository spuWorkTableRepository;
     private final GoodsQueryService goodsQueryService;
-    private final SpuWorkTableEventApi workTableEventApi;
 
     @Override
     public void submitSpuBaseUpdate(SpuAuditDTO spuVO) {
@@ -105,8 +102,6 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void markPass(Long workTableId, Map<String, String> skuSalePrice) {
-        // 取当前工单: 仅用于事件归属(accountId)与 SPU 主键, 越态校验仍在应用层 SpuWorkTableService
-        SpuWorkTableDTO current = spuWorkTableRepository.workTable(workTableId);
         SpuWorkTableDTO edit = new SpuWorkTableDTO();
         edit.setId(workTableId);
         edit.setAuditState(AuditEnum.State.SUCCESS);
@@ -114,8 +109,6 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
             edit.setSkuSalePrice(skuSalePrice);
         }
         spuWorkTableRepository.workTableEdit(edit);
-        // 工单审核终结(通过) → 待审核工单 -1
-        publishFinish(current, AuditEnum.State.SUCCESS);
     }
 
     @Override
@@ -134,8 +127,6 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
         edit.setAuditState(AuditEnum.State.FAIL);
         edit.setAuditRefuseReason(refuseReason);
         spuWorkTableRepository.workTableEdit(edit);
-        // 工单审核终结(未通过) → 待审核工单 -1
-        publishFinish(current, AuditEnum.State.FAIL);
     }
     
     @Override
@@ -153,23 +144,8 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
         edit.setAuditState(AuditEnum.State.STOP);
         edit.setAuditRefuseReason(reason);
         spuWorkTableRepository.workTableEdit(edit);
-        // 工单审核终结(终止) → 待审核工单 -1
-        publishFinish(current, AuditEnum.State.STOP);
     }
 
-    /**
-     * 工单审核终结(通过/拒绝/停止) → 投"审核终结"事件: BI 侧该供应商「待审核工单」-1
-     *
-     * <p>只在终态调用; 工单缺失(理论上不会发生)时不投, 避免投出无归属的事件</p>
-     */
-    private void publishFinish(SpuWorkTableDTO workTable, AuditEnum.State state) {
-        if (workTable == null) {
-            return;
-        }
-        workTableEventApi.publishWorkTableFinish(workTable.getId(), workTable.getSpuId(), workTable.getAccountId(),
-                state.getCode(), LocalDateTime.now());
-    }
-    
     /**
      * 逐 SPU 组工单审批数据并落库为待审核
      *
@@ -198,9 +174,7 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
             workTable.setSpuInfo(spuVO);
             workTable.setSpuEditInfo(editInfo);
             workTable.setAuditState(AuditEnum.State.AUDITING);
-            Long workTableId = spuWorkTableRepository.workTableSave(workTable);
-            // 待审核工单 +1: 工单已落库为待审核(逐 SPU 一工单, 与统计粒度一致)
-            workTableEventApi.publishWorkTableSubmit(workTableId, spuId, accountId, LocalDateTime.now());
+            spuWorkTableRepository.workTableSave(workTable);
         }
     }
 

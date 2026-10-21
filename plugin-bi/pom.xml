@@ -86,6 +86,17 @@
             <artifactId>biz-market-domain</artifactId>
             <version>${base.revision}</version>
         </dependency>
+        <!-- 供应商待审核工单经 plugin-audit 工单 facade 查询(不触碰其 domain) -->
+        <dependency>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-audit</artifactId>
+        </dependency>
+        <!-- 单测: junit5 + mockito（spring-boot-dependencies 管控版本） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

@@ -42,7 +42,7 @@ public interface SupplierEventDomain {
     void onSkuDelete(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt, String eventId);
 
     /**
-     * 供货订单支付成功: 本月供货订单 +1, 同时待办「等待发货」+1
+     * 供货订单支付成功: 本月供货订单 +1
      *
      * <p>调用方需保证同一"订单 × 供应商"只调用一次(订单商品售出事件按供应商去重后派生);
      * 幂等键须带供应商后缀, 避免同单多供应商共用一个事件ID</p>
@@ -53,68 +53,6 @@ public interface SupplierEventDomain {
      * @param eventId    事件ID(数据库级幂等键)
      */
     void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId);
-
-    /**
-     * 供货发货完成: 待办「等待发货」-1
-     *
-     * <p>生产端已按"该订单该供应商是否还有待发货 SKU 行"投影(平台发货完成 / 未发货行被退款关闭),
-     * 同一"订单 × 供应商"只投一条, 故消费侧只做 -1</p>
-     *
-     * @param supplierId 归属供应商账号(由生产方携带)
-     * @param orderId    订单主键
-     * @param occurredAt 业务真实发生时间(发货完成时刻 / 退款通过时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
-     */
-    void onSupplyOrderDelivered(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId);
-
-    /**
-     * 发起售后申请: 待办「售后单数量」+1
-     *
-     * <p>买家/渠道商提交售后单即 +1(进行中口径, 含待审核/待退货/退款中); 一单一消息, 消费侧只做 +1</p>
-     *
-     * @param supplierId 归属供应商账号(由生产方携带)
-     * @param refundId   售后单主键
-     * @param occurredAt 业务真实发生时间(售后申请时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
-     */
-    void onRefundApply(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId);
-
-    /**
-     * 售后结束: 待办「售后单数量」-1
-     *
-     * <p>生产端只在售后单进入**终态**(已完成/已拒绝/已关闭)时投递, 中间态不投 → 消费侧只做 -1</p>
-     *
-     * @param supplierId 归属供应商账号(由生产方携带)
-     * @param refundId   售后单主键
-     * @param occurredAt 业务真实发生时间(进入终态时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
-     */
-    void onRefundFinish(Long supplierId, Long refundId, LocalDateTime occurredAt, String eventId);
-
-    /**
-     * SPU 变更工单提交: 待办「待审核工单」+1
-     *
-     * <p>商品变更走工单审批(plugin-audit 的 {@code spu_work_table}), 逐 SPU 一工单;
-     * 提交即 +1, 消费侧只做 +1</p>
-     *
-     * @param accountId   归属供应商账号(工单申请人, 由生产方携带)
-     * @param workTableId 工单主键
-     * @param occurredAt  业务真实发生时间(提交时刻), 为 null 时退化为消费时间并告警
-     * @param eventId     事件ID(数据库级幂等键)
-     */
-    void onWorkTableSubmit(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId);
-
-    /**
-     * SPU 变更工单审核终结(通过/未通过/终止): 待办「待审核工单」-1
-     *
-     * <p>生产端只在三个终态投递(同一 tag), 消费侧只做 -1</p>
-     *
-     * @param accountId   归属供应商账号(工单申请人, 由生产方携带)
-     * @param workTableId 工单主键
-     * @param occurredAt  业务真实发生时间(审核终结时刻), 为 null 时退化为消费时间并告警
-     * @param eventId     事件ID(数据库级幂等键)
-     */
-    void onWorkTableFinish(Long accountId, Long workTableId, LocalDateTime occurredAt, String eventId);
 
     /**
      * 供货商品退款: 商品销售宽表销量/销售额 -

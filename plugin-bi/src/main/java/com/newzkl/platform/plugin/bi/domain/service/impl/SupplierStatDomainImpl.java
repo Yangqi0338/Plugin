@@ -4,12 +4,13 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierOrderCountApi;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierWorkTableCountApi;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierTodoDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
@@ -31,7 +32,8 @@ import java.util.Map;
 /**
  * 供应商侧(supplier)统计领域服务
  *
- * <p>按 client 维度划分: 本类只负责 {@code supplier} 端宽表的维度查询。</p>
+ * <p>按 client 维度划分: HOME/结算趋势/商品排行走 {@code supplier} 端宽表维度查询;
+ * 待办总览改直读业务事实表(订单/售后/工单), 不再依赖宽表补偿增量</p>
  */
 @Slf4j
 @Service
@@ -44,6 +46,10 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
     private final BiStatSumDomain statSumDomain;
 
     private final GoodsSalesStatDomain goodsSalesStatDomain;
+
+    private final SupplierOrderCountApi supplierOrderCountApi;
+
+    private final SupplierWorkTableCountApi supplierWorkTableCountApi;
 
     /**
      * 供应商 HOME 总览
@@ -91,11 +97,10 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
     }
 
     /**
-     * 供应商待办总览(5 项当前存量)
+     * 供应商待办总览(3 项当前存量)
      *
-     * <p>5 个字段都是"当前值"类(状态补偿增量的 SUM): 实时宽表只留当天、历史行在日表 → 取
-     * {@link BiStatRange#TOTAL}(实时 + 全量日表); 与 {@link #home} 同样按当前供应商账号隔离,
-     * 账号缺失 fail-closed 返回空对象而非全体之和</p>
+     * <p>直读业务事实表, 不走宽表补偿增量: 等待发货/售后单按订单域、待审核工单按工单域分别计数。
+     * 按当前供应商账号隔离, 账号缺失 fail-closed 返回空对象而非全体之和</p>
      */
     @Override
     public TodoOverviewRes todo(SupplierHomeQuery query) {
@@ -105,18 +110,9 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
             return new TodoOverviewRes();
         }
         TodoOverviewRes res = new TodoOverviewRes();
-
-        // 当前值类: 实时(今天) + 全量日表
-        SupplierHomeQuery todoQuery = new SupplierHomeQuery();
-        todoQuery.addSumField("wait_delivery_count", "after_sale_count", "stock_warn_count",
-                "sold_out_count", "pending_work_order_count");
-        BizCountMap countMap = statSumDomain.sum(SupplierTodoDO.class, supplierId, BiStatRange.TOTAL, todoQuery);
-        if (countMap != null) {
-            SupplierTodoDO todo = CollUtil.getFirst(countMap.toList(SupplierTodoDO.class));
-            if (todo != null) {
-                TransferUtils.transfer(todo, res);
-            }
-        }
+        res.setWaitDeliveryCount(supplierOrderCountApi.countWaitDelivery(supplierId));
+        res.setAfterSaleCount(supplierOrderCountApi.countAfterSale(supplierId));
+        res.setPendingWorkOrderCount(supplierWorkTableCountApi.countPendingWorkOrder(supplierId));
         return res;
     }
 

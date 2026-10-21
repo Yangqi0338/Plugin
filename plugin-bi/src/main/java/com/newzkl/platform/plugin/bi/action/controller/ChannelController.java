@@ -66,17 +66,6 @@ public class ChannelController {
     }
 
     /**
-     * 渠道商铺货商品的总销量/金额
-     *
-     * @param req 排序/粒度/条数请求(可空)
-     * @return 商品销售项列表(按当前登录渠道商隔离)
-     */
-    @PostMapping("/goodsSales")
-    public PlatformResult<List<GoodsSalesItemRes>> goodsSales(@RequestBody(required = false) GoodsSalesReq req) {
-        return PlatformResult.success(biAppService.channelGoodsSales(req));
-    }
-
-    /**
      * 渠道商选品商品(SPU)的总销量/金额
      *
      * @param req 排序/粒度/条数请求(可空)
