@@ -19,12 +19,26 @@ public interface PromiseFlowDomain {
      * 提交保证金流水单
      *
      * <p>供应商填金额 + 上传凭证提交。读供应商全局配置决定是否跳过审核: 跳过则建单即通过并直接充值;
-     * 否则建单为待审核。返回落库后的流水单 (含主键与最终审核态) 供编排层据审核态分派供应商主数据回写</p>
+     * 否则建单为待审核。返回落库后的流水单 (含主键与最终审核态) 供编排层据审核态分派供应商主数据回写。
+     * 若该账号已有审核通过时预建的待缴单, 复用该行更新为本次提交内容, 不新增第二行</p>
      *
      * @param promiseFlow 保证金流水
      * @return 落库后的保证金流水
      */
     PromiseFlow submitPromiseFlow(PromiseFlow promiseFlow);
+
+    /**
+     * 预建保证金待缴流水单
+     *
+     * <p>供应商资质审核通过后调用: 按应付保证金金额建一条 {@code auditState=CUSTOM}、
+     * {@code promisePayType=PENDING}、无支付方式/凭证的待缴单, 供供应商后续提交时复用。
+     * 幂等: 同账号已有待缴单直接返回该单, 不重复插入; 应付额未配置 (&le;0) 时返回 null, 不建单。</p>
+     *
+     * @param accountId 供应商账号ID
+     * @param amount    应付保证金金额
+     * @return 待缴流水单 (新建或已存在), 应付额未配置时为 null
+     */
+    PromiseFlow createPendingFlow(Long accountId, Money amount);
 
     /**
      * 保证金流水分页

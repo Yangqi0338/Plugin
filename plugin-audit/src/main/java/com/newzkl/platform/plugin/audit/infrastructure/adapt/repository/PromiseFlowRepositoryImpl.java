@@ -44,4 +44,9 @@ public class PromiseFlowRepositoryImpl extends RepositorySupport implements Prom
     public PromiseFlow promiseFlow(Long promiseFlowId) {
         return TransferUtils.transfer(promiseFlowDAO.selectById(promiseFlowId), PromiseFlow::new);
     }
+
+    @Override
+    public PromiseFlow pendingPromiseFlow(Long accountId) {
+        return TransferUtils.transfer(promiseFlowDAO.pendingFlow(accountId), PromiseFlow::new);
+    }
 }

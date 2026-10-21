@@ -27,6 +27,18 @@ public interface PromiseAuditService {
     Long submit(PromiseFlowSubmitCommand command);
 
     /**
+     * 供应商资质审核通过 + 预建保证金待缴单
+     *
+     * <p>跨域编排: 先置供应商主数据审核通过 (account, 写企业名/行业/入驻时间/已入驻态),
+     * 再读应付保证金金额并由 audit 域预建「保证金待缴」流水单, 供应商后续
+     * {@link #submit} 时复用该单。同事务保证主数据与待缴单一致; 应付额未配置时跳过待缴单,
+     * 不影响审核通过本身</p>
+     *
+     * @param accountId 供应商账号ID
+     */
+    void supplierAuditPass(Long accountId);
+
+    /**
      * 保证金审核通过
      *
      * <p>跨域编排: 先取流水单拿供应商ID, 置流水单通过并给保证金账户充值 (finance),

@@ -42,6 +42,17 @@ public class PromiseAuditServiceImpl implements PromiseAuditService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void supplierAuditPass(Long accountId) {
+        // 1. 先落 supplier 主数据: CAS 状态跃迁 AUDITING→NORMAL (含企业名/行业/入驻时间)
+        supplierClientDomain.supplierAuditPass(accountId);
+        // 2. 读应付保证金金额 (主数据 supplier 自有列, 无副数据查询)
+        Money shouldPromisePayAmount = supplierClientDomain.supplierBase(accountId).getShouldPromisePayAmount();
+        // 3. 预建待缴流水单, 供应商后续提交时复用; 应付额未配置时 domain 内部跳过
+        promiseFlowDomain.createPendingFlow(accountId, shouldPromisePayAmount);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void pass(Long promiseFlowId) {
         PromiseFlow flow = promiseFlowDomain.promiseFlow(promiseFlowId);
         // 仅待审核单可通过 (domain 内守卫), 越态抛错即不会触达主数据回写

@@ -42,4 +42,15 @@ public interface PromiseFlowRepository {
      * @return 保证金流水, 未命中返回 null
      */
     PromiseFlow promiseFlow(Long promiseFlowId);
+
+    /**
+     * 按账号查保证金待缴流水单
+     *
+     * <p>待缴单口径: {@code auditState=CUSTOM} 且未提交 (审核通过时由平台预建)。
+     * 同账号正常至多一条, 历史脏数据兜底取最新一条。</p>
+     *
+     * @param accountId 账号ID
+     * @return 待缴流水单, 无则 null
+     */
+    PromiseFlow pendingPromiseFlow(Long accountId);
 }

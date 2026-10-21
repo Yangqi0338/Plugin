@@ -8,12 +8,15 @@ import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.constant.SupplierErrorCode;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PaymentEnum;
 import com.newzkl.platform.plugin.audit.domain.PromiseFlowDomain;
 import com.newzkl.platform.plugin.audit.model.dto.PromiseFlow;
 import com.newzkl.platform.plugin.audit.model.query.PromiseFlowQuery;
 import com.newzkl.platform.plugin.audit.domain.adapt.repository.PromiseFlowRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * @author KC
  */
+@Slf4j
 @Service("auditPluginPromiseFlowDomain")
 @RequiredArgsConstructor
 public class PromiseFlowDomainImpl implements PromiseFlowDomain {
@@ -48,11 +52,44 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
         boolean skip = purseFacade.skipPromiseAudit();
         // 跳过审核: 建单即通过并直接充值; 否则建单为待审核
         promiseFlow.setAuditState(skip ? AuditEnum.State.SUCCESS : AuditEnum.State.AUDITING);
-        promiseFlow.setId(promiseFlowRepository.promiseFlowSave(promiseFlow));
+        // 审核通过时已预建待缴单: 复用该行更新为本次提交内容, 保证同一供应商仅一条保证金流水
+        PromiseFlow pending = promiseFlowRepository.pendingPromiseFlow(promiseFlow.getAccountId());
+        if (pending != null) {
+            promiseFlow.setId(pending.getId());
+            promiseFlowRepository.promiseFlowEdit(promiseFlow);
+        } else {
+            promiseFlow.setId(promiseFlowRepository.promiseFlowSave(promiseFlow));
+        }
         if (skip) {
             purseFacade.promiseRecharge(SupplierPromiseRpcReq.of(promiseFlow.getAccountId(), promiseFlow.getAmount()));
         }
         return promiseFlow;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public PromiseFlow createPendingFlow(Long accountId, Money amount) {
+        if (accountId == null) {
+            throw new PlatformException(BaseErrorCode.PARAM, "账号ID不能为空");
+        }
+        // 应付保证金未配置 (空/0) 时不预建待缴单, 避免产生 0 元流水; 审核通过本身不因此回滚
+        if (amount == null || !amount.greaterThanZero()) {
+            log.warn("供应商应付保证金未配置, 跳过保证金待缴单: accountId={}", accountId);
+            return null;
+        }
+        // 幂等: 已存在待缴单直接返回, 重复审核/重复调用不产生第二行
+        PromiseFlow exist = promiseFlowRepository.pendingPromiseFlow(accountId);
+        if (exist != null) {
+            return exist;
+        }
+        PromiseFlow pending = new PromiseFlow();
+        pending.setAccountId(accountId);
+        pending.setIdentity(AccountEnum.Identity.SUPPLIER);
+        pending.setPromisePayType(PaymentEnum.PromisePayType.PENDING);
+        pending.setAmount(amount);
+        pending.setAuditState(AuditEnum.State.CUSTOM);
+        pending.setId(promiseFlowRepository.promiseFlowSave(pending));
+        return pending;
     }
 
     @Override
