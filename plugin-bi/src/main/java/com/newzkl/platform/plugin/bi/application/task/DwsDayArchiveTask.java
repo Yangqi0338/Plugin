@@ -4,6 +4,7 @@ import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
 import com.newzkl.platform.plugin.bi.application.service.DwsDayArchiveService;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.AiOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
@@ -66,7 +67,8 @@ public class DwsDayArchiveTask {
             MarketGoodsSalesDO.class,
             ChannelHomeDO.class,
             ChannelTradeTrendDO.class,
-            PartnerHomeDO.class
+            PartnerHomeDO.class,
+            AiOverviewDO.class
     );
 
     /** 返回归档实体清单 */

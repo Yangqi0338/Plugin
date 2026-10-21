@@ -3,6 +3,8 @@ package com.newzkl.platform.plugin.bi.domain.service;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
+import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
@@ -22,4 +24,7 @@ public interface AdminStatDomain {
 
     /** 本月累计(实时表 + 本月日表): GMV/订单数/退款/新增会员/新入驻 */
     MonthSummaryRes monthSummary(AdminMonthSummaryQuery query);
+
+    /** AI 智能中心概览: 智能体数量 + 累计调用次数 + 累计生成内容数量(实时表 + 全量日表) */
+    AiOverviewRes aiOverview(AiOverviewQuery query);
 }

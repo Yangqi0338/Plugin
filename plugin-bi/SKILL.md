@@ -1,4 +1,4 @@
-﻿---
+---
 name: plugin-bi
 description: plugin-bi 插件扩展域 施工手册。涉及该 Maven 单元的需求分析、代码修改、评审、排障或跨单元协作时必须使用；按能力加载 rules/docs，并用 CodeGraph 取得真实代码关系。
 compatibility: Java 21, Maven, CodeGraph
@@ -87,7 +87,8 @@ version: "1.2"
 
 | 类型 | 类/处理器 | Endpoint/Topic/Job | 触发条件 | 身份/权限 | 下游链路 | CodeGraph 证据 |
 |---|---|---|---|---|---|---|
-| 待补 | 先用 CodeGraph 查询 | 待补 | 待补 | 待补 | 待补 | 命令 + 日期 |
+| HTTP | AdminController#aiOverview | POST /bi/admin/ai/overview | 前端加载 AI 智能中心概览 | 登录态 | AdminStatDomain#aiOverview + AiModelConfigApi | 源码核实 2026-10-20 |
+| MQ | AiGenerateBiConsumer | tag=ai:generate / group=ai-generate-bi-message | biz-ai 生图/生视频任务创建成功 | 无 | AdminEventDomain#onAiGenerate → AiOverviewDO | 源码核实 2026-10-20 |
 
 端点表只登记已确认的 route、消息消费者或任务入口。路径、HTTP 方法、参数、权限和调用方不得凭空填写。
 

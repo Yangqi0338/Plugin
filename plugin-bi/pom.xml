@@ -91,6 +91,12 @@
             <groupId>com.newzkl.platform</groupId>
             <artifactId>plugin-audit</artifactId>
         </dependency>
+        <!-- 单测: junit5 + mockito（spring-boot-dependencies 管控版本） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

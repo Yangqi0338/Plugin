@@ -8,18 +8,22 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseQueryWrapper;
+import com.newzkl.platform.base.biz.ai.domain.adapt.api.AiModelConfigApi;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.AiOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
+import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
@@ -44,6 +48,8 @@ public class AdminStatDomainImpl implements AdminStatDomain {
     private final StatRealtimeRepository realtimeRepo;
     private final StatDayRepository dayRepo;
     private final BiStatSumDomain biStatSumDomain;
+    /** 运行中的生成类模型数(概览「智能体数量」口径) */
+    private final AiModelConfigApi modelConfigApi;
 
     // ==================== 实时概况 ====================
 
@@ -153,6 +159,24 @@ public class AdminStatDomainImpl implements AdminStatDomain {
                 ? Money.ZERO : month.getRefundAmount());
         res.setMonthMemberCount(month == null ? null : month.getMemberCount());
         res.setMonthNewEnterCount(month == null ? null : month.getNewEnterCount());
+        return res;
+    }
+
+    // ==================== AI 智能中心 ====================
+
+    /** 概览: 智能体数量取运行中生成模型数, 累计值实时表 + 全量日表, 无数据返回 0 */
+    @Override
+    public AiOverviewRes aiOverview(AiOverviewQuery query) {
+        query.addSumField("call_count", "content_count");
+        BizCountMap countMap = biStatSumDomain.sum(AiOverviewDO.class, (Long) null, BiStatRange.TOTAL, query);
+        AiOverviewDO aiOverview = countMap == null ? null
+                : CollUtil.getFirst(countMap.toList(AiOverviewDO.class));
+
+        AiOverviewRes res = new AiOverviewRes();
+        res.setAgentCount(modelConfigApi.runningGenerationModelCount());
+        res.setCallCount(aiOverview == null || aiOverview.getCallCount() == null ? 0 : aiOverview.getCallCount());
+        res.setContentCount(aiOverview == null || aiOverview.getContentCount() == null
+                ? 0 : aiOverview.getContentCount());
         return res;
     }
 }

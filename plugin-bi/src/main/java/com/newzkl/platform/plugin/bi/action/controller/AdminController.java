@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
@@ -52,5 +53,17 @@ public class AdminController {
     @PostMapping("/home/month-summary")
     public PlatformResult<MonthSummaryRes> monthSummary() {
         return PlatformResult.success(biAppService.monthSummary());
+    }
+
+    // ==================== AI 智能中心 ====================
+
+    /**
+     * AI 智能中心实时概况
+     *
+     * @return 智能体数量 + 累计调用次数 + 累计生成内容数量
+     */
+    @PostMapping("/ai/overview")
+    public PlatformResult<AiOverviewRes> aiOverview() {
+        return PlatformResult.success(biAppService.aiOverview());
     }
 }
