@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.bi.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
@@ -20,6 +22,7 @@ import java.util.List;
 @RestController("biAdminController")
 @RequestMapping("/bi/admin")
 @RequiredArgsConstructor
+@RoleLimit(client = {AccountEnum.Client.ADMIN})
 public class AdminController {
 
     private final AdminService biAppService;

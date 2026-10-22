@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.bi.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.ChannelService;
 import com.newzkl.platform.plugin.bi.model.res.channel.ChannelOrderTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
@@ -18,6 +20,7 @@ import java.util.List;
 @RestController("biChannelController")
 @RequestMapping("/bi/channel")
 @RequiredArgsConstructor
+@RoleLimit(client = {AccountEnum.Client.CHANNEL})
 public class ChannelController {
 
     private final ChannelService biAppService;

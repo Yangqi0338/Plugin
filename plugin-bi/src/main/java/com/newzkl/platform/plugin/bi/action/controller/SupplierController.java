@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.bi.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.SupplierService;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesRankReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
@@ -21,6 +23,7 @@ import java.util.List;
 @RestController("biSupplierController")
 @RequestMapping("/bi/supplier")
 @RequiredArgsConstructor
+@RoleLimit(client = {AccountEnum.Client.SUPPLIER})
 public class SupplierController {
 
     private final SupplierService biAppService;
