@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 会订货订单状态回调控制器
  *
- * <p>接收会订货平台推送的订单状态变更, 委托 {@link OrderFacade#handleStatusCallback} 完成
+ * <p>接收会订货平台推送的订单状态变更, 委托 {@link OrderFacade} 的 {@code handleStatusCallback} 完成
  * 三方状态码映射 → 订单状态机校验转换 → (到货态)按外部SKU反查内部SKU发货。
  * 回调不做鉴权(三方直连), 由 HdhCallBackFilter 验签保证</p>
  *

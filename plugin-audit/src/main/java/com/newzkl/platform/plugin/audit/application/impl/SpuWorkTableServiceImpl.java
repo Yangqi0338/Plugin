@@ -76,9 +76,8 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
         Long spuId = cmd.getId();
         switch (target) {
             case SPU_BASE -> {
-                // 仅改主体信息, 置空 sku/规格/状态
+                // 仅改主体信息, 置空 sku/规格/状态；保留 sale/param attribute (JSON 列由 MyBatis 选择性更新)
                 cmd.setSkuList(null);
-                cmd.setSpuSaleAttributeList(null);
                 cmd.setState(null);
                 spuDomain.spuUpdate(TransferUtils.transfer(cmd, SpuDTO.class));
             }

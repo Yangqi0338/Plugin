@@ -22,7 +22,12 @@ public class OrderStateNotifyConsumer extends AbstractDeveloperNotifyConsumer<Or
 
     @Override
     protected boolean accept(OrderStateEvent message) {
-        return OrderEnum.OrderType.CHANNEL == message.getOrderType();
+        if (OrderEnum.OrderType.CHANNEL != message.getOrderType()) {
+            return false;
+        }
+        OrderEnum.State newState = message.getNewState();
+        return newState == null
+                || (OrderEnum.State.MEMBER_WAIT_PAY != newState && OrderEnum.State.CHANNEL_WAIT_PAY != newState);
     }
 
     @Override

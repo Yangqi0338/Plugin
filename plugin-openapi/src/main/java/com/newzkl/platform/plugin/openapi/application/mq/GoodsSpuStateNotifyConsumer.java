@@ -7,9 +7,12 @@ import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsu
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 商品上下架开发者回调
@@ -29,7 +32,14 @@ public class GoodsSpuStateNotifyConsumer extends AbstractDeveloperNotifyConsumer
         if (CollUtil.isEmpty(message.getSpuIdList())) {
             return Collections.emptyList();
         }
-        return goodsRelationDomain.channelIdListBySpuId(message.getSpuIdList().get(0));
+        Set<Long> channelIds = new LinkedHashSet<>();
+        for (Long spuId : message.getSpuIdList()) {
+            List<Long> channelIdList = goodsRelationDomain.channelIdListBySpuId(spuId);
+            if (channelIdList != null) {
+                channelIds.addAll(channelIdList);
+            }
+        }
+        return new ArrayList<>(channelIds);
     }
 
     @Override

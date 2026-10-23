@@ -35,7 +35,7 @@ public class SupplierOrderCountApiImpl implements SupplierOrderCountApi {
         }
         OrderQuery query = new OrderQuery();
         query.setSupplierId(supplierId);
-        query.setOrderState(OrderEnum.State.WAIT_DELIVERY);
+        query.setOrderState(OrderEnum.State.WAIT_DELIVER);
         Integer count = orderRepository.orderCount(query);
         return count == null ? 0 : count;
     }

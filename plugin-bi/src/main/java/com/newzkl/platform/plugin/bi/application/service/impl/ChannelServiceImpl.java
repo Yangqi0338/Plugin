@@ -13,12 +13,9 @@ import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.ChannelWalletInfo;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
-import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
-import com.newzkl.platform.plugin.bi.model.req.goods.GoodsSalesReq;
 import com.newzkl.platform.plugin.bi.model.res.channel.ChannelOrderTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
-import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -96,8 +93,8 @@ public class ChannelServiceImpl implements ChannelService {
         Long accountId = SecurityUtils.getAccountId();
         ChannelOrderTodoRes res = new ChannelOrderTodoRes();
         // 待发货 = 订单状态 WAIT_DELIVERY 数量
-        res.setShipPendingCount(channelOrderCountApi.countOrderByState(accountId, List.of(OrderEnum.State.WAIT_DELIVERY))
-                .getOrDefault(OrderEnum.State.WAIT_DELIVERY, 0L).intValue());
+        res.setShipPendingCount(channelOrderCountApi.countOrderByState(accountId, List.of(OrderEnum.State.WAIT_DELIVER))
+                .getOrDefault(OrderEnum.State.WAIT_DELIVER, 0L).intValue());
         // 售后待处理 = 待渠道商审核(CHANNEL_WAIT)售后单数量
         res.setAfterSalePendingCount(channelOrderCountApi.countRefundByState(accountId, List.of(RefundEnum.State.CHANNEL_WAIT))
                 .getOrDefault(RefundEnum.State.CHANNEL_WAIT, 0L).intValue());

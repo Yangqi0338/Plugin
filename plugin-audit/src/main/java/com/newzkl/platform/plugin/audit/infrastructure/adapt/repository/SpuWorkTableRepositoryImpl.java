@@ -45,7 +45,7 @@ public class SpuWorkTableRepositoryImpl extends RepositorySupport implements Spu
 
     @Override
     public SpuWorkTableDTO workTable(Long workTableId) {
-        return TransferUtils.transfer(spuWorkTableDAO.selectById(workTableId), SpuWorkTableDTO::new);
+        return TransferUtils.transfer(spuWorkTableDAO.selectById(workTableId), SpuWorkTableDTO.class);
     }
 
     @Override

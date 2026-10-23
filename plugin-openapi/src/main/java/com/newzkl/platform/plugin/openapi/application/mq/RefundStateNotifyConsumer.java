@@ -24,7 +24,17 @@ public class RefundStateNotifyConsumer extends AbstractDeveloperNotifyConsumer<R
 
     @Override
     protected boolean accept(RefundStateEvent message) {
-        return OrderEnum.OrderType.CHANNEL == message.getOrderType();
+        if (OrderEnum.OrderType.CHANNEL != message.getOrderType()) {
+            return false;
+        }
+        RefundEnum.State newState = message.getNewState();
+        if (newState == null) {
+            return false;
+        }
+        Integer code = newState.getCode();
+        return RefundEnum.State.SUCCESS.getCode().equals(code)
+                || RefundEnum.State.RECEIVE_WAIT.getCode().equals(code)
+                || RefundEnum.State.REFUSE.getCode().equals(code);
     }
 
     @Override
