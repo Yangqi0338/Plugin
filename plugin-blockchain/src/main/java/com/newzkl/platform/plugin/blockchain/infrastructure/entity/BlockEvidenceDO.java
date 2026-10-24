@@ -63,6 +63,16 @@ public class BlockEvidenceDO extends BaseIdDO {
     private Long userId;
 
     /**
+     * 客户id (链账户表 account_id, 扣链账户费用时定位账户用)
+     */
+    private Long accountId;
+
+    /**
+     * 客户类型 (链账户口径 0会员 1供应商 2渠道商 3快快通渠道商)
+     */
+    private Integer accountType;
+
+    /**
      * 内容摘要 hash (SHA-256 十六进制)
      */
     private String contentHash;
