@@ -99,6 +99,8 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
             throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
         }
         query.resetQueryList();
+        query.setIsModelShop(CommonEnum.YesOrNo.NO);
+        query.setTypeList(CollUtil.newArrayList(StoreStyleTemplateEnum.Type.NORMAL, StoreStyleTemplateEnum.Type.REFERENCE));
         return TransferUtils.transfers(templateRepository.page(query).getRecords(), StoreStyleTemplateAppRes::new,
                 (template, result) -> {
                     StyleDTO home = styleRepository.detail(template.getStyleCode());

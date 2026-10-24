@@ -35,7 +35,7 @@ public interface StoreStyleTemplateDAO extends BaseMapper<StoreStyleTemplateDO> 
         wrapper.notEmptyIn(StoreStyleTemplateDO::getId, query.getIdList())
                 .notEmptyLikeRight(StoreStyleTemplateDO::getCode, query.getCode())
                 .notEmptyLike(StoreStyleTemplateDO::getName, query.getName())
-                .notNullEq(StoreStyleTemplateDO::getType, query.getType())
+                .notEmptyIn(StoreStyleTemplateDO::getType, query.getTypeList())
                 .notNullEq(StoreStyleTemplateDO::getAuditState, query.getAuditState())
                 .notEmptyEq(StoreStyleTemplateDO::getStyleCode, query.getStyleCode())
                 .notNullNe(StoreStyleTemplateDO::getState, query.getStateNot())
@@ -56,7 +56,7 @@ public interface StoreStyleTemplateDAO extends BaseMapper<StoreStyleTemplateDO> 
         wrapper.notEmptyEq(StoreStyleTemplateDO::getCode, code);
         if (query != null) {
             wrapper
-                    .notNullEq(StoreStyleTemplateDO::getType, query.getType())
+                    .notEmptyIn(StoreStyleTemplateDO::getType, query.getTypeList())
                     .notNullEq(StoreStyleTemplateDO::getAuditState, query.getAuditState())
                     .notEmptyEq(StoreStyleTemplateDO::getStyleCode, query.getStyleCode())
                     .notNullNe(StoreStyleTemplateDO::getState, query.getStateNot())

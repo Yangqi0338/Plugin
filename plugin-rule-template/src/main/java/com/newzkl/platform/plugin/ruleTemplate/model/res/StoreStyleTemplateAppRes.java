@@ -10,6 +10,10 @@ import java.util.List;
 @Data
 public class StoreStyleTemplateAppRes extends BaseRes {
     /**
+     * 编码
+     */
+    private String code;
+    /**
      * 模板名称
      */
     private String name;

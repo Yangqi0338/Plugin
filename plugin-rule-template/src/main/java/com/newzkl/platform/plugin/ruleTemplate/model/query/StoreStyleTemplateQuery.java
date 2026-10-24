@@ -69,7 +69,10 @@ public class StoreStyleTemplateQuery extends BizPageQuery {
     /**
      * 类型
      */
-    private StoreStyleTemplateEnum.Type type;
+    private List<StoreStyleTemplateEnum.Type> typeList;
+    public void setType(StoreStyleTemplateEnum.Type type){
+        this.typeList = doWrapperList(this.typeList, type);
+    }
 
     /**
      * 是否查询样板店模板
