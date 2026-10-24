@@ -2,6 +2,8 @@ package com.newzkl.platform.plugin.audit.application.impl;
 
 import com.newzkl.platform.base.biz.account.domain.service.SupplierClientDomain;
 import com.newzkl.platform.base.biz.account.model.dto.SupplierDTO;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
@@ -30,8 +32,20 @@ public class PromiseAuditServiceImpl implements PromiseAuditService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long submit(PromiseFlowSubmitCommand command) {
+        Long accountId = SecurityUtils.getAccountId();
+        // 充值前校验平台已配置保证金: 应付金额与缴纳配置缺一即视为未配置, 不允许提交流水
+        SupplierDTO supplier = supplierClientDomain.supplierBase(accountId);
+        Money shouldPromisePayAmount = supplier == null ? null : supplier.getShouldPromisePayAmount();
+        if (supplier == null
+                || supplier.getPromisePayConfig() == null
+                || shouldPromisePayAmount == null
+                || shouldPromisePayAmount.isNull()
+                || !shouldPromisePayAmount.greaterThanZero()) {
+            throw new PlatformException(BaseErrorCode.CUSTOM, "平台未配置保证金，暂不可充值");
+        }
+
         PromiseFlow promiseFlow = TransferUtils.transfer(command, PromiseFlow::new);
-        promiseFlow.setAccountId(SecurityUtils.getAccountId());
+        promiseFlow.setAccountId(accountId);
         promiseFlow.setIdentity(SecurityUtils.getIdentity());
         PromiseFlow created = promiseFlowDomain.submitPromiseFlow(promiseFlow);
         if (AuditEnum.State.SUCCESS == created.getAuditState()) {
