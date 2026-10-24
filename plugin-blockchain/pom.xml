@@ -57,6 +57,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-order-domain</artifactId>
         </dependency>
+        <!-- 区块链配置存取走 dict 表, 经 IDictFacade 调 biz-sys 字典能力 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-sys-facade</artifactId>
+        </dependency>
         <!-- CKC 真链存证走 forest HTTP 客户端 (CkcChainApi @ForestClient), 版本由 Base BOM 管理 -->
         <dependency>
             <groupId>com.dtflys.forest</groupId>
