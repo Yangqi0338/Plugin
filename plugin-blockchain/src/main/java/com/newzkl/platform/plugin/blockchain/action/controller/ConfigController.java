@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/blockchain/config")
 @RequiredArgsConstructor
 @FuncPermission("区块链配置")
-public class BlockchainConfigController {
+public class ConfigController {
 
     private final BlockchainConfigDomain blockchainConfigDomain;
 
@@ -28,7 +28,7 @@ public class BlockchainConfigController {
      *
      * @return 区块链配置, 未配置时开关全 false + 价格 0
      */
-    @PostMapping("/queryBlockchainConfig")
+    @PostMapping("/query")
     @FuncPermission("区块链配置查询")
     public PlatformResult<BlockchainConfigVO> queryBlockchainConfig() {
         return PlatformResult.success(blockchainConfigDomain.queryConfig());
@@ -40,7 +40,7 @@ public class BlockchainConfigController {
      * @param configVO 区块链配置
      * @return 空结果
      */
-    @PostMapping("/saveBlockchainConfig")
+    @PostMapping("/save")
     @FuncPermission("区块链配置保存")
     public PlatformResult<Void> saveBlockchainConfig(@RequestBody BlockchainConfigVO configVO) {
         blockchainConfigDomain.saveConfig(configVO);
