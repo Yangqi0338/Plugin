@@ -185,17 +185,17 @@ public class PalletGoodsService {
         spuVO.setOutState(item.getShelfStatus());
         spuVO.setFreightTemplateId(SpuEnum.SpuChannelSource.HDH.getCode().longValue());
 
-        List<SpuAttributeVO> spuAttributeList = new ArrayList<>();
+        // 参数属性: 外部商品总规格信息
+        List<SpuAttributeVO> spuParamAttributeList = new ArrayList<>();
         List<HuiDingHuoProductBatchRes.SkuNameValue> skuNameValues = item.getSkuNameValues();
         if (CollUtil.isNotEmpty(skuNameValues)) {
             skuNameValues.forEach(skuNameValue -> {
                 SpuAttributeVO spuAttributeVO = new SpuAttributeVO();
-                spuAttributeVO.setType(SpuEnum.SpuAttributeType.PARAM);
                 spuAttributeVO.setName(skuNameValue.getSkuName());
                 spuAttributeVO.setValue(skuNameValue.getSkuValues().stream()
                         .map(HuiDingHuoProductBatchRes.SkuValue::getSkuValue)
                         .collect(Collectors.joining(",")));
-                spuAttributeList.add(spuAttributeVO);
+                spuParamAttributeList.add(spuAttributeVO);
             });
         }
 
@@ -219,21 +219,20 @@ public class PalletGoodsService {
         }
         spuVO.setSkuList(skuList);
 
+        // 销售属性: 按 SKU 规格聚合
+        List<SpuAttributeVO> spuSaleAttributeList = new ArrayList<>();
         skuList.stream().flatMap(it -> it.getSaleAttribute().stream())
                 .collect(Collectors.groupingBy(SkuSaleAttributeVO::getName))
                 .forEach((name, sameNameList) -> {
                     SpuAttributeVO spuAttributeVO = new SpuAttributeVO();
-                    spuAttributeVO.setType(SpuEnum.SpuAttributeType.SALE);
                     spuAttributeVO.setName(name);
                     spuAttributeVO.setValue(JSONUtil.toJsonStr(sameNameList.stream()
                             .map(SkuSaleAttributeVO::getValue).distinct().collect(Collectors.toList())));
-                    spuAttributeList.add(spuAttributeVO);
+                    spuSaleAttributeList.add(spuAttributeVO);
                 });
 
-        spuVO.setSpuSaleAttributeList(spuAttributeList.stream()
-                .filter(a -> a.getType() == SpuEnum.SpuAttributeType.SALE).collect(Collectors.toList()));
-        spuVO.setSpuParamAttributeList(spuAttributeList.stream()
-                .filter(a -> a.getType() == SpuEnum.SpuAttributeType.PARAM).collect(Collectors.toList()));
+        spuVO.setSpuSaleAttributeList(spuSaleAttributeList);
+        spuVO.setSpuParamAttributeList(spuParamAttributeList);
 
         spuVO.setLimitBuy((item.getItemLimitCondition() != null
                 && item.getItemLimitCondition().getCycleLimitQuantity() != null) ? 1 : 0);
