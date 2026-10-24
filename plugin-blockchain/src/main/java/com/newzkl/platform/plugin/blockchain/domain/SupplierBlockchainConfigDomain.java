@@ -1,6 +1,9 @@
 package com.newzkl.platform.plugin.blockchain.domain;
 
-import com.newzkl.platform.plugin.blockchain.facade.model.SupplierBlockchainConfigVO;
+import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigItemVO;
+import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigVO;
+
+import java.util.List;
 
 /**
  * 供应商区块链配置领域服务
@@ -12,10 +15,12 @@ public interface SupplierBlockchainConfigDomain {
     /**
      * 查询供应商区块链配置 (合并平台配置)
      *
+     * <p>仅平台开启的场景出现在列表中, 平台关闭的场景直接不返回</p>
+     *
      * @param supplierId 供应商账号ID
-     * @return 配置; 平台未开启的场景字段为 null (前端不显示), 平台开启未配置 = false
+     * @return 配置项列表; 每项 = 场景 key + 供应商开关 (未配置 false) + 上链价格
      */
-    SupplierBlockchainConfigVO querySupplierConfig(Long supplierId);
+    List<SupplierConfigItemVO> querySupplierConfig(Long supplierId);
 
     /**
      * 保存供应商区块链配置
@@ -23,5 +28,5 @@ public interface SupplierBlockchainConfigDomain {
      * @param supplierId 供应商账号ID
      * @param configVO   配置 (开关三字段)
      */
-    void saveSupplierConfig(Long supplierId, SupplierBlockchainConfigVO configVO);
+    void saveSupplierConfig(Long supplierId, SupplierConfigVO configVO);
 }

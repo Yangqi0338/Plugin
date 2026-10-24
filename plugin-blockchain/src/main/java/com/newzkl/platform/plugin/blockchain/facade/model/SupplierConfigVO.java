@@ -9,7 +9,7 @@ import lombok.Data;
  * 本对象仅在平台开启的场景上回供应商自身开关</p>
  */
 @Data
-public class SupplierBlockchainConfigVO {
+public class SupplierConfigVO {
 
     /**
      * 商品审核上链开关

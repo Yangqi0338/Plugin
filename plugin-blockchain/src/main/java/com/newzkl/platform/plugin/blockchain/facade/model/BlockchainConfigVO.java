@@ -60,4 +60,29 @@ public class BlockchainConfigVO {
                 return false;
         }
     }
+
+    /**
+     * 查询场景对应配置字段名
+     *
+     * <p>与 {@link #sceneOn(EvidenceBizType)} 同一关联点: 返回值 = 本对象 JSON 字段名,
+     * 供供应商配置查询出参 key 使用, 前端按字段名直接对应保存</p>
+     *
+     * @param type 存证业务类型 (null 返回 null)
+     * @return JSON 字段名 (spuAudit/orderPay/logisticsDelivery); 未收录场景返回 null
+     */
+    public String sceneField(EvidenceBizType type) {
+        if (type == null) {
+            return null;
+        }
+        switch (type) {
+            case GOODS_AUDIT:
+                return "spuAudit";
+            case ORDER_PAY:
+                return "orderPay";
+            case LOGISTICS_DELIVERY:
+                return "logisticsDelivery";
+            default:
+                return null;
+        }
+    }
 }
