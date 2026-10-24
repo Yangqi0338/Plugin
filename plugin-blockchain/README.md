@@ -79,11 +79,12 @@ blockchain:
 |---|---|---|---|
 | goods:spu:audit:pass | GOODS_AUDIT（1） | spuId | biz-goods `GoodsQueryService.spuVO` |
 | goodsorder:paysuccess | ORDER_PAY（2） | orderId | biz-order `QueryService.orderAggVOList` |
-| account:registered | SUPPLIER_REGISTER（3） | accountId | biz-account `AccountService.aggDetail`（身份含供应商） |
-| account:registered | CHANNEL_REGISTER（4） | accountId | biz-account `AccountService.aggDetail`（身份含渠道商） |
-| refund:pass | REFUND_PASS（5） | id | biz-order `RefundRepository.refund` |
-| finance:channel:income | CHANNEL_SETTLE（6） | accountId | 直读负载（结算单号+金额随事件自带，不查单据） |
-| certificate:issued | CERTIFICATE_ISSUE（7） | certNo | 预留节点（证书业务未落地，负载含 certNo 即组装，契约待业务定稿） |
+| order:delivery | LOGISTICS_DELIVERY（3） | - | 预留节点（物流发货 handler 未落地，事件 tag 已定） |
+| account:registered | SUPPLIER_REGISTER（4） | accountId | biz-account `AccountService.aggDetail`（身份含供应商） |
+| account:registered | CHANNEL_REGISTER（5） | accountId | biz-account `AccountService.aggDetail`（身份含渠道商） |
+| refund:pass | REFUND_PASS（6） | id | biz-order `RefundRepository.refund` |
+| finance:channel:income | CHANNEL_SETTLE（7） | accountId | 直读负载（结算单号+金额随事件自带，不查单据） |
+| certificate:issued | CERTIFICATE_ISSUE（8） | certNo | 预留节点（证书业务未落地，负载含 certNo 即组装，契约待业务定稿） |
 
 记录只落 bizType 数值码；事件键由 `EvidenceBizType` 枚举反查（上链 meta 三件套自包含可读），不单独落库。
 
