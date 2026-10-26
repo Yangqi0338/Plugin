@@ -62,6 +62,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-sys-facade</artifactId>
         </dependency>
+        <!-- 上链预扣费/失败返还经 PurseFacade 调 biz-finance 钱包能力 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-finance-facade</artifactId>
+        </dependency>
         <!-- CKC 真链存证走 forest HTTP 客户端 (CkcChainApi @ForestClient), 版本由 Base BOM 管理 -->
         <dependency>
             <groupId>com.dtflys.forest</groupId>

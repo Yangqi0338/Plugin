@@ -1,0 +1,95 @@
+package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
+
+import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
+import com.newzkl.platform.base.biz.finance.facade.model.PurseAlterRpcReq;
+import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.ChainAccountApi;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+/**
+ * {@code ChainAccountApi} 的跨域实现
+ *
+ * <p>经 {@link PurseFacade} 调 biz-finance 钱包能力, 科目与动账类型口径只在此收敛:
+ * 预扣=上链扣费, 返还=上链失败返还。Base 当前为单体, facade 实现与本类同上下文,
+ * 直接按接口注入即可; 将来拆服务时改为远程 consumer, 本类与领域层零改动</p>
+ */
+@Slf4j
+@Component("chainAccountApi")
+public class ChainAccountApiImpl implements ChainAccountApi {
+
+    /**
+     * 链账户钱包科目
+     */
+    private static final PurseEnum.Type PURSE_TYPE = PurseEnum.Type.BLOCK_CHAIN;
+
+    @RpcReference
+    private PurseFacade purseFacade;
+
+    @Override
+    public boolean deductFee(Long accountId, Integer accountType, Long feeCent, String bizNo, String remark) {
+        PurseAlterRpcReq req = buildReq(accountId, accountType, feeCent, bizNo, remark, PurseEnum.AlterType.BLOCKCHAIN_DEDUCT);
+        if (req == null) {
+            return false;
+        }
+        try {
+            purseFacade.purseDeduct(req);
+            return true;
+        } catch (PlatformException e) {
+            // 财务域条件更新命中 0 行 = 科目缺失或余额不足
+            log.info("链账户预扣费失败, accountId : {}, accountType : {}, feeCent : {}, bizNo : {}",
+                    accountId, accountType, feeCent, bizNo);
+            return false;
+        } catch (Exception e) {
+            // 动账结果未知按失败处理, 不上链避免漏扣
+            log.error("链账户预扣费动账异常, accountId : {}, bizNo : {}", accountId, bizNo, e);
+            return false;
+        }
+    }
+
+    @Override
+    public void refundFee(Long accountId, Integer accountType, Long feeCent, String bizNo, String remark) {
+        PurseAlterRpcReq req = buildReq(accountId, accountType, feeCent, bizNo, remark, PurseEnum.AlterType.BLOCKCHAIN_REFUND);
+        if (req == null) {
+            return;
+        }
+        try {
+            purseFacade.purseRefund(req);
+        } catch (Exception e) {
+            // 返还失败不抛错不阻断失败流程, 记 ERROR 由对账兜底
+            log.error("链账户预扣费返还失败, 需人工核对, accountId : {}, bizNo : {}", accountId, bizNo, e);
+        }
+    }
+
+    /**
+     * 组装财务域动账入参
+     *
+     * @param accountId   账号ID
+     * @param accountType 客户类型 (链账户口径)
+     * @param feeCent     费用 (分)
+     * @param bizNo       业务单号
+     * @param remark      备注
+     * @param alterType   动账语义类型
+     * @return 动账入参; 客户类型未知时返回 null (无法定位钱包身份, 调用方按扣费失败处理)
+     */
+    private PurseAlterRpcReq buildReq(Long accountId, Integer accountType, Long feeCent,
+                                      String bizNo, String remark, PurseEnum.AlterType alterType) {
+        PurseEnum.User user = PurseEnum.User.getByCode(accountType);
+        if (user == null) {
+            log.error("链账户客户类型未知, 无法定位钱包身份, accountId : {}, accountType : {}", accountId, accountType);
+            return null;
+        }
+        PurseAlterRpcReq req = new PurseAlterRpcReq();
+        req.setAccountId(accountId);
+        req.setIdentity(user.getIdentity());
+        req.setPurseType(PURSE_TYPE);
+        req.setAmount(Money.of(feeCent));
+        req.setAlterType(alterType);
+        req.setBizNo(bizNo);
+        req.setRemark(remark);
+        return req;
+    }
+}

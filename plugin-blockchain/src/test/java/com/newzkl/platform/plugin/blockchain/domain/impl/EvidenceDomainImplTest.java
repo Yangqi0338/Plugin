@@ -1,8 +1,11 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.ChainAccountApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.BlockchainConfigApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHandler;
+import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
@@ -14,6 +17,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -21,6 +26,7 @@ import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -28,6 +34,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -38,13 +46,16 @@ import static org.mockito.Mockito.when;
  * {@code EvidenceDomainImpl} 行为测试
  *
  * <p>纯 JUnit 5 + Mockito, 不启动 Spring 容器, 不连数据库;
- * 事务用空实现 TransactionManager, 只验证事务内动作的编排顺序</p>
+ * 事务用空实现 TransactionManager, 只验证事务内动作的编排顺序;
+ * 预扣费用例覆盖 扣费成功上链 / 余额不足终态失败 / 提交失败返还</p>
  *
  * @author noah
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("存证领域: 幂等落库 + 预查上链 + 事务提交 + 失败重试")
+@DisplayName("存证领域: 幂等落库 + 预查上链 + 预扣费 + 事务提交 + 失败重试")
 class EvidenceDomainImplTest {
+
+    private static final String FAIL_REASON_INSUFFICIENT = "上链失败: 费用不足, 请充值后重试";
 
     @Mock
     private EvidenceRepository evidenceRepository;
@@ -57,6 +68,18 @@ class EvidenceDomainImplTest {
 
     @Mock
     private EvidenceNodeHandler evidenceNodeHandler;
+
+    @Mock
+    private BlockchainConfigApi blockchainConfigApi;
+
+    @Mock
+    private ChainAccountApi chainAccountApi;
+
+    @Mock
+    private RedissonClient redissonClient;
+
+    @Mock
+    private RLock rLock;
 
     private EvidenceDomainImpl evidenceDomain;
 
@@ -78,7 +101,7 @@ class EvidenceDomainImplTest {
             }
         };
         evidenceDomain = new EvidenceDomainImpl(evidenceRepository, evidenceSubmitApi,
-                evidenceNodeDispatcher, noopTxManager);
+                evidenceNodeDispatcher, blockchainConfigApi, chainAccountApi, redissonClient, noopTxManager);
     }
 
     /**
@@ -93,6 +116,39 @@ class EvidenceDomainImplTest {
         record.setEvidenceState(EvidenceStateEnum.WAIT);
         record.setRetryCount(0);
         return record;
+    }
+
+    /**
+     * 桩抢锁成功 (process 内部按 业务类型:业务编号 加分布式锁, finally 持锁校验通过释放)
+     */
+    private void stubLockAcquired() {
+        when(redissonClient.getLock(anyString())).thenReturn(rLock);
+        try {
+            when(rLock.tryLock(eq(0L), eq(60L), any(TimeUnit.class))).thenReturn(true);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("stub tryLock interrupted", e);
+        }
+        when(rLock.isLocked()).thenReturn(true);
+        when(rLock.isHeldByCurrentThread()).thenReturn(true);
+    }
+
+    /**
+     * 桩平台配置为免费上链 (受控场景但未配置价格)
+     */
+    private void stubFreeConfig() {
+        stubLockAcquired();
+        when(blockchainConfigApi.queryConfig()).thenReturn(new BlockchainConfigVO());
+    }
+
+    /**
+     * 桩平台配置为收费上链 (受控场景 + 单价 100 分)
+     */
+    private void stubChargedConfig() {
+        stubLockAcquired();
+        BlockchainConfigVO config = new BlockchainConfigVO();
+        config.setChainPrice(100L);
+        when(blockchainConfigApi.queryConfig()).thenReturn(config);
     }
 
     @Test
@@ -157,6 +213,7 @@ class EvidenceDomainImplTest {
     @DisplayName("process: 链上预查不存在才提交, 以 evidenceNo 为链侧幂等键")
     void process_notOnChain_submitsThenCommits() {
         BlockEvidenceDTO record = waitingRecord();
+        stubFreeConfig();
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(eq(EvidenceBizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), anyString()))
                 .thenReturn("tx-abc");
@@ -172,6 +229,8 @@ class EvidenceDomainImplTest {
 
         // 事务提交: 回填 SUCCESS(重试清零) + 节点后置业务冗余
         verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+        // 未配置价格 = 免费上链, 不动账
+        verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
 
     @Test
@@ -179,6 +238,7 @@ class EvidenceDomainImplTest {
     void process_alreadyOnChain_skipsSubmit() {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
+        stubFreeConfig();
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
@@ -189,10 +249,94 @@ class EvidenceDomainImplTest {
     }
 
     @Test
+    @DisplayName("process: 受控收费场景先预扣链账户费用再上链, 成功不返还")
+    void process_charged_deductsThenSubmits() {
+        BlockEvidenceDTO record = waitingRecord();
+        record.setContentHash("preset-hash");
+        record.setAccountId(66L);
+        record.setAccountType(1);
+        stubChargedConfig();
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString())).thenReturn(true);
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
+
+        evidenceDomain.process(record);
+
+        verify(evidenceSubmitApi).submit(any(), anyString(), anyString(), anyString());
+        verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
+        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+    }
+
+    @Test
+    @DisplayName("process: 预扣失败(余额不足)记录置终态 FAIL 写失败原因, 不上链不返还")
+    void process_deductFails_marksTerminalFail() {
+        BlockEvidenceDTO record = waitingRecord();
+        record.setContentHash("preset-hash");
+        record.setAccountId(66L);
+        record.setAccountType(1);
+        stubChargedConfig();
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString())).thenReturn(false);
+
+        evidenceDomain.process(record);
+
+        verify(evidenceRepository).updateRetry(eq(100L), eq(FAIL_REASON_INSUFFICIENT), eq(EvidenceStateEnum.FAIL));
+        verify(evidenceSubmitApi, never()).submit(any(), anyString(), anyString(), anyString());
+        verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("process: 上链提交失败先返还预扣费用再上抛, 由调用方 markFail 重试")
+    void process_submitFails_refundsThenRethrows() {
+        BlockEvidenceDTO record = waitingRecord();
+        record.setContentHash("preset-hash");
+        record.setAccountId(66L);
+        record.setAccountType(1);
+        stubChargedConfig();
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString())).thenReturn(true);
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString()))
+                .thenThrow(new IllegalStateException("chain down"));
+
+        assertThrows(IllegalStateException.class, () -> evidenceDomain.process(record));
+
+        verify(chainAccountApi).refundFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString());
+        verify(evidenceRepository, never()).updateResult(anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("process: 其它实例已加锁, 跳过处理返回 false 不碰链")
+    void process_lockHeldElsewhere_skips() throws InterruptedException {
+        when(redissonClient.getLock(anyString())).thenReturn(rLock);
+        when(rLock.tryLock(eq(0L), eq(60L), any(TimeUnit.class))).thenReturn(false);
+
+        boolean processed = evidenceDomain.process(waitingRecord());
+
+        assertFalse(processed);
+        verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
+        verify(rLock, never()).unlock();
+    }
+
+    @Test
+    @DisplayName("process: 处理完释放分布式锁")
+    void process_releasesLock() {
+        BlockEvidenceDTO record = waitingRecord();
+        record.setContentHash("preset-hash");
+        stubFreeConfig();
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
+
+        assertTrue(evidenceDomain.process(record));
+
+        verify(rLock).unlock();
+    }
+
+    @Test
     @DisplayName("process: 事务提交内按 bizType 反查事件路由 handler 调 onSuccess(业务冗余)")
     void process_commit_routesHandlerOnSuccess() {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
+        stubFreeConfig();
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
@@ -207,6 +351,7 @@ class EvidenceDomainImplTest {
     void process_backfillsRecordBeforeDispatch() {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
+        stubFreeConfig();
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
@@ -225,6 +370,7 @@ class EvidenceDomainImplTest {
     void process_noHandler_stillCommits() {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
+        stubFreeConfig();
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.empty());
