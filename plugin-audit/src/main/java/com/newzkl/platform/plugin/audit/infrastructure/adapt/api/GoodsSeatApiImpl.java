@@ -10,9 +10,6 @@ import org.springframework.stereotype.Component;
 /**
  * {@link GoodsSeatApi} 出站实现, 经 {@link GoodsSeatFacade} 跨域扣减/返还商品位
  *
- * <p>单体下与 finance 同上下文, 由 {@code @RpcReference} 直接注入; 拆服务后走
- * Dubbo consumer, 消费方零改动</p>
- *
  * @author KC
  */
 @Slf4j

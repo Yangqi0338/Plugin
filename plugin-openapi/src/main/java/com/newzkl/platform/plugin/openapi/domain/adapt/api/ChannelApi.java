@@ -5,8 +5,7 @@ import com.newzkl.platform.plugin.openapi.model.command.ChannelSyncCommand;
 /**
  * 渠道商跨域出站端口
  *
- * <p>openapi 插件对 biz-account 域渠道商能力的调用收敛于此;
- * 将来拆服务时只改本端口实现为远程 consumer, application 层零改动</p>
+ * <p>openapi 插件对 biz-account 域渠道商能力的调用收敛于此。</p>
  *
  * @author KC
  */

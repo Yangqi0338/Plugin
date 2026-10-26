@@ -30,8 +30,7 @@ import java.util.Map;
 /**
  * SPU 工单审批领域服务实现
  *
- * <p>提交编排逐 SPU 组工单并落库为待审核; 审核态直接落 spu_work_table 主数据。SPU 主数据真实变更由
- * 应用层 SpuWorkTableService 审批通过时直接调用 biz-goods SpuDomain 执行, 本类只管工单本身生命周期。</p>
+ * <p>提交编排逐 SPU 组工单, 本类只管工单本身生命周期。</p>
  *
  * @author KC
  */

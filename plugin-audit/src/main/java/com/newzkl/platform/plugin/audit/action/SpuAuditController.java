@@ -28,17 +28,7 @@ import java.util.List;
 /**
  * SPU审核控制器
  *
- * <p>SPU上传审核内联模式: 审核态直接落 spu 主数据 (auditState / lastRefuseReason), 无审批流引擎、
- * 无 audit_data_spu 快照、无 MQ 回调。提交/列表/详情/通过/拒绝/终止六端点统一在 plugin-audit,
- * 本类只做参数接收与薄委托: 写端点编排 (含商品位增减经出站端口 {@code GoodsSeatApi} 跨域调用
- * finance、事务边界) 在 {@link SpuAuditService}, 审核态流转由 {@link SpuDomain} 内部 CAS 守卫
- * 防连点/并发重复流转。</p>
- *
- * <p>逐行对齐 new-scm {@code GoodsAuditFacadeImpl.spuCreateEvent} 的副作用链, 其中三项因 Base 侧
- * 尚无对等能力未接入, 已登记 deferred-issues:
- * 供应商主数据回写 {@code supplierFacade.spuCreateAuditSuccess}、
- * 结算计划落库 {@code settleFacade.settleGoodsSave}、
- * 邀请人等级提升 {@code accountFacade.levelUp}。</p>
+ * <p>提交/列表/详情/通过/拒绝/终止六端点统一在本插件, 本类只做参数接收与薄委托。</p>
  *
  * @author KC
  */

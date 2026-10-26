@@ -8,8 +8,7 @@ import com.newzkl.platform.plugin.audit.model.query.PromiseFlowQuery;
 /**
  * 保证金流水领域服务
  *
- * <p>保证金审核第二线内联落地: 建单 / 查 / 审核态流转。保证金账户充值与供应商配置读取经
- * finance {@code PurseFacade} 跨域调用, 供应商主数据回写由 controller 编排层负责</p>
+ * <p>保证金审核第二线内联落地: 建单 / 查 / 审核态流转。</p>
  *
  * @author KC
  */
@@ -19,12 +18,12 @@ public interface PromiseFlowDomain {
      * 提交保证金流水单
      *
      * <p>供应商填金额 + 上传凭证提交。读供应商全局配置决定是否跳过审核: 跳过则建单即通过并直接充值;
-     * 否则建单为待审核。返回落库后的流水单 (含主键与最终审核态) 供编排层据审核态分派供应商主数据回写。
+     * 否则建单为待审核。返回流水单 (含主键与最终审核态) 供编排层据审核态分派供应商主数据回写。
      * 若该账号已有待缴/被拒 (CUSTOM/FAIL) 单, 复用该行更新为本次提交内容 (含清空历史拒绝原因),
      * 不新增第二行</p>
      *
      * @param promiseFlow 保证金流水
-     * @return 落库后的保证金流水
+     * @return 保证金流水
      */
     PromiseFlow submitPromiseFlow(PromiseFlow promiseFlow);
 

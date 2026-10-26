@@ -35,7 +35,7 @@ public class ChannelController {
     /**
      * 同步渠道商基础信息
      *
-     * <p>入参 {@code license} 为对外契约保留字段, 我方不落库, 转 command 时自然丢弃</p>
+     * <p>入参 {@code license} 为对外契约保留字段, 转 command 时自然丢弃</p>
      *
      * @param req 基础信息同步入参
      * @return 空结果

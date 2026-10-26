@@ -16,9 +16,7 @@ import java.util.List;
 /**
  * 商品跨域出站端口
  *
- * <p>openapi 插件对 biz-goods / biz-market 域的调用收敛于此。Base 现为单体,
- * 实现类 {@code GoodsApiImpl} 与领域实现同上下文, 按接口注入即可; 将来拆服务时
- * 只改本端口实现为远程 consumer, application 层零改动</p>
+ * <p>openapi 插件对 biz-goods / biz-market 域的调用收敛于此。</p>
  *
  * @author KC
  */
