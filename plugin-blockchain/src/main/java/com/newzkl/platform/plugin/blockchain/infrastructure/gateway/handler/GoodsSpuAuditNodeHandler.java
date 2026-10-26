@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +55,8 @@ public class GoodsSpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
             BlockEvidenceDTO record = new BlockEvidenceDTO();
             record.setBizType(BIZ_TYPE);
             record.setSummary(StrUtil.format("商品「{}」(编码 {}) 审核通过", spu.getName(), spu.getCode()));
+            record.setAccountType(PurseEnum.User.SUPPLIER.getCode());
+            record.setAccountId(spu.getAccountId());
             return Optional.of(record);
         } catch (Exception e) {
             log.warn("商品单据查询失败, 跳过本次存证不阻断发送, spuId : {}", bizNo, e);

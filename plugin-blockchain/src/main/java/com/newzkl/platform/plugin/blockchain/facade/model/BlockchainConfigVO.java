@@ -85,4 +85,17 @@ public class BlockchainConfigVO {
                 return null;
         }
     }
+
+    /**
+     * 判断场景是否受配置管控
+     *
+     * <p>与 {@link #sceneOn(EvidenceBizType)} / {@link #sceneField(EvidenceBizType)} 同一关联点:
+     * 受控 = 配置 JSON 有对应字段, 未收录场景(注册/退货/结算/证书)不受管控, 上链判定恒放行</p>
+     *
+     * @param type 存证业务类型 (null 按不受管控)
+     * @return true=受配置管控
+     */
+    public boolean controlled(EvidenceBizType type) {
+        return sceneField(type) != null;
+    }
 }

@@ -7,6 +7,8 @@ import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
 import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import lombok.RequiredArgsConstructor;
@@ -70,13 +72,14 @@ public class GoodsOrderPayNodeHandler extends AbstractEvidenceNodeHandler {
             record.setBizType(BIZ_TYPE);
             record.setSummary(StrUtil.format("交易单 {} 支付成功，支付金额 {} 元",
                     agg.getOrderNo(), agg.getAmount().getPayAmount()));
+            record.setAccountType(PurseEnum.User.SUPPLIER.getCode());
+            record.setAccountId(agg.getSupplierId());
             return Optional.of(record);
         } catch (Exception e) {
             log.warn("交易单据查询失败, 跳过本次存证不阻断发送, orderId : {}", bizNo, e);
             return Optional.empty();
         }
     }
-
     /**
      * 上链成功后置: 存证三字段冗余回订单行 (bizNo 即订单主键)
      *

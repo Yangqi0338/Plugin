@@ -20,7 +20,6 @@ import java.util.Optional;
  */
 @Slf4j
 public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler {
-
     /**
      * 模板方法: 提取业务编号并委托子类组装, 再兜底回填 bizNo
      *
