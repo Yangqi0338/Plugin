@@ -118,9 +118,7 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
      */
     private boolean normalizeSwitch(Boolean platformOn, Boolean supplierOn, String sceneDesc) {
         if (!Boolean.TRUE.equals(platformOn)) {
-            if (Boolean.TRUE.equals(supplierOn)) {
-                ThrowsException.exception(BaseErrorCode.PARAM, "平台未开启「" + sceneDesc + "」上链场景, 不能开启");
-            }
+            ThrowsException.isTrue(Boolean.TRUE.equals(supplierOn), BaseErrorCode.PARAM, "平台未开启「" + sceneDesc + "」上链场景, 不能开启");
             return false;
         }
         return Boolean.TRUE.equals(supplierOn);

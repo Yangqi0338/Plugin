@@ -40,9 +40,7 @@ public class BlockchainConfigDomainImpl implements BlockchainConfigDomain {
             configVO.setLogisticsDelivery(false);
         }
         Long chainPrice = configVO.getChainPrice();
-        if (chainPrice == null || chainPrice < 0 || chainPrice > MAX_CHAIN_PRICE) {
-            ThrowsException.exception(BaseErrorCode.PARAM, "上链价格超出范围");
-        }
+        ThrowsException.isTrue(chainPrice == null || chainPrice < 0 || chainPrice > MAX_CHAIN_PRICE, BaseErrorCode.PARAM, "上链价格超出范围");
         blockchainConfigApi.saveConfig(configVO);
     }
 }

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.date.DateTime;
 import cn.hutool.core.date.DateUtil;
@@ -51,9 +52,7 @@ public class SupplierServiceImpl implements SupplierService {
     @Override
     public HomeOverviewRes supplierHome() {
         Long accountId = SecurityUtils.getAccountId();
-        if (accountId == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "供应商账号不能为空");
-        }
+        ThrowsException.isNull(accountId, BaseErrorCode.PARAM, "供应商账号不能为空");
         HomeOverviewRes overview = BiCache.getOrSet(RedisEnum.Key.BI_SUPPLIER_OVERVIEW.getCode(accountId),
                 BiProperties.supplierCacheTtl, () -> {
             SupplierHomeQuery query = new SupplierHomeQuery();

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.audit.domain.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.alibaba.fastjson2.JSON;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
@@ -114,13 +115,9 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
     @Transactional(rollbackFor = Exception.class)
     public void refuse(Long workTableId, String refuseReason) {
         SpuWorkTableDTO current = spuWorkTableRepository.workTable(workTableId);
-        if (current == null) {
-            throw new PlatformException(BaseErrorCode.NODATA, "工单");
-        }
+        ThrowsException.isNull(current, BaseErrorCode.NODATA, "工单记录不存在");
         // 仅待审核单可拒绝
-        if (current.getAuditState() != AuditEnum.State.AUDITING) {
-            throw new PlatformException(SupplierErrorCode.AUDIT_STATE);
-        }
+        ThrowsException.isTrue(current.getAuditState() != AuditEnum.State.AUDITING, SupplierErrorCode.AUDIT_STATE);
         SpuWorkTableDTO edit = new SpuWorkTableDTO();
         edit.setId(workTableId);
         edit.setAuditState(AuditEnum.State.FAIL);
@@ -131,13 +128,9 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
     @Override
     public void stop(Long workTableId, String reason) {
         SpuWorkTableDTO current = spuWorkTableRepository.workTable(workTableId);
-        if (current == null) {
-            throw new PlatformException(BaseErrorCode.NODATA, "工单");
-        }
+        ThrowsException.isNull(current, BaseErrorCode.NODATA, "工单记录不存在");
         // 仅待审核单可拒绝
-        if (current.getAuditState() != AuditEnum.State.AUDITING) {
-            throw new PlatformException(SupplierErrorCode.AUDIT_STATE);
-        }
+        ThrowsException.isTrue(current.getAuditState() != AuditEnum.State.AUDITING, SupplierErrorCode.AUDIT_STATE);
         SpuWorkTableDTO edit = new SpuWorkTableDTO();
         edit.setId(workTableId);
         edit.setAuditState(AuditEnum.State.STOP);
@@ -156,9 +149,7 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
      * @param editInfo 各 SPU 共用的变更体, id 由本方法逐工单回填
      */
     private void submit(List<Long> spuIdList, SpuEnum.OperateTarget operateTarget, SpuEnum.OperateType operateType, SpuAuditDTO editInfo) {
-        if (spuIdList == null || spuIdList.isEmpty()) {
-            throw new PlatformException(BaseErrorCode.PARAM, "spuId缺少");
-        }
+        ThrowsException.isTrue(spuIdList == null || spuIdList.isEmpty(), BaseErrorCode.PARAM, "spuId缺少");
         Long accountId = SecurityUtils.getAccountId();
         for (Long spuId : spuIdList) {
             SpuVO spuVO = goodsQueryService.spuVO(spuId);
@@ -195,9 +186,7 @@ public class SpuWorkTableDomainImpl implements SpuWorkTableDomain {
                 currentAddSkuNum++;
             }
         }
-        if (needAddSkuNum != currentAddSkuNum) {
-            throw new PlatformException(BaseErrorCode.PARAM, "新增SKU数量不对,应为:" + needAddSkuNum);
-        }
+        ThrowsException.isTrue(needAddSkuNum != currentAddSkuNum, BaseErrorCode.PARAM, "新增SKU数量不对,应为:" + needAddSkuNum);
     }
 
     /**

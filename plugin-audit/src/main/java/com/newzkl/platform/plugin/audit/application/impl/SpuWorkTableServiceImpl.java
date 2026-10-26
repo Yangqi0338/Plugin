@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.map.MapUtil;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SkuDTO;
@@ -45,13 +47,9 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
     @Transactional(rollbackFor = Exception.class)
     public void pass(Long workTableId, Map<String, String> skuSalePrice) {
         SpuWorkTableDTO current = spuWorkTableDomain.workTable(workTableId);
-        if (current == null) {
-            throw new PlatformException(BaseErrorCode.NODATA, "工单");
-        }
+        ThrowsException.isNull(current, BaseErrorCode.NODATA, "工单记录不存在");
         // 仅待审核单可通过, 防越态/重复执行
-        if (current.getAuditState() != AuditEnum.State.AUDITING) {
-            throw new PlatformException(SupplierErrorCode.AUDIT_STATE);
-        }
+        ThrowsException.isTrue(current.getAuditState() != AuditEnum.State.AUDITING, SupplierErrorCode.AUDIT_STATE);
         // 按工单类型分派执行 SPU 主数据真实变更
         execute(current, skuSalePrice);
         // 变更成功后更新工单状态并落审核价快照
@@ -113,7 +111,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
                 spuDTO.setSkuList(TransferUtils.transfers(cmd.getSkuList(), SkuDTO.class));
                 spuDomain.spuUpdate(spuDTO);
             }
-            default -> throw new PlatformException(BaseErrorCode.PARAM, "未支持的工单类型: operateTarget=" + target);
+            default -> throw new BusinessException(BaseErrorCode.PARAM, "未支持的工单类型: operateTarget=" + target);
         }
     }
 

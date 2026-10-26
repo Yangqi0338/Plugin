@@ -32,9 +32,7 @@ public class OpenApiConfig {
             @Override
             public DeveloperAuthVO getDeveloperSecret(String appId) {
                 DeveloperRes developerRes = developerDomain.developerVOByAppId(appId);
-                if (developerRes == null) {
-                    ThrowsException.exception(BaseErrorCode.PARAM, "appId 错误");
-                }
+                ThrowsException.isTrue(developerRes == null, BaseErrorCode.PARAM, "appId 错误");
                 return DeveloperAuthVOBuilder.builder()
                         .appId(appId)
                         .accountId(developerRes.getAccountId())

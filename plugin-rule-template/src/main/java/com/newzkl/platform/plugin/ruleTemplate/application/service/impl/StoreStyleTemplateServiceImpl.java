@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.application.service.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -95,9 +96,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
     @Override
     public List<StoreStyleTemplateAppRes> list(StoreStyleTemplateQuery query) {
         Long accountId = SecurityUtils.getAccountId();
-        if (accountId == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
-        }
+        ThrowsException.isTrue(accountId == null, BaseErrorCode.PARAM, "当前账号不存在");
         query.resetQueryList();
         query.setIsModelShop(CommonEnum.YesOrNo.NO);
         query.setTypeList(CollUtil.newArrayList(StoreStyleTemplateEnum.Type.NORMAL, StoreStyleTemplateEnum.Type.REFERENCE));
@@ -119,16 +118,10 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
     @Transactional(rollbackFor = Exception.class)
     public void use(String code) {
         StoreStyleTemplateDTO template = detail(code);
-        if (template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样板店模板不允许发布");
-        }
+        ThrowsException.isTrue(template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP, BaseErrorCode.PARAM, "样板店模板不允许发布");
         StyleDTO style = styleDomain.detail(template.getStyleCode());
-        if (style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板未关联首页");
-        }
-        if (template.getState() != StoreStyleTemplateEnum.State.ENABLE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "错误的模板或首页状态");
-        }
+        ThrowsException.isTrue(style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE, BaseErrorCode.PARAM, "模板未关联首页");
+        ThrowsException.isTrue(template.getState() != StoreStyleTemplateEnum.State.ENABLE, BaseErrorCode.PARAM, "错误的模板或首页状态");
 
         publish(template);
         localMessageApi.publishTemplateUsed(new TemplateUsedEvent(template.getId()));
@@ -164,9 +157,7 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         home.setState(StoreStyleEnum.State.ACTIVE);
         styleRepository.update(home);
         StoreInfoRpcVO store = storeApi.storeByChannelId(channelId);
-        if (store == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "当前账号没有门店");
-        }
+        ThrowsException.isTrue(store == null, BaseErrorCode.PARAM, "当前账号没有门店");
         Set<Long> allGoods = new LinkedHashSet<>();
         for (String code : template.getStyleCodeList()) {
             StyleDTO style = styleRepository.detail(code);

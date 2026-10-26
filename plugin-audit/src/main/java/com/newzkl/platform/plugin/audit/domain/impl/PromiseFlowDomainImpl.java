@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.audit.domain.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
 import com.newzkl.platform.base.biz.finance.facade.model.SupplierPromiseRpcReq;
@@ -41,13 +42,9 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PromiseFlow submitPromiseFlow(PromiseFlow promiseFlow) {
-        if (promiseFlow.getAccountId() == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "账号ID不能为空");
-        }
+        ThrowsException.isTrue(promiseFlow.getAccountId() == null, BaseErrorCode.PARAM, "账号ID不能为空");
         // Money 非 Number 无法用 @Positive, 金额为正的校验落此处
-        if (promiseFlow.getAmount() == null || !promiseFlow.getAmount().greaterThanZero()) {
-            throw new PlatformException(BaseErrorCode.PARAM, "保证金金额必须大于0");
-        }
+        ThrowsException.isTrue(promiseFlow.getAmount() == null || !promiseFlow.getAmount().greaterThanZero(), BaseErrorCode.PARAM, "保证金金额必须大于0");
         // 读供应商全局配置决定是否跳过人工审核
         boolean skip = purseFacade.skipPromiseAudit();
         // 跳过审核: 建单即通过并直接充值; 否则建单为待审核
@@ -70,9 +67,7 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public PromiseFlow createPendingFlow(Long accountId, Money amount) {
-        if (accountId == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "账号ID不能为空");
-        }
+        ThrowsException.isNull(accountId, BaseErrorCode.PARAM, "账号ID不能为空");
         // 应付保证金未配置 (空/0) 时不预建待缴单, 避免产生 0 元流水; 审核通过本身不因此回滚
         if (amount == null || !amount.greaterThanZero()) {
             log.warn("供应商应付保证金未配置, 跳过保证金待缴单: accountId={}", accountId);
@@ -117,13 +112,9 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
     @Transactional(rollbackFor = Exception.class)
     public Money promisePass(Long promiseFlowId) {
         PromiseFlow current = promiseFlowRepository.promiseFlow(promiseFlowId);
-        if (current == null) {
-            throw new PlatformException(BaseErrorCode.NODATA, "保证金流水");
-        }
+        ThrowsException.isNull(current, BaseErrorCode.NODATA, "保证金流水记录不存在");
         // 仅待审核单可通过, 防越态/重复入账
-        if (current.getAuditState() != AuditEnum.State.AUDITING) {
-            throw new PlatformException(SupplierErrorCode.AUDIT_STATE);
-        }
+        ThrowsException.isTrue(current.getAuditState() != AuditEnum.State.AUDITING, SupplierErrorCode.AUDIT_STATE);
         PromiseFlow edit = new PromiseFlow();
         edit.setId(promiseFlowId);
         edit.setAuditState(AuditEnum.State.SUCCESS);
@@ -137,13 +128,9 @@ public class PromiseFlowDomainImpl implements PromiseFlowDomain {
     @Transactional(rollbackFor = Exception.class)
     public void promiseRefuse(Long promiseFlowId, String refuseReason) {
         PromiseFlow current = promiseFlowRepository.promiseFlow(promiseFlowId);
-        if (current == null) {
-            throw new PlatformException(BaseErrorCode.NODATA, "保证金流水");
-        }
+        ThrowsException.isNull(current, BaseErrorCode.NODATA, "保证金流水记录不存在");
         // 仅待审核单可拒绝
-        if (current.getAuditState() != AuditEnum.State.AUDITING) {
-            throw new PlatformException(SupplierErrorCode.AUDIT_STATE);
-        }
+        ThrowsException.isTrue(current.getAuditState() != AuditEnum.State.AUDITING, SupplierErrorCode.AUDIT_STATE);
         PromiseFlow edit = new PromiseFlow();
         edit.setId(promiseFlowId);
         edit.setAuditState(AuditEnum.State.FAIL);

@@ -69,9 +69,7 @@ public class RefundController {
         ExpressEnum.ExpressType expressType = ExpressEnum.ExpressType.getByValue(refundFreightReq.getFreightCompanyName().trim());
         if(expressType == null){
             expressType = ExpressEnum.ExpressType.getByCodeLike(refundFreightReq.getFreightCompanyName());
-            if(expressType == null){
-                ThrowsException.exception(BaseErrorCode.PARAM, "请填写指定的物流公司名称简称, 如 顺丰、韵达、申通、中通、汇通、圆通、极兔、邮政");
-            }
+            ThrowsException.isTrue(expressType == null, BaseErrorCode.PARAM, "请填写指定的物流公司名称简称, 如 顺丰、韵达、申通、中通、汇通、圆通、极兔、邮政");
         }
         refundFreightReq.setFreightCompanyName(expressType.getCode());
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);

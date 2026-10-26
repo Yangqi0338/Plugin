@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.biz.account.domain.service.SupplierClientDomain;
 import com.newzkl.platform.base.biz.account.model.dto.SupplierDTO;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
@@ -36,13 +37,11 @@ public class PromiseAuditServiceImpl implements PromiseAuditService {
         // 充值前校验平台已配置保证金: 应付金额与缴纳配置缺一即视为未配置, 不允许提交流水
         SupplierDTO supplier = supplierClientDomain.supplierBase(accountId);
         Money shouldPromisePayAmount = supplier == null ? null : supplier.getShouldPromisePayAmount();
-        if (supplier == null
+        ThrowsException.isTrue(supplier == null
                 || supplier.getPromisePayConfig() == null
                 || shouldPromisePayAmount == null
                 || shouldPromisePayAmount.isNull()
-                || !shouldPromisePayAmount.greaterThanZero()) {
-            throw new PlatformException(BaseErrorCode.CUSTOM, "平台未配置保证金，暂不可充值");
-        }
+                || !shouldPromisePayAmount.greaterThanZero(), BaseErrorCode.CUSTOM, "平台未配置保证金，暂不可充值");
 
         PromiseFlow promiseFlow = TransferUtils.transfer(command, PromiseFlow::new);
         promiseFlow.setAccountId(accountId);

@@ -4,7 +4,7 @@ import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQ
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
-import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.model.constant.SpuErrorCode;
 import com.newzkl.platform.plugin.audit.domain.adapt.api.GoodsSeatApi;
@@ -93,10 +93,10 @@ class SpuAuditServiceImplTest {
     @DisplayName("提交审核: CAS 失败不扣位")
     void submitDoesNotDeductWhenCasFails() {
         when(goodsQueryService.spuVO(SPU_ID, false)).thenReturn(spu());
-        org.mockito.Mockito.doThrow(new PlatformException(SpuErrorCode.AUDIT_STATE))
+        org.mockito.Mockito.doThrow(new BusinessException(SpuErrorCode.AUDIT_STATE))
                 .when(spuDomain).spuSubmit(SPU_ID);
 
-        PlatformException ex = assertThrows(PlatformException.class, () -> spuAuditService.submit(SPU_ID));
+        BusinessException ex = assertThrows(BusinessException.class, () -> spuAuditService.submit(SPU_ID));
 
         assertTrue(ex.equalsCode(SpuErrorCode.AUDIT_STATE));
         verify(goodsSeatApi, never()).subGoodsSeatForSpuSubmit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
@@ -126,10 +126,10 @@ class SpuAuditServiceImplTest {
     void refuseDoesNotReturnWhenCasFails() {
         SpuVO spu = spu();
         when(goodsQueryService.spuVO(SPU_ID, false)).thenReturn(spu);
-        org.mockito.Mockito.doThrow(new PlatformException(SpuErrorCode.AUDIT_STATE))
+        org.mockito.Mockito.doThrow(new BusinessException(SpuErrorCode.AUDIT_STATE))
                 .when(spuDomain).spuAuditFail(spu, "图片不清晰");
 
-        PlatformException ex = assertThrows(PlatformException.class,
+        BusinessException ex = assertThrows(BusinessException.class,
                 () -> spuAuditService.refuse(SPU_ID, "图片不清晰"));
 
         assertTrue(ex.equalsCode(SpuErrorCode.AUDIT_STATE));

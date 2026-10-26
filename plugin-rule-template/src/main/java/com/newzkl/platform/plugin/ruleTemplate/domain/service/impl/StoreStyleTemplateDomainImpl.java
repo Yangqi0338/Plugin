@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
@@ -69,9 +70,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         Objects.requireNonNull(req, "模板请求不能为空");
         // 先创建空模板，取得首页样式所需的模板ID
         StoreStyleTemplateDTO template = new StoreStyleTemplateDTO();
-        if (SecurityUtils.getAccountId() == null) {
-                throw new PlatformException(BaseErrorCode.PARAM, "当前账号不存在");
-        }
+        ThrowsException.isTrue(SecurityUtils.getAccountId() == null, BaseErrorCode.PARAM, "当前账号不存在");
         template.setName(req.getName());
         template.setDescription(req.getDescription());
         template.setType(StoreStyleTemplateEnum.Type.NORMAL);
@@ -86,9 +85,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         style.setPageType(StoreStyleEnum.PageType.HOME_PAGE);
         style.setState(StoreStyleEnum.State.ENABLE);
         style = styleRepository.create(style);
-        if (StrUtil.isBlank(style.getCode())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式创建未返回编码");
-        }
+        ThrowsException.isTrue(StrUtil.isBlank(style.getCode()), BaseErrorCode.PARAM, "样式创建未返回编码");
         template.setStyleCode(style.getCode());
         template.setStyleCodeList(CollUtil.toList(style.getCode()));
         return templateRepository.save(template);
@@ -101,9 +98,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Transactional(rollbackFor = Exception.class)
     public StoreStyleTemplateDTO useModelShop(StoreStyleTemplateReq req) {
         String modelShopCode = req.getModelShopCode();
-        if (StrUtil.isBlank(modelShopCode)) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样板模板编码不能为空");
-        }
+        ThrowsException.isBlank(modelShopCode, "样板模板编码不能为空");
 
         StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
         query.setCode(modelShopCode);
@@ -111,9 +106,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         query.setState(StoreStyleTemplateEnum.State.ENABLE);
 
         StoreStyleTemplateDTO source = templateRepository.detail(query);
-        if (source == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样板模板不存在或不可用");
-        }
+        ThrowsException.isTrue(source == null, BaseErrorCode.PARAM, "样板模板不存在或不可用");
 
         StoreStyleTemplateDTO target = copyAgg(source, StoreStyleTemplateEnum.Type.REFERENCE);
         if (req.getName() != null) {
@@ -166,13 +159,9 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Transactional(rollbackFor = Exception.class)
     public StoreStyleTemplateDTO copy(String code) {
         StoreStyleTemplateDTO source = templateRepository.detail(code);
-        if (source == null) {
-            throw new PlatformException(BaseErrorCode.NODATA, "样板模板");
-        }
-        if ((source.getState() != StoreStyleTemplateEnum.State.ENABLE
-                && source.getState() != StoreStyleTemplateEnum.State.DEFAULT)) {
-            throw new PlatformException(BaseErrorCode.PARAM, "仅能启用或禁用的模板");
-        }
+        ThrowsException.isNull(source, BaseErrorCode.NODATA, "样板模板记录不存在");
+        ThrowsException.isTrue((source.getState() != StoreStyleTemplateEnum.State.ENABLE
+                && source.getState() != StoreStyleTemplateEnum.State.DEFAULT), BaseErrorCode.PARAM, "仅能启用或禁用的模板");
         StoreStyleTemplateDTO target = copyAgg(source, source.getType());
         if (source.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP) {
             localMessageApi.publishTemplateCreated(new TemplateCreatedEvent(target.getId(), source.getId(), target.getType()));
@@ -212,18 +201,14 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         target.setStyleCode(null);
         target.setStyleCodeList(new ArrayList<>());
         target = templateRepository.save(target);
-        if (target.getId() == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板创建未返回ID");
-        }
+        ThrowsException.isTrue(target.getId() == null, BaseErrorCode.PARAM, "模板创建未返回ID");
 
         // 每个样式生成新code，商品清单亦创建独立集合
         List<String> styleCodeList = new ArrayList<>();
         for (StyleDTO original : styles) {
             StyleDTO copy = styleDomain.copy(original, target.getCode());
             String code = copy.getCode();
-            if (StrUtil.isBlank(code)) {
-                throw new PlatformException(BaseErrorCode.PARAM, "复制样式必须生成独立编码");
-            }
+            ThrowsException.isTrue(StrUtil.isBlank(code), BaseErrorCode.PARAM, "复制样式必须生成独立编码");
             if (source.getStyleCode().equals(original.getCode())) {
                 target.setStyleCode(code);
             }
@@ -242,10 +227,8 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Transactional(rollbackFor = Exception.class)
     public void auditModelShop(AuditModelShopReq req) {
         StoreStyleTemplateDTO template = templateRepository.detail(req.getCode());
-        if (template.getAuditState() != AuditEnum.State.AUDITING
-                || template.getState() != StoreStyleTemplateEnum.State.AUDITING) {
-            throw new PlatformException(BaseErrorCode.PARAM, "仅待审核样板模板可审核");
-        }
+        ThrowsException.isTrue(template.getAuditState() != AuditEnum.State.AUDITING
+                || template.getState() != StoreStyleTemplateEnum.State.AUDITING, BaseErrorCode.PARAM, "仅待审核样板模板可审核");
         template.setAuditState(req.getAuditState());
         template.setAuditInfo(req.getAuditInfo());
         if (req.getAuditState() == AuditEnum.State.SUCCESS) {
@@ -295,9 +278,7 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Transactional(rollbackFor = Exception.class)
     public void setDefault(String code) {
         StoreStyleTemplateDTO template = detail(code);
-        if (template.getState() == StoreStyleTemplateEnum.State.DEFAULT) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板已为默认");
-        }
+        ThrowsException.isTrue(template.getState() == StoreStyleTemplateEnum.State.DEFAULT, BaseErrorCode.PARAM, "模板已为默认");
         template.setState(StoreStyleTemplateEnum.State.DEFAULT);
 
         StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
@@ -319,12 +300,8 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Transactional(rollbackFor = Exception.class)
     public void update(StoreStyleTemplateReq req) {
         StoreStyleTemplateDTO template = detail(req.getCode());
-        if (template.getType() == StoreStyleTemplateEnum.Type.REFERENCE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "引用模板不可修改");
-        }
-        if (template.getState() != StoreStyleTemplateEnum.State.ENABLE && template.getState() != StoreStyleTemplateEnum.State.DISABLE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "错误的模板状态");
-        }
+        ThrowsException.isTrue(template.getType() == StoreStyleTemplateEnum.Type.REFERENCE, BaseErrorCode.PARAM, "引用模板不可修改");
+        ThrowsException.isTrue(template.getState() != StoreStyleTemplateEnum.State.ENABLE && template.getState() != StoreStyleTemplateEnum.State.DISABLE, BaseErrorCode.PARAM, "错误的模板状态");
         template.setName(req.getName());
         template.setDescription(req.getDescription());
         template.setState(req.getState());
@@ -338,10 +315,8 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Transactional(rollbackFor = Exception.class)
     public void delete(String code) {
         StoreStyleTemplateDTO template = detail(code);
-        if (template.getState() != StoreStyleTemplateEnum.State.ENABLE
-                && template.getState() != StoreStyleTemplateEnum.State.DISABLE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "仅启用或禁用模板可删除");
-        }
+        ThrowsException.isTrue(template.getState() != StoreStyleTemplateEnum.State.ENABLE
+                && template.getState() != StoreStyleTemplateEnum.State.DISABLE, BaseErrorCode.PARAM, "仅启用或禁用模板可删除");
 
         StyleQuery query = new StyleQuery();
         query.setTemplateCode(template.getCode());

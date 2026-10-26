@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
 import com.newzkl.platform.base.biz.goods.facade.ISpuFacade;
 import com.newzkl.platform.base.biz.goods.facade.model.SpuIdRpcQuery;
@@ -30,9 +31,7 @@ public class SupplierGoodsApiImpl implements SupplierGoodsApi {
 
     @Override
     public long countPendingAudit(Long accountId) {
-        if (accountId == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "供应商账号不能为空");
-        }
+        ThrowsException.isNull(accountId, BaseErrorCode.PARAM, "供应商账号不能为空");
         SpuQuery query = new SpuQuery();
         query.setAccountId(accountId);
         query.setAuditState(AuditEnum.State.AUDITING);

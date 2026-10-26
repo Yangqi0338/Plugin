@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.hdh;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpRequest;
@@ -97,23 +98,15 @@ public class HuiDingHuoApiUtils implements InitializingBean {
      * 品牌列表参数校验器：校验分页参数
      */
     private static final ExtraParamValidator<HuiDingHuoGetBrandListReq> BRAND_LIST_VALIDATOR = req -> {
-        if (req.getPage() == null || req.getPage() <= 0) {
-            throw new PlatformException(BaseErrorCode.PARAM, "页码page必须大于0");
-        }
-        if (req.getLimit() == null || req.getLimit() <= 0) {
-            throw new PlatformException(BaseErrorCode.PARAM, "每页数量limit必须大于0");
-        }
+        ThrowsException.isTrue(req.getPage() == null || req.getPage() <= 0, BaseErrorCode.PARAM, "页码page必须大于0");
+        ThrowsException.isTrue(req.getLimit() == null || req.getLimit() <= 0, BaseErrorCode.PARAM, "每页数量limit必须大于0");
     };
     /**
      * 品牌ID列表校验器：校验ID列表
      */
     private static final ExtraParamValidator<HuiDingHuoGetBrandsReq> BRAND_IDS_VALIDATOR = req -> {
-        if (CollUtil.isEmpty(req.getIds())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "品牌ID列表ids不能为空");
-        }
-        if (req.getIds().size() > 300) {
-            throw new PlatformException(BaseErrorCode.PARAM, "品牌ID列表ids最多不能超过300个");
-        }
+        ThrowsException.isTrue(CollUtil.isEmpty(req.getIds()), BaseErrorCode.PARAM, "品牌ID列表ids不能为空");
+        ThrowsException.isTrue(req.getIds().size() > 300, BaseErrorCode.PARAM, "品牌ID列表ids最多不能超过300个");
     };
     public static String PROD_APP_ID = "6e6eecf38f4f4fd5a18beb5f1269c450";
     public static String PROD_APP_SECRET = "196bd98376da487ca00cdc4acaa3a26b";
@@ -388,9 +381,7 @@ public class HuiDingHuoApiUtils implements InitializingBean {
      * 生成签名 签名算法：MD5(CONCAT(json, secret))，大写处理
      */
     private static String generateSign(String jsonData) {
-        if (StrUtil.isBlank(jsonData)) {
-            throw new PlatformException(BaseErrorCode.PARAM, "生成签名失败：JSON参数不能为空");
-        }
+        ThrowsException.isBlank(jsonData, "生成签名失败：JSON参数不能为空");
 
         try {
             String signStr = jsonData + APP_SECRET;
@@ -482,17 +473,13 @@ public class HuiDingHuoApiUtils implements InitializingBean {
      * 基础参数校验
      */
     private static void checkParam(HuiDingHuoBaseReq request) {
-        if (request == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "请求参数对象不能为空");
-        }
+        ThrowsException.isNull(request, BaseErrorCode.PARAM, "请求参数对象不能为空");
     }
 
     // ====================== 初始化 ======================
 
     /**
      * Spring Bean 初始化时加载会订货渠道配置
-     *
-     * <p>迁移: 原 {@code @PostConstruct}(jakarta.annotation 不在 domain classpath) 改 InitializingBean
      */
     @Override
     public void afterPropertiesSet() {

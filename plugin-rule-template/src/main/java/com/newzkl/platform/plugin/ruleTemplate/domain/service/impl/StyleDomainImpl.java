@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 
 import cn.hutool.core.util.StrUtil;
@@ -48,13 +49,9 @@ public class StyleDomainImpl implements StyleDomain {
      */
     @Override
     public Page<StyleRes> page(StyleQuery query) {
-        if (StrUtil.isBlank(query.getTemplateCode())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板编码不能为空");
-        }
+        ThrowsException.isTrue(StrUtil.isBlank(query.getTemplateCode()), BaseErrorCode.PARAM, "模板编码不能为空");
         StoreStyleTemplateDTO template = templateRepository.detail(query.getTemplateCode());
-        if (template == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板不存在");
-        }
+        ThrowsException.isTrue(template == null, BaseErrorCode.PARAM, "模板不存在");
         return TransferUtils.transferPage(styleRepository.page(query), StyleRes::new,
                 (style, result) -> result.setIsHome(CommonEnum.YesOrNo.getByBool(
                         Objects.equals(style.getCode(), template.getStyleCode()))));
@@ -67,9 +64,7 @@ public class StyleDomainImpl implements StyleDomain {
     @Transactional(rollbackFor = Exception.class)
     public StyleDTO create(StyleReq req) {
         StoreStyleTemplateDTO template = templateDetail(req.getTemplateCode());
-        if (req.getPageType() == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "页面类型不能为空");
-        }
+        ThrowsException.isTrue(req.getPageType() == null, BaseErrorCode.PARAM, "页面类型不能为空");
 
         StyleDTO style = TransferUtils.transfer(req, StyleDTO::new);
         style.clear();
@@ -108,9 +103,7 @@ public class StyleDomainImpl implements StyleDomain {
     @Transactional(rollbackFor = Exception.class)
     public void updateByCode(StyleUpdateReq req) {
         StyleDTO old = styleRepository.detail(req.getCode());
-        if (old == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不存在");
-        }
+        ThrowsException.isTrue(old == null, BaseErrorCode.PARAM, "样式不存在");
         if (req.getState() == StoreStyleEnum.State.ACTIVE) {
             req.setState(null);
         }
@@ -126,20 +119,14 @@ public class StyleDomainImpl implements StyleDomain {
     @Transactional(rollbackFor = Exception.class)
     public void delete(String styleCode) {
         StyleDTO style = styleRepository.detail(styleCode);
-        if (style == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不存在");
-        }
+        ThrowsException.isTrue(style == null, BaseErrorCode.PARAM, "样式不存在");
         StoreStyleTemplateDTO template = templateDetail(style.getTemplateCode());
-        if (Objects.equals(template.getStyleCode(), styleCode)) {
-            throw new PlatformException(BaseErrorCode.PARAM, "默认首页不能删除");
-        }
+        ThrowsException.isTrue(Objects.equals(template.getStyleCode(), styleCode), BaseErrorCode.PARAM, "默认首页不能删除");
 
         StyleQuery query = new StyleQuery();
         query.setCode(styleCode);
         query.setTemplateCode(template.getCode());
-        if (styleRepository.delete(query) <= 0) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不存在");
-        }
+        ThrowsException.isTrue(styleRepository.delete(query) <= 0, BaseErrorCode.PARAM, "样式不存在");
 
         List<String> codes = template.getStyleCodeList() == null
                 ? new ArrayList<>()
@@ -179,17 +166,11 @@ public class StyleDomainImpl implements StyleDomain {
     @Transactional(rollbackFor = Exception.class)
     public void setHomeStyle(String styleCode) {
         StyleDTO style = styleRepository.detail(styleCode);
-        if (style == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不存在");
-        }
-        if (style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE) {
-            throw new PlatformException(BaseErrorCode.PARAM, "仅首页样式可设为默认");
-        }
+        ThrowsException.isTrue(style == null, BaseErrorCode.PARAM, "样式不存在");
+        ThrowsException.isTrue(style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE, BaseErrorCode.PARAM, "仅首页样式可设为默认");
         StoreStyleTemplateDTO template = templateRepository.detail(style.getTemplateCode());
-        if (template.getStyleCodeList() == null
-                || !template.getStyleCodeList().contains(styleCode)) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样式不在模板列表中");
-        }
+        ThrowsException.isTrue(template.getStyleCodeList() == null
+                || !template.getStyleCodeList().contains(styleCode), BaseErrorCode.PARAM, "样式不在模板列表中");
 
         if (!Objects.equals(template.getStyleCode(), styleCode)) {
             StyleDTO old = styleRepository.detail(template.getStyleCode());
@@ -211,12 +192,8 @@ public class StyleDomainImpl implements StyleDomain {
      */
     private StoreStyleTemplateDTO templateDetail(String templateCode) {
         StoreStyleTemplateDTO template = templateRepository.detail(templateCode);
-        if (template == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "模板不存在");
-        }
-        if (template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP) {
-            throw new PlatformException(BaseErrorCode.PARAM, "样板店快照不可编辑");
-        }
+        ThrowsException.isTrue(template == null, BaseErrorCode.PARAM, "模板不存在");
+        ThrowsException.isTrue(template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP, BaseErrorCode.PARAM, "样板店快照不可编辑");
         return template;
     }
 

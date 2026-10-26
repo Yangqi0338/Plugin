@@ -3,7 +3,7 @@ package com.newzkl.platform.plugin.audit.domain.impl;
 import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
 import com.newzkl.platform.base.biz.finance.facade.model.SupplierPromiseRpcReq;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
-import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
@@ -220,7 +220,7 @@ class PromiseFlowDomainImplTest {
         PromiseFlow flow = submitFlow();
         flow.setAmount(Money.ZERO);
 
-        PlatformException ex = assertThrows(PlatformException.class,
+        BusinessException ex = assertThrows(BusinessException.class,
                 () -> promiseFlowDomain.submitPromiseFlow(flow));
 
         assertTrue(ex.equalsCode(BaseErrorCode.PARAM));

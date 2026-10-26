@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.audit.action;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.audit.action.cmd.SaleAttributeAddRequest;
 import com.newzkl.platform.plugin.audit.action.cmd.SaleAttributeDeleteRequest;
 import com.newzkl.platform.plugin.audit.action.cmd.SkuBaseUpdateRequest;
@@ -104,11 +105,17 @@ public class WorktableController {
     /**
      * 工单审批分页
      *
+     * <p>数据隔离: 平台端与脉脉通渠道商端可查全部, 其余端强制只查当前登录账号提交的工单, 入参 accountId 不生效</p>
+     *
      * @param query 分页查询
      * @return 分页结果
      */
     @PostMapping("page")
     public PlatformResult<Page<SpuWorkTableDTO>> page(@RequestBody SpuWorkTableQuery query) {
+        AccountEnum.Client client = SecurityUtils.getClient();
+        if (client != AccountEnum.Client.ADMIN && client != AccountEnum.Client.MMT_CHANNEL) {
+            query.setAccountId(SecurityUtils.getAccountId());
+        }
         return PlatformResult.success(spuWorkTableDomain.workTablePage(query));
     }
 
