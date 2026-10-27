@@ -71,7 +71,7 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
     /**
      * 日宽表写入(迟到数据)
      *
-     * @return 是否真正落库; false = 同一事件已入库(幂等命中)
+     * @return 是否真正写入; false = 同一事件已写入(幂等命中)
      */
     private boolean insertDay(BIBaseDO entity, LocalDate businessDate) {
         if (dayRepo.insert(entity, businessDate) == 0) {
@@ -82,7 +82,7 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
     }
 
     /**
-     * 幂等命中告警: 同一事件重复投递, 插入被 event_id 唯一键挡下(数据未被重复累加, 属预期行为)
+     * 幂等命中告警: 同一事件重复投递, 插入被唯一键挡下(数据未被重复累加, 属预期行为)
      *
      * <p>只有唯一键冲突会被仓储判为 0 行; 其他行级错误由仓储原样抛出, 不会走到这里</p>
      */

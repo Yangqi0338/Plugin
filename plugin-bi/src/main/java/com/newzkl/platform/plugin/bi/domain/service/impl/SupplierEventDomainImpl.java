@@ -21,10 +21,9 @@ import java.util.List;
  * 供应商侧(supplier)BI 事件写入服务
  *
  * <p>归属账号与 SKU 个数都由生产方随事件带来(负载已含 accountId 与 skuIdList),
- * 本服务不注入商品域、不反查业务数据, 只按带符号增量落库</p>
+ * 本服务不注入商品域、不反查业务数据, 只按带符号增量写入</p>
  *
- * <p>宽表行 = 增量 delta 不是快照, 查询侧 {@code SupplierStatDomainImpl.home} 对
- * {@code on_shelf_sku_count} 做 SUM 还原当前值；增量为 0 或缺失归属账号时不落库。
+ * <p>宽表行 = 增量 delta 不是快照; 增量为 0 或缺失归属账号时不写入。
  * 公共字段填充与业务日路由由 {@link BiEventWriteDomain} 统一承担</p>
  */
 @Slf4j
@@ -72,7 +71,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     /**
      * 供应商商品销售宽表的退款回退写入: 销量/销售额按负数累加
      *
-     * <p>事件金额以正数下发, 回退取负; 件数与金额都为 0 时不落库(skill 铁律 5)。
+     * <p>事件金额以正数下发, 回退取负; 件数与金额都为 0 时不写入。
      * 正向成交已改由通用商品销售宽表承接</p>
      *
      * @param refundId 事实单据主键(售后单主键), 早期消息缺失时为 null
@@ -130,12 +129,12 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     // ==================== 私有 ====================
 
     /**
-     * SKU 进出在架集合的写入: 按带符号增量落库
+     * SKU 进出在架集合的写入: 按带符号增量写入
      *
      * <p>生产端保证事件只在该 SPU 在架时投递(上下架整体进出、在架期间的 SKU 增删), 且已带上归属账号,
      * 故这里既不判状态也不反查商品域</p>
      *
-     * @param delta 带符号增量, 新增为正删除为负, 为 0 不落库
+     * @param delta 带符号增量, 新增为正删除为负, 为 0 不写入
      */
     private void writeSkuChange(Long accountId, Long spuId, int delta, BiEventType eventType,
                                 LocalDateTime occurredAt, String eventId) {

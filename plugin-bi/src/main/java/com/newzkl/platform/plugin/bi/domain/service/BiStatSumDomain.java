@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * BI 宽表按时间范围聚合领域服务
  *
- * <p>统一各 client 查询侧的时间口径: 实时宽表只保留当天数据, 历史行由日归档任务搬到日宽表,
+ * <p>统一各 client 查询侧的时间口径: 实时宽表只保留当天数据, 历史行在日宽表,
  * 故除"今日"外都必须叠加日表(本月/全部), 由本服务一处实现, 各统计领域服务复用</p>
  */
 public interface BiStatSumDomain {
@@ -35,12 +35,12 @@ public interface BiStatSumDomain {
      * 按业务维度列过滤后做时间范围聚合
      *
      * <p>供**多端共用的通用事实表**使用(如商品销售宽表: 维度列同时含供应商与渠道商归属, 不按账号主体分表)。
-     * 过滤条件逐项拼接: 单值按 {@code 列名 = 值}, 集合按 {@code 列名 in (值...)}(供一次取一批维度值);
+     * 过滤条件逐项拼接: 单值按维度列等于值, 集合按维度列 in (值...)(供一次取一批维度值);
      * 与 {@link #sum(Class, Long, BiStatRange, QuerySupport)}
      * 的 {@code userId} 主体过滤互斥使用, 两者都为空即全表口径</p>
      *
      * @param entityClass 宽表实体
-     * @param dimFilters  维度列过滤(如 {@code supplier_id} / {@code channel_id}); 值可为单值或集合,
+     * @param dimFilters  维度列过滤(如供应商/渠道商归属); 值可为单值或集合,
      *                    集合为空表示"无命中"(不退化成全表); 整体为空表示不按维度过滤
      * @param range       时间范围策略
      * @param query       字段声明
@@ -53,8 +53,8 @@ public interface BiStatSumDomain {
      * 按显式日期区间聚合宽表字段
      *
      * <p>供"按调用方给的区间取趋势"的指标使用(如供货结算趋势按前端选择的月份区间)。区间是
-     * **闭区间整天**(开始日 00:00:00 ~ 结束日 23:59:59): 实时表按 {@code event_time} 过滤
-     * (实时表内只有当天, 区间不含今天时自然取不到), 日表按 {@code biz_date}(= 记录自身事件时间的
+     * **闭区间整天**(开始日 00:00:00 ~ 结束日 23:59:59): 实时表按事件时间过滤
+     * (实时表内只有当天, 区间不含今天时自然取不到), 日表按业务日期(= 记录自身事件时间的
      * 日历日)过滤。任一端为 null 表示该端不限</p>
      *
      * @param entityClass 宽表实体
@@ -70,15 +70,8 @@ public interface BiStatSumDomain {
     /**
      * 按时间范围聚合宽表字段（**跨表合并成单一集合**后聚合）
      *
-     * <p>把实时宽表与日宽表 {@code UNION ALL} 后在外层做一次 {@code GROUP BY / ORDER BY / LIMIT}，
-     * 供需要在"合并后的集合"上排序取 TOP-N 的指标使用（如供应商商品销售排行）。与
-     * {@link #sum(Class, Long, BiStatRange, QuerySupport)} 的区别：
-     * <ul>
-     *   <li>能保证**全局 TOP-N**：单表分别 {@code LIMIT} 时，同一分组可能在两表各排第 N+1，合并后却是第 1；</li>
-     *   <li>只有**一个快照**：两条单表 SQL 是两个快照，与 00:00 归档任务重叠时可能把同一行算两次或漏掉；</li>
-     *   <li>{@link BiStatRange#TODAY} 仍走单表（日表恒没有今天的数据），不做 UNION。</li>
-     * </ul>
-     * 行顺序 = SQL 的 {@code order by} 结果，调用方无需再排（非 union 路径的合并结果顺序不可靠，仍需重排）</p>
+     * <p>供需要在"合并后的集合"上排序取 TOP-N 的指标使用（如供应商商品销售排行）。
+     * {@link BiStatRange#TODAY} 仍走单表（日表恒没有今天的数据）。</p>
      *
      * @param entityClass 宽表实体
      * @param userId      统计主体(供应商/渠道商账号), 为 null 表示不按主体过滤

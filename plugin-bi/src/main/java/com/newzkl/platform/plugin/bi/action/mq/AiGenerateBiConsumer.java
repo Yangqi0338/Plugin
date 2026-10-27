@@ -14,7 +14,7 @@ import java.util.Map;
  * AI 生成任务消费者
  *
  * <p>消费 {@code ai:generate}, 写 AiOverviewDO(调用次数/生成内容数量各 +1);
- * 幂等键取任务号, 同一任务重复投递由宽表 event_id 唯一键挡住</p>
+ * 幂等键取任务号, 同一任务重复投递由宽表事件ID唯一键挡住</p>
  */
 @Slf4j
 @MQConsumer(consumerGroup = MQ.Tag.AI_GENERATE_BI_MESSAGE, tag = MQ.Tag.AI_GENERATE_EVENT)

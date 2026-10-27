@@ -42,8 +42,7 @@ public interface EvidenceNodeHandler {
     /**
      * 上链成功后置处理 (业务表冗余上链信息)
      *
-     * <p>与存证记录置 SUCCESS 在同一事务内执行, 失败整体回滚由任务重试;
-     * 重试会再次进入本方法, 实现必须幂等(at-least-once)</p>
+     * <p>上链成功后执行节点后置处理; 实现必须幂等, 重试安全</p>
      *
      * @param record 已上链记录 (含 evidenceNo/chainTxHash)
      */

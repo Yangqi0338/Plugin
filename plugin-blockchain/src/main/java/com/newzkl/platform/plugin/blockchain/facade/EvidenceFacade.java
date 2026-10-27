@@ -9,8 +9,7 @@ import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceVerifyRpcQuery
 /**
  * 知链存证对外契约 (provider facade)
  *
- * <p>业务侧只依赖本接口完成存证/核验, 不感知链底层实现。
- * 由 plugin-blockchain 提供实现, MVP 阶段走伪存证(MySQL), 真链阶段仅换底层 client 实现</p>
+ * <p>业务侧只依赖本接口完成存证/核验, 不感知链底层实现。</p>
  *
  * @author noah
  */

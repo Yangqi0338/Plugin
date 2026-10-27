@@ -18,9 +18,9 @@ public interface StatUnionRepository {
     /**
      * 跨表分组聚合
      *
-     * @param entityClass 宽表实体(决定两张表名与共有列清单)
+     * @param entityClass 宽表实体
      * @param userId      统计主体, 为 null 不按主体过滤
-     * @param from        开始日(含), null 表示该端不限(实时表按 event_time 收整天, 日表按 biz_date)
+     * @param from        开始日(含), null 表示该端不限(实时表按事件时间收整天, 日表按业务日期)
      * @param to          结束日(含), null 表示该端不限
      * @param query       字段/分组/排序/限制声明
      * @return 聚合结果, 无数据返回 null

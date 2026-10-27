@@ -22,8 +22,8 @@ import java.util.Optional;
  * 订单支付成功上链节点
  *
  * <p>按 orderId 查交易单组装摘要 (查询服务仅支持按单号取单, 经 orderIdList 过滤取首条);
- * 上链成功后置把存证三字段(evidenceState/evidenceNo/chainTxHash)冗余回订单行,
- * 与存证记录置 SUCCESS 同事务, 失败整体回滚由任务重试, 订单写入幂等(at-least-once)</p>
+ * 上链成功后置把存证三字段(evidenceState/evidenceNo/chainTxHash)冗余回订单行;
+ * 订单写入幂等, 重试安全</p>
  *
  * @author noah
  */
@@ -83,8 +83,7 @@ public class GoodsOrderPayNodeHandler extends AbstractEvidenceNodeHandler {
     /**
      * 上链成功后置: 存证三字段冗余回订单行 (bizNo 即订单主键)
      *
-     * <p>与存证记录置 SUCCESS 同事务, 写失败整体回滚、记录停 WAIT 由任务重试;
-     * {@code markEvidence} 按主键定点更新天然幂等, 重试安全</p>
+     * <p>写失败时记录保持 WAIT 由任务重试; {@code markEvidence} 按主键定点更新天然幂等, 重试安全</p>
      */
     @Override
     public void onSuccess(BlockEvidenceDTO record) {

@@ -154,9 +154,9 @@ public class SupplierStatDomainImpl implements SupplierStatDomain {
     /**
      * 供应商商品销售排行(按销售额或销量取前 10)
      *
-     * <p>口径: 按 {@code spu_id} 分组, SUM 货款金额/销量; 排序指标由 {@code query.sortBy} 决定
+     * <p>口径: 按商品(SPU)分组汇总货款金额/销量; 排序指标由 {@code query.sortBy} 决定
      * ({@code count}=销量, 其余含空值=货款金额)。数据源为通用商品销售宽表, 按当前供应商账号
-     * ({@code supplier_id}) 隔离; 账号缺失时 fail-closed 返回空</p>
+     * 隔离; 账号缺失时 fail-closed 返回空</p>
      *
      * <p>取数与排序统一走 {@link GoodsSalesStatDomain}(合并实时表与日表后重排截断), 本方法只做入参与出参适配</p>
      */

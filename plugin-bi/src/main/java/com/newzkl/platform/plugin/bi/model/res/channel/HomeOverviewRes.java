@@ -38,7 +38,7 @@ public class HomeOverviewRes implements Serializable {
     private Money todayIncome;
 
     /** 昨日收益
-     * @ext 单位元; 仅日表 biz_date = 昨天
+     * @ext 单位元; 仅日表业务日期 = 昨天
      */
     private Money yesterdayIncome;
 
@@ -48,7 +48,7 @@ public class HomeOverviewRes implements Serializable {
     private Money todayPayAmount;
 
     /** 昨日支付金额
-     * @ext 单位元; 口径同订单金额(order_amount), 仅日表 biz_date = 昨天
+     * @ext 单位元; 口径同订单金额(order_amount), 仅日表业务日期 = 昨天
      */
     private Money yesterdayPayAmount;
 

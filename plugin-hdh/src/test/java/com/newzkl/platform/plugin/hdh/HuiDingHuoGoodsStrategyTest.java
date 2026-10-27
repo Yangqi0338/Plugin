@@ -23,8 +23,8 @@ import static org.mockito.Mockito.when;
 /**
  * 会订货商品同步策略单元测试 (domain 端口 mock, 不连库)
  *
- * <p>锁定状态映射 (shelfStatus 0下架→outState 1; 1上架→outState 0, 对齐 new-scm
- * {@code SpuFacadeImpl.hdhEvent} :341-348)、查无 SPU 分支 (synced=false + 失败原因, 不抛栈)、
+ * <p>锁定状态映射 (shelfStatus 0下架→outState 1; 1上架→outState 0)、
+ * 查无 SPU 分支 (synced=false + 失败原因, 不抛栈)、
  * 回写调用参数 (outSpuId 透传 item.id) 与非法报文分支</p>
  *
  * @author KC

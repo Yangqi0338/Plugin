@@ -88,7 +88,7 @@ public interface SpuWorkTableDomain {
      * 置工单为审核通过
      *
      * <p>置审核态为通过, skuSalePrice 非空时落为审核价快照。越态校验与 SPU 主数据真实变更
-     * 由应用层 SpuWorkTableService 在同事务内先完成, 本方法仅更新工单状态。</p>
+     * 由应用层 SpuWorkTableService 内先完成, 本方法仅更新工单状态。</p>
      *
      * @param workTableId 工单主键
      * @param skuSalePrice 审核录入的 SKU 销售价快照, 可空

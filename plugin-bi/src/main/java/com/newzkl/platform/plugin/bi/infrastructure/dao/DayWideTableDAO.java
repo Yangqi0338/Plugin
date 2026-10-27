@@ -18,16 +18,16 @@ import java.util.Set;
 /**
  * 日宽表通用 DAO(MyBatis + XML)
  *
- * <p>表名由调用方传入(经 {@link TableNameResolver} 解析), biz_date 固定前置,
+ * <p>表名由调用方传入(经 {@link TableNameResolver} 解析), 业务日期固定前置,
  * 其余字段按实体非 null 动态拼接。时间统一用 Hutool {@link DateTime}。</p>
  */
 @Repository
 public interface DayWideTableDAO {
 
     /**
-     * 动态列插入(biz_date 固定前置, 不带 IGNORE)
+     * 动态列插入(业务日期固定前置, 不带 IGNORE)
      *
-     * @return 影响行数; event_id 唯一键冲突会抛 {@code DuplicateKeyException}, 由仓储层判定为幂等命中并返回 0
+     * @return 影响行数; 事件ID唯一键冲突会抛 {@code DuplicateKeyException}, 由仓储层判定为幂等命中并返回 0
      */
     int insert(String tableName, Set<String> columns, Collection<Object> values, LocalDate bizDate);
 

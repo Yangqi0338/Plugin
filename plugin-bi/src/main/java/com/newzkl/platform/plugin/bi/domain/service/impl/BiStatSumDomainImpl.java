@@ -31,11 +31,7 @@ import java.util.Set;
 /**
  * BI 宽表按时间范围聚合领域服务实现
  *
- * <p>范围语义: 实时宽表只保留当天(历史行由 {@code DwsDayArchiveTask} 搬走), 故
- * {@code MONTH}/{@code TOTAL} = 实时表(今天) + 日表(按范围), 两份结果逐字段相加。
- * 显式区间(趋势类指标按调用方给的起止日取数)与 {@link BiStatRange} 走同一条主流程, 只是边界来源不同。
- * 过滤条件用非 lambda 的 {@link QueryWrapper} 组装: 基类 {@link BIBaseDO} 是抽象实体,
- * MyBatis-Plus 的 lambda 列解析需要实体 TableInfo, 抽象基类不满足</p>
+ * <p>范围语义: 实时宽表只保留当天, 故 {@code MONTH}/{@code TOTAL} = 实时表(今天) + 日表(按范围)。</p>
  */
 @Slf4j
 @Service
@@ -159,7 +155,7 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     /**
      * 日表过滤条件: 主体 + 业务维度 + 业务日期落在 [from, to]
      *
-     * <p>{@code biz_date} = 记录自身 eventTime 的日历日(归档任务据此写入), 与实时表的 event_time
+     * <p>日表业务日期 = 记录自身事件时间的日历日(归档任务据此写入), 与实时表的事件时间
      * 过滤口径一致</p>
      */
     private <T extends BIBaseDO> QueryWrapper<T> dayWrapper(Long userId, Map<String, Object> dimFilters,

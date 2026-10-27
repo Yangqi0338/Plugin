@@ -16,10 +16,10 @@ public interface DwsDayArchiveService {
      * 归档单张实时表
      *
      * <p>分批查询 {@code eventTime < cutoff} 的记录, 每条按自身 {@code eventTime} 计算
-     * businessDate 写入日表, 随后按本批次主键删除实时记录。日表写入与实时删除在同一事务中,
-     * 任一步失败整表回滚(实时数据保留, 可在下次调度时补偿重跑)。</p>
+     * businessDate 写入日表, 随后按本批次主键删除实时记录。
+     * 任一步失败实时数据保留, 可在下次调度时补偿重跑。</p>
      *
-     * @param entityClass 实时宽表实体(对应 dws_realtime_* 与 dws_day_* 两张表)
+     * @param entityClass 实时宽表实体
      * @param cutoff      归档截止时间(当天 00:00:00), 严格小于
      */
     void archiveOneTable(Class<? extends BIBaseDO> entityClass, LocalDateTime cutoff);

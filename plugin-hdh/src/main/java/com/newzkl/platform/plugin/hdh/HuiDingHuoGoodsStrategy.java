@@ -17,11 +17,9 @@ import java.util.Map;
  * 惠订货第三方商品同步策略实现
  *
  * <p>会订货平台 push 商品数据(Item) 本策略反序列化 + 状态回写 + 落库记录。
- * 对齐 new-scm 权威语义 {@code SpuFacadeImpl.hdhEvent} (SpuFacadeImpl.java:311-352):
- * 按 outSpuId 查本系统 SPU → 状态映射 → 回写 spu.state/out_state。
+ * 按 outSpuId 查本系统 SPU → 状态映射 → 回写。
  * 映射: shelfStatus 0(下架)→outState 1(已下架); 1(上架)→outState 0(已上架);
- * 平台 state 恒置 PLATFORM_DOWN。字段映射证据见
- * docs/planning/99-openapi-thirdparty/notes-02-mapping.md。
+ * 平台 state 恒置 PLATFORM_DOWN。
  * 名称/价格/库存全量重同步不在本策略范围 (NEEDS-HUMAN-DECISION)</p>
  *
  * @author KC
@@ -44,7 +42,7 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
         log.info("会订货商品同步 outSpuId={} name={} shelfStatus={}",
                 item.getId(), item.getName(), item.getShelfStatus());
 
-        // 状态映射 (new-scm SpuFacadeImpl.java:341-348): shelfStatus 0下架→outState 1已下架; 其余→0已上架
+        // 状态映射: shelfStatus 0下架→outState 1已下架; 其余→0已上架
         Integer outState = item.getShelfStatus() != null && item.getShelfStatus() == 0 ? 1 : 0;
         Long spuId = thirdPartyGoodsDomain.syncSpuOutState(item.getId(), outState);
         if (spuId == null) {

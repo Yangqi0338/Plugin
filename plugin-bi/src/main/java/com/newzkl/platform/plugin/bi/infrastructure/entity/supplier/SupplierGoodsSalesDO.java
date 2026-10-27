@@ -8,8 +8,8 @@ import lombok.EqualsAndHashCode;
 /**
  * 供应商商品销售宽表(SPU 粒度)
  *
- * <p>一行 = 一个商品(SPU)的销售累计: 宽表行是增量 delta, 查询侧按 {@code spu_id} 分组 SUM 还原;
- * 排行由 SQL 侧 {@code order by} 配合合并后内存重排取 TOP-N, **本表不存 rank**
+ * <p>一行 = 一个商品(SPU)的销售累计: 宽表行是增量 delta, 查询侧按商品(SPU)分组汇总还原;
+ * 排行由 SQL 侧排序配合合并后内存重排取 TOP-N, **本表不存 rank**
  * (与 admin 端 {@code GoodsRankDO} 同构)</p>
  *
  * <p>正向成交已迁至通用商品销售宽表 {@code GoodsSalesDO}(SKU 粒度、三端共用), 本表当前只承接

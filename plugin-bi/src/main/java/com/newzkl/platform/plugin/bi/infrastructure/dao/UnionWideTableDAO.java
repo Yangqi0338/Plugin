@@ -51,7 +51,7 @@ public interface UnionWideTableDAO {
     /**
      * 实体全部列(蛇形, 排除 {@code id})
      *
-     * <p>实时表与日表的**共有列**: 日表只比实时表多 {@code biz_date}, 而该列不在实体上, 故两侧可共用本清单。
+     * <p>实时表与日表的**共有列**: 日表只比实时表多业务日期, 而该列不在实体上, 故两侧可共用本清单。
      * 与 {@link RealtimeWideTableDAO#entityColumns} 用同一套驼峰转下划线规则, 保证与插入时的列名一致</p>
      */
     static Set<String> allColumns(Class<? extends BIBaseDO> entityClass) {

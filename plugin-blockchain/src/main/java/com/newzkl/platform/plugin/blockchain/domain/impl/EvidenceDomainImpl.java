@@ -33,10 +33,6 @@ import java.util.concurrent.TimeUnit;
 /**
  * 知链存证领域实现
  *
- * <p>编排持久化端口与存证提交端口: 发送侧幂等落库; 任务侧"分布式锁 → 链上预查 → 提交上链 →
- * 事务提交(回填 SUCCESS + 节点后置业务冗余)", 预查防重复上链, 多实例并发由 process 内部 Redisson 分布式锁防护。
- * 存证编号在落库时即由雪花算法生成, WAIT 记录起即可对外追溯</p>
- *
  * @author noah
  */
 @Slf4j
@@ -54,7 +50,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     private static final String FAIL_REASON_INSUFFICIENT = "上链失败: 费用不足, 请充值后重试";
 
     /**
-     * 存证处理分布式锁键前缀 (后拼 业务类型:业务编号)
+     * 存证处理分布式锁键前缀
      */
     private static final String LOCK_KEY_PREFIX = "blockchain:evidence:";
 

@@ -7,7 +7,7 @@ import com.newzkl.platform.plugin.audit.model.res.PromisePendingRes;
  * 保证金审核应用服务
  *
  * <p>保证金审核写端点的编排入口: 串联本域 {@code PromiseFlowDomain} (流水单 + finance 充值)
- * 与 biz-account {@code SupplierClientDomain} (供应商主数据回写), 全链同事务。
+ * 与 biz-account {@code SupplierClientDomain} (供应商主数据回写), 全链在应用服务层编排。
  * 建单/审核态守卫在 {@code PromiseFlowDomain} 内 (仅待审核单可通过/拒绝), 越态抛错即不会
  * 触达供应商主数据回写</p>
  *
@@ -32,7 +32,7 @@ public interface PromiseAuditService {
      *
      * <p>跨域编排: 先置供应商主数据审核通过 (account, 写企业名/行业/入驻时间/已入驻态),
      * 再读应付保证金金额并由 audit 域预建「保证金待缴」流水单, 供应商后续
-     * {@link #submit} 时复用该单。同事务保证主数据与待缴单一致; 应付额未配置时跳过待缴单,
+     * {@link #submit} 时复用该单。统一保证主数据与待缴单一致; 应付额未配置时跳过待缴单,
      * 不影响审核通过本身</p>
      *
      * @param accountId 供应商账号ID
@@ -43,7 +43,7 @@ public interface PromiseAuditService {
      * 保证金审核通过
      *
      * <p>跨域编排: 先取流水单拿供应商ID, 置流水单通过并给保证金账户充值 (finance),
-     * 回写供应商主数据 (account, 置已入驻/保证金已缴/写实缴金额)。同事务保证跨域一致</p>
+     * 回写供应商主数据 (account, 置已入驻/保证金已缴/写实缴金额)。统一保证跨域一致</p>
      *
      * @param promiseFlowId 保证金流水单主键
      */

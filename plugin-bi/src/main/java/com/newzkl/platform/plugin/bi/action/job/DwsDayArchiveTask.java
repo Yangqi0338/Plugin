@@ -27,11 +27,6 @@ import java.util.List;
 /**
  * BI 日宽表归档任务
  *
- * <p>每日调度(XXL-JOB {@code biDayArchive}, 建议 cron 00:00): 把实时宽表中业务时间早于
- * 当天 00:00 的历史增量搬进日宽表({@code biz_date} = 记录自身 eventTime 的日历日), 并删除
- * 实时表本批次记录; 单表独立事务(在 {@link DwsDayArchiveService} 公开方法上开启),
- * 某张表失败不影响其余表, 且可在下次执行时补偿。</p>
- *
  * <p>本类只负责调度, 不承载事务与归档细节。</p>
  */
 @Slf4j

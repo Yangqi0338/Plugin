@@ -44,12 +44,12 @@ public abstract class BIBaseDO extends BaseIdDO {
      * @ext 取该事件对应的一笔业务事实主键(订单/售后单/结算单/工单/SPU/账号等),
      * 渠道分润取来源结算单据标识, 供货售出取订单主键、供货退款取售后单主键;
      * 早期消息缺失字段时为 null, 告警但继续写入, 不影响聚合口径;
-     * 与 eventId(幂等键, 生产端本地消息 id)语义不同
+     * 与 eventId(幂等键)语义不同
      */
     protected Long factId;
 
-    /** 事件ID(数据库级幂等键: 取生产端本地消息 id, 每张宽表该列唯一)
-     * @ext 唯一索引名为 auto_idx_event_id
+    /** 事件ID(幂等键)
+     * @ext 唯一索引
      */
     @Index(name = "event_id", type = IndexTypeEnum.UNIQUE)
     protected String eventId;

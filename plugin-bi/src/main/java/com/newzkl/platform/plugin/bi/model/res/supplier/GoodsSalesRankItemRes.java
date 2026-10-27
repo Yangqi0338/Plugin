@@ -27,7 +27,7 @@ public class GoodsSalesRankItemRes implements Serializable {
     private Integer salesCount;
 
     /** 销售额
-     * @ext 单位元; 按 spu_id 分组 SUM
+     * @ext 单位元; 按商品(SPU)分组汇总
      */
     private Money salesAmount;
 }

@@ -15,11 +15,7 @@ import java.util.Optional;
 /**
  * 中国知链(CKC)存证客户端
  *
- * <p>{@code blockchain.evidence.chain.provider=ckc} 时激活, 替代伪存证实现;
- * 按业务类型路由平台接口: 证书类 {@code CERTIFICATE_ISSUE} 走 {@code /api/cert/create},
- * 其余走 {@code /api/order_hash/create}, 返回 {@code chain_id} 落 block_evidence.chain_tx_hash。
- * 提交失败抛异常, 由定时任务 {@code markFail} 重试链路兜底, 本类零重试逻辑;
- * 预查按业务类型路由查询接口, 查询失败不阻断提交(介质侧唯一编号幂等兜底)</p>
+ * <p>提交失败抛异常, 由定时任务重试链路兜底, 本类零重试逻辑。</p>
  *
  * @author noah
  */

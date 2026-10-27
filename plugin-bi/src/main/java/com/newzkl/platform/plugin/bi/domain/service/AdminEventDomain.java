@@ -8,13 +8,11 @@ import java.time.LocalDateTime;
 /**
  * BI 事件写入领域服务
  *
- * <p>MQ Consumer 统一入口: 业务事件 → 写实时宽表(补偿增量/流量)。
- * 宽表字段 = 查询展示字段, 事件落库时算好, 查询不碰事实表。</p>
+ * <p>业务事件统一入口: 写实时宽表(补偿增量/流量)。</p>
  *
  * <p>各方法末尾的 {@code occurredAt} 为业务真实发生时间(如支付成功时刻/退款通过时刻),
  * 写入宽表 {@code eventTime}; 上游未携带(为 null)时退化为消费时间并告警。
- * 其后的 {@code eventId} 是数据库级幂等键(取生产端本地消息 id): 缺失则告警跳过, 重复则由宽表
- * {@code uk_event_id} 挡住 —— 两层都在 {@code BiEventWriteDomain} 一处实现</p>
+ * 其后的 {@code eventId} 是幂等键: 缺失则告警跳过, 重复则丢弃 —— 都在 {@code BiEventWriteDomain} 一处实现</p>
  */
 public interface AdminEventDomain {
 
@@ -26,7 +24,7 @@ public interface AdminEventDomain {
      * @param orderId    订单主键(事实单据主键, 用于明细追溯)
      * @param amount     支付金额
      * @param occurredAt 业务真实发生时间(支付成功时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
+     * @param eventId    事件ID(幂等键)
      */
     void onGoodsPaySuccess(AccountEnum.Client client, Long orderId, Money amount,
                            LocalDateTime occurredAt, String eventId);
@@ -40,7 +38,7 @@ public interface AdminEventDomain {
      * @param orderId    订单主键(事实单据主键, 用于明细追溯)
      * @param amount     下单金额
      * @param occurredAt 业务真实发生时间(下单时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
+     * @param eventId    事件ID(幂等键)
      */
     void onOrderCreated(AccountEnum.Client client, Long orderId, Money amount,
                         LocalDateTime occurredAt, String eventId);
@@ -53,7 +51,7 @@ public interface AdminEventDomain {
      * @param userId      归属主体
      * @param refundAmount 退款金额
      * @param occurredAt  业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
-     * @param eventId     事件ID(数据库级幂等键)
+     * @param eventId     事件ID(幂等键)
      */
     void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, Money refundAmount,
                       LocalDateTime occurredAt, String eventId);
@@ -66,7 +64,7 @@ public interface AdminEventDomain {
      * @param client     统计端
      * @param spuId      SPU 主键(事实单据主键, 用于明细追溯)
      * @param occurredAt 业务真实发生时间(审核通过时刻), 为 null 时退化为消费时间并告警
-     * @param eventId    事件ID(数据库级幂等键)
+     * @param eventId    事件ID(幂等键)
      */
     void onSpuAuditPass(AccountEnum.Client client, Long spuId, LocalDateTime occurredAt, String eventId);
 

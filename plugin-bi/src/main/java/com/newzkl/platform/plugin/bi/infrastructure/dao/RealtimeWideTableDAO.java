@@ -32,7 +32,7 @@ public interface RealtimeWideTableDAO {
     /**
      * 动态列插入(不带 IGNORE)
      *
-     * @return 影响行数; event_id 唯一键冲突会抛 {@code DuplicateKeyException}, 由仓储层判定为幂等命中并返回 0
+     * @return 影响行数; 事件ID唯一键冲突会抛 {@code DuplicateKeyException}, 由仓储层判定为幂等命中并返回 0
      */
     int insert(String tableName, Set<String> columns, Collection<Object> values);
 
@@ -53,8 +53,8 @@ public interface RealtimeWideTableDAO {
     /**
      * 按 eventTime 分批查询待归档记录
      *
-     * <p>归档用: {@code event_time < cutoff} 即"今天 00:00 之前发生"的历史数据;
-     * {@code event_time} 为 NULL 的记录不满足比较条件, 不会被选中(也无法归档)。</p>
+     * <p>归档用: 业务发生时间小于 cutoff 即"今天 00:00 之前发生"的历史数据;
+     * 业务发生时间为 NULL 的记录不满足比较条件, 不会被选中(也无法归档)。</p>
      *
      * @param tableName 实时宽表名
      * @param cutoff    归档截止时间(当天 00:00:00), 严格小于

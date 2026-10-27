@@ -51,7 +51,7 @@ public class ChannelStatDomainImpl implements ChannelStatDomain {
      *
      * <p>取值口径: 当前值类字段(总订单金额/订单数)取 {@link BiStatRange#TOTAL}(实时+全量日表),
      * 今日(收益/支付金额/订单数)取 {@link BiStatRange#TODAY}(仅实时表), 昨日取昨天整天闭区间(历史在日表)。
-     * 采购金余额/商品席位属钱包当前值指标, 不走宽表, 由接口实时获取。</p>
+     * 采购金余额/商品席位属钱包当前值指标, 由接口实时获取。</p>
      */
     @Override
     public HomeOverviewRes home(ChannelHomeQuery query) {

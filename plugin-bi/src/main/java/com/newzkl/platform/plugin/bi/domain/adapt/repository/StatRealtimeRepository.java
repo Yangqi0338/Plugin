@@ -22,9 +22,9 @@ public interface StatRealtimeRepository {
     /**
      * 插入一条记录(动态列)
      *
-     * <p>同一事件重复投递由 event_id 唯一键挡下, 实现层按幂等命中返回 0; 其他写入错误照常抛出</p>
+     * <p>同一事件重复投递由事件ID唯一键挡下, 实现层按幂等命中返回 0; 其他写入错误照常抛出</p>
      *
-     * @return 影响行数; 0 表示同一事件已写入(event_id 唯一键命中), 属幂等命中
+     * @return 影响行数; 0 表示同一事件已写入(事件ID唯一键命中), 属幂等命中
      */
     int insert(BIBaseDO entity);
 
@@ -55,7 +55,7 @@ public interface StatRealtimeRepository {
     void deleteAll(Class<? extends BIBaseDO> entityClass);
 
     /**
-     * 按 eventTime 分批查询待归档记录(event_time &lt; cutoff)
+     * 按 eventTime 分批查询待归档记录(业务发生时间小于 cutoff)
      *
      * @param entityClass 实时宽表实体
      * @param cutoff      归档截止时间(当天 00:00:00), 严格小于

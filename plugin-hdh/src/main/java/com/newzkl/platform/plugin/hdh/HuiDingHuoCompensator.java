@@ -15,7 +15,7 @@ import org.springframework.stereotype.Component;
 /**
  * 惠订货补偿器(补偿轴)
  *
- * <p>重推 {@link HuiDingHuoOrderStrategy#create} 失败落库的下单记录 只负责发一次三方请求
+ * <p>重推 {@link HuiDingHuoOrderStrategy#create} 失败的下单记录, 只负责发一次三方请求;
  * 状态与动作日志由派发器 {@code ThirdPartyOrderProcessor.compensation} 统一回写</p>
  */
 @Slf4j

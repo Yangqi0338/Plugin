@@ -15,8 +15,7 @@ import java.time.LocalDateTime;
 /**
  * BI 事件写入服务(admin 端)
  *
- * <p>MQ Consumer 统一入口: 业务事件 → 写实时宽表(补偿增量/流量)。
- * 宽表字段 = 查询展示字段, 事件落库时算好, 查询不碰事实表。</p>
+ * <p>业务事件统一入口: 写实时宽表(补偿增量/流量)。</p>
  *
  * <p>{@code eventTime} 语义 = 业务真实发生时间(由事件 {@code occurredAt} 透传), 不再是消费时间。
  * 公共字段填充与"按业务日路由写入实时表/日表"统一由 {@link BiEventWriteDomain} 承担,

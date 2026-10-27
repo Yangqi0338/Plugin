@@ -28,7 +28,7 @@ import java.util.Map;
 /**
  * 商品销售(通用宽表)统计领域服务实现
  *
- * <p>宽表行是增量 delta, 按 {@code spu_id}(或 {@code sku_id})分组 SUM 还原累计值。范围取
+ * <p>宽表行是增量 delta, 按商品(SPU)或 SKU 分组汇总还原累计值。范围取
  * {@link BiStatRange#TOTAL}: 实时宽表只留当天、历史行在日宽表, 两份 Java 侧合并后顺序不可靠,
  * 故最终顺序与条数上限在合并后重排截断</p>
  */

@@ -13,9 +13,7 @@ import java.util.List;
 /**
  * 上链存证定时任务
  *
- * <p>单任务闭环: 扫 WAIT → 逐条调 {@code EvidenceDomain.process}
- * (分布式锁/链上预查/预扣费/上链/事务提交编排在其内部)。
- * 单条失败不中断本轮, markFail 计数重试, 超限置 FAIL 人工介入</p>
+ * <p>单条失败不中断本轮, markFail 计数重试, 超限置 FAIL 人工介入</p>
  *
  * @author noah
  */

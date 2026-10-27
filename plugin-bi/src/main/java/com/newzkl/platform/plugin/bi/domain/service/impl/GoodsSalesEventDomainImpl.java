@@ -24,7 +24,7 @@ import java.util.Set;
  * 商品销售事件领域服务实现
  *
  * <p>归属维度(供应商/渠道商/市场)与商品维度都取自事件负载, 本服务不注入业务域服务、不反查业务数据。
- * 一事件多行落库, 每行事件ID复合"事件ID + 明细键(+ 市场键)"(宽表每表 {@code uk_event_id} 唯一,
+ * 一事件多行写入, 每行事件ID复合"事件ID + 明细键(+ 市场键)"(宽表每表唯一键约束,
  * 共用一个事件ID会让第 2 行起被幂等吞掉)</p>
  */
 @Slf4j
@@ -52,7 +52,7 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
     }
 
     /**
-     * 逐 SKU 行落商品销售宽表, 并按该行归属市场 fan-out 落市场销售宽表
+     * 逐 SKU 行写商品销售宽表, 并按该行归属市场 fan-out 写市场销售宽表
      *
      * <p>缺 SKU 主键的行无法归属到商品维度, 告警跳过; 供应商/渠道商为空属正常(平台自营等),
      * 仍写入以便平台口径完整</p>
@@ -96,10 +96,10 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
     }
 
     /**
-     * 按行归属市场 fan-out 落市场销售宽表
+     * 按行归属市场 fan-out 写市场销售宽表
      *
-     * <p>一个商品可归属多个市场, 归属市场各记一份(跨市场重复计); 未携带市场快照的行只落商品维度。
-     * 幂等键额外带市场后缀: 同表唯一键为 {@code event_id}, 同一明细行的多个市场行必须各占一键</p>
+     * <p>一个商品可归属多个市场, 归属市场各记一份(跨市场重复计); 未携带市场快照的行只写商品维度。
+     * 幂等键额外带市场后缀: 同一明细行的多个市场行必须各占一键</p>
      */
     private void writeMarketRows(BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item, String eventId,
                                  int countDelta, Money payAmount, LocalDateTime occurredAt) {

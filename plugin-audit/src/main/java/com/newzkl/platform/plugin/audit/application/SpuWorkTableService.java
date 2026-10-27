@@ -10,7 +10,7 @@ import java.util.Map;
  * SPU 工单审批应用服务
  *
  * <p>审批通过的编排入口: 先按工单类型分派到 biz-goods SpuDomain 执行 SPU/SKU 真实变更,
- * 再调用 {@link SpuWorkTableDomain} 更新工单状态, 全链同事务。</p>
+ * 再调用 {@link SpuWorkTableDomain} 更新工单状态, 全链在应用服务层编排。</p>
  *
  * @author KC
  */

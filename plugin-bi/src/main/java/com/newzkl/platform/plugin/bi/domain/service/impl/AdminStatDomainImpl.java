@@ -93,7 +93,7 @@ public class AdminStatDomainImpl implements AdminStatDomain {
         res.setTodayNewGoodsCount(today.getNewGoodsCount());
     }
 
-    /** 昨日指标映射(日表 biz_date = 昨日 -> yesterday* 出参) */
+    /** 昨日指标映射(日表业务日期 = 昨日 -> yesterday* 出参) */
     private void fillYesterday(HomeOverviewRes res, OverviewDO yesterdayData) {
         if (yesterdayData == null) {
             return;

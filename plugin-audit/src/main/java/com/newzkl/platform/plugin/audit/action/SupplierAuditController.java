@@ -27,7 +27,7 @@ import java.util.List;
  * <p>供应商审核内联模式: 审核状态直接落 supplier 主数据, 无审批流引擎、无快照、无 MQ 回调。
  * 提交/列表/详情/通过/拒绝五端点统一在 plugin-audit, 直接调用 biz-account 的
  * {@link SupplierClientDomain} 读写主数据; 审核通过的后置动作 (保证金待缴单) 属跨域编排,
- * 委托 {@link PromiseAuditService} 同事务执行。</p>
+ * 委托 {@link PromiseAuditService} 统一执行。</p>
  *
  * @author KC
  */
@@ -57,7 +57,7 @@ public class SupplierAuditController {
     /**
      * 供应商审核通过
      *
-     * <p>跨域编排在 {@link PromiseAuditService#supplierAuditPass} 内同事务完成:
+     * <p>跨域编排在 {@link PromiseAuditService#supplierAuditPass} 内统一完成:
      * 置 supplier 主数据为已入驻 + 审核通过 (企业名/行业/入驻时间), 并按应付保证金金额
      * 预建一条「保证金待缴」流水单供供应商后续提交时复用。</p>
      *
@@ -73,7 +73,7 @@ public class SupplierAuditController {
     /**
      * 供应商审核拒绝
      *
-     * <p>同事务直接置 supplier 主数据审核状态为未通过并记录拒绝原因。</p>
+     * <p>直接置 supplier 主数据审核状态为未通过并记录拒绝原因。</p>
      *
      * @param command 供应商审核拒绝命令
      * @return 操作结果
