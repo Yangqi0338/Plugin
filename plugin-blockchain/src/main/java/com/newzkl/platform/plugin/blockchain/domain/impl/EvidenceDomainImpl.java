@@ -13,6 +13,7 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.api.BlockchainConfigAp
 import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties;
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
@@ -30,6 +31,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -60,6 +62,11 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 锁租约时长(秒): 须覆盖单条 预查+链提交+事务 的最长耗时
      */
     private static final int LOCK_LEASE_SECONDS = 60;
+
+    /**
+     * 链名称静态映射 (存证介质标识 → 展示名, 未收录介质返回 null)
+     */
+    private static final Map<String, String> CHAIN_NAMES = Map.of("ckc", "中国知链 CKC 主网");
 
     private final EvidenceRepository evidenceRepository;
 
@@ -367,6 +374,55 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      */
     private String retryBizNo(String evidenceNo) {
         return evidenceNo + "-MR";
+    }
+
+    @Override
+    public EvidenceVerifyDTO verify(String evidenceNo) {
+        BlockEvidenceDTO record = evidenceRepository.findByEvidenceNo(evidenceNo);
+        if (record == null) {
+            throw new PlatformException(BaseErrorCode.PARAM, "存证记录不存在");
+        }
+        // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
+        if (record.getEvidenceState() == EvidenceStateEnum.VERIFIED) {
+            return assembleVerifyResult(record);
+        }
+        if (record.getEvidenceState() != EvidenceStateEnum.SUCCESS) {
+            throw new PlatformException(BaseErrorCode.PARAM, "仅已上链记录可核验");
+        }
+        if (StrUtil.isBlank(record.getChainTxHash())) {
+            throw new PlatformException(BaseErrorCode.PARAM, "记录缺少链上交易 hash, 无法核验");
+        }
+        // 链上回查: 未查到或与本地回执不一致都视为核验不通过, 记录保持已上链
+        String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo())
+                .orElseThrow(() -> new PlatformException(BaseErrorCode.CUSTOM, "核验失败: 链上未查到该存证"));
+        if (!record.getChainTxHash().equals(chainTxHash)) {
+            log.error("链上核验 hash 不一致, id : {}, evidenceNo : {}, 本地 : {}, 链上 : {}",
+                    record.getId(), record.getEvidenceNo(), record.getChainTxHash(), chainTxHash);
+            throw new PlatformException(BaseErrorCode.CUSTOM, "核验失败: 链上交易与本地回执不一致");
+        }
+        // CAS 守卫 SUCCESS: 并发核验只有一方推进, 落空视为已被核验, 同样按查询回显
+        evidenceRepository.markVerified(record.getId());
+        return assembleVerifyResult(record);
+    }
+
+    /**
+     * 组装核验结果 (本地记录直出, 链侧扩展字段联调后补)
+     *
+     * <p>区块高度待 CKC 查询响应解析后映射; 存证主体名称数据源未接, 本期留空;
+     * 链名称按存证介质静态映射</p>
+     *
+     * @param record 已上链/已核验记录
+     * @return 核验结果
+     */
+    private EvidenceVerifyDTO assembleVerifyResult(BlockEvidenceDTO record) {
+        EvidenceVerifyDTO result = new EvidenceVerifyDTO();
+        result.setEvidenceNo(record.getEvidenceNo());
+        result.setBizTypeDesc(record.getBizType() == null ? null : record.getBizType().getDesc());
+        result.setContentHash(record.getContentHash());
+        result.setChainTxHash(record.getChainTxHash());
+        result.setEvidenceTime(record.getEvidenceTime());
+        result.setChainName(record.getClientId() == null ? null : CHAIN_NAMES.get(record.getClientId()));
+        return result;
     }
 
     @Override

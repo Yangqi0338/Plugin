@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.blockchain.domain;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 
 import java.util.List;
@@ -74,6 +75,18 @@ public interface EvidenceDomain {
      * @param id 存证记录 id
      */
     void manualRetry(Long id);
+
+    /**
+     * 链上核验 (已上链 → 已核验, 同步)
+     *
+     * <p>按存证编号回查链上交易 hash, 与本地回执一致则 CAS(SUCCESS→VERIFIED) 推进终态;
+     * 链上未查到或 hash 不一致抛业务异常, 记录保持已上链。已核验记录重复核验为查询语义,
+     * 直接返回核验结果不回查链; 仅已上链(SUCCESS)记录可核验, 其余状态抛业务异常</p>
+     *
+     * @param evidenceNo 存证编号
+     * @return 核验结果 (核验结果卡片字段; 区块高度/存证主体数据源未接返回 null)
+     */
+    EvidenceVerifyDTO verify(String evidenceNo);
 
     /**
      * 按筛选条件分页查存证记录

@@ -35,6 +35,14 @@ public interface EvidenceRepository {
     BlockEvidenceDTO findById(Long id);
 
     /**
+     * 按存证编号查存证记录 (编号唯一, 核验入口键)
+     *
+     * @param evidenceNo 存证编号
+     * @return 存证记录 (不存在返回 null)
+     */
+    BlockEvidenceDTO findByEvidenceNo(String evidenceNo);
+
+    /**
      * 插入存证记录
      *
      * @param record 存证记录
@@ -91,4 +99,14 @@ public interface EvidenceRepository {
      * @return 是否推进成功
      */
     boolean markChaining(Long id, Long feeCent);
+
+    /**
+     * 链上核验通过状态推进: 条件更新 SUCCESS→VERIFIED
+     *
+     * <p>CAS 守卫当前状态为 SUCCESS, 已核验/他态的记录返回 false 不重复推进</p>
+     *
+     * @param id 记录 id
+     * @return 是否推进成功
+     */
+    boolean markVerified(Long id);
 }

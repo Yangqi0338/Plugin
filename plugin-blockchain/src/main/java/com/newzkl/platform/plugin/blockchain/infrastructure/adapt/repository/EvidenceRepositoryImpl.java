@@ -48,6 +48,14 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
+    public BlockEvidenceDTO findByEvidenceNo(String evidenceNo) {
+        EvidenceQuery query = new EvidenceQuery();
+        query.setEvidenceNo(evidenceNo);
+        BlockEvidenceDO entity = getOne(blockEvidenceDAO, blockEvidenceDAO.getLw(query));
+        return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
+    }
+
+    @Override
     public Long create(BlockEvidenceDTO record) {
         BlockEvidenceDO entity = TransferUtils.transfer(record, BlockEvidenceDO.class);
         blockEvidenceDAO.insert(entity);
@@ -119,5 +127,18 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
                 .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.CHAINING)
                 .set(BlockEvidenceDO::getFeeCent, feeCent)) > 0;
+    }
+
+    @Override
+    public boolean markVerified(Long id) {
+        if (id == null) {
+            return false;
+        }
+        EvidenceQuery query = new EvidenceQuery();
+        query.setId(id);
+        // CAS 守卫 SUCCESS: 已核验/他态的记录条件更新 0 行, 并发核验只有一方推进
+        query.setEvidenceState(EvidenceStateEnum.SUCCESS);
+        return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
+                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.VERIFIED)) > 0;
     }
 }
