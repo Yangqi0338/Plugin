@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -65,5 +66,21 @@ public class EvidenceController {
     @PostMapping("/jsonPageQuery")
     public PlatformResult<IPage<BlockEvidenceDTO>> jsonPageQuery(@RequestBody EvidenceQuery query) {
         return PlatformResult.success(evidenceDomain.pageByQuery(query));
+    }
+
+    /**
+     * 手动重新上链 (上链失败 → 上链成功, 同步)
+     *
+     * <p>一次请求内完成 扣费(按 fee_cent) → 上链 → 回填 SUCCESS; 扣费与回填同事务,
+     * 提交失败整体回滚冲销扣款; 余额不足/提交失败抛业务异常并留 FAIL,
+     * 前端可引导充值或再次重试</p>
+     *
+     * @param id 存证记录 id
+     * @return 空出参 (成功后前端刷新列表)
+     */
+    @PostMapping("/retry")
+    public PlatformResult<Void> retry(@RequestParam Long id) {
+        evidenceDomain.manualRetry(id);
+        return PlatformResult.success();
     }
 }

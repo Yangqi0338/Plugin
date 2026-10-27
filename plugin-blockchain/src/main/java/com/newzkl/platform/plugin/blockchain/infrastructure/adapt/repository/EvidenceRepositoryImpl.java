@@ -105,4 +105,19 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         lw.setIncrBy(BlockEvidenceDO::getRetryCount, 1);
         return blockEvidenceDAO.update(lw) > 0;
     }
+
+    @Override
+    public boolean markChaining(Long id, Long feeCent) {
+        // 主查询主键条件仅在非空时拼入, 空主键原语义为命中 0 行, 此处显式短路避免误更新全表
+        if (id == null) {
+            return false;
+        }
+        EvidenceQuery query = new EvidenceQuery();
+        query.setId(id);
+        // CAS 守卫 WAIT: 已推进(CHAINING)的记录条件更新 0 行, 扣费段重入不重复处理
+        query.setEvidenceState(EvidenceStateEnum.WAIT);
+        return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
+                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.CHAINING)
+                .set(BlockEvidenceDO::getFeeCent, feeCent)) > 0;
+    }
 }

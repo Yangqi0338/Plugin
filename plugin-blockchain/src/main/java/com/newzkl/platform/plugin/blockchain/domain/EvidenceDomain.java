@@ -25,12 +25,24 @@ public interface EvidenceDomain {
     boolean preEvidence(BlockEvidenceDTO record);
 
     /**
-     * 拉取待上链记录列表
+     * 扣费段: 拉取待上链记录并推进到上链中
+     *
+     * <p>逐条 解析费用 → CAS(WAIT→CHAINING, 落 fee_cent) → 收费场景扣链账户费用;
+     * CAS 先于扣费(决策: CAS 后扣费前崩溃 = 免费上链, 不双重扣费);
+     * 余额不足置 FAIL 终态(钱未动不返还); 免费(record 无费用)直接推进零动账</p>
      *
      * @param limit 限量
-     * @return WAIT 状态记录列表
+     * @return 推进到上链中的条数
      */
-    List<BlockEvidenceDTO> listWaiting(int limit);
+    int chargeWaiting(int limit);
+
+    /**
+     * 拉取上链中记录列表
+     *
+     * @param limit 限量
+     * @return CHAINING 状态记录列表
+     */
+    List<BlockEvidenceDTO> listChaining(int limit);
 
     /**
      * 处理一条待上链记录
@@ -50,6 +62,18 @@ public interface EvidenceDomain {
      * @param reason   失败原因
      */
     void markFail(Long id, String reason);
+
+    /**
+     * 手动重新上链 (上链失败 → 上链成功, 同步)
+     *
+     * <p>一次请求内完成 扣费(按 fee_cent, 单号加 -MR 后缀防财务域查重) → 上链 → 回填 SUCCESS
+     * 与业务冗余; 数据库事务包住扣费与本地写(钱包扣费为本地 REQUIRED, 加入同一事务):
+     * 余额不足抛业务异常(事务回滚, 钱未动, 留 FAIL); 上链提交失败同样整体回滚 ——
+     * 扣款随事务冲销, 无需返还, 记录保持 FAIL 可再次手动重试, 抛带原因的业务异常</p>
+     *
+     * @param id 存证记录 id
+     */
+    void manualRetry(Long id);
 
     /**
      * 按筛选条件分页查存证记录

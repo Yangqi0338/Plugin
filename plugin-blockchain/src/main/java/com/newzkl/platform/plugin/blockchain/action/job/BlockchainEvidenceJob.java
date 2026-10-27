@@ -29,19 +29,15 @@ public class BlockchainEvidenceJob {
      */
     @XxlJob("blockchainEvidence")
     public void blockchainEvidence() {
-        List<BlockEvidenceDTO> waiting = evidenceDomain.listWaiting(BlockchainEvidenceProperties.batchSize);
+        int charged = evidenceDomain.chargeWaiting(BlockchainEvidenceProperties.batchSize);
+        List<BlockEvidenceDTO> chaining = evidenceDomain.listChaining(BlockchainEvidenceProperties.batchSize);
         int success = 0;
-        for (BlockEvidenceDTO record : waiting) {
-            try {
-                if (evidenceDomain.process(record)) {
-                    success++;
-                }
-            } catch (Exception e) {
-                log.error("上链存证失败, id : {}, bizType : {}, bizNo : {}",
-                        record.getId(), record.getBizType(), record.getBizNo(), e);
-                evidenceDomain.markFail(record.getId(), e.getMessage());
+        for (BlockEvidenceDTO record : chaining) {
+            // 失败处理(日志+markFail)内聚在 process 内部, 任务侧纯派发
+            if (evidenceDomain.process(record)) {
+                success++;
             }
         }
-        log.info("blockchainEvidence 完成 上链 {}/{}", success, waiting.size());
+        log.info("blockchainEvidence 完成 扣费 {}/{}, 上链 {}/{}", charged, BlockchainEvidenceProperties.batchSize, success, chaining.size());
     }
 }
