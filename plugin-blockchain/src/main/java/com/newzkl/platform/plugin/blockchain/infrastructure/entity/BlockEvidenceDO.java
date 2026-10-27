@@ -43,6 +43,11 @@ public class BlockEvidenceDO extends BaseIdDO {
     private EvidenceStateEnum evidenceState;
 
     /**
+     * 上链费用 (分, 扣费段落库; null=免费上链, 终态退款金额以此为准)
+     */
+    private Long feeCent;
+
+    /**
      * 失败重试次数
      */
     private Integer retryCount;

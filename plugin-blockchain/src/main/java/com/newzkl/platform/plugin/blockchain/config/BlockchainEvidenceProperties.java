@@ -16,9 +16,9 @@ import org.springframework.context.annotation.Configuration;
 public class BlockchainEvidenceProperties {
 
     /**
-     * 存证处理失败重试上限(超限置 FAIL 人工介入, 未超限回 WAIT 下轮重试)
+     * 存证处理失败重试上限(超限置 FAIL 终态并返还费用, 未超限留 CHAINING 下轮重试)
      */
-    public static int maxRetry = 5;
+    public static int maxRetry = 3;
 
     /**
      * 定时任务单批扫描量

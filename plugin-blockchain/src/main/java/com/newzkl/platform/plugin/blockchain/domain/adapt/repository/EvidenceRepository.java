@@ -76,8 +76,19 @@ public interface EvidenceRepository {
      *
      * @param id         记录 id
      * @param failReason 失败原因
-     * @param state      目标状态 (WAIT 续待 / FAIL 终态)
+     * @param state      目标状态 (CHAINING 续上链中 / FAIL 终态)
      * @return 是否更新成功
      */
     boolean updateRetry(Long id, String failReason, EvidenceStateEnum state);
+
+    /**
+     * 扣费段状态推进: 条件更新 WAIT→CHAINING 并落上链费用
+     *
+     * <p>CAS 守卫当前状态为 WAIT, 已推进的记录返回 false 不重复扣费</p>
+     *
+     * @param id      记录 id
+     * @param feeCent 上链费用 (分, null=免费上链)
+     * @return 是否推进成功
+     */
+    boolean markChaining(Long id, Long feeCent);
 }
