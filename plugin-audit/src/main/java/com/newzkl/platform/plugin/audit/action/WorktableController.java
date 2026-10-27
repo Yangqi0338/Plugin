@@ -93,12 +93,12 @@ public class WorktableController {
      *
      * <p>提交前先做笛卡尔积校验, 校验通过再落工单</p>
      *
-     * @param request 规格新增入参, 含 spuId 与 skuList 与 spuSaleAttributeList
+     * @param request 规格新增入参, 含 spuId 与 skuList 与 attributeVOList
      * @return 空结果
      */
     @PostMapping("saleAttributeAdd")
     public PlatformResult<Void> saleAttributeAdd(@Validated @RequestBody SaleAttributeAddRequest request) {
-        spuWorkTableDomain.submitSaleAttributeAdd(request.spuId(), request.skuList(), request.spuSaleAttributeList());
+        spuWorkTableDomain.submitSaleAttributeAdd(request.spuId(), request.skuList(), request.attributeVOList());
         return PlatformResult.success();
     }
 
