@@ -138,7 +138,7 @@ public class WorktableController {
      */
     @PostMapping("pass")
     public PlatformResult<String> pass(@RequestBody SpuWorkTableExecuteCommand command) {
-        spuWorkTableService.pass(command.workTableId(), command.skuSalePrice());
+        spuWorkTableService.pass(command.workTableId(), command.resolveSkuSalePrice());
         return PlatformResult.success();
     }
 

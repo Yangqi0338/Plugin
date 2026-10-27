@@ -4,6 +4,7 @@ import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
+import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SkuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
@@ -118,14 +119,34 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
             }
             default -> throw new BusinessException(BaseErrorCode.PARAM, "未支持的工单类型: operateTarget=" + target);
         }
-        // 主数据变更后刷新铺货快照并统一下架: SPU_STATE 由 spuUp 内部联动,
-        // PARAM_ATTRIBUTE 不影响销售属性
+        // 主数据变更后刷新铺货快照; 价格/SKU 变更才下架 SPU 与铺货。
+        // SPU_STATE 由 spuUp 内部联动, PARAM_ATTRIBUTE 不影响销售属性, SPU_BASE 不改铺货状态
         if (SpuEnum.OperateTarget.SPU_BASE == target
                 || SpuEnum.OperateTarget.SKU_BASE == target
                 || SpuEnum.OperateTarget.SALE_ATTRIBUTE == target) {
             storeGoodsDomain.refreshSnapshot(spuId);
-            distribution(spuId);
         }
+        if (SpuEnum.OperateTarget.SKU_BASE == target
+                || SpuEnum.OperateTarget.SALE_ATTRIBUTE == target) {
+            downSpu(spuId);
+        }
+    }
+
+    /**
+     * 下架 SPU 并联动铺货
+     *
+     * <p>在售商品走 spuUp 置平台下架并触发状态事件/铺货联动; 已下架商品只兜底铺货下架,
+     * 避免 spuUp 对非 SALE 状态抛错或重复发状态事件。</p>
+     *
+     * @param spuId SPU 主键
+     */
+    private void downSpu(Long spuId) {
+        SpuDTO spu = spuDomain.detail(spuId);
+        if (spu != null && SpuEnum.State.SALE == spu.getState()) {
+            spuDomain.spuUp(CommonEnum.YesOrNo.NO, Collections.singletonList(spuId));
+            return;
+        }
+        distribution(spuId);
     }
 
     /**
@@ -184,10 +205,20 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
             return;
         }
         for (SkuAuditDTO sku : skuList) {
-            if (sku == null || sku.getTempId() == null) {
+            if (sku == null) {
                 continue;
             }
-            String price = MapUtil.getStr(salePrice, sku.getTempId());
+            // 前端审核价 Map 的 key 优先 SKU 主键, 新增 SKU 无主键才退 tempId/规格名
+            String price = null;
+            if (sku.getId() != null && sku.getId() != 0) {
+                price = MapUtil.getStr(salePrice, String.valueOf(sku.getId()));
+            }
+            if (price == null && StrUtil.isNotBlank(sku.getTempId())) {
+                price = MapUtil.getStr(salePrice, sku.getTempId());
+            }
+            if (price == null && StrUtil.isNotBlank(sku.getName())) {
+                price = MapUtil.getStr(salePrice, sku.getName());
+            }
             if (price != null) {
                 sku.setSalePrice(Money.of(price));
             }

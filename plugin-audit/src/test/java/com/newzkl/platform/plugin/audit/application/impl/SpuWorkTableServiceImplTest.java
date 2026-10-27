@@ -6,6 +6,7 @@ import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
 import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
@@ -63,8 +64,8 @@ class SpuWorkTableServiceImplTest {
     }
 
     @Test
-    @DisplayName("SPU_BASE: 刷新快照并下架铺货")
-    void spuBaseShouldRefreshSnapshotAndDown() {
+    @DisplayName("SPU_BASE: 只刷新快照, 不改 SPU 与铺货状态")
+    void spuBaseShouldRefreshSnapshotOnly() {
         SpuAuditDTO editInfo = new SpuAuditDTO();
         editInfo.setId(SPU_ID);
         when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
@@ -74,7 +75,8 @@ class SpuWorkTableServiceImplTest {
 
         verify(spuDomain).spuUpdate(any(SpuDTO.class));
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
-        verify(storeGoodsDomain).upDownEvent(SpuEnum.State.PLATFORM_DOWN, List.of(SPU_ID));
+        verify(spuDomain, never()).spuUp(any(), any());
+        verify(storeGoodsDomain, never()).upDownEvent(any(), any());
         verify(spuWorkTableDomain).markPass(WORK_TABLE_ID, Map.of());
     }
 
@@ -100,12 +102,14 @@ class SpuWorkTableServiceImplTest {
         editInfo.setId(SPU_ID);
         when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
                 .thenReturn(workTable(SpuEnum.OperateTarget.SALE_ATTRIBUTE, SpuEnum.OperateType.DELETE, editInfo));
+        when(spuDomain.detail(SPU_ID)).thenReturn(spu(SpuEnum.State.SALE));
 
         service.pass(WORK_TABLE_ID, Map.of());
 
         verify(spuDomain).spuUpdate(any(SpuDTO.class));
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
-        verify(storeGoodsDomain).upDownEvent(SpuEnum.State.PLATFORM_DOWN, List.of(SPU_ID));
+        verify(spuDomain).spuUp(CommonEnum.YesOrNo.NO, List.of(SPU_ID));
+        verify(storeGoodsDomain, never()).upDownEvent(any(), any());
     }
 
     @Test
@@ -132,6 +136,7 @@ class SpuWorkTableServiceImplTest {
 
         SpuDTO oldSpu = new SpuDTO();
         oldSpu.setId(SPU_ID);
+        oldSpu.setState(SpuEnum.State.SALE);
         oldSpu.setSpuSaleAttributeList(List.of(oldAttr));
         when(spuDomain.detail(SPU_ID)).thenReturn(oldSpu);
         SkuVO oldSku = new SkuVO();
@@ -151,7 +156,8 @@ class SpuWorkTableServiceImplTest {
         assertEquals(2, saved.size());
         assertEquals(11L, saved.get(0).getId());
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
-        verify(storeGoodsDomain).upDownEvent(SpuEnum.State.PLATFORM_DOWN, List.of(SPU_ID));
+        verify(spuDomain).spuUp(CommonEnum.YesOrNo.NO, List.of(SPU_ID));
+        verify(storeGoodsDomain, never()).upDownEvent(any(), any());
     }
 
     @Test
@@ -169,8 +175,10 @@ class SpuWorkTableServiceImplTest {
         editInfo.setSkuList(List.of(sku));
         when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
                 .thenReturn(workTable(SpuEnum.OperateTarget.SKU_BASE, SpuEnum.OperateType.UPDATE, editInfo));
+        when(spuDomain.detail(SPU_ID)).thenReturn(spu(SpuEnum.State.SALE));
 
-        service.pass(WORK_TABLE_ID, Map.of("1001", "9.90"));
+        // 前端审核价 Map 的 key 是 SKU 主键, 不是 tempId
+        service.pass(WORK_TABLE_ID, Map.of("11", "9.90"));
 
         ArgumentCaptor<SpuDTO> captor = ArgumentCaptor.forClass(SpuDTO.class);
         verify(spuDomain).spuUpdate(captor.capture());
@@ -180,7 +188,37 @@ class SpuWorkTableServiceImplTest {
         assertEquals(Money.of("9.90"), saved.getSalePrice());
         assertEquals(Money.of("30"), saved.getUnitPrice());
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
-        verify(storeGoodsDomain).upDownEvent(eq(SpuEnum.State.PLATFORM_DOWN), eq(List.of(SPU_ID)));
+        verify(spuDomain).spuUp(CommonEnum.YesOrNo.NO, List.of(SPU_ID));
+        verify(storeGoodsDomain, never()).upDownEvent(any(), any());
+    }
+
+    @Test
+    @DisplayName("SKU_BASE: 已下架商品只兜底铺货下架")
+    void skuBaseAlreadyDownShouldOnlyDistribute() {
+        SkuAuditDTO sku = new SkuAuditDTO();
+        sku.setId(11L);
+        sku.setMarketPrice(Money.of("20"));
+        sku.setSupplyPrice(Money.of("5"));
+        sku.setUnitPrice(Money.of("30"));
+        SpuAuditDTO editInfo = new SpuAuditDTO();
+        editInfo.setId(SPU_ID);
+        editInfo.setSkuList(List.of(sku));
+        when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
+                .thenReturn(workTable(SpuEnum.OperateTarget.SKU_BASE, SpuEnum.OperateType.UPDATE, editInfo));
+        when(spuDomain.detail(SPU_ID)).thenReturn(spu(SpuEnum.State.PLATFORM_DOWN));
+
+        service.pass(WORK_TABLE_ID, Map.of());
+
+        verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
+        verify(storeGoodsDomain).upDownEvent(SpuEnum.State.PLATFORM_DOWN, List.of(SPU_ID));
+        verify(spuDomain, never()).spuUp(any(), any());
+    }
+
+    private SpuDTO spu(SpuEnum.State state) {
+        SpuDTO spu = new SpuDTO();
+        spu.setId(SPU_ID);
+        spu.setState(state);
+        return spu;
     }
 
     private SpuWorkTableDTO workTable(SpuEnum.OperateTarget target, SpuEnum.OperateType type,
