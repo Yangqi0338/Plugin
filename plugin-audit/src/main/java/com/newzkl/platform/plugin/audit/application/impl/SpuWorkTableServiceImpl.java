@@ -2,16 +2,16 @@ package com.newzkl.platform.plugin.audit.application.impl;
 
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.map.MapUtil;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SkuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
+import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
+import com.newzkl.platform.base.biz.goods.rpc.model.spu.SkuQuery;
 import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
-import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
-import com.newzkl.platform.base.biz.store.facade.model.UpDownReq;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
-import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.constant.SupplierErrorCode;
@@ -26,9 +26,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * SPU 工单审批应用服务实现
@@ -85,33 +88,43 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
                 spuDomain.spuUp(enable, Collections.singletonList(spuId));
             }
             case SKU_BASE -> {
-                // 先按 tempId 回填审核价, 再转 SpuDTO, 否则回填打在转换前的副本上丢价
+                // 先按 tempId 回填审核价, 再转 SpuDTO, 否则回填打在转换前的副本上丢价;
+                // SkuAuditDTO -> SkuDTO 同名平移, 市场价/供货价/建议零售价原样下发
                 applySalePrice(cmd.getSkuList(), skuSalePrice);
                 SpuDTO spuDTO = new SpuDTO();
                 spuDTO.setId(spuId);
                 spuDTO.setSkuList(TransferUtils.transfers(cmd.getSkuList(), SkuDTO.class));
                 spuDomain.spuUpdate(spuDTO);
-                distribution(spuId);
             }
             case PARAM_ATTRIBUTE -> {
                 SpuDTO spuDTO = new SpuDTO();
                 spuDTO.setId(spuId);
                 spuDTO.setSpuParamAttributeList(cmd.getSpuParamAttributeList());
                 spuDomain.spuUpdate(spuDTO);
-                distribution(spuId);
             }
             case SALE_ATTRIBUTE -> {
                 SpuDTO spuDTO = new SpuDTO();
                 spuDTO.setId(spuId);
                 spuDTO.setSpuSaleAttributeList(cmd.getSpuSaleAttributeList());
+                List<SkuDTO> skuList = TransferUtils.transfers(cmd.getSkuList(), SkuDTO.class);
                 if (SpuEnum.OperateType.ADD.equals(type)) {
+                    // 审核价只覆盖 salePrice; 市场价/供货价/建议零售价随 SkuDTO 同名平移
                     applySalePrice(cmd.getSkuList(), skuSalePrice);
-                    distribution(spuId);
+                    // 前端只传新增组合, 补入存量 SKU, 避免 updateSkuList 把未回传的旧 SKU 当删除
+                    skuList = mergeExistingSkuForAttrAdd(spuId, skuList, cmd.getSpuSaleAttributeList());
                 }
-                spuDTO.setSkuList(TransferUtils.transfers(cmd.getSkuList(), SkuDTO.class));
+                spuDTO.setSkuList(skuList);
                 spuDomain.spuUpdate(spuDTO);
             }
             default -> throw new BusinessException(BaseErrorCode.PARAM, "未支持的工单类型: operateTarget=" + target);
+        }
+        // 主数据变更后刷新铺货快照并统一下架: SPU_STATE 由 spuUp 内部联动,
+        // PARAM_ATTRIBUTE 不影响销售属性
+        if (SpuEnum.OperateTarget.SPU_BASE == target
+                || SpuEnum.OperateTarget.SKU_BASE == target
+                || SpuEnum.OperateTarget.SALE_ATTRIBUTE == target) {
+            storeGoodsDomain.refreshSnapshot(spuId);
+            distribution(spuId);
         }
     }
 
@@ -125,13 +138,55 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
     }
 
     /**
+     * 规格新增时补入存量 SKU
+     *
+     * <p>仅新增规格值(属性名集合不变)时合并; 新增规格组走覆盖重建, 旧 SKU 由覆盖逻辑清理。
+     * 前端规格新增只传新组合, 不补存量会被 updateSkuList 误判为删除。</p>
+     *
+     * @param spuId          SPU 主键
+     * @param newSkuList     新增 SKU 列表
+     * @param newAttributes  新增后的完整销售属性
+     * @return 合并后的 SKU 列表
+     */
+    private List<SkuDTO> mergeExistingSkuForAttrAdd(Long spuId, List<SkuDTO> newSkuList,
+                                                    List<SpuAttributeVO> newAttributes) {
+        if (CollUtil.isEmpty(newSkuList) || CollUtil.isEmpty(newAttributes)) {
+            return newSkuList;
+        }
+        SpuDTO current = spuDomain.detail(spuId);
+        if (current == null || CollUtil.isEmpty(current.getSpuSaleAttributeList())) {
+            return newSkuList;
+        }
+        Set<String> oldNames = current.getSpuSaleAttributeList().stream()
+                .map(SpuAttributeVO::getName)
+                .collect(Collectors.toSet());
+        Set<String> newNames = newAttributes.stream()
+                .map(SpuAttributeVO::getName)
+                .collect(Collectors.toSet());
+        if (!oldNames.equals(newNames)) {
+            return newSkuList;
+        }
+        SkuQuery query = new SkuQuery();
+        query.setSpuId(spuId);
+        List<SkuDTO> merged = new ArrayList<>(TransferUtils.transfers(spuDomain.skuVOList(query), SkuDTO.class));
+        merged.addAll(newSkuList);
+        return merged;
+    }
+
+    /**
      * 按 tempId 回填审核时确定的销售价
      *
      * @param skuList 待回填的 SKU 列表, 就地改
      * @param salePrice 审核录入的价格, 结构 {tempId: salePrice}
      */
     private void applySalePrice(List<SkuAuditDTO> skuList, Map<String, String> salePrice) {
+        if (CollUtil.isEmpty(skuList) || CollUtil.isEmpty(salePrice)) {
+            return;
+        }
         for (SkuAuditDTO sku : skuList) {
+            if (sku == null || sku.getTempId() == null) {
+                continue;
+            }
             String price = MapUtil.getStr(salePrice, sku.getTempId());
             if (price != null) {
                 sku.setSalePrice(Money.of(price));
