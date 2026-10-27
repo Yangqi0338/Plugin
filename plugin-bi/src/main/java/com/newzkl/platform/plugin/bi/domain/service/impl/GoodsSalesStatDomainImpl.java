@@ -5,10 +5,12 @@ import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.facade.GoodsSalesSummary;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
+import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.query.GoodsSalesQuery;
 import com.newzkl.platform.plugin.bi.model.res.goods.GoodsSalesItemRes;
@@ -112,6 +114,30 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
             }
         }
         return summaryMap;
+    }
+
+    @Override
+    public long storeSalesCount(Long storeId) {
+        if (storeId == null) {
+            log.warn("[BI][store-sales] 门店总销量缺少门店主键, 返回 0(不退化为全表口径)");
+            return 0L;
+        }
+        QuerySupport query = new QuerySupport();
+        query.addSumField("sales_count");
+        BizCountMap countMap = statSumDomain.sum(StoreGoodsSalesDO.class,
+                Map.<String, Object>of("store_id", storeId), BiStatRange.TOTAL, query);
+        if (CollUtil.isEmpty(countMap)) {
+            return 0L;
+        }
+        long total = 0L;
+        for (Map<String, Object> row : countMap) {
+            // 实时表与日表合并后 SUM 结果被转成 BigDecimal: 按原始数值取 long, 不经过 Integer 截断
+            Object value = row.get("sales_count");
+            if (value instanceof Number number) {
+                total += new BigDecimal(number.toString()).longValue();
+            }
+        }
+        return total;
     }
 
     private GoodsSalesItemRes toItem(GoodsSalesDO row) {

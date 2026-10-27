@@ -33,4 +33,16 @@ public interface GoodsSalesStatDomain {
      * @return 市场主键 → 销量与销售额汇总; 无成交的市场不落键, 永不为 null
      */
     Map<Long, GoodsSalesSummary> marketGoodsSales(Collection<Long> marketIds);
+
+    /**
+     * 门店累计总销量(按门店汇总全部历史)
+     *
+     * <p>宽表行是增量 delta, 按 {@code store_id} 汇总 {@code SUM(sales_count)}: 退款不回减、
+     * 铺货行下架/取消选品不影响, 故结果只增不减。范围取 {@link com.newzkl.platform.plugin.bi.model.enums.BiStatRange#TOTAL}
+     * (实时表 + 全量日表)</p>
+     *
+     * @param storeId 门店主键; 为 null 表示无门店可统计, 返回 0(不退化成全表口径)
+     * @return 门店累计销量; 无数据或缺门店主键返回 0
+     */
+    long storeSalesCount(Long storeId);
 }

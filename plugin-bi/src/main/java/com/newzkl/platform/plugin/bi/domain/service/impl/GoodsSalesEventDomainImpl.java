@@ -9,6 +9,7 @@ import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
@@ -23,8 +24,8 @@ import java.util.Set;
 /**
  * 商品销售事件领域服务实现
  *
- * <p>归属维度(供应商/渠道商/市场)与商品维度都取自事件负载, 本服务不注入业务域服务、不反查业务数据。
- * 一事件多行写入, 每行事件ID复合"事件ID + 明细键(+ 市场键)"(宽表每表唯一键约束,
+ * <p>归属维度(供应商/渠道商/市场/门店)与商品维度都取自事件负载, 本服务不注入业务域服务、不反查业务数据。
+ * 一事件多行写入, 每行事件ID复合"事件ID + 明细键(+ 市场/门店键)"(宽表每表唯一键约束,
  * 共用一个事件ID会让第 2 行起被幂等吞掉)</p>
  */
 @Slf4j
@@ -37,6 +38,9 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
 
     /** 市场行的事件ID后缀: 同一明细行按归属市场各占一行 */
     private static final String MARKET_EVENT_ID_SUFFIX = ":market:";
+
+    /** 门店行的事件ID后缀: 同一明细行按归属门店各占一行 */
+    private static final String STORE_EVENT_ID_SUFFIX = ":store:";
 
     private final BiEventWriteDomain eventWriteDomain;
     private final SupplierEventDomain supplierEventDomain;
@@ -52,7 +56,7 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
     }
 
     /**
-     * 逐 SKU 行写商品销售宽表, 并按该行归属市场 fan-out 写市场销售宽表
+     * 逐 SKU 行写商品销售宽表, 并按该行归属市场 fan-out 写市场销售宽表、按归属门店写门店销售宽表
      *
      * <p>缺 SKU 主键的行无法归属到商品维度, 告警跳过; 供应商/渠道商为空属正常(平台自营等),
      * 仍写入以便平台口径完整</p>
@@ -92,7 +96,34 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
                     BiEventType.ADMIN_GOODS_SOLD, occurredAt, eventId + ":" + rowKey(item));
 
             writeMarketRows(event, item, eventId, countDelta, payAmount, occurredAt);
+            writeStoreRow(event, item, eventId, countDelta, occurredAt);
         }
+    }
+
+    /**
+     * 按明细行归属门店写门店销售宽表
+     *
+     * <p>门店取明细行, 缺失回退事件头(整单同一门店); 两者都缺则只跳过门店维度并告警,
+     * 不影响商品/市场/供应商口径。幂等键再追加门店后缀, 保证同店多行各占一键</p>
+     */
+    private void writeStoreRow(BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item, String eventId,
+                               int countDelta, LocalDateTime occurredAt) {
+        Long storeId = item.getStoreId() != null ? item.getStoreId() : event.getStoreId();
+        if (storeId == null) {
+            log.warn("[BI][goods-sales] 售出明细缺少归属门店, 跳过门店维度: orderId={}, skuOrderId={}",
+                    event.getOrderId(), item.getSkuOrderId());
+            return;
+        }
+        StoreGoodsSalesDO entity = new StoreGoodsSalesDO();
+        entity.setStoreId(storeId);
+        entity.setChannelId(event.getChannelId());
+        entity.setSkuOrderId(item.getSkuOrderId());
+        entity.setSpuId(item.getSpuId());
+        entity.setSkuId(item.getSkuId());
+        entity.setSalesCount(countDelta);
+        eventWriteDomain.write(entity, AccountEnum.Client.ADMIN, null, event.getOrderId(),
+                BiEventType.ADMIN_STORE_GOODS_SOLD, occurredAt,
+                eventId + ":" + rowKey(item) + STORE_EVENT_ID_SUFFIX + storeId);
     }
 
     /**
