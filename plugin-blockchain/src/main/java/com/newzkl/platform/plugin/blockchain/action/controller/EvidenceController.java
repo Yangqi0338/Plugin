@@ -11,6 +11,7 @@ import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceStatusVO;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
 
 /**
  * 知链存证控制器
@@ -98,5 +101,25 @@ public class EvidenceController {
     @PostMapping("/verify")
     public PlatformResult<EvidenceVerifyDTO> verify(@RequestParam String evidenceNo) {
         return PlatformResult.success(evidenceDomain.verify(evidenceNo));
+    }
+
+    /**
+     * 最近上链成功记录 (当前登录人, 含已核验, 按上链时间倒序取前 10 条)
+     *
+     * @return 存证记录列表 (核验页快捷试例, 前端取存证编号)
+     */
+    @PostMapping("/recentChained")
+    public PlatformResult<List<BlockEvidenceDTO>> recentChained() {
+        return PlatformResult.success(evidenceDomain.listRecentChained());
+    }
+
+    /**
+     * 核验历史记录 (当前登录人, 按核验时间倒序取前 10 条, 一条存证一条)
+     *
+     * @return 核验历史列表 (核验页历史记录快捷入口, 前端取存证编号)
+     */
+    @PostMapping("/verifyHistory")
+    public PlatformResult<List<EvidenceVerifyLogDTO>> verifyHistory() {
+        return PlatformResult.success(evidenceDomain.listRecentVerifyLogs());
     }
 }

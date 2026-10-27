@@ -624,6 +624,7 @@ class EvidenceDomainImplTest {
         EvidenceVerifyDTO result = evidenceDomain.verify("CKC-20261006-1a2b3c");
 
         verify(evidenceRepository).markVerified(100L);
+        verify(evidenceRepository).saveVerifyLog(record);
         assertEquals("CKC-20261006-1a2b3c", result.getEvidenceNo());
         assertEquals("商品审核通过", result.getBizTypeDesc());
         assertEquals("tx-abc", result.getChainTxHash());
@@ -640,8 +641,25 @@ class EvidenceDomainImplTest {
 
         assertEquals("CKC-20261006-1a2b3c", result.getEvidenceNo());
         assertEquals("tx-abc", result.getChainTxHash());
+        verify(evidenceRepository).saveVerifyLog(record);
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
         verify(evidenceRepository, never()).markVerified(anyLong());
+    }
+
+    @Test
+    @DisplayName("listRecentChained: 无登录态时按限量委托仓储 (圈定参数为 null 不拼)")
+    void listRecentChained_delegates() {
+        evidenceDomain.listRecentChained();
+
+        verify(evidenceRepository).listRecentChained(10, null, null);
+    }
+
+    @Test
+    @DisplayName("listRecentVerifyLogs: 无登录态时按限量委托仓储 (圈定参数为 null 不拼)")
+    void listRecentVerifyLogs_delegates() {
+        evidenceDomain.listRecentVerifyLogs();
+
+        verify(evidenceRepository).listRecentVerifyLogs(10, null, null);
     }
 
     @Test
@@ -679,6 +697,7 @@ class EvidenceDomainImplTest {
 
         assertTrue(ex.getMessage().contains("链上未查到"));
         verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).saveVerifyLog(any());
     }
 
     @Test
@@ -693,6 +712,7 @@ class EvidenceDomainImplTest {
 
         assertTrue(ex.getMessage().contains("不一致"));
         verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).saveVerifyLog(any());
     }
 
     @Test

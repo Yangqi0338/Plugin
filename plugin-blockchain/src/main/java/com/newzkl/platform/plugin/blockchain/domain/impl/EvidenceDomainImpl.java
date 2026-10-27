@@ -14,11 +14,14 @@ import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
@@ -67,6 +70,11 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 链名称静态映射 (存证介质标识 → 展示名, 未收录介质返回 null)
      */
     private static final Map<String, String> CHAIN_NAMES = Map.of("ckc", "中国知链 CKC 主网");
+
+    /**
+     * 快捷试例/历史记录取数限量
+     */
+    private static final int RECENT_LIMIT = 10;
 
     private final EvidenceRepository evidenceRepository;
 
@@ -384,6 +392,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         }
         // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
         if (record.getEvidenceState() == EvidenceStateEnum.VERIFIED) {
+            evidenceRepository.saveVerifyLog(record);
             return assembleVerifyResult(record);
         }
         if (record.getEvidenceState() != EvidenceStateEnum.SUCCESS) {
@@ -402,7 +411,28 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         }
         // CAS 守卫 SUCCESS: 并发核验只有一方推进, 落空视为已被核验, 同样按查询回显
         evidenceRepository.markVerified(record.getId());
+        evidenceRepository.saveVerifyLog(record);
         return assembleVerifyResult(record);
+    }
+
+    @Override
+    public List<BlockEvidenceDTO> listRecentChained() {
+        return evidenceRepository.listRecentChained(RECENT_LIMIT, SecurityUtils.getAccountId(), loginAccountType());
+    }
+
+    @Override
+    public List<EvidenceVerifyLogDTO> listRecentVerifyLogs() {
+        return evidenceRepository.listRecentVerifyLogs(RECENT_LIMIT, SecurityUtils.getAccountId(), loginAccountType());
+    }
+
+    /**
+     * 登录身份 → 链账户客户类型 (0会员 1供应商 2渠道商 3快快通渠道商)
+     *
+     * <p>身份未映射(如平台侧无身份)返回 null, 查询仅按 accountId 圈定</p>
+     */
+    private Integer loginAccountType() {
+        PurseEnum.User user = PurseEnum.User.getByRole(SecurityUtils.getIdentity());
+        return user == null ? null : user.getCode();
     }
 
     /**
