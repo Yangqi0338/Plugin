@@ -3,12 +3,17 @@ import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaUpdateWrapper;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
+import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceVerifyLogDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
+import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceVerifyLogDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
@@ -32,6 +37,8 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
 
     private final BlockEvidenceDAO blockEvidenceDAO;
 
+    private final BlockEvidenceVerifyLogDAO blockEvidenceVerifyLogDAO;
+
     @Override
     public BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo) {
         EvidenceQuery query = new EvidenceQuery();
@@ -45,6 +52,51 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     public BlockEvidenceDTO findById(Long id) {
         BlockEvidenceDO entity = blockEvidenceDAO.selectById(id);
         return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
+    }
+
+    @Override
+    public BlockEvidenceDTO findByEvidenceNo(String evidenceNo) {
+        EvidenceQuery query = new EvidenceQuery();
+        query.setEvidenceNo(evidenceNo);
+        BlockEvidenceDO entity = getOne(blockEvidenceDAO, blockEvidenceDAO.getLw(query));
+        return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
+    }
+
+    @Override
+    public List<BlockEvidenceDTO> listRecentChained(int limit, Long accountId, Integer accountType) {
+        List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(
+                new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                        .notNullEq(BlockEvidenceDO::getAccountId, accountId)
+                        .notNullEq(BlockEvidenceDO::getAccountType, accountType)
+                        .in(BlockEvidenceDO::getEvidenceState,
+                                EvidenceStateEnum.SUCCESS, EvidenceStateEnum.VERIFIED)
+                        .orderByDesc(BlockEvidenceDO::getEvidenceTime)
+                        .last("limit " + limit));
+        return TransferUtils.transfers(records, BlockEvidenceDTO.class);
+    }
+
+    @Override
+    public void saveVerifyLog(BlockEvidenceDTO record) {
+        BlockEvidenceVerifyLogDO log = new BlockEvidenceVerifyLogDO();
+        log.setId(SnowflakeGenerator.getSnowflakeId());
+        log.setEvidenceId(record.getId());
+        log.setEvidenceNo(record.getEvidenceNo());
+        log.setBizType(record.getBizType());
+        log.setAccountId(record.getAccountId());
+        log.setAccountType(record.getAccountType());
+        log.setVerifyTime(LocalDateTime.now());
+        blockEvidenceVerifyLogDAO.upsertVerifyLog(log);
+    }
+
+    @Override
+    public List<EvidenceVerifyLogDTO> listRecentVerifyLogs(int limit, Long accountId, Integer accountType) {
+        List<BlockEvidenceVerifyLogDO> logs = blockEvidenceVerifyLogDAO.selectList(
+                new BaseLambdaQueryWrapper<BlockEvidenceVerifyLogDO>()
+                        .notNullEq(BlockEvidenceVerifyLogDO::getAccountId, accountId)
+                        .notNullEq(BlockEvidenceVerifyLogDO::getAccountType, accountType)
+                        .orderByDesc(BlockEvidenceVerifyLogDO::getVerifyTime)
+                        .last("limit " + limit));
+        return TransferUtils.transfers(logs, EvidenceVerifyLogDTO.class);
     }
 
     @Override
@@ -119,5 +171,18 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
                 .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.CHAINING)
                 .set(BlockEvidenceDO::getFeeCent, feeCent)) > 0;
+    }
+
+    @Override
+    public boolean markVerified(Long id) {
+        if (id == null) {
+            return false;
+        }
+        EvidenceQuery query = new EvidenceQuery();
+        query.setId(id);
+        // CAS 守卫 SUCCESS: 已核验/他态的记录条件更新 0 行, 并发核验只有一方推进
+        query.setEvidenceState(EvidenceStateEnum.SUCCESS);
+        return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
+                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.VERIFIED)) > 0;
     }
 }

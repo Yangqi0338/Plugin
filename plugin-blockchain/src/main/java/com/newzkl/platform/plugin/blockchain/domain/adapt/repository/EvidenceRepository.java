@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.blockchain.domain.adapt.repository;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
@@ -33,6 +34,41 @@ public interface EvidenceRepository {
      * @return 存证记录 (不存在返回 null)
      */
     BlockEvidenceDTO findById(Long id);
+
+    /**
+     * 按存证编号查存证记录 (编号唯一, 核验入口键)
+     *
+     * @param evidenceNo 存证编号
+     * @return 存证记录 (不存在返回 null)
+     */
+    BlockEvidenceDTO findByEvidenceNo(String evidenceNo);
+
+    /**
+     * 最近上链成功记录 (含已核验, 按上链时间倒序取前 N 条, 圈定登录人链账户)
+     *
+     * @param limit       限量
+     * @param accountId   客户id (null 不圈定)
+     * @param accountType 客户类型 (null 不圈定)
+     * @return 上链成功记录列表
+     */
+    List<BlockEvidenceDTO> listRecentChained(int limit, Long accountId, Integer accountType);
+
+    /**
+     * 记录一次核验 (按存证编号 upsert: 首核插入, 重复核验刷新核验时间; 核验不通过不落)
+     *
+     * @param record 本次核验通过的存证记录
+     */
+    void saveVerifyLog(BlockEvidenceDTO record);
+
+    /**
+     * 核验历史最新 N 条 (按核验时间倒序, 圈定登录人链账户)
+     *
+     * @param limit       限量
+     * @param accountId   客户id (null 不圈定)
+     * @param accountType 客户类型 (null 不圈定)
+     * @return 核验历史记录列表
+     */
+    List<EvidenceVerifyLogDTO> listRecentVerifyLogs(int limit, Long accountId, Integer accountType);
 
     /**
      * 插入存证记录
@@ -91,4 +127,14 @@ public interface EvidenceRepository {
      * @return 是否推进成功
      */
     boolean markChaining(Long id, Long feeCent);
+
+    /**
+     * 链上核验通过状态推进: 条件更新 SUCCESS→VERIFIED
+     *
+     * <p>CAS 守卫当前状态为 SUCCESS, 已核验/他态的记录返回 false 不重复推进</p>
+     *
+     * @param id 记录 id
+     * @return 是否推进成功
+     */
+    boolean markVerified(Long id);
 }
