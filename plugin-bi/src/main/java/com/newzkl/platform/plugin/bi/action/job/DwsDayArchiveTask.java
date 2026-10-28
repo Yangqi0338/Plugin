@@ -5,6 +5,9 @@ import com.newzkl.platform.plugin.bi.application.service.DwsDayArchiveService;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.AiOverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
@@ -14,6 +17,8 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSale
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
 import com.xxl.job.core.handler.annotation.XxlJob;
@@ -65,7 +70,12 @@ public class DwsDayArchiveTask {
             ChannelHomeDO.class,
             ChannelTradeTrendDO.class,
             PartnerHomeDO.class,
-            AiOverviewDO.class
+            AiOverviewDO.class,
+            BlockchainOverviewDO.class,
+            EvidenceTypeDO.class,
+            EvidenceVerifyDO.class,
+            SupplierEvidenceOverviewDO.class,
+            SupplierEvidenceTypeDO.class
     );
 
     /** 返回归档实体清单 */
