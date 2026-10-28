@@ -38,6 +38,8 @@ public enum BiEventType {
     EVIDENCE_VERIFY,
     /** 存证核验失败 */
     EVIDENCE_VERIFY_FAILED,
+    /** 证书签发 */
+    EVIDENCE_CERT_ISSUE,
 
     // ==================== 供应商 ====================
 

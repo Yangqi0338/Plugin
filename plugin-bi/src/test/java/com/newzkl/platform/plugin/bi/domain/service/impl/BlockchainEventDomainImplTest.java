@@ -1,0 +1,311 @@
+package com.newzkl.platform.plugin.bi.domain.service.impl;
+
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
+import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.LocalDateTime;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.ArgumentMatchers.same;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+
+/**
+ * {@code BlockchainEventDomainImpl} 事实级双写测试
+ *
+ * <p>纯 JUnit 5 + Mockito, 不启动 Spring。锁定: 一次调用同时写平台端与供应商端;
+ * supplierId/eventId/bizType/result/channel 校验先于写入; 同一事件复用 eventId 与 occurredAt;
+ * 校验失败时零写入。</p>
+ */
+@ExtendWith(MockitoExtension.class)
+@DisplayName("存证链双写")
+class BlockchainEventDomainImplTest {
+
+    private static final Long SUPPLIER_ID = 7L;
+
+    private static final Long EVIDENCE_ID = 1001L;
+
+    private static final Long CERT_ID = 9001L;
+
+    private static final Integer BIZ_TYPE = 2;
+
+    private static final LocalDateTime OCCURRED_AT = LocalDateTime.of(2026, 10, 28, 10, 0);
+
+    private static final String EVENT_ID = "evt-1";
+
+    private static final String CERT_EVENT_ID = "cert-evt-1";
+
+    private static final String VERIFY_EVENT_ID = "verify-evt-1";
+
+    private static final Integer CHANNEL_SCAN = 1;
+
+    private static final Integer CHANNEL_AUDIT = 4;
+
+    private static final Integer RESULT_PASS = 1;
+
+    private static final Integer RESULT_FAIL = 2;
+
+    @Mock
+    private BiEventWriteDomain eventWriteDomain;
+
+    private BlockchainEventDomainImpl blockchainEventDomain;
+
+    @BeforeEach
+    void setUp() {
+        blockchainEventDomain = new BlockchainEventDomainImpl(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("存证一次调用写平台与供应商各两张表")
+    void shouldDualWriteEvidence() {
+        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+
+        List<BIBaseDO> rows = captureRows(4);
+        BlockchainOverviewDO adminOverview = row(rows, BlockchainOverviewDO.class);
+        assertEquals(1, adminOverview.getEvidenceCount());
+        verifyWrite(adminOverview, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+
+        EvidenceTypeDO adminType = row(rows, EvidenceTypeDO.class);
+        assertEquals(BIZ_TYPE, adminType.getBizType());
+        assertEquals(1, adminType.getEvidenceCount());
+        verifyWrite(adminType, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+
+        SupplierEvidenceOverviewDO supplierOverview = row(rows, SupplierEvidenceOverviewDO.class);
+        assertEquals(1, supplierOverview.getEvidenceCount());
+        verifyWrite(supplierOverview, AccountEnum.Client.SUPPLIER, SUPPLIER_ID, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+
+        SupplierEvidenceTypeDO supplierType = row(rows, SupplierEvidenceTypeDO.class);
+        assertEquals(BIZ_TYPE, supplierType.getBizType());
+        assertEquals(1, supplierType.getEvidenceCount());
+        verifyWrite(supplierType, AccountEnum.Client.SUPPLIER, SUPPLIER_ID, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+    }
+
+    @Test
+    @DisplayName("供应商账号缺失时存证零写入")
+    void shouldSkipEvidenceWhenSupplierIdMissing() {
+        blockchainEventDomain.onEvidenceOnChain(null, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("事件ID为空时存证零写入")
+    void shouldSkipEvidenceWhenEventIdBlank() {
+        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, " ");
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("存证类型为空时存证零写入")
+    void shouldSkipEvidenceWhenBizTypeMissing() {
+        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, null, OCCURRED_AT, EVENT_ID);
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("证书一次调用写平台与供应商总览")
+    void shouldDualWriteCertificate() {
+        blockchainEventDomain.onCertificateIssued(SUPPLIER_ID, CERT_ID, OCCURRED_AT, CERT_EVENT_ID);
+
+        List<BIBaseDO> rows = captureRows(2);
+        BlockchainOverviewDO adminOverview = row(rows, BlockchainOverviewDO.class);
+        assertEquals(1, adminOverview.getCertIssueCount());
+        verifyWrite(adminOverview, AccountEnum.Client.ADMIN, null, CERT_ID,
+                BiEventType.EVIDENCE_CERT_ISSUE, CERT_EVENT_ID);
+
+        SupplierEvidenceOverviewDO supplierOverview = row(rows, SupplierEvidenceOverviewDO.class);
+        assertEquals(1, supplierOverview.getCertIssueCount());
+        verifyWrite(supplierOverview, AccountEnum.Client.SUPPLIER, SUPPLIER_ID, CERT_ID,
+                BiEventType.EVIDENCE_CERT_ISSUE, CERT_EVENT_ID);
+    }
+
+    @Test
+    @DisplayName("供应商账号缺失时证书零写入")
+    void shouldSkipCertificateWhenSupplierIdMissing() {
+        blockchainEventDomain.onCertificateIssued(null, CERT_ID, OCCURRED_AT, CERT_EVENT_ID);
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("事件ID为空时证书零写入")
+    void shouldSkipCertificateWhenEventIdBlank() {
+        blockchainEventDomain.onCertificateIssued(SUPPLIER_ID, CERT_ID, OCCURRED_AT, " ");
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("核验通过一次调用写平台总览、平台明细与供应商总览")
+    void shouldDualWriteVerifyPass() {
+        blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, CHANNEL_SCAN, RESULT_PASS,
+                OCCURRED_AT, VERIFY_EVENT_ID);
+
+        List<BIBaseDO> rows = captureRows(3);
+        BlockchainOverviewDO adminOverview = row(rows, BlockchainOverviewDO.class);
+        assertEquals(1, adminOverview.getVerifyCount());
+        verifyWrite(adminOverview, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_VERIFY, VERIFY_EVENT_ID);
+
+        EvidenceVerifyDO verify = row(rows, EvidenceVerifyDO.class);
+        assertEquals(CHANNEL_SCAN, verify.getVerifyChannel());
+        assertEquals(RESULT_PASS, verify.getVerifyResult());
+        assertEquals(1, verify.getVerifyCount());
+        verifyWrite(verify, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_VERIFY, VERIFY_EVENT_ID);
+
+        SupplierEvidenceOverviewDO supplierOverview = row(rows, SupplierEvidenceOverviewDO.class);
+        assertEquals(1, supplierOverview.getVerifyCount());
+        verifyWrite(supplierOverview, AccountEnum.Client.SUPPLIER, SUPPLIER_ID, EVIDENCE_ID,
+                BiEventType.EVIDENCE_VERIFY, VERIFY_EVENT_ID);
+    }
+
+    @Test
+    @DisplayName("核验异常拦截一次调用写三行")
+    void shouldDualWriteVerifyFail() {
+        blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, CHANNEL_AUDIT, RESULT_FAIL,
+                OCCURRED_AT, VERIFY_EVENT_ID);
+
+        List<BIBaseDO> rows = captureRows(3);
+        BlockchainOverviewDO adminOverview = row(rows, BlockchainOverviewDO.class);
+        assertEquals(1, adminOverview.getVerifyCount());
+        verifyWrite(adminOverview, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_VERIFY_FAILED, VERIFY_EVENT_ID);
+
+        EvidenceVerifyDO verify = row(rows, EvidenceVerifyDO.class);
+        assertEquals(CHANNEL_AUDIT, verify.getVerifyChannel());
+        assertEquals(RESULT_FAIL, verify.getVerifyResult());
+        verifyWrite(verify, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_VERIFY_FAILED, VERIFY_EVENT_ID);
+
+        SupplierEvidenceOverviewDO supplierOverview = row(rows, SupplierEvidenceOverviewDO.class);
+        assertEquals(1, supplierOverview.getVerifyCount());
+        verifyWrite(supplierOverview, AccountEnum.Client.SUPPLIER, SUPPLIER_ID, EVIDENCE_ID,
+                BiEventType.EVIDENCE_VERIFY_FAILED, VERIFY_EVENT_ID);
+    }
+
+    @Test
+    @DisplayName("核验结果非法时零写入")
+    void shouldSkipVerifyWhenResultInvalid() {
+        for (Integer result : Arrays.asList(null, 0, 3)) {
+            blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, CHANNEL_SCAN, result,
+                    OCCURRED_AT, VERIFY_EVENT_ID);
+        }
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("核验渠道非法时零写入")
+    void shouldSkipVerifyWhenChannelInvalid() {
+        for (Integer channel : Arrays.asList(null, 0, 5)) {
+            blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, channel, RESULT_PASS,
+                    OCCURRED_AT, VERIFY_EVENT_ID);
+        }
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("供应商账号缺失时核验零写入")
+    void shouldSkipVerifyWhenSupplierIdMissing() {
+        blockchainEventDomain.onVerifyQueried(null, EVIDENCE_ID, CHANNEL_SCAN, RESULT_PASS,
+                OCCURRED_AT, VERIFY_EVENT_ID);
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("事件ID为空时核验零写入")
+    void shouldSkipVerifyWhenEventIdBlank() {
+        blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, CHANNEL_SCAN, RESULT_PASS,
+                OCCURRED_AT, " ");
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("业务时间为空时所有行使用同一个退化时间")
+    void shouldUseSameOccurredAtWhenInputMissing() {
+        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, null, EVENT_ID);
+
+        ArgumentCaptor<LocalDateTime> timeCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(eventWriteDomain, times(4)).write(any(), any(), any(), any(), any(), timeCaptor.capture(), any());
+        assertSameTime(timeCaptor.getAllValues());
+    }
+
+    @Test
+    @DisplayName("证书业务时间为空时两行使用同一个退化时间")
+    void shouldUseSameOccurredAtForCertificateWhenInputMissing() {
+        blockchainEventDomain.onCertificateIssued(SUPPLIER_ID, CERT_ID, null, CERT_EVENT_ID);
+
+        ArgumentCaptor<LocalDateTime> timeCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(eventWriteDomain, times(2)).write(any(), any(), any(), any(), any(), timeCaptor.capture(), any());
+        assertSameTime(timeCaptor.getAllValues());
+    }
+
+    @Test
+    @DisplayName("核验业务时间为空时三行使用同一个退化时间")
+    void shouldUseSameOccurredAtForVerifyWhenInputMissing() {
+        blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, CHANNEL_SCAN, RESULT_PASS,
+                null, VERIFY_EVENT_ID);
+
+        ArgumentCaptor<LocalDateTime> timeCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
+        verify(eventWriteDomain, times(3)).write(any(), any(), any(), any(), any(), timeCaptor.capture(), any());
+        assertSameTime(timeCaptor.getAllValues());
+    }
+
+    private void assertSameTime(List<LocalDateTime> times) {
+        assertTrue(times.stream().allMatch(Objects::nonNull));
+        assertEquals(1, new HashSet<>(times).size());
+    }
+
+    private List<BIBaseDO> captureRows(int times) {
+        ArgumentCaptor<BIBaseDO> captor = ArgumentCaptor.forClass(BIBaseDO.class);
+        verify(eventWriteDomain, times(times)).write(captor.capture(), any(), any(), any(), any(), any(), any());
+        return captor.getAllValues();
+    }
+
+    private void verifyWrite(BIBaseDO entity, AccountEnum.Client client, Long userId, Long factId,
+                             BiEventType eventType, String eventId) {
+        verify(eventWriteDomain).write(same(entity), eq(client), userId == null ? isNull() : eq(userId),
+                eq(factId), eq(eventType), eq(OCCURRED_AT), eq(eventId));
+    }
+
+    private <T extends BIBaseDO> T row(List<BIBaseDO> rows, Class<T> type) {
+        return rows.stream()
+                .filter(type::isInstance)
+                .map(type::cast)
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("missing row type: " + type.getSimpleName()));
+    }
+}
