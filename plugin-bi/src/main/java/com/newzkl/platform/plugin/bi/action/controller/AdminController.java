@@ -4,11 +4,15 @@ import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
+import com.newzkl.platform.plugin.bi.application.service.BlockchainStatService;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.VerifyQueryStatRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,6 +30,8 @@ import java.util.List;
 public class AdminController {
 
     private final AdminService biAppService;
+
+    private final BlockchainStatService blockchainStatService;
 
     // ==================== 首页工作台 ====================
 
@@ -57,6 +63,38 @@ public class AdminController {
     @PostMapping("/home/month-summary")
     public PlatformResult<MonthSummaryRes> monthSummary() {
         return PlatformResult.success(biAppService.monthSummary());
+    }
+
+    // ==================== 存证链 ====================
+
+    /**
+     * 平台端存证链总览统计
+     *
+     * @return 累计存证/今日/昨日/已签发证书/累计核验查询
+     */
+    @PostMapping("/blockchain/overview")
+    public PlatformResult<BlockchainOverviewRes> blockchainOverview() {
+        return PlatformResult.success(blockchainStatService.overview());
+    }
+
+    /**
+     * 平台端存证数据统计
+     *
+     * @return 类型分布(累计) + 近 30 天趋势
+     */
+    @PostMapping("/blockchain/evidence/statistics")
+    public PlatformResult<EvidenceDataStatRes> blockchainEvidenceStatistics() {
+        return PlatformResult.success(blockchainStatService.evidenceStatistics());
+    }
+
+    /**
+     * 平台端核验查询统计
+     *
+     * @return 今日/昨日核验、通过率、异常拦截、渠道分布
+     */
+    @PostMapping("/blockchain/verify/statistics")
+    public PlatformResult<VerifyQueryStatRes> blockchainVerifyStatistics() {
+        return PlatformResult.success(blockchainStatService.verifyStatistics());
     }
 
     // ==================== AI 智能中心 ====================
