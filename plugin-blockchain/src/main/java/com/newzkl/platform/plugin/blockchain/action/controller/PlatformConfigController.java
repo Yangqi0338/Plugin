@@ -2,6 +2,8 @@ package com.newzkl.platform.plugin.blockchain.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.blockchain.domain.BlockchainConfigDomain;
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/blockchain/config")
 @RequiredArgsConstructor
+@RoleLimit(client = AccountEnum.Client.ADMIN)
 @FuncPermission("区块链配置")
 public class PlatformConfigController {
 
