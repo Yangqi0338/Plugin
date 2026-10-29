@@ -32,32 +32,7 @@ public enum EvidenceBizType {
      * 物流发货 (供应商提交发货物流信息事件, handler 未落地先预埋: 事件 tag 已定, 处理器待业务实现)
      * @ext 受区块链配置管控, 开关字段 BlockchainConfigVO.logisticsDelivery
      */
-    LOGISTICS_DELIVERY(3, "物流发货", MQ.Tag.ORDER_DELIVERY_EVENT),
-
-    /**
-     * 供应商注册 (账户注册事件 identity=1001)
-     */
-    SUPPLIER_REGISTER(4, "供应商注册", MQ.Tag.ACCOUNT_REGISTERED),
-
-    /**
-     * 渠道商注册 (账户注册事件 identity=1002)
-     */
-    CHANNEL_REGISTER(5, "渠道商注册", MQ.Tag.ACCOUNT_REGISTERED),
-
-    /**
-     * 退货审核通过
-     */
-    REFUND_PASS(6, "退货审核通过", MQ.Tag.REFUND_PASS),
-
-    /**
-     * 渠道商分润结算 (结算分润入账事件, 结算单号 = 来源交易单号)
-     */
-    CHANNEL_SETTLE(7, "渠道商分润结算", MQ.Tag.FINANCE_CHANNEL_INCOME),
-
-    /**
-     * 证书签发 (证书中心签发事件, 业务未落地先预埋: tag 已定, 负载契约待业务实现后定稿)
-     */
-    CERTIFICATE_ISSUE(8, "证书签发", MQ.Tag.CERTIFICATE_ISSUED);
+    LOGISTICS_DELIVERY(3, "物流发货", MQ.Tag.ORDER_DELIVERY_EVENT),;
 
     /**
      * 业务类型码

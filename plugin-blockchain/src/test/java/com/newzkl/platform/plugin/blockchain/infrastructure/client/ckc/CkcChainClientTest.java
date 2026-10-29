@@ -19,7 +19,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -70,23 +69,6 @@ class CkcChainClientTest {
     }
 
     @Test
-    @DisplayName("证书类路由 cert/create, 不走 order_hash/create")
-    void submit_certificate_routesToCreateCert() {
-        CKCResponse<CKCChainData> resp = new CKCResponse<>();
-        resp.setCode(200);
-        when(ckcChainApi.createCert(anyMap())).thenReturn(resp);
-
-        client.submit(EvidenceBizType.CERTIFICATE_ISSUE, "CKC-20261006-1a2b3c", "hash-abc", null);
-
-        verify(ckcChainApi).createCert(bizCaptor.capture());
-        verify(ckcChainApi, never()).createOrderHash(anyMap());
-        Map<String, String> biz = bizCaptor.getValue();
-        assertEquals("CKC-20261006-1a2b3c", biz.get("cert_id"));
-        assertEquals("证书签发", biz.get("title"));
-        assertEquals("hash-abc", biz.get("hash"));
-    }
-
-    @Test
     @DisplayName("code!=200 抛异常, 由 Job markFail 重试链路兜底")
     void submit_failCode_throws() {
         CKCResponse<CKCChainData> resp = new CKCResponse<>();
@@ -134,21 +116,6 @@ class CkcChainClientTest {
         assertEquals("chain-xyz", chainTxHash.get());
         verify(ckcChainApi).queryOrderHash(bizCaptor.capture());
         assertEquals("CKC-20261006-1a2b3c", bizCaptor.getValue().get("order_no"));
-    }
-
-    @Test
-    @DisplayName("预查: 证书类走 cert/query, 以 evidenceNo 作 cert_id")
-    void queryChainTxHash_certificate_routesToQueryCert() {
-        CKCResponse<CKCChainData> resp = new CKCResponse<>();
-        resp.setCode(200);
-        when(ckcChainApi.queryCert(anyMap())).thenReturn(resp);
-
-        Optional<String> chainTxHash = client.queryChainTxHash(EvidenceBizType.CERTIFICATE_ISSUE, "CKC-20261006-1a2b3c");
-
-        assertTrue(chainTxHash.isEmpty());
-        verify(ckcChainApi).queryCert(bizCaptor.capture());
-        verify(ckcChainApi, never()).queryOrderHash(anyMap());
-        assertEquals("CKC-20261006-1a2b3c", bizCaptor.getValue().get("cert_id"));
     }
 
     @Test

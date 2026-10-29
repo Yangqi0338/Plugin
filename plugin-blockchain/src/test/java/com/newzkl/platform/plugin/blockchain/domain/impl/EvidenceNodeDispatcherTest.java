@@ -151,18 +151,6 @@ class EvidenceNodeDispatcherTest {
     }
 
     @Test
-    @DisplayName("build: 未收录场景(注册等)不受管控恒放行")
-    void build_uncontrolledScene_passes() {
-        StubHandler handler = new StubHandler();
-        handler.result = Optional.of(recordOf(EvidenceBizType.SUPPLIER_REGISTER));
-
-        Optional<BlockEvidenceDTO> actual = dispatcher(List.of(handler)).build(
-                "goods:spu:audit:pass", "{\"spuId\":1}");
-
-        assertTrue(actual.isPresent());
-    }
-
-    @Test
     @DisplayName("构造: 两个 handler 声明同一事件键, 启动即抛错(fail-fast)")
     void constructor_duplicateTag_throws() {
         StubHandler h1 = new StubHandler();
