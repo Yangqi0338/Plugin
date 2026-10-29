@@ -120,26 +120,5 @@ public class GoodsController {
     public PlatformResult<List<MarketRpcVO>> queryAccountBindMarket() {
         return PlatformResult.success(goodsService.queryAccountBindMarket(DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class)));
     }
-
-    /**
-     * 保存黄金实时价格
-     */
-    @PostMapping("/saveGoldRealTimePrice" )
-    public PlatformResult<Void> saveGoldRealTimePrice(@RequestBody GoodsCmd.GoldRealTimePriceReq req) {
-        RedisUtil.set(RedisEnum.Key.GOLD_REAL_TIME_PRICE.getCode(), req.getPrice());
-        RedisUtil.set(RedisEnum.Key.GOLD_UPDATE_TIME.getCode(), DateUtil.now());
-        return PlatformResult.success();
-    }
-
-    /**
-     * 获取黄金实时价格
-     */
-    @PostMapping("/getGoldRealTimePrice" )
-    public PlatformResult<GoldVO> getGoldRealTimePrice() {
-        GoldVO goldVO = new GoldVO();
-        goldVO.setRealTimePrice(RedisUtil.get(RedisEnum.Key.GOLD_REAL_TIME_PRICE.getCode()));
-        goldVO.setUpdateTime(RedisUtil.get(RedisEnum.Key.GOLD_UPDATE_TIME.getCode()));
-        return PlatformResult.success(goldVO);
-    }
 }
 

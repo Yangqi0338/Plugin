@@ -55,6 +55,11 @@ public class StyleDTO extends BaseDTO {
     private List<Long> goodsIdList;
 
     /**
+     * 商品spu id集合，由 goodsIdList 按样式所属渠道商映射得出
+     */
+    private List<Long> spuIdList;
+
+    /**
      * 预览图
      */
     private String previewImage;

@@ -158,15 +158,42 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         styleRepository.update(home);
         StoreInfoRpcVO store = storeApi.storeByChannelId(channelId);
         ThrowsException.isTrue(store == null, BaseErrorCode.PARAM, "当前账号没有门店");
-        Set<Long> allGoods = new LinkedHashSet<>();
-        for (String code : template.getStyleCodeList()) {
-            StyleDTO style = styleRepository.detail(code);
-            allGoods.addAll(ObjectUtil.defaultIfNull(style.getGoodsIdList(), List.of()));
-            }
-        storeApi.shelfGoods(channelId, new ArrayList<>(allGoods));
+        storeApi.shelfGoods(channelId, resolveSpuIds(template));
         storeApi.updateStyleCode(store.getId(), styleCode);
         template.setState(StoreStyleTemplateEnum.State.ACTIVE);
         templateRepository.save(template);
+    }
+
+    /**
+     * 汇总模板内全部样式对应的商品SPU集合
+     *
+     * <p>优先取样式保存的SPU集合; 历史样式按模板源渠道商把商品清单兜底解析为SPU</p>
+     *
+     * @param template 待发布的模板
+     * @return 去重后的SPU集合, 无商品时为空列表
+     */
+    private List<Long> resolveSpuIds(StoreStyleTemplateDTO template) {
+        Set<Long> spuIds = new LinkedHashSet<>();
+        List<Long> legacyGoodsIds = new ArrayList<>();
+        for (String code : template.getStyleCodeList()) {
+            StyleDTO style = styleRepository.detail(code);
+            if (style == null) {
+                continue;
+            }
+            if (CollUtil.isNotEmpty(style.getSpuIdList())) {
+                spuIds.addAll(style.getSpuIdList());
+            } else if (CollUtil.isNotEmpty(style.getGoodsIdList())) {
+                legacyGoodsIds.addAll(style.getGoodsIdList());
+            }
+        }
+        if (CollUtil.isNotEmpty(legacyGoodsIds)) {
+            Long sourceChannelId = template.getModelShopCreatorId() != null
+                    ? template.getModelShopCreatorId() : template.getCreatorId();
+            if (sourceChannelId != null) {
+                spuIds.addAll(storeApi.spuIdsByGoodsIds(sourceChannelId, legacyGoodsIds));
+            }
+        }
+        return new ArrayList<>(spuIds);
     }
 
     /**
