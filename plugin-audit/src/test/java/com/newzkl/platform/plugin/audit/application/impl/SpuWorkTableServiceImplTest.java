@@ -96,19 +96,18 @@ class SpuWorkTableServiceImplTest {
     }
 
     @Test
-    @DisplayName("SALE_ATTRIBUTE DELETE: 刷新快照并下架铺货")
-    void saleAttributeDeleteShouldRefreshSnapshotAndDown() {
+    @DisplayName("SALE_ATTRIBUTE DELETE: 仅刷快照, 无涨价不下架")
+    void saleAttributeDeleteShouldRefreshSnapshotOnly() {
         SpuAuditDTO editInfo = new SpuAuditDTO();
         editInfo.setId(SPU_ID);
         when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
                 .thenReturn(workTable(SpuEnum.OperateTarget.SALE_ATTRIBUTE, SpuEnum.OperateType.DELETE, editInfo));
-        when(spuDomain.detail(SPU_ID)).thenReturn(spu(SpuEnum.State.SALE));
 
         service.pass(WORK_TABLE_ID, Map.of());
 
         verify(spuDomain).spuUpdate(any(SpuDTO.class));
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
-        verify(spuDomain).spuUp(CommonEnum.YesOrNo.NO, List.of(SPU_ID));
+        verify(spuDomain, never()).spuUp(any(), any());
         verify(storeGoodsDomain, never()).upDownEvent(any(), any());
     }
 
@@ -156,7 +155,7 @@ class SpuWorkTableServiceImplTest {
         assertEquals(2, saved.size());
         assertEquals(11L, saved.get(0).getId());
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
-        verify(spuDomain).spuUp(CommonEnum.YesOrNo.NO, List.of(SPU_ID));
+        verify(spuDomain, never()).spuUp(any(), any());
         verify(storeGoodsDomain, never()).upDownEvent(any(), any());
     }
 
@@ -176,6 +175,10 @@ class SpuWorkTableServiceImplTest {
         when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
                 .thenReturn(workTable(SpuEnum.OperateTarget.SKU_BASE, SpuEnum.OperateType.UPDATE, editInfo));
         when(spuDomain.detail(SPU_ID)).thenReturn(spu(SpuEnum.State.SALE));
+        SkuVO oldSku = new SkuVO();
+        oldSku.setId(11L);
+        oldSku.setSalePrice(Money.of("8"));
+        when(spuDomain.skuVOList(any())).thenReturn(List.of(oldSku));
 
         // 前端审核价 Map 的 key 是 SKU 主键, 不是 tempId
         service.pass(WORK_TABLE_ID, Map.of("11", "9.90"));
@@ -193,12 +196,39 @@ class SpuWorkTableServiceImplTest {
     }
 
     @Test
-    @DisplayName("SKU_BASE: 已下架商品只兜底铺货下架")
+    @DisplayName("SKU_BASE: 降价只刷快照, 不下架")
+    void skuBasePriceDownShouldNotDown() {
+        SkuAuditDTO sku = new SkuAuditDTO();
+        sku.setId(11L);
+        sku.setMarketPrice(Money.of("20"));
+        sku.setSupplyPrice(Money.of("5"));
+        sku.setSalePrice(Money.of("8"));
+        sku.setUnitPrice(Money.of("30"));
+        SpuAuditDTO editInfo = new SpuAuditDTO();
+        editInfo.setId(SPU_ID);
+        editInfo.setSkuList(List.of(sku));
+        when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
+                .thenReturn(workTable(SpuEnum.OperateTarget.SKU_BASE, SpuEnum.OperateType.UPDATE, editInfo));
+        SkuVO oldSku = new SkuVO();
+        oldSku.setId(11L);
+        oldSku.setSalePrice(Money.of("10"));
+        when(spuDomain.skuVOList(any())).thenReturn(List.of(oldSku));
+
+        service.pass(WORK_TABLE_ID, Map.of("11", "8"));
+
+        verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
+        verify(spuDomain, never()).spuUp(any(), any());
+        verify(storeGoodsDomain, never()).upDownEvent(any(), any());
+    }
+
+    @Test
+    @DisplayName("SKU_BASE: 涨价且商品已下架, 只兜底铺货下架")
     void skuBaseAlreadyDownShouldOnlyDistribute() {
         SkuAuditDTO sku = new SkuAuditDTO();
         sku.setId(11L);
         sku.setMarketPrice(Money.of("20"));
         sku.setSupplyPrice(Money.of("5"));
+        sku.setSalePrice(Money.of("9.90"));
         sku.setUnitPrice(Money.of("30"));
         SpuAuditDTO editInfo = new SpuAuditDTO();
         editInfo.setId(SPU_ID);
@@ -206,6 +236,10 @@ class SpuWorkTableServiceImplTest {
         when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
                 .thenReturn(workTable(SpuEnum.OperateTarget.SKU_BASE, SpuEnum.OperateType.UPDATE, editInfo));
         when(spuDomain.detail(SPU_ID)).thenReturn(spu(SpuEnum.State.PLATFORM_DOWN));
+        SkuVO oldSku = new SkuVO();
+        oldSku.setId(11L);
+        oldSku.setSalePrice(Money.of("8"));
+        when(spuDomain.skuVOList(any())).thenReturn(List.of(oldSku));
 
         service.pass(WORK_TABLE_ID, Map.of());
 

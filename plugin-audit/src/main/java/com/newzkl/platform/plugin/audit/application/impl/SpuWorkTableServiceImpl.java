@@ -8,6 +8,7 @@ import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SkuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
+import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
 import com.newzkl.platform.base.biz.goods.rpc.model.spu.SkuQuery;
 import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
@@ -76,6 +77,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
         SpuEnum.OperateType type = workTable.getOperateType();
         SpuAuditDTO cmd = workTable.getSpuEditInfo();
         Long spuId = cmd.getId();
+        boolean affectSale = false;
         switch (target) {
             case SPU_BASE -> {
                 // 仅改主体信息, 置空 sku/规格/状态；保留 sale/param attribute (JSON 列由 MyBatis 选择性更新)
@@ -92,6 +94,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
                 // 先按 tempId 回填审核价, 再转 SpuDTO, 否则回填打在转换前的副本上丢价;
                 // SkuAuditDTO -> SkuDTO 同名平移, 市场价/供货价/建议零售价原样下发
                 applySalePrice(cmd.getSkuList(), skuSalePrice);
+                affectSale = isSalePriceUp(spuId, cmd.getSkuList());
                 SpuDTO spuDTO = new SpuDTO();
                 spuDTO.setId(spuId);
                 spuDTO.setSkuList(TransferUtils.transfers(cmd.getSkuList(), SkuDTO.class));
@@ -111,6 +114,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
                 if (SpuEnum.OperateType.ADD.equals(type)) {
                     // 审核价只覆盖 salePrice; 市场价/供货价/建议零售价随 SkuDTO 同名平移
                     applySalePrice(cmd.getSkuList(), skuSalePrice);
+                    affectSale = isSalePriceUp(spuId, cmd.getSkuList());
                     // 前端只传新增组合, 补入存量 SKU, 避免 updateSkuList 把未回传的旧 SKU 当删除
                     skuList = mergeExistingSkuForAttrAdd(spuId, skuList, cmd.getSpuSaleAttributeList());
                 }
@@ -126,10 +130,45 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
                 || SpuEnum.OperateTarget.SALE_ATTRIBUTE == target) {
             storeGoodsDomain.refreshSnapshot(spuId);
         }
-        if (SpuEnum.OperateTarget.SKU_BASE == target
-                || SpuEnum.OperateTarget.SALE_ATTRIBUTE == target) {
+        if (affectSale) {
             downSpu(spuId);
         }
+    }
+
+    /**
+     * 判断本次审核是否上调了采购价
+     *
+     * <p>仅比较有主键的存量 SKU; 新增 SKU 没有旧价, 不计入上调。
+     * 任一 SKU 新 salePrice 高于旧值即视为影响销售。</p>
+     *
+     * @param spuId   SPU 主键
+     * @param skuList 审核后的 SKU 列表
+     * @return true=采购价上涨
+     */
+    private boolean isSalePriceUp(Long spuId, List<SkuAuditDTO> skuList) {
+        if (CollUtil.isEmpty(skuList)) {
+            return false;
+        }
+        List<SkuAuditDTO> pricedSkus = skuList.stream()
+                .filter(sku -> sku != null && sku.getId() != null && sku.getId() != 0
+                        && sku.getSalePrice() != null)
+                .toList();
+        if (pricedSkus.isEmpty()) {
+            return false;
+        }
+        SkuQuery query = new SkuQuery();
+        query.setSpuId(spuId);
+        List<SkuVO> oldSkuList = spuDomain.skuVOList(query);
+        if (CollUtil.isEmpty(oldSkuList)) {
+            return false;
+        }
+        Map<Long, Money> oldSalePriceMap = oldSkuList.stream()
+                .filter(sku -> sku.getId() != null && sku.getSalePrice() != null)
+                .collect(Collectors.toMap(SkuVO::getId, SkuVO::getSalePrice, (left, right) -> left));
+        return pricedSkus.stream().anyMatch(sku -> {
+            Money oldSalePrice = oldSalePriceMap.get(sku.getId());
+            return oldSalePrice != null && sku.getSalePrice().greaterThan(oldSalePrice);
+        });
     }
 
     /**
