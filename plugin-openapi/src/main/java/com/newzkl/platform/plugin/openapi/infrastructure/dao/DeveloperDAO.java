@@ -27,6 +27,7 @@ public interface DeveloperDAO extends BaseMapper<DeveloperDO> {
                 .notEmptyEq(DeveloperDO::getAppId, query.getAppId())
                 .notNullEq(DeveloperDO::getAccountId, query.getAccountId());
         wrapper.orderByDesc(DeveloperDO::getCreateTime);
+        wrapper.orderBy(query);
         return wrapper;
     }
 }

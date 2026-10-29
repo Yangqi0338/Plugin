@@ -40,6 +40,7 @@ public interface PromiseFlowDAO extends BaseMapper<PromiseFlowDO> {
         if (Boolean.TRUE.equals(query.getPendingOnly())) {
             lw.in(PromiseFlowDO::getAuditState, List.of(AuditEnum.State.CUSTOM, AuditEnum.State.FAIL));
         }
+        lw.orderBy(query);
         return lw;
     }
 

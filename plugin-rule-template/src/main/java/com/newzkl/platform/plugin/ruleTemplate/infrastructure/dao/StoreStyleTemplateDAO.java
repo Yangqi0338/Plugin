@@ -44,6 +44,7 @@ public interface StoreStyleTemplateDAO extends BaseMapper<StoreStyleTemplateDO> 
                 .notEmptyEq(StoreStyleTemplateDO::getIsModelShop, query.getIsModelShop())
                 .between(StoreStyleTemplateDO::getCreateTime, query.getCreateTime())
                 .orderByDesc(StoreStyleTemplateDO::getId);
+        wrapper.orderBy(query);
         return wrapper;
     }
 

@@ -23,7 +23,7 @@ public interface SpuWorkTableDAO extends BaseMapper<SpuWorkTableDO> {
      * @return lambda 查询包装器
      */
     default BaseLambdaQueryWrapper<SpuWorkTableDO> getLw(SpuWorkTableQuery query) {
-        return new BaseLambdaQueryWrapper<SpuWorkTableDO>()
+        BaseLambdaQueryWrapper<SpuWorkTableDO> wrapper = new BaseLambdaQueryWrapper<SpuWorkTableDO>()
                 .notEmptyEq(SpuWorkTableDO::getAccountId, query.getAccountId())
                 .notEmptyEq(SpuWorkTableDO::getSpuId, query.getSpuId())
                 .notEmptyLike(SpuWorkTableDO::getSpuName, query.getSpuName())
@@ -31,5 +31,7 @@ public interface SpuWorkTableDAO extends BaseMapper<SpuWorkTableDO> {
                 .notEmptyEq(SpuWorkTableDO::getOperateType, query.getOperateType())
                 .notEmptyIn(SpuWorkTableDO::getAuditState, query.getAuditStateList())
                 ;
+        wrapper.orderBy(query);
+        return wrapper;
     }
 }

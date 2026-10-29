@@ -19,6 +19,7 @@ public interface StyleDAO extends BaseMapper<StyleDO> {
      */
     default BaseLambdaQueryWrapper<StyleDO> getLw(StyleQuery query) {
         BaseLambdaQueryWrapper<StyleDO> wrapper = new BaseLambdaQueryWrapper<>(StyleDO.class);
+        wrapper.orderBy(query);
         return wrapper.notNullEq(StyleDO::getId, query.getId())
                 .notNullEq(StyleDO::getTemplateCode, query.getTemplateCode())
                 .notNullEq(StyleDO::getPageType, query.getPageType())

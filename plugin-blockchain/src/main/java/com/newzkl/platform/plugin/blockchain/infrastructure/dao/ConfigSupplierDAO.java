@@ -25,6 +25,7 @@ public interface ConfigSupplierDAO extends BaseMapper<ConfigSupplierDO> {
         if (query != null && query.getSupplierId() != null) {
             wrapper.eq(ConfigSupplierDO::getSupplierId, query.getSupplierId());
         }
+        wrapper.orderBy(query);
         return wrapper;
     }
 }
