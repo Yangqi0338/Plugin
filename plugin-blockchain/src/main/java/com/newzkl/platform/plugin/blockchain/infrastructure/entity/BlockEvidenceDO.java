@@ -58,16 +58,6 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String failReason;
 
     /**
-     * 关联租户ID
-     */
-    private Long tenantId;
-
-    /**
-     * 关联用户ID
-     */
-    private Long userId;
-
-    /**
      * 客户id (链账户表 account_id, 扣链账户费用时定位账户用)
      */
     private Long accountId;

@@ -19,7 +19,7 @@ import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
-import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import lombok.RequiredArgsConstructor;
@@ -319,7 +319,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     public void manualRetry(Long id) {
         BlockEvidenceDTO record = evidenceRepository.findById(id);
         if (record == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "存证记录不存在");
+            throw new BusinessException(BaseErrorCode.PARAM, "存证记录不存在");
         }
         RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + record.getBizType() + ":" + record.getBizNo());
         boolean locked = false;
@@ -330,7 +330,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         }
         if (!locked) {
             // 双击/与任务侧并发: 立即拒绝, 由前端提示
-            throw new PlatformException(BaseErrorCode.EXECUTE, "重新上链处理中, 请勿重复提交");
+            throw new BusinessException(BaseErrorCode.EXECUTE, "重新上链处理中, 请勿重复提交");
         }
         try {
             doManualRetry(record);
@@ -354,19 +354,19 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     private void doManualRetry(BlockEvidenceDTO record) {
         BlockEvidenceDTO current = evidenceRepository.findById(record.getId());
         if (current == null || current.getEvidenceState() != EvidenceStateEnum.FAIL) {
-            throw new PlatformException(BaseErrorCode.PARAM, "仅上链失败记录可重新上链");
+            throw new BusinessException(BaseErrorCode.PARAM, "仅上链失败记录可重新上链");
         }
         Long feeCent = current.getFeeCent();
         if (feeCent != null && !chainAccountApi.deductFee(current.getAccountId(), current.getAccountType(),
                 feeCent, retryBizNo(current.getEvidenceNo()), current.getBizType().getDesc())) {
-            throw new PlatformException(BaseErrorCode.CUSTOM, FAIL_REASON_INSUFFICIENT);
+            throw new BusinessException(BaseErrorCode.EXECUTE, FAIL_REASON_INSUFFICIENT);
         }
         try {
             doProcess(current);
         } catch (Exception e) {
             // 扣款随外层事务回滚冲销, 不返还; 记录保持 FAIL, 原因仅回传前端不落库
             log.error("手动重新上链失败, 事务回滚, id : {}, evidenceNo : {}", current.getId(), current.getEvidenceNo(), e);
-            throw new PlatformException(BaseErrorCode.CUSTOM, "重新上链失败: " + e.getMessage());
+            throw new BusinessException(BaseErrorCode.EXECUTE, "重新上链失败: " + e.getMessage());
         }
     }
 
@@ -388,7 +388,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     public EvidenceVerifyDTO verify(String evidenceNo) {
         BlockEvidenceDTO record = evidenceRepository.findByEvidenceNo(evidenceNo);
         if (record == null) {
-            throw new PlatformException(BaseErrorCode.PARAM, "存证记录不存在");
+            throw new BusinessException(BaseErrorCode.PARAM, "存证记录不存在");
         }
         // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
         if (record.getEvidenceState() == EvidenceStateEnum.VERIFIED) {
@@ -396,18 +396,18 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             return assembleVerifyResult(record);
         }
         if (record.getEvidenceState() != EvidenceStateEnum.SUCCESS) {
-            throw new PlatformException(BaseErrorCode.PARAM, "仅已上链记录可核验");
+            throw new BusinessException(BaseErrorCode.PARAM, "仅已上链记录可核验");
         }
         if (StrUtil.isBlank(record.getChainTxHash())) {
-            throw new PlatformException(BaseErrorCode.PARAM, "记录缺少链上交易 hash, 无法核验");
+            throw new BusinessException(BaseErrorCode.PARAM, "记录缺少链上交易 hash, 无法核验");
         }
         // 链上回查: 未查到或与本地回执不一致都视为核验不通过, 记录保持已上链
         String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo())
-                .orElseThrow(() -> new PlatformException(BaseErrorCode.CUSTOM, "核验失败: 链上未查到该存证"));
+                .orElseThrow(() -> new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上未查到该存证"));
         if (!record.getChainTxHash().equals(chainTxHash)) {
             log.error("链上核验 hash 不一致, id : {}, evidenceNo : {}, 本地 : {}, 链上 : {}",
                     record.getId(), record.getEvidenceNo(), record.getChainTxHash(), chainTxHash);
-            throw new PlatformException(BaseErrorCode.CUSTOM, "核验失败: 链上交易与本地回执不一致");
+            throw new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上交易与本地回执不一致");
         }
         // CAS 守卫 SUCCESS: 并发核验只有一方推进, 落空视为已被核验, 同样按查询回显
         evidenceRepository.markVerified(record.getId());

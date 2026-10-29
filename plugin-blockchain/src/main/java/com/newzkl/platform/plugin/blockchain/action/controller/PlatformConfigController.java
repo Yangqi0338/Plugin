@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/blockchain/config")
 @RequiredArgsConstructor
 @FuncPermission("区块链配置")
-public class ConfigController {
+public class PlatformConfigController {
 
     private final BlockchainConfigDomain blockchainConfigDomain;
 

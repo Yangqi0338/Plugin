@@ -1,0 +1,22 @@
+CREATE TABLE `block_evidence` (
+  `id` bigint NOT NULL COMMENT '主键ID',
+  `client_id` varchar(64) NULL COMMENT '存证客户端标识 (mysql/真链名)',
+  `biz_type` tinyint NOT NULL COMMENT '存证业务类型码 (1 商品审核通过/2 订单支付成功/3 物流发货/4 供应商注册/5 渠道商注册/7 渠道商分润结算/8 证书签发)',
+  `biz_no` varchar(64) NOT NULL COMMENT '存证业务编号 (订单号/商品ID/用户ID)',
+  `evidence_state` tinyint NOT NULL DEFAULT 1 COMMENT '存证状态码 (1 待上链/2 已上链/3 上链中/4 存证失败/5 已核验)',
+  `fee_cent` bigint NULL COMMENT '上链费用(分, 扣费段落库; NULL=免费上链, 终态退款金额以此为准)',
+  `retry_count` int NOT NULL DEFAULT 0 COMMENT '失败重试次数',
+  `fail_reason` varchar(512) NULL COMMENT '最近一次失败原因',
+  `account_id` bigint NULL COMMENT '客户id (链账户表 account_id, 扣链账户费用时定位账户用)',
+  `account_type` tinyint NULL COMMENT '客户类型 (链账户口径 0会员 1供应商 2渠道商 3快快通渠道商)',
+  `content_hash` varchar(64) NULL COMMENT '内容摘要 hash (SHA-256 十六进制, 上链成功后回填)',
+  `summary` varchar(512) NULL COMMENT '存证摘要 (人可读)',
+  `evidence_no` varchar(64) NOT NULL COMMENT '存证编号 CKC-{yyyyMMdd}-{雪花ID36进制} (落库时即生成, 双射唯一可反解)',
+  `chain_tx_hash` varchar(128) NULL COMMENT '链上交易 hash (伪存证阶段为 null)',
+  `evidence_time` datetime NULL COMMENT '存证时间',
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `uk_block_evidence_biz`(`biz_type`, `biz_no`) COMMENT '同业务单据只存一条, 并发落库撞索引按已存在处理',
+  UNIQUE INDEX `uk_block_evidence_evidence_no`(`evidence_no`) COMMENT '存证编号唯一',
+  INDEX `auto_idx_block_evidence_account_id`(`account_id`) COMMENT '客户id (最近上链记录查询)',
+  INDEX `auto_idx_block_evidence_evidence_state`(`evidence_state`) COMMENT '存证状态 (定时任务按 WAIT/CHAINING 扫描)'
+) COMMENT = '存证记录';
