@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.openapi.infrastructure.adapt.api;
 
-import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.application.goods.service.spu.SpuCategoryService;
 import com.newzkl.platform.base.biz.goods.application.goods.service.spu.SpuService;
@@ -14,21 +13,10 @@ import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.biz.goods.rpc.model.spu.SkuQuery;
 import com.newzkl.platform.base.biz.market.domain.market.MarketDomain;
 import com.newzkl.platform.base.biz.market.domain.relation.GoodsRelationDomain;
-import com.newzkl.platform.base.biz.market.model.query.relation.GoodsListPageQuery;
+import com.newzkl.platform.base.biz.market.model.query.relation.GoodsListQuery;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSkuSaleAttributeVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSpuAttributeVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSpuStateVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
-import com.newzkl.platform.base.common.ddd.facade.MarketRpcVO;
-import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
-import com.newzkl.platform.base.common.ddd.facade.SpuQuery;
-import com.newzkl.platform.base.common.ddd.model.enums.goods.GoodsRelationEnum;
+import com.newzkl.platform.base.common.ddd.facade.*;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.plugin.openapi.domain.adapt.api.GoodsApi;
 import lombok.RequiredArgsConstructor;
@@ -59,7 +47,7 @@ public class GoodsApiImpl implements GoodsApi {
 
     @Override
     public Page<ApiChannelSpuRelationVO> selectList(Long accountId, SelectListApiReq req) {
-        GoodsListPageQuery query = new GoodsListPageQuery();
+        GoodsListQuery query = new GoodsListQuery();
         query.setUserId(accountId);
         query.setGoodsIdList(req.getSpuIdList());
         query.setGoodsName(req.getSpuName());
