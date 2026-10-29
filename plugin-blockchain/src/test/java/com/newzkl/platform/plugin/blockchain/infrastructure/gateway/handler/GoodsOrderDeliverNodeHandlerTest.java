@@ -34,7 +34,7 @@ class GoodsOrderDeliverNodeHandlerTest {
     private QueryService orderQueryService;
 
     @InjectMocks
-    private GoodsOrderDeliverNodeHandler handler;
+    private OrderDeliverNodeHandler handler;
 
     /**
      * 构造单条结果的交易单分页

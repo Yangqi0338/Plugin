@@ -22,7 +22,7 @@ import java.util.Optional;
 @Slf4j
 @Component
 @RequiredArgsConstructor
-public class GoodsSpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
+public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
 
     /**
      * 存证业务类型

@@ -31,7 +31,7 @@ class GoodsSpuAuditNodeHandlerTest {
     private GoodsQueryService goodsQueryService;
 
     @InjectMocks
-    private GoodsSpuAuditNodeHandler handler;
+    private SpuAuditNodeHandler handler;
 
     @Test
     @DisplayName("事件声明为 goods:spu:audit:pass")

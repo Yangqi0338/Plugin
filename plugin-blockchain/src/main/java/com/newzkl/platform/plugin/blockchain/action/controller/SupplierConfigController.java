@@ -2,7 +2,9 @@ package com.newzkl.platform.plugin.blockchain.action.controller;
 
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.blockchain.domain.SupplierBlockchainConfigDomain;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigItemVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigVO;
@@ -23,6 +25,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/blockchain/supplier")
 @RequiredArgsConstructor
+@RoleLimit(client = AccountEnum.Client.SUPPLIER)
 @FuncPermission("供应商区块链配置")
 public class SupplierConfigController {
 

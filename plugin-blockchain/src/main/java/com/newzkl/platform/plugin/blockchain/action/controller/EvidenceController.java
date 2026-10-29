@@ -3,12 +3,6 @@ package com.newzkl.platform.plugin.blockchain.action.controller;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
-import com.newzkl.platform.plugin.blockchain.facade.EvidenceFacade;
-import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRequest;
-import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceResult;
-import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceRpcQuery;
-import com.newzkl.platform.plugin.blockchain.facade.model.EvidenceStatusVO;
-import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
@@ -25,7 +19,8 @@ import java.util.List;
 /**
  * 知链存证控制器
  *
- * <p>存证 + 基础查询, 走大接口模式。证书/核验流水后续阶段补</p>
+ * <p>存证记录查询 + 重试/核验等运营接口。直连存证/状态查询 (/save, /detail) 暂缓,
+ * 走 facade 的 RPC 链路保留待用</p>
  *
  * @author noah
  */
@@ -34,32 +29,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class EvidenceController {
 
-    @RpcReference
-    private EvidenceFacade evidenceFacade;
-
     private final EvidenceDomain evidenceDomain;
-
-    /**
-     * 存证
-     *
-     * @param request 存证请求
-     * @return 存证结果 (含存证编号)
-     */
-    @PostMapping("/save")
-    public PlatformResult<EvidenceResult> save(@RequestBody EvidenceRequest request) {
-        return PlatformResult.success(evidenceFacade.evidence(request));
-    }
-
-    /**
-     * 按存证编号查询存证状态
-     *
-     * @param query 查询条件 (取 evidenceNo)
-     * @return 存证状态视图
-     */
-    @PostMapping("/detail")
-    public PlatformResult<EvidenceStatusVO> detail(@RequestBody EvidenceQuery query) {
-        return PlatformResult.success(evidenceFacade.query(EvidenceRpcQuery.of(query.getEvidenceNo())));
-    }
 
     /**
      * 存证记录分页查询
@@ -67,7 +37,7 @@ public class EvidenceController {
      * @param query 查询条件
      * @return 存证记录分页
      */
-    @PostMapping("/jsonPageQuery")
+    @PostMapping("/pageQuery")
     public PlatformResult<IPage<BlockEvidenceDTO>> jsonPageQuery(@RequestBody EvidenceQuery query) {
         return PlatformResult.success(evidenceDomain.pageByQuery(query));
     }
@@ -95,12 +65,12 @@ public class EvidenceController {
      * 已核验记录重复核验 = 查询语义, 直接返回核验结果不回查链;
      * 链上未查到/hash 不一致抛业务异常并保持已上链</p>
      *
-     * @param evidenceNo 存证编号
+     * @param id 存证记录 id
      * @return 核验结果 (核验结果卡片字段)
      */
     @PostMapping("/verify")
-    public PlatformResult<EvidenceVerifyDTO> verify(@RequestParam String evidenceNo) {
-        return PlatformResult.success(evidenceDomain.verify(evidenceNo));
+    public PlatformResult<EvidenceVerifyDTO> verify(@RequestParam Long id) {
+        return PlatformResult.success(evidenceDomain.verify(id));
     }
 
     /**

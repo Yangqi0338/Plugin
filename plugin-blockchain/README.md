@@ -53,7 +53,7 @@ public class XxxNodeHandler extends AbstractEvidenceNodeHandler {
 
 - 接口 `EvidenceNodeHandler` 三方法：`event()`（路由）/ `build()`（final 模板方法, 不直接覆写）/ `onSuccess()`（后置）
 - 基类 `build()` 模板：按 `bizNoField()` 提取业务编号（缺失告警返回 empty）→ 委托 `assemble(String bizNo)` 子类组装 → 基类兜底回填 bizNo（覆盖子类同名设置）；过滤场景（身份白名单外等）`assemble()` 返回 empty 即不产生脏记录
-- 单据查询组装是子类职责：注入业务模块查询服务（本插件依赖 biz-*-application），查空/查失败降级返回 empty 不阻断发送，参照 `GoodsSpuAuditNodeHandler`
+- 单据查询组装是子类职责：注入业务模块查询服务（本插件依赖 biz-*-application），查空/查失败降级返回 empty 不阻断发送，参照 `SpuAuditNodeHandler`
 - 同一事件键声明两个实现类会在启动时抛错（fail-fast）
 - 新节点 = 枚举加一个码（码值递增不复用，事件键引用 `MQ.Tag.*`）+ handler 实现类，`EvidenceBizTypeTest` 补契约断言
 

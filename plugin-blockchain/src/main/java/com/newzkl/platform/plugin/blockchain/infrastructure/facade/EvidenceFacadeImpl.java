@@ -53,8 +53,6 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
         entity.setClientId(evidenceClient.clientId());
         entity.setBizType(bizType);
         entity.setBizNo(request.getBizNo());
-        entity.setTenantId(request.getClientId());
-        entity.setUserId(request.getUserId());
         entity.setContentHash(contentHash);
         entity.setSummary(request.getSummary());
         entity.setEvidenceNo(evidenceNo);

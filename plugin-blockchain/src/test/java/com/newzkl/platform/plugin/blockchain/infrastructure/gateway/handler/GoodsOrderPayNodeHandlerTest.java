@@ -43,7 +43,7 @@ class GoodsOrderPayNodeHandlerTest {
     private OrderRepository orderRepository;
 
     @InjectMocks
-    private GoodsOrderPayNodeHandler handler;
+    private OrderPayNodeHandler handler;
 
     /**
      * 构造单条结果的交易单分页

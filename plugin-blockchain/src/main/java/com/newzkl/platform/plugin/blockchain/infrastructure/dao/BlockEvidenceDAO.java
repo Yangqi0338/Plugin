@@ -31,7 +31,7 @@ public interface BlockEvidenceDAO extends BaseMapper<BlockEvidenceDO> {
                 .notEmptyEq(BlockEvidenceDO::getBizType, query.getBizType())
                 .notEmptyEq(BlockEvidenceDO::getBizNo, query.getBizNo())
                 .notEmptyEq(BlockEvidenceDO::getEvidenceNo, query.getEvidenceNo())
-                .notEmptyEq(BlockEvidenceDO::getUserId, query.getAccountId())
+                .notEmptyEq(BlockEvidenceDO::getAccountId, query.getAccountId())
                 .notEmptyEq(BlockEvidenceDO::getEvidenceState, query.getEvidenceState())
                 ;
         lw.orderBy(query);

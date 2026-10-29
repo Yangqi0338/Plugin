@@ -68,6 +68,9 @@ public interface EvidenceDomain {
     /**
      * 手动重新上链 (上链失败 → 上链成功, 同步)
      *
+     * <p>数据权限: 非平台 (平台管理员/平台员工之外) 仅可操作自己链账户的记录,
+     * 越权统一报「存证记录不存在」防探测</p>
+     *
      * <p>一次请求内完成 扣费(按 fee_cent, 单号加 -MR 后缀防财务域查重) → 上链 → 回填 SUCCESS
      * 与业务冗余; 数据库事务包住扣费与本地写(钱包扣费为本地 REQUIRED, 加入同一事务):
      * 余额不足抛业务异常(事务回滚, 钱未动, 留 FAIL); 上链提交失败同样整体回滚 ——
@@ -80,15 +83,17 @@ public interface EvidenceDomain {
     /**
      * 链上核验 (已上链 → 已核验, 同步)
      *
-     * <p>按存证编号回查链上交易 hash, 与本地回执一致则 CAS(SUCCESS→VERIFIED) 推进终态;
+     * <p>数据权限口径同 {@link #manualRetry(Long)}</p>
+     *
+     * <p>按存证记录回查链上交易 hash, 与本地回执一致则 CAS(SUCCESS→VERIFIED) 推进终态;
      * 链上未查到或 hash 不一致抛业务异常, 记录保持已上链。已核验记录重复核验为查询语义,
      * 直接返回核验结果不回查链; 仅已上链(SUCCESS)记录可核验, 其余状态抛业务异常。
      * 核验通过(含查询语义)按存证编号 upsert 一条核验历史, 重复核验刷新核验时间</p>
      *
-     * @param evidenceNo 存证编号
+     * @param id 存证记录 id
      * @return 核验结果 (核验结果卡片字段; 区块高度/存证主体数据源未接返回 null)
      */
-    EvidenceVerifyDTO verify(String evidenceNo);
+    EvidenceVerifyDTO verify(Long id);
 
     /**
      * 最近上链成功记录 (含已核验, 按上链时间倒序取前 10 条, 圈定当前登录人链账户)
@@ -111,6 +116,9 @@ public interface EvidenceDomain {
 
     /**
      * 按筛选条件分页查存证记录
+     *
+     * <p>数据权限: 平台 (平台管理员/平台员工) 查全量; 其余身份强制圈定自己链账户
+     * (accountId 整体覆写, 无登录态回空分页)</p>
      *
      * @param query 筛选条件 (bizType/bizNo/evidenceNo/userId, 含分页参数)
      * @return 存证记录分页
