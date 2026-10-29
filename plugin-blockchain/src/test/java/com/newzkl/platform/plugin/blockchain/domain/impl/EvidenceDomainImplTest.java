@@ -1,5 +1,9 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
+import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.ChainAccountApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
@@ -10,8 +14,9 @@ import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
-import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -89,6 +94,8 @@ class EvidenceDomainImplTest {
 
     @BeforeEach
     void setUp() {
+        // 存量业务用例默认平台态 (数据权限放行, 不设 accountId); 数据权限/无登录态用例自行改设
+        SecurityContextHolder.set(TokenConstants.DETAILS_IDENTITY, String.valueOf(AccountEnum.Identity.PLATFORM.getCode()));
         // 空实现事务管理器: getTransaction 返回新事务状态, commit/rollback 空操作
         PlatformTransactionManager noopTxManager = new PlatformTransactionManager() {
             @Override
@@ -106,6 +113,23 @@ class EvidenceDomainImplTest {
         };
         evidenceDomain = new EvidenceDomainImpl(evidenceRepository, evidenceSubmitApi,
                 evidenceNodeDispatcher, blockchainConfigApi, chainAccountApi, redissonClient, noopTxManager);
+    }
+
+    @AfterEach
+    void tearDown() {
+        // 清登录态, 防线程变量跨用例残留
+        SecurityContextHolder.remove();
+    }
+
+    /**
+     * 设置登录态 (TTL 线程变量): 数据权限用例自设身份覆盖 setUp 的默认平台态
+     */
+    private void loginAs(Long accountId, AccountEnum.Identity identity) {
+        SecurityContextHolder.set(TokenConstants.DETAILS_IDENTITY, String.valueOf(identity.getCode()));
+        if (accountId != null) {
+            // 令牌拦截器存的是字符串, getAccountId 按 String 取, 存 Long 会 CCE
+            SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, String.valueOf(accountId));
+        }
     }
 
     /**
@@ -557,7 +581,7 @@ class EvidenceDomainImplTest {
         when(evidenceRepository.findById(100L)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(false);
 
-        PlatformException ex = assertThrows(PlatformException.class, () -> evidenceDomain.manualRetry(100L));
+        BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
 
         assertTrue(ex.getMessage().contains("费用不足"));
         verify(evidenceSubmitApi, never()).submit(any(), anyString(), anyString(), anyString());
@@ -577,7 +601,7 @@ class EvidenceDomainImplTest {
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString()))
                 .thenThrow(new IllegalStateException("chain down"));
 
-        PlatformException ex = assertThrows(PlatformException.class, () -> evidenceDomain.manualRetry(100L));
+        BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
 
         assertTrue(ex.getMessage().contains("重新上链失败"));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
@@ -593,7 +617,7 @@ class EvidenceDomainImplTest {
         stubLockAcquired();
         when(evidenceRepository.findById(100L)).thenReturn(record);
 
-        assertThrows(PlatformException.class, () -> evidenceDomain.manualRetry(100L));
+        assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
 
         verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
         verify(evidenceSubmitApi, never()).submit(any(), anyString(), anyString(), anyString());
@@ -607,7 +631,7 @@ class EvidenceDomainImplTest {
         when(redissonClient.getLock(anyString())).thenReturn(rLock);
         when(rLock.tryLock(eq(0L), eq(60L), any(TimeUnit.class))).thenReturn(false);
 
-        assertThrows(PlatformException.class, () -> evidenceDomain.manualRetry(100L));
+        assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
 
         verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
         verify(rLock, never()).unlock();
@@ -617,11 +641,11 @@ class EvidenceDomainImplTest {
     @DisplayName("verify: 链上 hash 与本地回执一致, CAS 推进已核验并返回核验结果")
     void verify_hashMatches_marksVerified() {
         BlockEvidenceDTO record = successRecord();
-        when(evidenceRepository.findByEvidenceNo("CKC-20261006-1a2b3c")).thenReturn(record);
+        when(evidenceRepository.findById(100L)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
-        EvidenceVerifyDTO result = evidenceDomain.verify("CKC-20261006-1a2b3c");
+        EvidenceVerifyDTO result = evidenceDomain.verify(100L);
 
         verify(evidenceRepository).markVerified(100L);
         verify(evidenceRepository).saveVerifyLog(record);
@@ -635,9 +659,9 @@ class EvidenceDomainImplTest {
     void verify_alreadyVerified_querySemantics() {
         BlockEvidenceDTO record = successRecord();
         record.setEvidenceState(EvidenceStateEnum.VERIFIED);
-        when(evidenceRepository.findByEvidenceNo("CKC-20261006-1a2b3c")).thenReturn(record);
+        when(evidenceRepository.findById(100L)).thenReturn(record);
 
-        EvidenceVerifyDTO result = evidenceDomain.verify("CKC-20261006-1a2b3c");
+        EvidenceVerifyDTO result = evidenceDomain.verify(100L);
 
         assertEquals("CKC-20261006-1a2b3c", result.getEvidenceNo());
         assertEquals("tx-abc", result.getChainTxHash());
@@ -665,9 +689,9 @@ class EvidenceDomainImplTest {
     @Test
     @DisplayName("verify: 存证编号不存在, 抛业务异常")
     void verify_recordMissing_throws() {
-        when(evidenceRepository.findByEvidenceNo("CKC-20261006-none")).thenReturn(null);
+        when(evidenceRepository.findById(100L)).thenReturn(null);
 
-        assertThrows(PlatformException.class, () -> evidenceDomain.verify("CKC-20261006-none"));
+        assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
         verify(evidenceRepository, never()).markVerified(anyLong());
@@ -677,9 +701,9 @@ class EvidenceDomainImplTest {
     @DisplayName("verify: 非已上链状态拒绝, 不回查链")
     void verify_stateNotSuccess_rejected() {
         BlockEvidenceDTO record = failRecord();
-        when(evidenceRepository.findByEvidenceNo("CKC-20261006-1a2b3c")).thenReturn(record);
+        when(evidenceRepository.findById(100L)).thenReturn(record);
 
-        assertThrows(PlatformException.class, () -> evidenceDomain.verify("CKC-20261006-1a2b3c"));
+        assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
         verify(evidenceRepository, never()).markVerified(anyLong());
@@ -689,11 +713,11 @@ class EvidenceDomainImplTest {
     @DisplayName("verify: 链上未查到该存证, 核验失败保持已上链")
     void verify_chainMissing_throws() {
         BlockEvidenceDTO record = successRecord();
-        when(evidenceRepository.findByEvidenceNo("CKC-20261006-1a2b3c")).thenReturn(record);
+        when(evidenceRepository.findById(100L)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.empty());
 
-        PlatformException ex = assertThrows(PlatformException.class, () -> evidenceDomain.verify("CKC-20261006-1a2b3c"));
+        BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         assertTrue(ex.getMessage().contains("链上未查到"));
         verify(evidenceRepository, never()).markVerified(anyLong());
@@ -704,11 +728,11 @@ class EvidenceDomainImplTest {
     @DisplayName("verify: 链上 hash 与本地回执不一致, 核验失败保持已上链")
     void verify_hashMismatch_throws() {
         BlockEvidenceDTO record = successRecord();
-        when(evidenceRepository.findByEvidenceNo("CKC-20261006-1a2b3c")).thenReturn(record);
+        when(evidenceRepository.findById(100L)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-other"));
 
-        PlatformException ex = assertThrows(PlatformException.class, () -> evidenceDomain.verify("CKC-20261006-1a2b3c"));
+        BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         assertTrue(ex.getMessage().contains("不一致"));
         verify(evidenceRepository, never()).markVerified(anyLong());
@@ -720,11 +744,115 @@ class EvidenceDomainImplTest {
     void verify_noLocalHash_rejected() {
         BlockEvidenceDTO record = successRecord();
         record.setChainTxHash(null);
-        when(evidenceRepository.findByEvidenceNo("CKC-20261006-1a2b3c")).thenReturn(record);
+        when(evidenceRepository.findById(100L)).thenReturn(record);
 
-        assertThrows(PlatformException.class, () -> evidenceDomain.verify("CKC-20261006-1a2b3c"));
+        assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
         verify(evidenceRepository, never()).markVerified(anyLong());
+    }
+
+    /* -------------- 数据权限 (12-evidence-data-permission) -------------- */
+
+    @Test
+    @DisplayName("数据权限 pageQuery: 非平台强制圈定自己 accountId, 覆写前端注入的 accountIdList")
+    void pageQuery_nonPlatform_forcesOwnAccountId() {
+        loginAs(66L, AccountEnum.Identity.SUPPLIER);
+        EvidenceQuery query = new EvidenceQuery();
+        query.setAccountIdList(List.of(999L));
+
+        evidenceDomain.pageByQuery(query);
+
+        ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
+        verify(evidenceRepository).pageByQuery(captor.capture());
+        assertEquals(List.of(66L), captor.getValue().getAccountIdList());
+    }
+
+    @Test
+    @DisplayName("数据权限 pageQuery: 无登录态回空分页, 不落仓储")
+    void pageQuery_noLogin_emptyPage() {
+        SecurityContextHolder.remove();
+        EvidenceQuery query = new EvidenceQuery();
+
+        IPage<BlockEvidenceDTO> page = evidenceDomain.pageByQuery(query);
+
+        assertEquals(0, page.getTotal());
+        verify(evidenceRepository, never()).pageByQuery(any());
+    }
+
+    @Test
+    @DisplayName("数据权限 pageQuery: 平台原样透传, 不触碰入参圈定")
+    void pageQuery_platform_passthrough() {
+        loginAs(66L, AccountEnum.Identity.PLATFORM);
+        EvidenceQuery query = new EvidenceQuery();
+        query.setAccountIdList(List.of(999L));
+
+        evidenceDomain.pageByQuery(query);
+
+        ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
+        verify(evidenceRepository).pageByQuery(captor.capture());
+        assertEquals(List.of(999L), captor.getValue().getAccountIdList());
+    }
+
+    @Test
+    @DisplayName("数据权限 manualRetry: 非平台重试非本人记录报「存证记录不存在」, 不消耗分布式锁")
+    void manualRetry_notOwn_throwsNotFound() {
+        loginAs(77L, AccountEnum.Identity.SUPPLIER);
+        // failRecord accountId=66, 登录人 77 → 越权
+        when(evidenceRepository.findById(100L)).thenReturn(failRecord());
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
+
+        assertEquals("存证记录不存在", ex.getMessage());
+        verify(redissonClient, never()).getLock(anyString());
+        verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
+    }
+
+    @Test
+    @DisplayName("数据权限 manualRetry: 非平台重试本人记录放行, 走原重试链路")
+    void manualRetry_ownRecord_proceeds() {
+        loginAs(66L, AccountEnum.Identity.SUPPLIER);
+        BlockEvidenceDTO record = failRecord();
+        record.setContentHash("preset-hash");
+        stubLockAcquired();
+        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(true);
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
+
+        evidenceDomain.manualRetry(100L);
+
+        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+    }
+
+    @Test
+    @DisplayName("数据权限 verify: 非平台核验非本人记录报「存证记录不存在」, 无核验副作用")
+    void verify_notOwn_throwsNoSideEffect() {
+        loginAs(77L, AccountEnum.Identity.SUPPLIER);
+        // successRecord 未设 accountId, 与登录人 77 不匹配 → 越权
+        when(evidenceRepository.findById(100L)).thenReturn(successRecord());
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
+
+        assertEquals("存证记录不存在", ex.getMessage());
+        verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
+        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).saveVerifyLog(any());
+    }
+
+    @Test
+    @DisplayName("数据权限 verify: 平台核验任意记录放行")
+    void verify_platform_proceeds() {
+        loginAs(77L, AccountEnum.Identity.PLATFORM);
+        BlockEvidenceDTO record = successRecord();
+        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
+                .thenReturn(Optional.of("tx-abc"));
+
+        EvidenceVerifyDTO result = evidenceDomain.verify(100L);
+
+        verify(evidenceRepository).markVerified(100L);
+        verify(evidenceRepository).saveVerifyLog(record);
+        assertEquals("CKC-20261006-1a2b3c", result.getEvidenceNo());
     }
 }

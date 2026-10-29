@@ -4,6 +4,7 @@ import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
@@ -21,6 +22,7 @@ import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -321,6 +323,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         if (record == null) {
             throw new BusinessException(BaseErrorCode.PARAM, "存证记录不存在");
         }
+        // 非平台仅可重试自己链账户的记录 (越权与不存在同文案防探测); 先于 tryLock, 越权请求不消耗分布式锁
+        checkOwn(record);
         RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + record.getBizType() + ":" + record.getBizNo());
         boolean locked = false;
         try {
@@ -385,11 +389,13 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     @Override
-    public EvidenceVerifyDTO verify(String evidenceNo) {
-        BlockEvidenceDTO record = evidenceRepository.findByEvidenceNo(evidenceNo);
+    public EvidenceVerifyDTO verify(Long id) {
+        BlockEvidenceDTO record = evidenceRepository.findById(id);
         if (record == null) {
             throw new BusinessException(BaseErrorCode.PARAM, "存证记录不存在");
         }
+        // 非平台仅可核验自己链账户的记录 (越权与不存在同文案防探测); 先于核验历史/链回查副作用
+        checkOwn(record);
         // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
         if (record.getEvidenceState() == EvidenceStateEnum.VERIFIED) {
             evidenceRepository.saveVerifyLog(record);
@@ -436,6 +442,34 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
+     * 当前登录人是否平台侧 (平台管理员/平台员工)
+     *
+     * <p>identity 为 null (无登录态/无身份) 按非平台处理 —— retry 涉及扣费, 宁可拒不可放</p>
+     */
+    private boolean isPlatform() {
+        AccountEnum.Identity identity = SecurityUtils.getIdentity();
+        return identity == AccountEnum.Identity.PLATFORM || identity == AccountEnum.Identity.EMP;
+    }
+
+    /**
+     * 归属校验: 非平台仅可操作自己链账户的记录
+     *
+     * <p>只按 accountId 圈定, accountType 不参与; 越权统一报「存证记录不存在」防 id 探测,
+     * record 为空与越权同文案, 调用点的空判可交由本方法一并覆盖</p>
+     *
+     * @param record 目标记录 (findById 结果, 可为 null)
+     */
+    private void checkOwn(BlockEvidenceDTO record) {
+        if (isPlatform()) {
+            return;
+        }
+        Long accountId = SecurityUtils.getAccountId();
+        if (accountId == null || record == null || !accountId.equals(record.getAccountId())) {
+            throw new BusinessException(BaseErrorCode.PARAM, "存证记录不存在");
+        }
+    }
+
+    /**
      * 组装核验结果 (本地记录直出, 链侧扩展字段联调后补)
      *
      * <p>区块高度待 CKC 查询响应解析后映射; 存证主体名称数据源未接, 本期留空;
@@ -457,6 +491,16 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     @Override
     public IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query) {
+        if (!isPlatform()) {
+            Long accountId = SecurityUtils.getAccountId();
+            if (accountId == null) {
+                // 无登录态: 不允许查任何数据, 回空分页 (getLw 的 notEmptyEq 对 null 不拼条件, 不可放行到 DAO)
+                return new Page<>(query.getPageNo(), query.getPageSize(), 0);
+            }
+            // 非平台强制圈定自己的链账户: 整体覆写 accountIdList, 防 @RequestBody 自带 accountId 注入越权
+            query.setAccountIdList(List.of(accountId));
+        }
+        // 平台分支不触碰 query, 原样透传
         return evidenceRepository.pageByQuery(query);
     }
 
