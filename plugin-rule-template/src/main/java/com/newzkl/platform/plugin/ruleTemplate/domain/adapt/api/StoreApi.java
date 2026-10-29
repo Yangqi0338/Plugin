@@ -48,17 +48,28 @@ public interface StoreApi {
     void updateStyleCode(Long storeId, String styleCode);
 
     /**
-     * 获取渠道选品互斥锁，并持有至当前事务完成
+     * 按渠道与铺货记录ID批量解析商品SPU ID
      *
-     * @param channelId 执行选品的渠道主键；调用须处于有效事务内
+     * @param channelId 铺货记录所属渠道账号
+     * @param goodsIds 铺货记录ID集合
+     * @return SPU ID集合，入参为空返回空列表
      */
-    void syncStoreGoods(Long sourceChannelId, Long channelId, List<Long> goodsIds);
+    List<Long> spuIdsByGoodsIds(Long channelId, List<Long> goodsIds);
 
     /**
-     * 将模板商品上架到当前渠道；商品位扣减由门店商品域统一完成。
+     * 将样板店渠道的铺货记录复制到目标渠道，目标已有选品的商品不覆盖
      *
-     * @param channelId 当前渠道账号
-     * @param goodsIds 模板内全部商品 ID
+     * @param sourceChannelId 样板店所属渠道账号
+     * @param channelId 目标渠道账号
+     * @param spuIds 待复制的SPU ID集合
      */
-    void shelfGoods(Long channelId, List<Long> goodsIds);
+    void syncStoreGoods(Long sourceChannelId, Long channelId, List<Long> spuIds);
+
+    /**
+     * 为目标渠道补齐样式内商品的选品，不受目标渠道选品范围限制
+     *
+     * @param channelId 目标渠道账号
+     * @param spuIds 样式内全部SPU ID
+     */
+    void shelfGoods(Long channelId, List<Long> spuIds);
 }

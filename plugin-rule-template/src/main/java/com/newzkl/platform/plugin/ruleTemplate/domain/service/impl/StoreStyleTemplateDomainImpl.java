@@ -2,7 +2,6 @@ package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
@@ -117,20 +116,44 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         }
         target = templateRepository.save(target);
 
-        Set<Long> goods = new LinkedHashSet<>();
-        for (String styleCode : target.getStyleCodeList()) {
-            StyleDTO style = styleRepository.detail(styleCode);
-            if (style != null) {
-                goods.addAll(ObjectUtil.defaultIfNull(style.getGoodsIdList(), List.of()));
-            }
-        }
-        if (!goods.isEmpty()) {
-            storeApi.syncStoreGoods(source.getModelShopCreatorId(), SecurityUtils.getAccountId(),
-                    new ArrayList<>(goods));
+        Long sourceChannelId = source.getModelShopCreatorId() != null
+                ? source.getModelShopCreatorId() : source.getCreatorId();
+        List<Long> spuIds = resolveSpuIds(target, sourceChannelId);
+        if (!spuIds.isEmpty()) {
+            storeApi.syncStoreGoods(sourceChannelId, SecurityUtils.getAccountId(), spuIds);
         }
         localMessageApi.publishTemplateCreated(
                 new TemplateCreatedEvent(target.getId(), source.getId(), target.getType()));
         return target;
+    }
+
+    /**
+     * 汇总模板内全部样式对应的商品SPU集合
+     *
+     * <p>优先取样式保存的SPU集合; 历史样式按样板店渠道商把商品清单兜底解析为SPU</p>
+     *
+     * @param template            模板
+     * @param modelShopChannelId 样板店所属渠道商账号ID
+     * @return 去重后的SPU集合, 无商品时为空列表
+     */
+    private List<Long> resolveSpuIds(StoreStyleTemplateDTO template, Long modelShopChannelId) {
+        Set<Long> spuIds = new LinkedHashSet<>();
+        List<Long> legacyGoodsIds = new ArrayList<>();
+        for (String styleCode : template.getStyleCodeList()) {
+            StyleDTO style = styleRepository.detail(styleCode);
+            if (style == null) {
+                continue;
+            }
+            if (CollUtil.isNotEmpty(style.getSpuIdList())) {
+                spuIds.addAll(style.getSpuIdList());
+            } else if (CollUtil.isNotEmpty(style.getGoodsIdList())) {
+                legacyGoodsIds.addAll(style.getGoodsIdList());
+            }
+        }
+        if (CollUtil.isNotEmpty(legacyGoodsIds) && modelShopChannelId != null) {
+            spuIds.addAll(storeApi.spuIdsByGoodsIds(modelShopChannelId, legacyGoodsIds));
+        }
+        return new ArrayList<>(spuIds);
     }
 
     /**

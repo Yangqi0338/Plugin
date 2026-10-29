@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
@@ -11,6 +12,7 @@ import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StoreApi;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTemplateRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
@@ -45,6 +47,11 @@ public class StyleDomainImpl implements StyleDomain {
     private final StoreStyleTemplateRepository templateRepository;
 
     /**
+     * 铺货记录与商品SPU映射端口
+     */
+    private final StoreApi storeApi;
+
+    /**
      * {@inheritDoc}
      */
     @Override
@@ -71,6 +78,7 @@ public class StyleDomainImpl implements StyleDomain {
         style.setCode(null);
         style.setTemplateCode(template.getCode());
         style.setState(StoreStyleEnum.State.ENABLE);
+        style.setSpuIdList(resolveSpuIds(style.getGoodsIdList()));
         style = styleRepository.create(style);
 
         List<String> codes = template.getStyleCodeList() == null
@@ -109,7 +117,28 @@ public class StyleDomainImpl implements StyleDomain {
         }
 
         StyleDTO update = TransferUtils.transfer(req, StyleDTO::new);
+        // 未携带商品清单的更新不改动既有 SPU 集合
+        if (req.getGoodsIdList() != null) {
+            update.setSpuIdList(resolveSpuIds(req.getGoodsIdList()));
+        }
         styleRepository.update(update);
+    }
+
+    /**
+     * 按当前渠道商把铺货记录解析为商品SPU集合
+     *
+     * @param goodsIdList 铺货记录ID集合, 可为空
+     * @return SPU集合, 无有效入参返回空列表
+     */
+    private List<Long> resolveSpuIds(List<Long> goodsIdList) {
+        if (CollUtil.isEmpty(goodsIdList)) {
+            return new ArrayList<>();
+        }
+        Long channelId = SecurityUtils.getAccountId();
+        if (channelId == null) {
+            return new ArrayList<>();
+        }
+        return storeApi.spuIdsByGoodsIds(channelId, goodsIdList);
     }
 
     /**

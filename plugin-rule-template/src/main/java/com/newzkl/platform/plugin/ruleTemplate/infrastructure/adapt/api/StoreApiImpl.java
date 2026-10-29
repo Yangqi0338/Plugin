@@ -1,11 +1,13 @@
 package com.newzkl.platform.plugin.ruleTemplate.infrastructure.adapt.api;
 
+import cn.hutool.core.collection.CollUtil;
 import com.newzkl.platform.base.biz.store.facade.StoreFacade;
 import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
 import com.newzkl.platform.base.biz.store.facade.model.ChannelGoodsRpcQuery;
 import com.newzkl.platform.base.biz.store.facade.model.DefaultStoreRpcQuery;
 import com.newzkl.platform.base.biz.store.facade.model.ModelShopSyncRpcReq;
 import com.newzkl.platform.base.biz.store.facade.model.StoreChannelRpcQuery;
+import com.newzkl.platform.base.biz.store.facade.model.StoreGoodsIdsRpcQuery;
 import com.newzkl.platform.base.biz.store.facade.model.StoreInfoRpcVO;
 import com.newzkl.platform.base.biz.store.facade.model.StoreRpcQuery;
 import com.newzkl.platform.base.biz.store.facade.model.StoreStyleCodeRpcReq;
@@ -70,16 +72,27 @@ public class StoreApiImpl implements StoreApi {
      * {@inheritDoc}
      */
     @Override
-    public void syncStoreGoods(Long sourceChannelId, Long channelId, List<Long> goodsIds) {
-        storeGoodsFacade.syncModelShopGoods(ModelShopSyncRpcReq.of(sourceChannelId, channelId, goodsIds));
+    public List<Long> spuIdsByGoodsIds(Long channelId, List<Long> goodsIds) {
+        return storeGoodsFacade.querySpuIdsByGoodsIds(StoreGoodsIdsRpcQuery.of(channelId, goodsIds));
     }
 
     /**
      * {@inheritDoc}
      */
     @Override
-    public void shelfGoods(Long channelId, List<Long> goodsIds) {
-        List<Long> pending = storeGoodsFacade.filterNotDistributedGoodsIds(ChannelGoodsRpcQuery.of(channelId, goodsIds));
+    public void syncStoreGoods(Long sourceChannelId, Long channelId, List<Long> spuIds) {
+        storeGoodsFacade.syncModelShopGoods(ModelShopSyncRpcReq.of(sourceChannelId, channelId, spuIds));
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void shelfGoods(Long channelId, List<Long> spuIds) {
+        if (channelId == null || CollUtil.isEmpty(spuIds)) {
+            return;
+        }
+        List<Long> pending = storeGoodsFacade.filterNotDistributedGoodsIds(ChannelGoodsRpcQuery.of(channelId, spuIds));
         if (!pending.isEmpty()) {
             storeGoodsFacade.selectStyleGoods(ChannelGoodsRpcQuery.of(channelId, pending));
         }

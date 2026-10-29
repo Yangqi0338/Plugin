@@ -62,10 +62,16 @@ public class StyleDO extends BaseDO {
     private String styleContent;
 
     /**
-     * 商品id集合, 存库逗号拼接(goods_id_list_str), 取出自动解码为 List
+     * 商品id集合, 存库逗号拼接, 取出自动解码为 List
      */
     @TableField(typeHandler = NumberCommaListTypeHandler.class)
     private List<Long> goodsIdList;
+
+    /**
+     * 商品spu id集合, 存库逗号拼接, 取出自动解码为 List
+     */
+    @TableField(typeHandler = NumberCommaListTypeHandler.class)
+    private List<Long> spuIdList;
 
     /**
      * 预览图
