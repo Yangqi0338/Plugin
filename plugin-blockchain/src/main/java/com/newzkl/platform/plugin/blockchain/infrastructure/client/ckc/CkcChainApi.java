@@ -46,29 +46,4 @@ public interface CkcChainApi {
      */
     @Post(url = "/api/order_hash/query")
     CKCResponse<CKCChainData> queryOrderHash(@DataObject Map<String, String> bizParams);
-
-    /**
-     * 数字凭证上链
-     *
-     * <p>POST /api/cert/create, 公开文档业务字段(参考, 以联调文档为准):
-     * title(凭证名称)/user_id(归属用户)/hash(摘要) 或 file_id/scene(场景);
-     * 证书类存证 {@code CERTIFICATE_ISSUE} 走本接口</p>
-     *
-     * @param bizParams 业务参数(key 为平台 API 字段名)
-     * @return 平台响应 (data 含链上记录编号)
-     */
-    @Post(url = "/api/cert/create")
-    CKCResponse<CKCChainData> createCert(@DataObject Map<String, String> bizParams);
-
-    /**
-     * 数字凭证查询
-     *
-     * <p>POST /api/cert/query, 公开文档业务字段(参考, 以联调文档为准): cert_id;
-     * 证书类存证提交前预查走本接口</p>
-     *
-     * @param bizParams 业务参数(key 为平台 API 字段名)
-     * @return 平台响应 (data 含链上记录信息)
-     */
-    @Post(url = "/api/cert/query")
-    CKCResponse<CKCChainData> queryCert(@DataObject Map<String, String> bizParams);
 }
