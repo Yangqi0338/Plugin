@@ -42,8 +42,7 @@ public interface StoreStyleTemplateDAO extends BaseMapper<StoreStyleTemplateDO> 
                 .notEmptyIn(StoreStyleTemplateDO::getState, query.getStateList())
                 .notEmptyIn(StoreStyleTemplateDO::getCreatorId, query.getAccountIdList())
                 .notEmptyEq(StoreStyleTemplateDO::getIsModelShop, query.getIsModelShop())
-                .between(StoreStyleTemplateDO::getCreateTime, query.getCreateTime())
-                .orderByDesc(StoreStyleTemplateDO::getId);
+                .between(StoreStyleTemplateDO::getCreateTime, query.getCreateTime());
         wrapper.orderBy(query);
         return wrapper;
     }
