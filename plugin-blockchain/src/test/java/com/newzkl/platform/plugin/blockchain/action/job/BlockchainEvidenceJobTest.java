@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.action.job;
 
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,7 +45,7 @@ class BlockchainEvidenceJobTest {
     private BlockEvidenceDTO record(long id) {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setId(id);
-        record.setBizType(EvidenceBizType.GOODS_AUDIT);
+        record.setBizType(BizType.GOODS_AUDIT);
         record.setBizNo("9527");
         return record;
     }

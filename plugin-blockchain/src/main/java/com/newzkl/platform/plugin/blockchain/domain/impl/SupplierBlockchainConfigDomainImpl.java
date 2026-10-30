@@ -11,7 +11,7 @@ import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigItemVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigVO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.ConfigSupplierDO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -35,8 +35,8 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
      * 受配置管控的上链场景
      * @ext 与 BlockchainConfigVO.sceneOn 的 switch 保持同一场景集合
      */
-    private static final List<EvidenceBizType> CONTROLLED_SCENES = List.of(
-            EvidenceBizType.GOODS_AUDIT, EvidenceBizType.ORDER_PAY, EvidenceBizType.LOGISTICS_DELIVERY);
+    private static final List<BizType> CONTROLLED_SCENES = List.of(
+            BizType.GOODS_AUDIT, BizType.ORDER_PAY, BizType.LOGISTICS_DELIVERY);
 
     private final BlockchainConfigApi blockchainConfigApi;
     private final ConfigSupplierRepository configSupplierRepository;
@@ -47,7 +47,7 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
         BlockchainConfigVO supplierConfig = parseSupplierConfig(supplierId);
 
         List<SupplierConfigItemVO> resultList = new ArrayList<>();
-        for (EvidenceBizType scene : CONTROLLED_SCENES) {
+        for (BizType scene : CONTROLLED_SCENES) {
             if (!platformConfig.sceneOn(scene)) {
                 continue;
             }

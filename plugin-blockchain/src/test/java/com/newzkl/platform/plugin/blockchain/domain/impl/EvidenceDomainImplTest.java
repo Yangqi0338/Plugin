@@ -12,8 +12,9 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHa
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,6 +50,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -138,10 +141,10 @@ class EvidenceDomainImplTest {
     private BlockEvidenceDTO waitingRecord() {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setId(100L);
-        record.setBizType(EvidenceBizType.GOODS_AUDIT);
+        record.setBizType(BizType.GOODS_AUDIT);
         record.setBizNo("9527");
         record.setEvidenceNo("CKC-20261006-1a2b3c");
-        record.setEvidenceState(EvidenceStateEnum.WAIT);
+        record.setEvidenceState(State.WAIT);
         record.setRetryCount(0);
         return record;
     }
@@ -151,7 +154,7 @@ class EvidenceDomainImplTest {
      */
     private BlockEvidenceDTO failRecord() {
         BlockEvidenceDTO record = waitingRecord();
-        record.setEvidenceState(EvidenceStateEnum.FAIL);
+        record.setEvidenceState(State.FAIL);
         record.setRetryCount(3);
         record.setAccountId(66L);
         record.setAccountType(1);
@@ -164,7 +167,7 @@ class EvidenceDomainImplTest {
      */
     private BlockEvidenceDTO successRecord() {
         BlockEvidenceDTO record = waitingRecord();
-        record.setEvidenceState(EvidenceStateEnum.SUCCESS);
+        record.setEvidenceState(State.SUCCESS);
         record.setChainTxHash("tx-abc");
         return record;
     }
@@ -198,14 +201,15 @@ class EvidenceDomainImplTest {
     void preEvidence_firstInsert_returnsTrue() {
         BlockEvidenceDTO record = waitingRecord();
         record.setEvidenceNo(null);
-        when(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT, "9527"))
+        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class))).thenReturn(1L);
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
 
         boolean inserted = evidenceDomain.preEvidence(record);
 
         assertTrue(inserted);
-        assertEquals(EvidenceStateEnum.WAIT, record.getEvidenceState());
+        assertEquals(State.WAIT, record.getEvidenceState());
         String evidenceNo = record.getEvidenceNo();
         assertNotNull(evidenceNo);
         assertTrue(evidenceNo.matches("CKC-\\d{8}-[0-9a-z]{1,13}"), "编号格式应为 CKC-{yyyyMMdd}-{雪花ID36进制} : " + evidenceNo);
@@ -216,7 +220,8 @@ class EvidenceDomainImplTest {
     @DisplayName("preEvidence: (bizType,bizNo) 已存在返回 false 且不重复插入")
     void preEvidence_alreadyExists_returnsFalseAndSkips() {
         BlockEvidenceDTO record = waitingRecord();
-        when(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT, "9527"))
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
+        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(new BlockEvidenceDTO());
 
         boolean inserted = evidenceDomain.preEvidence(record);
@@ -229,7 +234,8 @@ class EvidenceDomainImplTest {
     @DisplayName("preEvidence: 并发唯一键冲突视为已存在, 返回 false 不阻断")
     void preEvidence_duplicateKey_race_returnsFalse() {
         BlockEvidenceDTO record = waitingRecord();
-        when(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT, "9527"))
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
+        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class)))
                 .thenThrow(new DuplicateKeyException("uk_biz_type_biz_no"));
@@ -243,7 +249,8 @@ class EvidenceDomainImplTest {
     @DisplayName("preEvidence: 其他插入异常上抛, 由发送侧阻断")
     void preEvidence_otherError_propagates() {
         BlockEvidenceDTO record = waitingRecord();
-        when(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT, "9527"))
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
+        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class)))
                 .thenThrow(new IllegalStateException("db down"));
@@ -256,15 +263,15 @@ class EvidenceDomainImplTest {
     void process_notOnChain_submitsThenCommits() {
         BlockEvidenceDTO record = waitingRecord();
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
-        when(evidenceSubmitApi.submit(eq(EvidenceBizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), anyString()))
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(eq(BizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), anyString()))
                 .thenReturn("tx-abc");
         record.setContentHash("preset-hash");
 
         evidenceDomain.process(record);
 
         ArgumentCaptor<String> metaCaptor = ArgumentCaptor.forClass(String.class);
-        verify(evidenceSubmitApi).submit(eq(EvidenceBizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), metaCaptor.capture());
+        verify(evidenceSubmitApi).submit(eq(BizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), metaCaptor.capture());
         assertTrue(metaCaptor.getValue().contains("\"bizType\":1"));
         assertTrue(metaCaptor.getValue().contains("\"bizNode\":\"GOODS_AUDIT\""));
         assertTrue(metaCaptor.getValue().contains("\"event\":\"goods:spu:audit:pass\""));
@@ -281,7 +288,7 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
         evidenceDomain.process(record);
@@ -299,7 +306,7 @@ class EvidenceDomainImplTest {
         record.setAccountType(1);
         record.setFeeCent(100L);
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         evidenceDomain.process(record);
@@ -317,7 +324,7 @@ class EvidenceDomainImplTest {
         record.setAccountId(66L);
         record.setAccountType(1);
         stubChargedConfig();
-        when(evidenceRepository.listByState(EvidenceStateEnum.WAIT, 100)).thenReturn(List.of(record));
+        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
         when(evidenceRepository.markChaining(100L, 100L)).thenReturn(true);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString())).thenReturn(true);
 
@@ -334,14 +341,14 @@ class EvidenceDomainImplTest {
         record.setAccountId(66L);
         record.setAccountType(1);
         stubChargedConfig();
-        when(evidenceRepository.listByState(EvidenceStateEnum.WAIT, 100)).thenReturn(List.of(record));
+        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
         when(evidenceRepository.markChaining(100L, 100L)).thenReturn(true);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString())).thenReturn(false);
 
         int charged = evidenceDomain.chargeWaiting(100);
 
         assertEquals(0, charged);
-        verify(evidenceRepository).updateRetry(eq(100L), eq(FAIL_REASON_INSUFFICIENT), eq(EvidenceStateEnum.FAIL));
+        verify(evidenceRepository).updateRetry(eq(100L), eq(FAIL_REASON_INSUFFICIENT), eq(State.FAIL));
     }
 
     @Test
@@ -349,7 +356,7 @@ class EvidenceDomainImplTest {
     void chargeWaiting_free_advancesWithoutLedger() {
         BlockEvidenceDTO record = waitingRecord();
         when(blockchainConfigApi.queryConfig()).thenReturn(new BlockchainConfigVO());
-        when(evidenceRepository.listByState(EvidenceStateEnum.WAIT, 100)).thenReturn(List.of(record));
+        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
         when(evidenceRepository.markChaining(100L, null)).thenReturn(true);
 
         int charged = evidenceDomain.chargeWaiting(100);
@@ -366,7 +373,7 @@ class EvidenceDomainImplTest {
         record.setAccountId(66L);
         record.setAccountType(1);
         stubChargedConfig();
-        when(evidenceRepository.listByState(EvidenceStateEnum.WAIT, 100)).thenReturn(List.of(record));
+        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
         when(evidenceRepository.markChaining(100L, 100L)).thenReturn(false);
 
         int charged = evidenceDomain.chargeWaiting(100);
@@ -384,14 +391,14 @@ class EvidenceDomainImplTest {
         record.setAccountType(1);
         record.setFeeCent(100L);
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString()))
                 .thenThrow(new IllegalStateException("chain down"));
 
         boolean processed = evidenceDomain.process(record);
 
         assertFalse(processed);
-        verify(evidenceRepository).updateRetry(eq(100L), eq("chain down"), eq(EvidenceStateEnum.CHAINING));
+        verify(evidenceRepository).updateRetry(eq(100L), eq("chain down"), eq(State.CHAINING));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
         verify(evidenceRepository, never()).updateResult(anyLong(), anyString(), anyString());
         verify(rLock).unlock();
@@ -416,7 +423,7 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         assertTrue(evidenceDomain.process(record));
@@ -430,7 +437,7 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
 
@@ -445,17 +452,17 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
         record.setChainTxHash(null);
-        record.setEvidenceState(EvidenceStateEnum.WAIT);
+        record.setEvidenceState(State.WAIT);
 
         evidenceDomain.process(record);
 
         assertEquals("tx-abc", record.getChainTxHash());
         assertEquals("preset-hash", record.getContentHash());
-        assertEquals(EvidenceStateEnum.SUCCESS, record.getEvidenceState());
+        assertEquals(State.SUCCESS, record.getEvidenceState());
     }
 
     @Test
@@ -464,7 +471,7 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = waitingRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.empty());
 
@@ -479,7 +486,7 @@ class EvidenceDomainImplTest {
     void markFail_belowThreshold_staysChaining() {
         evidenceDomain.markFail(100L, "boom");
 
-        verify(evidenceRepository).updateRetry(eq(100L), eq("boom"), eq(EvidenceStateEnum.CHAINING));
+        verify(evidenceRepository).updateRetry(eq(100L), eq("boom"), eq(State.CHAINING));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
 
@@ -492,7 +499,7 @@ class EvidenceDomainImplTest {
         record.setAccountType(1);
         record.setFeeCent(100L);
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(EvidenceStateEnum.FAIL))).thenReturn(true);
+        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(State.FAIL))).thenReturn(true);
 
         evidenceDomain.markFail(100L, "boom");
 
@@ -505,7 +512,7 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = waitingRecord();
         record.setRetryCount(2);
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(EvidenceStateEnum.FAIL))).thenReturn(true);
+        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(State.FAIL))).thenReturn(true);
 
         evidenceDomain.markFail(100L, "boom");
 
@@ -521,7 +528,7 @@ class EvidenceDomainImplTest {
         record.setAccountType(1);
         record.setFeeCent(100L);
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(EvidenceStateEnum.FAIL))).thenReturn(false);
+        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(State.FAIL))).thenReturn(false);
 
         evidenceDomain.markFail(100L, "boom");
 
@@ -529,13 +536,27 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("pageByQuery: 透传仓储分页查询")
-    void pageByQuery_delegates() {
+    @DisplayName("pageByQuery: 丢弃前端注入的排序/账户/主键圈定, 固定排除待上链状态, 仅保留分页")
+    void pageByQuery_stripsConditions_fixedStates() {
         EvidenceQuery query = new EvidenceQuery();
+        query.reset();
+        query.setSortField(List.of("id"));
+        query.setAccountIdList(List.of(999L));
+        query.setIdList(List.of(1L));
 
         evidenceDomain.pageByQuery(query);
 
-        verify(evidenceRepository).pageByQuery(query);
+        ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
+        verify(evidenceRepository).pageByQuery(captor.capture());
+        EvidenceQuery fixed = captor.getValue();
+        assertNull(fixed.getSortField());
+        assertNull(fixed.getAccountIdList());
+        assertNull(fixed.getIdList());
+        // 上链中及以后: 排除待上链(WAIT), 其余状态全出
+        assertEquals(State.WAIT, fixed.getExcludeState());
+        assertNull(fixed.getEvidenceState());
+        assertEquals(query.getPageNo(), fixed.getPageNo());
+        assertEquals(query.getPageSize(), fixed.getPageSize());
     }
 
     @Test
@@ -546,7 +567,7 @@ class EvidenceDomainImplTest {
         stubLockAcquired();
         when(evidenceRepository.findById(100L)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(true);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         evidenceDomain.manualRetry(100L);
@@ -564,7 +585,7 @@ class EvidenceDomainImplTest {
         record.setContentHash("preset-hash");
         stubLockAcquired();
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         evidenceDomain.manualRetry(100L);
@@ -597,7 +618,7 @@ class EvidenceDomainImplTest {
         stubLockAcquired();
         when(evidenceRepository.findById(100L)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(true);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString()))
                 .thenThrow(new IllegalStateException("chain down"));
 
@@ -613,7 +634,7 @@ class EvidenceDomainImplTest {
     @DisplayName("manualRetry: 状态非 FAIL(上链中/已上链)拒绝, 不动账")
     void manualRetry_stateNotFail_rejected() {
         BlockEvidenceDTO record = failRecord();
-        record.setEvidenceState(EvidenceStateEnum.CHAINING);
+        record.setEvidenceState(State.CHAINING);
         stubLockAcquired();
         when(evidenceRepository.findById(100L)).thenReturn(record);
 
@@ -642,7 +663,7 @@ class EvidenceDomainImplTest {
     void verify_hashMatches_marksVerified() {
         BlockEvidenceDTO record = successRecord();
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
         EvidenceVerifyDTO result = evidenceDomain.verify(100L);
@@ -658,7 +679,7 @@ class EvidenceDomainImplTest {
     @DisplayName("verify: 已核验记录重复核验为查询语义, 直接回显不回查链")
     void verify_alreadyVerified_querySemantics() {
         BlockEvidenceDTO record = successRecord();
-        record.setEvidenceState(EvidenceStateEnum.VERIFIED);
+        record.setEvidenceState(State.VERIFIED);
         when(evidenceRepository.findById(100L)).thenReturn(record);
 
         EvidenceVerifyDTO result = evidenceDomain.verify(100L);
@@ -684,6 +705,48 @@ class EvidenceDomainImplTest {
         evidenceDomain.listRecentVerifyLogs();
 
         verify(evidenceRepository).listRecentVerifyLogs(10, null, null);
+    }
+
+    @Test
+    @DisplayName("listRecentChained: 平台账号即使带 accountId 也查全量 (圈定参数透传 null)")
+    void listRecentChained_platform_ignoresOwnScope() {
+        loginAs(9L, AccountEnum.Identity.PLATFORM);
+
+        evidenceDomain.listRecentChained();
+
+        verify(evidenceRepository).listRecentChained(10, null, null);
+    }
+
+    @Test
+    @DisplayName("listRecentChained: 无登录态回空列表, 不触仓储")
+    void listRecentChained_noLogin_returnsEmpty() {
+        SecurityContextHolder.remove();
+
+        List<BlockEvidenceDTO> result = evidenceDomain.listRecentChained();
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(evidenceRepository);
+    }
+
+    @Test
+    @DisplayName("listRecentVerifyLogs: 平台账号即使带 accountId 也查全量 (圈定参数透传 null)")
+    void listRecentVerifyLogs_platform_ignoresOwnScope() {
+        loginAs(9L, AccountEnum.Identity.PLATFORM);
+
+        evidenceDomain.listRecentVerifyLogs();
+
+        verify(evidenceRepository).listRecentVerifyLogs(10, null, null);
+    }
+
+    @Test
+    @DisplayName("listRecentVerifyLogs: 无登录态回空列表, 不触仓储")
+    void listRecentVerifyLogs_noLogin_returnsEmpty() {
+        SecurityContextHolder.remove();
+
+        List<EvidenceVerifyLogDTO> result = evidenceDomain.listRecentVerifyLogs();
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(evidenceRepository);
     }
 
     @Test
@@ -714,7 +777,7 @@ class EvidenceDomainImplTest {
     void verify_chainMissing_throws() {
         BlockEvidenceDTO record = successRecord();
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
@@ -729,7 +792,7 @@ class EvidenceDomainImplTest {
     void verify_hashMismatch_throws() {
         BlockEvidenceDTO record = successRecord();
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-other"));
 
         BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
@@ -766,6 +829,8 @@ class EvidenceDomainImplTest {
         ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
         verify(evidenceRepository).pageByQuery(captor.capture());
         assertEquals(List.of(66L), captor.getValue().getAccountIdList());
+        // 非平台按 身份换算的客户类型 圈定 (SUPPLIER → 1), 双条件与 recentChained 口径一致
+        assertEquals(1, captor.getValue().getAccountType());
     }
 
     @Test
@@ -781,8 +846,8 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("数据权限 pageQuery: 平台原样透传, 不触碰入参圈定")
-    void pageQuery_platform_passthrough() {
+    @DisplayName("数据权限 pageQuery: 平台不带账户圈定查全量, 仅保留分页与状态圈定")
+    void pageQuery_platform_fullScope() {
         loginAs(66L, AccountEnum.Identity.PLATFORM);
         EvidenceQuery query = new EvidenceQuery();
         query.setAccountIdList(List.of(999L));
@@ -791,7 +856,10 @@ class EvidenceDomainImplTest {
 
         ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
         verify(evidenceRepository).pageByQuery(captor.capture());
-        assertEquals(List.of(999L), captor.getValue().getAccountIdList());
+        assertNull(captor.getValue().getAccountIdList());
+        assertNull(captor.getValue().getAccountType());
+        // 平台同样只出「上链中及以后」: 排除 WAIT
+        assertEquals(State.WAIT, captor.getValue().getExcludeState());
     }
 
     @Test
@@ -817,7 +885,7 @@ class EvidenceDomainImplTest {
         stubLockAcquired();
         when(evidenceRepository.findById(100L)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(true);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         evidenceDomain.manualRetry(100L);
@@ -846,7 +914,7 @@ class EvidenceDomainImplTest {
         loginAs(77L, AccountEnum.Identity.PLATFORM);
         BlockEvidenceDTO record = successRecord();
         when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceSubmitApi.queryChainTxHash(EvidenceBizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
         EvidenceVerifyDTO result = evidenceDomain.verify(100L);

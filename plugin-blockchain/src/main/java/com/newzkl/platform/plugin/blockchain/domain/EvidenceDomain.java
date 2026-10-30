@@ -14,6 +14,13 @@ import java.util.List;
  * @author noah
  */
 public interface EvidenceDomain {
+    /**
+     * 分页查存证记录 (控制台列表)
+     *
+     * @param query 分页参数 (其余筛选条件不生效)
+     * @return 存证记录分页
+     */
+    IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query);
 
     /**
      * 发送前幂等创建一条待上链记录
@@ -96,32 +103,22 @@ public interface EvidenceDomain {
     EvidenceVerifyDTO verify(Long id);
 
     /**
-     * 最近上链成功记录 (含已核验, 按上链时间倒序取前 10 条, 圈定当前登录人链账户)
+     * 最近上链成功记录 (含已核验, 按上链时间倒序取前 10 条)
      *
-     * <p>登录态在领域内自取 (accountId 取登录态, 客户类型由登录身份换算链账户口径),
-     * 调用方零参数; 身份未映射仅按 accountId 圈定</p>
+     * <p>平台账号查全量; 非平台圈定登录人链账户 (accountId 取登录态, 客户类型由登录身份
+     * 换算链账户口径), 登录态在领域内自取, 调用方零参数; 无登录态回空列表;
+     * 身份未映射仅按 accountId 圈定</p>
      *
      * @return 上链成功记录列表 (核验页快捷试例)
      */
     List<BlockEvidenceDTO> listRecentChained();
 
     /**
-     * 核验历史最新记录 (按核验时间倒序取前 10 条, 圈定当前登录人链账户)
+     * 核验历史最新记录 (按核验时间倒序取前 10 条)
      *
      * <p>登录态在领域内自取, 口径同 {@link #listRecentChained()}</p>
      *
      * @return 核验历史记录列表 (核验页历史记录快捷入口)
      */
     List<EvidenceVerifyLogDTO> listRecentVerifyLogs();
-
-    /**
-     * 按筛选条件分页查存证记录
-     *
-     * <p>数据权限: 平台 (平台管理员/平台员工) 查全量; 其余身份强制圈定自己链账户
-     * (accountId 整体覆写, 无登录态回空分页)</p>
-     *
-     * @param query 筛选条件 (bizType/bizNo/evidenceNo/userId, 含分页参数)
-     * @return 存证记录分页
-     */
-    IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query);
 }

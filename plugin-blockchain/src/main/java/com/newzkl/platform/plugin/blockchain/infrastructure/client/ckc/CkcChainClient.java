@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.client.ckc;
 
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,11 +30,21 @@ public class CkcChainClient implements EvidenceClient {
      */
     private static final String CLIENT_ID = "ckc";
 
+    /**
+     * 链展示名
+     */
+    private static final String CHAIN_NAME = "中国知链CKC主网";
+
     private final CkcChainApi ckcChainApi;
 
     @Override
     public String clientId() {
         return CLIENT_ID;
+    }
+
+    @Override
+    public String chainName() {
+        return CHAIN_NAME;
     }
 
     /**
@@ -45,7 +55,7 @@ public class CkcChainClient implements EvidenceClient {
      * (平台建议敏感场景只交摘要)</p>
      */
     @Override
-    public String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta) {
+    public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
         return submitOrderHash(evidenceNo, contentHash, meta);
     }
 
@@ -56,7 +66,7 @@ public class CkcChainClient implements EvidenceClient {
      * 重复上链由介质侧唯一编号幂等兜底</p>
      */
     @Override
-    public Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
+    public Optional<String> queryChainTxHash(BizType bizType, String evidenceNo) {
         Map<String, String> bizParams = new LinkedHashMap<>();
         bizParams.put("order_no", evidenceNo);
         CKCResponse<CKCChainData> response = ckcChainApi.queryOrderHash(bizParams);

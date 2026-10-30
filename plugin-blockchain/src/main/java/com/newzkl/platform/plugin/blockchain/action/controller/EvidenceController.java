@@ -38,7 +38,7 @@ public class EvidenceController {
      * @return 存证记录分页
      */
     @PostMapping("/pageQuery")
-    public PlatformResult<IPage<BlockEvidenceDTO>> jsonPageQuery(@RequestBody EvidenceQuery query) {
+    public PlatformResult<IPage<BlockEvidenceDTO>> pageQuery(@RequestBody EvidenceQuery query) {
         return PlatformResult.success(evidenceDomain.pageByQuery(query));
     }
 
@@ -74,7 +74,7 @@ public class EvidenceController {
     }
 
     /**
-     * 最近上链成功记录 (当前登录人, 含已核验, 按上链时间倒序取前 10 条)
+     * 最近上链成功记录 (平台查全量, 非平台圈定登录人, 含已核验, 按上链时间倒序取前 10 条)
      *
      * @return 存证记录列表 (核验页快捷试例, 前端取存证编号)
      */
@@ -84,7 +84,7 @@ public class EvidenceController {
     }
 
     /**
-     * 核验历史记录 (当前登录人, 按核验时间倒序取前 10 条, 一条存证一条)
+     * 核验历史记录 (平台查全量, 非平台圈定登录人, 按核验时间倒序取前 10 条, 一条存证一条)
      *
      * @return 核验历史列表 (核验页历史记录快捷入口, 前端取存证编号)
      */

@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
 import cn.hutool.crypto.SecureUtil;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -26,14 +26,17 @@ public class MysqlEvidenceClient implements EvidenceClient {
      */
     private static final String CLIENT_ID = "mysql";
 
-    /**
-     * 伪造交易 hash 前缀 (联调数据标识, 便于与真链数据区分)
-     */
-    private static final String MOCK_HASH_PREFIX = "MOCK-";
-
     @Override
     public String clientId() {
         return CLIENT_ID;
+    }
+
+    /**
+     * 伪存证不出链, 无链名称
+     */
+    @Override
+    public String chainName() {
+        return "mysql";
     }
 
     /**
@@ -43,7 +46,7 @@ public class MysqlEvidenceClient implements EvidenceClient {
      * 幂等与核验比对全链路自洽; bizType/contentHash/meta 不参与派生</p>
      */
     @Override
-    public String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta) {
+    public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
         return mockChainTxHash(evidenceNo);
     }
 
@@ -51,7 +54,7 @@ public class MysqlEvidenceClient implements EvidenceClient {
      * 伪存证回查: 与提交同一派生源, 核验比对恒一致
      */
     @Override
-    public Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
+    public Optional<String> queryChainTxHash(BizType bizType, String evidenceNo) {
         return Optional.of(mockChainTxHash(evidenceNo));
     }
 
@@ -62,6 +65,6 @@ public class MysqlEvidenceClient implements EvidenceClient {
      * @return 伪造交易 hash (MOCK- 前缀 + SHA-256 十六进制)
      */
     private String mockChainTxHash(String evidenceNo) {
-        return MOCK_HASH_PREFIX + SecureUtil.sha256(evidenceNo);
+        return clientId() + "-" + SecureUtil.sha256(evidenceNo);
     }
 }

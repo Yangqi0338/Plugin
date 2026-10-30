@@ -12,8 +12,8 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.enums.EvidenceTypeEnum;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyChannelEnum;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyResultEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceTrendItemRes;
@@ -251,8 +251,8 @@ public class BlockchainStatDomainImpl implements BlockchainStatDomain {
         for (Integer channel : channels) {
             VerifyChannelItemRes item = new VerifyChannelItemRes();
             item.setChannel(channel);
-            EvidenceVerifyChannelEnum channelEnum = EvidenceVerifyChannelEnum.of(channel);
-            item.setChannelName(channelEnum == null ? null : channelEnum.getDesc());
+            VerifyChannel channelEnum = VerifyChannel.getByCode(channel);
+            item.setChannelName(channelEnum == null ? null : channelEnum.getValue());
             long count = channelCounts.getOrDefault(channel, 0L);
             item.setCount(count);
             item.setRatio(ratio(count, total));
@@ -262,11 +262,11 @@ public class BlockchainStatDomainImpl implements BlockchainStatDomain {
     }
 
     private boolean isPass(Integer result) {
-        return EvidenceVerifyResultEnum.of(result) == EvidenceVerifyResultEnum.PASS;
+        return VerifyResult.getByCode(result) == VerifyResult.PASS;
     }
 
     private boolean isFail(Integer result) {
-        return EvidenceVerifyResultEnum.of(result) == EvidenceVerifyResultEnum.FAIL;
+        return VerifyResult.getByCode(result) == VerifyResult.FAIL;
     }
 
     /**

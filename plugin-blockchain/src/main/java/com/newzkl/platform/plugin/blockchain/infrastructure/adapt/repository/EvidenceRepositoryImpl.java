@@ -1,4 +1,5 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.repository;
+
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
@@ -14,8 +15,8 @@ import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidence
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceVerifyLogDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -40,11 +41,10 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     private final BlockEvidenceVerifyLogDAO blockEvidenceVerifyLogDAO;
 
     @Override
-    public BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo) {
-        EvidenceQuery query = new EvidenceQuery();
-        query.setBizType(bizType);
-        query.setBizNo(bizNo);
-        BlockEvidenceDO entity = getOne(blockEvidenceDAO, blockEvidenceDAO.getLw(query));
+    public BlockEvidenceDTO findByBizTypeAndBizNo(BizType bizType, String bizNo) {
+        BlockEvidenceDO entity = getOne(blockEvidenceDAO, new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                .notEmptyEq(BlockEvidenceDO::getBizType, bizType)
+                .notEmptyEq(BlockEvidenceDO::getBizNo, bizNo));
         return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
     }
 
@@ -55,21 +55,13 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
-    public BlockEvidenceDTO findByEvidenceNo(String evidenceNo) {
-        EvidenceQuery query = new EvidenceQuery();
-        query.setEvidenceNo(evidenceNo);
-        BlockEvidenceDO entity = getOne(blockEvidenceDAO, blockEvidenceDAO.getLw(query));
-        return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
-    }
-
-    @Override
     public List<BlockEvidenceDTO> listRecentChained(int limit, Long accountId, Integer accountType) {
         List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(
                 new BaseLambdaQueryWrapper<BlockEvidenceDO>()
                         .notNullEq(BlockEvidenceDO::getAccountId, accountId)
                         .notNullEq(BlockEvidenceDO::getAccountType, accountType)
                         .in(BlockEvidenceDO::getEvidenceState,
-                                EvidenceStateEnum.SUCCESS, EvidenceStateEnum.VERIFIED)
+                                State.SUCCESS, State.VERIFIED)
                         .orderByDesc(BlockEvidenceDO::getEvidenceTime)
                         .last("limit " + limit));
         return TransferUtils.transfers(records, BlockEvidenceDTO.class);
@@ -107,12 +99,14 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
-    public List<BlockEvidenceDTO> listByState(EvidenceStateEnum state, Integer limit) {
-        EvidenceQuery query = new EvidenceQuery();
-        query.setEvidenceState(state);
-        query.resetQueryList(limit);
-        Page<BlockEvidenceDO> page = blockEvidenceDAO.selectPage(RepositorySupport.page(query), blockEvidenceDAO.getLw(query));
-        return TransferUtils.transfers(page.getRecords(), BlockEvidenceDTO.class);
+    public List<BlockEvidenceDTO> listByState(State state, Integer limit) {
+        // 单状态等值查询不进 EvidenceQuery (查询对象只服务控制台分页), 仓储直构 wrapper
+        List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(
+                new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                        .eq(BlockEvidenceDO::getEvidenceState, state)
+                        .orderByDesc(BlockEvidenceDO::getEvidenceTime)
+                        .last(limit == null ? null : "limit " + limit));
+        return TransferUtils.transfers(records, BlockEvidenceDTO.class);
     }
 
     @Override
@@ -127,7 +121,7 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
                 .set(BlockEvidenceDO::getContentHash, contentHash)
                 .set(BlockEvidenceDO::getChainTxHash, chainTxHash)
-                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.SUCCESS)
+                .set(BlockEvidenceDO::getEvidenceState, State.SUCCESS)
                 // 上链成功后 retry_count 归零
                 .set(BlockEvidenceDO::getRetryCount, 0)
                 .set(BlockEvidenceDO::getFailReason, null)
@@ -144,11 +138,8 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
-    public boolean updateRetry(Long id, String failReason, EvidenceStateEnum state) {
-        // 主查询主键条件仅在非空时拼入, 空主键原语义为命中 0 行, 此处显式短路避免误更新全表
-        if (id == null) {
-            return false;
-        }
+    public boolean updateRetry(Long id, String failReason, State state) {
+        if (id == null) return false;
         EvidenceQuery query = new EvidenceQuery();
         query.setId(id);
         BaseLambdaUpdateWrapper<BlockEvidenceDO> lw = blockEvidenceDAO.getLw(query).toUpdate();
@@ -160,29 +151,21 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
 
     @Override
     public boolean markChaining(Long id, Long feeCent) {
-        // 主查询主键条件仅在非空时拼入, 空主键原语义为命中 0 行, 此处显式短路避免误更新全表
-        if (id == null) {
-            return false;
-        }
-        EvidenceQuery query = new EvidenceQuery();
-        query.setId(id);
-        // CAS 守卫 WAIT: 已推进(CHAINING)的记录条件更新 0 行, 扣费段重入不重复处理
-        query.setEvidenceState(EvidenceStateEnum.WAIT);
-        return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
-                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.CHAINING)
+        if (id == null) return false;
+        return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
+                .eq(BlockEvidenceDO::getId, id)
+                .eq(BlockEvidenceDO::getEvidenceState, State.WAIT)
+                .set(BlockEvidenceDO::getEvidenceState, State.CHAINING)
                 .set(BlockEvidenceDO::getFeeCent, feeCent)) > 0;
     }
 
+
     @Override
     public boolean markVerified(Long id) {
-        if (id == null) {
-            return false;
-        }
-        EvidenceQuery query = new EvidenceQuery();
-        query.setId(id);
-        // CAS 守卫 SUCCESS: 已核验/他态的记录条件更新 0 行, 并发核验只有一方推进
-        query.setEvidenceState(EvidenceStateEnum.SUCCESS);
-        return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
-                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.VERIFIED)) > 0;
+        if (id == null) return false;
+        return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
+                .eq(BlockEvidenceDO::getId, id)
+                .eq(BlockEvidenceDO::getEvidenceState, State.SUCCESS)
+                .set(BlockEvidenceDO::getEvidenceState, State.VERIFIED)) > 0;
     }
 }

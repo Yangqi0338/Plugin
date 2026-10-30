@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.domain.adapt.api;
 
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 
 import java.util.Optional;
 
@@ -22,7 +22,7 @@ public interface EvidenceSubmitApi {
      * @param meta        扩展信息 JSON (可空; 如 bizType/bizNo 追溯定位字段, 不放原文)
      * @return 链上交易 hash (伪存证阶段为 null)
      */
-    String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta);
+    String submit(BizType bizType, String evidenceNo, String contentHash, String meta);
 
     /**
      * 按存证编号查询链上交易 hash
@@ -34,5 +34,22 @@ public interface EvidenceSubmitApi {
      * @param evidenceNo 存证编号
      * @return 链上交易 hash (empty 表示链上不存在)
      */
-    Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo);
+    Optional<String> queryChainTxHash(BizType bizType, String evidenceNo);
+
+    /**
+     * 存证介质客户端标识 (block_evidence.client_id 同源; 兼作存证编号前缀的大写来源)
+     *
+     * @return 客户端标识
+     */
+    String clientId();
+
+    /**
+     * 按存证介质标识查链展示名
+     *
+     * <p>核验结果卡片展示用; 介质与当前客户端不符或为伪存证时返回 null</p>
+     *
+     * @param clientId 存证介质标识 (block_evidence.client_id)
+     * @return 链展示名 (未收录返回 null)
+     */
+    String chainName(String clientId);
 }

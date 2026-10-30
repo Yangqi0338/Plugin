@@ -4,7 +4,7 @@ import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,7 +51,7 @@ class GoodsSpuAuditNodeHandlerTest {
         Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj(message));
 
         assertTrue(record.isPresent());
-        assertEquals(EvidenceBizType.GOODS_AUDIT, record.get().getBizType());
+        assertEquals(BizType.GOODS_AUDIT, record.get().getBizType());
         assertEquals("9527", record.get().getBizNo());
         assertEquals("商品「测试商品」(编码 SP001) 审核通过", record.get().getSummary());
     }

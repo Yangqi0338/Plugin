@@ -7,7 +7,7 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.ConfigSuppl
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.ConfigSupplierDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -112,7 +112,7 @@ class EvidenceNodeDispatcherTest {
     void build_controlledScenePlatformOff_returnsEmpty() {
         stubConfig.setSpuAudit(false);
         StubHandler handler = new StubHandler();
-        handler.result = Optional.of(recordOf(EvidenceBizType.GOODS_AUDIT));
+        handler.result = Optional.of(recordOf(BizType.GOODS_AUDIT));
 
         Optional<BlockEvidenceDTO> record = dispatcher(List.of(handler)).build(
                 "goods:spu:audit:pass", "{\"spuId\":1}");
@@ -125,7 +125,7 @@ class EvidenceNodeDispatcherTest {
     void build_platformOnSupplierUnconfigured_returnsEmpty() {
         stubConfig.setSpuAudit(true);
         StubHandler handler = new StubHandler();
-        BlockEvidenceDTO record = recordOf(EvidenceBizType.GOODS_AUDIT);
+        BlockEvidenceDTO record = recordOf(BizType.GOODS_AUDIT);
         record.setAccountId(9527L);
         handler.result = Optional.of(record);
 
@@ -140,7 +140,7 @@ class EvidenceNodeDispatcherTest {
     void build_platformOnSupplierOn_passes() {
         stubConfig.setSpuAudit(true);
         StubHandler handler = new StubHandler();
-        BlockEvidenceDTO record = recordOf(EvidenceBizType.GOODS_AUDIT);
+        BlockEvidenceDTO record = recordOf(BizType.GOODS_AUDIT);
         record.setAccountId(9527L);
         handler.result = Optional.of(record);
 
@@ -213,7 +213,7 @@ class EvidenceNodeDispatcherTest {
      * @param bizType 存证业务类型
      * @return 仅含 bizType 的记录
      */
-    private BlockEvidenceDTO recordOf(EvidenceBizType bizType) {
+    private BlockEvidenceDTO recordOf(BizType bizType) {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setBizType(bizType);
         return record;

@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.model.dto;
 
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -24,9 +24,9 @@ public class EvidenceVerifyLogDTO implements Serializable {
     /**
      * 存证业务类型码
      *
-     * @ext 取值见 {@code EvidenceBizType} (1 商品审核通过/2 订单支付成功/3 物流发货/4 供应商注册/5 渠道商注册/7 渠道商分润结算/8 证书签发)
+     * @ext 取值见 {@code BizType} (1 商品审核通过/2 订单支付成功/3 物流发货/4 供应商注册/5 渠道商注册/7 渠道商分润结算/8 证书签发)
      */
-    private EvidenceBizType bizType;
+    private BizType bizType;
 
     /**
      * 最近核验时间

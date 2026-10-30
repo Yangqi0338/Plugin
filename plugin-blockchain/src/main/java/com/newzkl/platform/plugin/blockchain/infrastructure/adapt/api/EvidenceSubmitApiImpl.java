@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -23,12 +23,24 @@ public class EvidenceSubmitApiImpl implements EvidenceSubmitApi {
     private final EvidenceClient evidenceClient;
 
     @Override
-    public String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta) {
+    public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
         return evidenceClient.submit(bizType, evidenceNo, contentHash, meta);
     }
 
     @Override
-    public Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
+    public Optional<String> queryChainTxHash(BizType bizType, String evidenceNo) {
         return evidenceClient.queryChainTxHash(bizType, evidenceNo);
+    }
+
+    @Override
+    public String clientId() {
+        return evidenceClient.clientId();
+    }
+
+    @Override
+    public String chainName(String clientId) {
+        // 历史记录可能由切换前的介质落库, 介质不符不冒名展示
+        return clientId != null && clientId.equals(evidenceClient.clientId())
+                ? evidenceClient.chainName() : null;
     }
 }

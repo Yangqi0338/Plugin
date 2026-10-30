@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client.ckc;
 
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -58,7 +58,7 @@ class CkcChainClientTest {
         resp.setData(data);
         when(ckcChainApi.createOrderHash(anyMap())).thenReturn(resp);
 
-        String chainTxHash = client.submit(EvidenceBizType.ORDER_PAY, "9527", "hash-abc", "{\"tag\":\"t\",\"bizType\":\"B\"}");
+        String chainTxHash = client.submit(BizType.ORDER_PAY, "9527", "hash-abc", "{\"tag\":\"t\",\"bizType\":\"B\"}");
 
         assertEquals("chain-xyz", chainTxHash);
         verify(ckcChainApi).createOrderHash(bizCaptor.capture());
@@ -76,7 +76,7 @@ class CkcChainClientTest {
         resp.setMsg("签名错误");
         when(ckcChainApi.createOrderHash(anyMap())).thenReturn(resp);
 
-        assertThrows(IllegalStateException.class, () -> client.submit(EvidenceBizType.ORDER_PAY, "9527", "hash-abc", null));
+        assertThrows(IllegalStateException.class, () -> client.submit(BizType.ORDER_PAY, "9527", "hash-abc", null));
     }
 
     @Test
@@ -84,7 +84,7 @@ class CkcChainClientTest {
     void submit_nullResponse_throws() {
         when(ckcChainApi.createOrderHash(anyMap())).thenReturn(null);
 
-        assertThrows(IllegalStateException.class, () -> client.submit(EvidenceBizType.ORDER_PAY, "9527", "hash-abc", null));
+        assertThrows(IllegalStateException.class, () -> client.submit(BizType.ORDER_PAY, "9527", "hash-abc", null));
     }
 
     @Test
@@ -94,7 +94,7 @@ class CkcChainClientTest {
         resp.setCode(200);
         when(ckcChainApi.createOrderHash(anyMap())).thenReturn(resp);
 
-        assertNull(client.submit(EvidenceBizType.ORDER_PAY, "9527", "hash-abc", null));
+        assertNull(client.submit(BizType.ORDER_PAY, "9527", "hash-abc", null));
 
         verify(ckcChainApi).createOrderHash(bizCaptor.capture());
         assertNull(bizCaptor.getValue().get("meta"));
@@ -110,7 +110,7 @@ class CkcChainClientTest {
         resp.setData(data);
         when(ckcChainApi.queryOrderHash(anyMap())).thenReturn(resp);
 
-        Optional<String> chainTxHash = client.queryChainTxHash(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c");
+        Optional<String> chainTxHash = client.queryChainTxHash(BizType.ORDER_PAY, "CKC-20261006-1a2b3c");
 
         assertTrue(chainTxHash.isPresent());
         assertEquals("chain-xyz", chainTxHash.get());
@@ -126,7 +126,7 @@ class CkcChainClientTest {
         resp.setMsg("记录不存在");
         when(ckcChainApi.queryOrderHash(anyMap())).thenReturn(resp);
 
-        assertTrue(client.queryChainTxHash(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c").isEmpty());
+        assertTrue(client.queryChainTxHash(BizType.ORDER_PAY, "CKC-20261006-1a2b3c").isEmpty());
     }
 
     @Test
@@ -134,7 +134,7 @@ class CkcChainClientTest {
     void queryChainTxHash_nullResponse_returnsEmpty() {
         when(ckcChainApi.queryOrderHash(anyMap())).thenReturn(null);
 
-        assertTrue(client.queryChainTxHash(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c").isEmpty());
+        assertTrue(client.queryChainTxHash(BizType.ORDER_PAY, "CKC-20261006-1a2b3c").isEmpty());
     }
 
     @Test

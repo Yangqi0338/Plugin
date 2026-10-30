@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.model.dto;
 
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -30,10 +30,10 @@ public class BlockEvidenceDTO implements Serializable {
     /**
      * 存证业务类型码
      *
-     * @ext 取值见 {@code EvidenceBizType} (1 商品审核/2 订单支付/3 供应商注册/4 渠道商注册);
+     * @ext 取值见 {@code BizType} (1 商品审核/2 订单支付/3 供应商注册/4 渠道商注册);
      * 来源事件经枚举反查
      */
-    private EvidenceBizType bizType;
+    private BizType bizType;
 
     /**
      * 存证业务编号 (spuId/订单号/accountId)
@@ -43,9 +43,9 @@ public class BlockEvidenceDTO implements Serializable {
     /**
      * 存证状态码
      *
-     * @ext 取值见 {@code EvidenceStateEnum} (1 待上链/2 已上链/3 上链失败/4 上链中)
+     * @ext 取值见 {@code State} (1 待上链/2 已上链/3 上链失败/4 上链中)
      */
-    private EvidenceStateEnum evidenceState;
+    private State evidenceState;
 
     /**
      * 上链费用 (分, 扣费段落库; null=免费上链, 终态退款金额以此为准)

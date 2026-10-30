@@ -8,7 +8,7 @@ import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -33,7 +33,7 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
     /**
      * 存证业务类型
      */
-    private static final EvidenceBizType BIZ_TYPE = EvidenceBizType.LOGISTICS_DELIVERY;
+    private static final BizType BIZ_TYPE = BizType.LOGISTICS_DELIVERY;
 
     /**
      * 订单查询服务

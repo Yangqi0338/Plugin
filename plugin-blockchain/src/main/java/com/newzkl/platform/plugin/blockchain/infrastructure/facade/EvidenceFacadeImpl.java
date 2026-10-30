@@ -15,12 +15,13 @@ import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClien
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Locale;
 
 /**
  * 知链存证对外契约实现 (provider)
@@ -35,17 +36,12 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class EvidenceFacadeImpl implements EvidenceFacade {
 
-    /**
-     * 存证编号前缀
-     */
-    private static final String EVIDENCE_NO_PREFIX = "CKC";
-
     private final EvidenceClient evidenceClient;
     private final BlockEvidenceDAO blockEvidenceDAO;
 
     @Override
     public EvidenceResult evidence(EvidenceRequest request) {
-        EvidenceBizType bizType = parseBizType(request.getBizType());
+        BizType bizType = parseBizType(request.getBizType());
         String contentHash = SecureUtil.sha256(StrUtil.nullToEmpty(request.getContent()));
         String chainTxHash = evidenceClient.submit(bizType, request.getBizNo(), contentHash, request.getSummary());
         String evidenceNo = generateEvidenceNo();
@@ -95,12 +91,12 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
      * @return 对应枚举
      * @throws IllegalArgumentException 空白或未知枚举名时抛出 (外部契约非法, fail-fast)
      */
-    private EvidenceBizType parseBizType(String bizType) {
+    private BizType parseBizType(String bizType) {
         try {
-            return EvidenceBizType.valueOf(StrUtil.trim(bizType));
+            return BizType.valueOf(StrUtil.trim(bizType));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("未知的存证业务类型 : " + bizType
-                    + ", 合法取值见 EvidenceBizType 枚举名");
+                    + ", 合法取值见 BizType 枚举名");
         }
     }
 
@@ -117,15 +113,16 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
     }
 
     /**
-     * 生成存证编号 {@code CKC-{yyyyMMdd}-{雪花ID36进制}}
+     * 生成存证编号 {@code {clientId大写}-{yyyyMMdd}-{雪花ID36进制}}
      *
-     * <p>日期段人可读; 序号段为雪花 ID 的 36 进制串(双射变换, 唯一性无损, 可反解回数字),
-     * 较十进制 19 位缩至约 12 位, 与 domain 链路落同一列同规则</p>
+     * <p>前缀取存证介质客户端标识大写(ckc → CKC); 日期段人可读; 序号段为雪花 ID 的
+     * 36 进制串(双射变换, 唯一性无损, 可反解回数字), 较十进制 19 位缩至约 12 位,
+     * 与 domain 链路落同一列同规则</p>
      *
      * @return 存证编号
      */
     private String generateEvidenceNo() {
-        return StrUtil.format("{}-{}-{}", EVIDENCE_NO_PREFIX,
+        return StrUtil.format("{}-{}-{}", evidenceClient.clientId().toUpperCase(Locale.ROOT),
                 DateUtil.format(LocalDateTime.now(), "yyyyMMdd"),
                 Long.toString(SnowflakeGenerator.getSnowflakeId(), Character.MAX_RADIX));
     }

@@ -3,8 +3,8 @@ package com.newzkl.platform.plugin.blockchain.domain.adapt.repository;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 
 import java.util.List;
@@ -25,7 +25,7 @@ public interface EvidenceRepository {
      * @param bizNo   存证业务编号
      * @return 存证记录 (不存在返回 null)
      */
-    BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo);
+    BlockEvidenceDTO findByBizTypeAndBizNo(BizType bizType, String bizNo);
 
     /**
      * 按 id 查存证记录
@@ -34,14 +34,6 @@ public interface EvidenceRepository {
      * @return 存证记录 (不存在返回 null)
      */
     BlockEvidenceDTO findById(Long id);
-
-    /**
-     * 按存证编号查存证记录 (编号唯一, 核验入口键)
-     *
-     * @param evidenceNo 存证编号
-     * @return 存证记录 (不存在返回 null)
-     */
-    BlockEvidenceDTO findByEvidenceNo(String evidenceNo);
 
     /**
      * 最近上链成功记录 (含已核验, 按上链时间倒序取前 N 条, 圈定登录人链账户)
@@ -85,7 +77,7 @@ public interface EvidenceRepository {
      * @param limit 限量 (null 不限量)
      * @return 记录列表
      */
-    List<BlockEvidenceDTO> listByState(EvidenceStateEnum state, Integer limit);
+    List<BlockEvidenceDTO> listByState(State state, Integer limit);
 
     /**
      * 回填存证成功结果
@@ -115,7 +107,7 @@ public interface EvidenceRepository {
      * @param state      目标状态 (CHAINING 续上链中 / FAIL 终态)
      * @return 是否更新成功
      */
-    boolean updateRetry(Long id, String failReason, EvidenceStateEnum state);
+    boolean updateRetry(Long id, String failReason, State state);
 
     /**
      * 扣费段状态推进: 条件更新 WAIT→CHAINING 并落上链费用
