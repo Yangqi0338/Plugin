@@ -34,7 +34,6 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -70,7 +69,8 @@ public class SignatureFilter implements Filter {
             String appId = request.getHeader(Constants.APP_ID);
             //开发者的sign
             String developerSign = request.getHeader(Constants.SIGN);
-            String timestamp = request.getHeader(Constants.TIME_STAMP);
+            // 按需求关闭 10 秒时间窗：过期 timeStamp 不再拦截，签名校验保持不变
+            // String timestamp = request.getHeader(Constants.TIME_STAMP);
             try {
                 if (StrUtil.isBlank(appId)) {
                     failResponse(servletResponse,"appId不能为空");
@@ -80,10 +80,11 @@ public class SignatureFilter implements Filter {
                     failResponse(servletResponse,"sign不能为空");
                     return;
                 }
-                if (!validateTimestamp(timestamp)) {
-                    failResponse(servletResponse,"已超时");
-                    return;
-                }
+                // 按需求关闭 10 秒时间窗，过期时间戳不再返回“已超时”
+                // if (!validateTimestamp(timestamp)) {
+                //     failResponse(servletResponse,"已超时");
+                //     return;
+                // }
                 //开发者的密钥
                 String secret = loadingCache.get(appId).secret();
                 //获取参数Map
@@ -133,14 +134,15 @@ public class SignatureFilter implements Filter {
         return params;
     }
 
-    public static boolean validateTimestamp(String timestamp) {
-        if (timestamp == null) {
-            return false;
-        }
-
-        Date date = new Date(Long.parseLong(timestamp));
-        return !date.before(new Date(System.currentTimeMillis() - 10000));
-    }
+    // 时间窗校验按需求关闭；恢复时取消本方法及 doFilter 中调用处注释
+    // public static boolean validateTimestamp(String timestamp) {
+    //     if (timestamp == null) {
+    //         return false;
+    //     }
+    //
+    //     Date date = new Date(Long.parseLong(timestamp));
+    //     return !date.before(new Date(System.currentTimeMillis() - 10000));
+    // }
 
     /**
      * 异常响应

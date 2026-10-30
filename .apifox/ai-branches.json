@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "updatedAt": "2026-10-30T10:19:37.374Z",
+  "projects": {
+    "8704142": {
+      "branches": {
+        "8797908": {
+          "projectId": 8704142,
+          "branchId": 8797908,
+          "name": "ai/20261030-from-main-hdh-order-status-callback",
+          "branchKind": "ai",
+          "branchType": "SPRINT",
+          "sourceBranchId": 8489221,
+          "isAiBranch": true,
+          "isAiWritableBranch": true,
+          "automationLifecycleStatus": "ACTIVE",
+          "isArchived": false,
+          "fetchedAt": "2026-10-30T10:19:37.373Z",
+          "lastKnownStatus": "ACTIVE"
+        }
+      },
+      "recentEvents": [
+        {
+          "type": "branch_recorded",
+          "projectId": 8704142,
+          "branchId": 8797908,
+          "sourceBranchId": 8489221,
+          "createdAt": "2026-10-30T10:19:37.373Z"
+        }
+      ]
+    }
+  },
+  "recentEvents": [
+    {
+      "type": "branch_recorded",
+      "projectId": 8704142,
+      "branchId": 8797908,
+      "sourceBranchId": 8489221,
+      "createdAt": "2026-10-30T10:19:37.373Z"
+    }
+  ]
+}
