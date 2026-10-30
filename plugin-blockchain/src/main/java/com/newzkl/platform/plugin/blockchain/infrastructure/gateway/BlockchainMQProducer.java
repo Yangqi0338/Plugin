@@ -57,6 +57,6 @@ public class BlockchainMQProducer extends AbstractMQProducer {
                 log.debug("存证记录已存在(重发幂等), bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo());
             }
         });
-        return  null; // super.syncSend(dto);
+        return super.syncSend(dto);
     }
 }
