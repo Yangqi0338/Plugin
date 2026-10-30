@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
 import cn.hutool.json.JSONObject;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

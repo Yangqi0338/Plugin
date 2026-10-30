@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
 import cn.hutool.crypto.SecureUtil;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 

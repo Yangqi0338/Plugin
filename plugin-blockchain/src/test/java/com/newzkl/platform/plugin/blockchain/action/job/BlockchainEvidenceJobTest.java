@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.action.job;
 
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

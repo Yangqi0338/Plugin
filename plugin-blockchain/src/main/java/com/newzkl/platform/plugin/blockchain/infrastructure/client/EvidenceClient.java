@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 
 /**
  * 存证底层客户端 SPI (内部)

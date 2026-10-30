@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

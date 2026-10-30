@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

@@ -15,7 +15,7 @@ import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClien
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

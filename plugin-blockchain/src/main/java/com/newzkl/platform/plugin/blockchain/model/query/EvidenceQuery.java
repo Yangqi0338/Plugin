@@ -3,12 +3,12 @@ package com.newzkl.platform.plugin.blockchain.model.query;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.base.common.ddd.model.query.BizPageQuery;
 import com.newzkl.platform.base.common.ddd.model.query.PageQuery;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
-import lombok.Data;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import lombok.Data;
 import lombok.Getter;
 import lombok.AllArgsConstructor;
 import lombok.EqualsAndHashCode;
-
+
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 /**
  * 存证记录查询

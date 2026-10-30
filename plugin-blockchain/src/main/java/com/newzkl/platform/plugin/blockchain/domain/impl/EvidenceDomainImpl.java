@@ -5,6 +5,8 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.mq.infrastructure.utils.MQUtil;
+import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
@@ -16,7 +18,9 @@ import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.plugin.blockchain.model.event.BlockchainOnChainEvent;
+import com.newzkl.platform.plugin.blockchain.model.event.BlockchainVerifyEvent;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
@@ -62,6 +66,26 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 存证处理分布式锁键前缀
      */
     private static final String LOCK_KEY_PREFIX = "blockchain:evidence:";
+
+    /**
+     * 核验结果码: 通过
+     */
+    private static final int VERIFY_RESULT_PASS = 1;
+
+    /**
+     * 核验结果码: 异常拦截 (链上未查到 / hash 不一致)
+     */
+    private static final int VERIFY_RESULT_BLOCKED = 2;
+
+    /**
+     * 核验渠道码: 供应商核验 (登录主体核验自己链账户记录)
+     */
+    private static final int VERIFY_CHANNEL_SUPPLIER = 2;
+
+    /**
+     * 核验渠道码: 监管/审计通道 (平台侧核验任意记录)
+     */
+    private static final int VERIFY_CHANNEL_PLATFORM = 4;
 
     /**
      * 锁租约时长(秒): 须覆盖单条 预查+链提交+事务 的最长耗时
@@ -237,8 +261,42 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             dispatchOnSuccess(record);
             return true;
         });
+        publishOnChainEvent(record);
         log.info("上链存证完成, id : {}, bizType : {}, bizNo : {}, evidenceNo : {}",
                 record.getId(), record.getBizType(), record.getBizNo(), record.getEvidenceNo());
+    }
+
+    /**
+     * 事务提交后投递上链成功事件 (BI 统计口径)
+     *
+     * <p>放在事务外: 消费者不能早于提交读到回填结果; MQUtil.send 内部已吞异常只 log,
+     * 发送失败不阻断上链结果, BI 侧按 eventId 幂等可重放补数</p>
+     *
+     * @param record 已回填 SUCCESS 的记录
+     */
+    private void publishOnChainEvent(BlockEvidenceDTO record) {
+        MQUtil.send(MQ.Tag.BLOCKCHAIN_ON, new BlockchainOnChainEvent(
+                record.getAccountId(), record.getId(), record.getBizType().getCode(), LocalDateTime.now()));
+        log.info("上链成功事件已投递, tag : {}, id : {}, accountId : {}, bizType : {}",
+                MQ.Tag.BLOCKCHAIN_ON, record.getId(), record.getAccountId(), record.getBizType());
+    }
+
+    /**
+     * 投递存证核验事件 (BI 统计口径, 通过/拦截共用)
+     *
+     * <p>核验为查询动作无事务边界, 直接同步发送; MQUtil.send 内部已吞异常只 log,
+     * 失败不阻断核验主流程。渠道按登录身份解析: 平台侧走监管审计, 其余按供应商核验;
+     * 扫码/API 渠道待对应入口落地后在此扩展</p>
+     *
+     * @param record 核验目标记录
+     * @param result 核验结果码 (1 通过 / 2 异常拦截)
+     */
+    private void publishVerifyEvent(BlockEvidenceDTO record, int result) {
+        int channel = isPlatform() ? VERIFY_CHANNEL_PLATFORM : VERIFY_CHANNEL_SUPPLIER;
+        MQUtil.send(MQ.Tag.BLOCKCHAIN_VERIFY, new BlockchainVerifyEvent(
+                record.getAccountId(), record.getId(), channel, result, LocalDateTime.now()));
+        log.info("存证核验事件已投递, tag : {}, id : {}, accountId : {}, channel : {}, result : {}",
+                MQ.Tag.BLOCKCHAIN_VERIFY, record.getId(), record.getAccountId(), channel, result);
     }
 
     /**
@@ -399,6 +457,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
         if (record.getEvidenceState() == EvidenceStateEnum.VERIFIED) {
             evidenceRepository.saveVerifyLog(record);
+            publishVerifyEvent(record, VERIFY_RESULT_PASS);
             return assembleVerifyResult(record);
         }
         if (record.getEvidenceState() != EvidenceStateEnum.SUCCESS) {
@@ -408,16 +467,27 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             throw new BusinessException(BaseErrorCode.PARAM, "记录缺少链上交易 hash, 无法核验");
         }
         // 链上回查: 未查到或与本地回执不一致都视为核验不通过, 记录保持已上链
-        String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo())
-                .orElseThrow(() -> new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上未查到该存证"));
+        String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo()).orElse(null);
+        if (chainTxHash == null) {
+            publishVerifyEvent(record, VERIFY_RESULT_BLOCKED);
+            throw new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上未查到该存证");
+        }
         if (!record.getChainTxHash().equals(chainTxHash)) {
             log.error("链上核验 hash 不一致, id : {}, evidenceNo : {}, 本地 : {}, 链上 : {}",
                     record.getId(), record.getEvidenceNo(), record.getChainTxHash(), chainTxHash);
+            publishVerifyEvent(record, VERIFY_RESULT_BLOCKED);
             throw new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上交易与本地回执不一致");
         }
         // CAS 守卫 SUCCESS: 并发核验只有一方推进, 落空视为已被核验, 同样按查询回显
-        evidenceRepository.markVerified(record.getId());
-        evidenceRepository.saveVerifyLog(record);
+        // 状态推进 + 核验历史两写包同一事务, 避免中断留下已 VERIFIED 而历史缺失;
+        // 链上回查是外部调用不进事务(与 commitSuccess 同风格, 事务只包本地两写)
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.execute(status -> {
+            evidenceRepository.markVerified(record.getId());
+            evidenceRepository.saveVerifyLog(record);
+            return true;
+        });
+        publishVerifyEvent(record, VERIFY_RESULT_PASS);
         return assembleVerifyResult(record);
     }
 

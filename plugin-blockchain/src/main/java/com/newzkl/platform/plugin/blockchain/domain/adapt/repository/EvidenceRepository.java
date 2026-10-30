@@ -3,7 +3,7 @@ package com.newzkl.platform.plugin.blockchain.domain.adapt.repository;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 

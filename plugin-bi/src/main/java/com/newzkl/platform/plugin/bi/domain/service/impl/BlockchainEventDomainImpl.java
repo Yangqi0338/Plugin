@@ -10,6 +10,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyD
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyChannelEnum;
 import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyResultEnum;
 import lombok.RequiredArgsConstructor;
@@ -32,13 +33,13 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     @Override
-    public void onEvidenceOnChain(Long supplierId, Long evidenceId, Integer bizType,
+    public void onEvidenceOnChain(Long supplierId, Long evidenceId, EvidenceBizType bizType,
                                   LocalDateTime occurredAt, String eventId) {
         if (!validateCommon(supplierId, eventId, "存证", evidenceId)) {
             return;
         }
         if (bizType == null) {
-            log.warn("[BI][blockchain] 存证写入跳过: 存证类型为空, evidenceId={}", evidenceId);
+            log.warn("[BI][blockchain] 存证写入跳过: 存证类型非法或为空, evidenceId={}", evidenceId);
             return;
         }
         LocalDateTime effectiveOccurredAt = effectiveOccurredAt(occurredAt, eventId);
@@ -49,7 +50,7 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
                 BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
 
         EvidenceTypeDO adminType = new EvidenceTypeDO();
-        adminType.setBizType(bizType);
+        adminType.setBizType(bizType.getCode());
         adminType.setEvidenceCount(1);
         eventWriteDomain.write(adminType, AccountEnum.Client.ADMIN, null, evidenceId,
                 BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
@@ -60,7 +61,7 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
                 BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
 
         SupplierEvidenceTypeDO supplierType = new SupplierEvidenceTypeDO();
-        supplierType.setBizType(bizType);
+        supplierType.setBizType(bizType.getCode());
         supplierType.setEvidenceCount(1);
         eventWriteDomain.write(supplierType, AccountEnum.Client.SUPPLIER, supplierId, evidenceId,
                 BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
@@ -86,22 +87,21 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
     }
 
     @Override
-    public void onVerifyQueried(Long supplierId, Long evidenceId, Integer channel,
-                                Integer result, LocalDateTime occurredAt, String eventId) {
+    public void onVerifyQueried(Long supplierId, Long evidenceId, EvidenceVerifyChannelEnum channel,
+                                EvidenceVerifyResultEnum result, LocalDateTime occurredAt, String eventId) {
         if (!validateCommon(supplierId, eventId, "核验", evidenceId)) {
             return;
         }
-        EvidenceVerifyResultEnum resultEnum = EvidenceVerifyResultEnum.of(result);
-        if (resultEnum == null) {
-            log.warn("[BI][blockchain] 核验写入跳过: 核验结果非法, evidenceId={}, result={}", evidenceId, result);
+        if (result == null) {
+            log.warn("[BI][blockchain] 核验写入跳过: 核验结果非法或为空, evidenceId={}", evidenceId);
             return;
         }
-        if (EvidenceVerifyChannelEnum.of(channel) == null) {
-            log.warn("[BI][blockchain] 核验写入跳过: 核验渠道非法, evidenceId={}, channel={}", evidenceId, channel);
+        if (channel == null) {
+            log.warn("[BI][blockchain] 核验写入跳过: 核验渠道非法或为空, evidenceId={}", evidenceId);
             return;
         }
         LocalDateTime effectiveOccurredAt = effectiveOccurredAt(occurredAt, eventId);
-        BiEventType eventType = resultEnum == EvidenceVerifyResultEnum.PASS
+        BiEventType eventType = result == EvidenceVerifyResultEnum.PASS
                 ? BiEventType.EVIDENCE_VERIFY
                 : BiEventType.EVIDENCE_VERIFY_FAILED;
 
@@ -111,8 +111,8 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
                 eventType, effectiveOccurredAt, eventId);
 
         EvidenceVerifyDO verify = new EvidenceVerifyDO();
-        verify.setVerifyChannel(channel);
-        verify.setVerifyResult(result);
+        verify.setVerifyChannel(channel.getCode());
+        verify.setVerifyResult(result.getCode());
         verify.setVerifyCount(1);
         eventWriteDomain.write(verify, AccountEnum.Client.ADMIN, null, evidenceId,
                 eventType, effectiveOccurredAt, eventId);

@@ -11,7 +11,7 @@ import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigItemVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigVO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.ConfigSupplierDO;
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.model.dto;
 
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import lombok.Data;
 

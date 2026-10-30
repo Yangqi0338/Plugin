@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.facade.model;
 
-import com.newzkl.platform.plugin.blockchain.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import lombok.Data;
 
 /**
