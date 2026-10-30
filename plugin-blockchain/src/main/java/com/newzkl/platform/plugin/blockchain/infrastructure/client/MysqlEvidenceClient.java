@@ -26,14 +26,17 @@ public class MysqlEvidenceClient implements EvidenceClient {
      */
     private static final String CLIENT_ID = "mysql";
 
-    /**
-     * 伪造交易 hash 前缀 (联调数据标识, 便于与真链数据区分)
-     */
-    private static final String MOCK_HASH_PREFIX = "MOCK-";
-
     @Override
     public String clientId() {
         return CLIENT_ID;
+    }
+
+    /**
+     * 伪存证不出链, 无链名称
+     */
+    @Override
+    public String chainName() {
+        return "mysql";
     }
 
     /**
@@ -62,6 +65,6 @@ public class MysqlEvidenceClient implements EvidenceClient {
      * @return 伪造交易 hash (MOCK- 前缀 + SHA-256 十六进制)
      */
     private String mockChainTxHash(String evidenceNo) {
-        return MOCK_HASH_PREFIX + SecureUtil.sha256(evidenceNo);
+        return clientId() + "-" + SecureUtil.sha256(evidenceNo);
     }
 }

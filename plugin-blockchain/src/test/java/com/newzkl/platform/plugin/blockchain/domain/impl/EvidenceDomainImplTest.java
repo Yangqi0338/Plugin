@@ -204,6 +204,7 @@ class EvidenceDomainImplTest {
         when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class))).thenReturn(1L);
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
 
         boolean inserted = evidenceDomain.preEvidence(record);
 
@@ -219,6 +220,7 @@ class EvidenceDomainImplTest {
     @DisplayName("preEvidence: (bizType,bizNo) 已存在返回 false 且不重复插入")
     void preEvidence_alreadyExists_returnsFalseAndSkips() {
         BlockEvidenceDTO record = waitingRecord();
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
         when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(new BlockEvidenceDTO());
 
@@ -232,6 +234,7 @@ class EvidenceDomainImplTest {
     @DisplayName("preEvidence: 并发唯一键冲突视为已存在, 返回 false 不阻断")
     void preEvidence_duplicateKey_race_returnsFalse() {
         BlockEvidenceDTO record = waitingRecord();
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
         when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class)))
@@ -246,6 +249,7 @@ class EvidenceDomainImplTest {
     @DisplayName("preEvidence: 其他插入异常上抛, 由发送侧阻断")
     void preEvidence_otherError_propagates() {
         BlockEvidenceDTO record = waitingRecord();
+        when(evidenceSubmitApi.clientId()).thenReturn("ckc");
         when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class)))

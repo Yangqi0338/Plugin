@@ -42,7 +42,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -54,11 +54,6 @@ import java.util.concurrent.TimeUnit;
 @Service
 @RequiredArgsConstructor
 public class EvidenceDomainImpl implements EvidenceDomain {
-    /**
-     * 存证编号前缀
-     */
-    private static final String EVIDENCE_NO_PREFIX = "CKC";
-
     /**
      * 余额不足失败原因 (页面上链失败展示文案)
      */
@@ -73,12 +68,6 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 锁租约时长(秒): 须覆盖单条 预查+链提交+事务 的最长耗时
      */
     private static final int LOCK_LEASE_SECONDS = 60;
-
-    /**
-     * 链名称静态映射 (存证介质标识 → 展示名, 未收录介质返回 null)
-     */
-    private static final Map<String, String> CHAIN_NAMES = Map.of("ckc", "中国知链 CKC 主网");
-
 
     private final EvidenceRepository evidenceRepository;
 
@@ -549,7 +538,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 组装核验结果 (本地记录直出, 链侧扩展字段联调后补)
      *
      * <p>区块高度待 CKC 查询响应解析后映射; 存证主体名称数据源未接, 本期留空;
-     * 链名称按存证介质静态映射</p>
+     * 链名称按存证介质取自介质客户端</p>
      *
      * @param record 已上链/已核验记录
      * @return 核验结果
@@ -561,20 +550,17 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         result.setContentHash(record.getContentHash());
         result.setChainTxHash(record.getChainTxHash());
         result.setEvidenceTime(record.getEvidenceTime());
-        result.setChainName(record.getClientId() == null ? null : CHAIN_NAMES.get(record.getClientId()));
+        result.setChainName(evidenceSubmitApi.chainName(record.getClientId()));
         return result;
     }
 
     /**
-     * 生成存证编号 {@code CKC-{yyyyMMdd}-{雪花ID36进制}}
-     *
-     * <p>日期段人可读; 序号段为雪花 ID 的 36 进制串(双射变换, 唯一性无损, 可反解回数字),
-     * 较十进制 19 位缩至约 12 位, 与 {@code EvidenceFacadeImpl} 落同一列同规则</p>
+     * 生成存证编号 {@code {clientId大写}-{yyyyMMdd}-{雪花ID36进制}}
      *
      * @return 存证编号
      */
     private String generateEvidenceNo() {
-        return StrUtil.format("{}-{}-{}", EVIDENCE_NO_PREFIX,
+        return StrUtil.format("{}-{}-{}", evidenceSubmitApi.clientId().toUpperCase(Locale.ROOT),
                 DateUtil.format(LocalDateTime.now(), "yyyyMMdd"),
                 Long.toString(SnowflakeGenerator.getSnowflakeId(), Character.MAX_RADIX));
     }

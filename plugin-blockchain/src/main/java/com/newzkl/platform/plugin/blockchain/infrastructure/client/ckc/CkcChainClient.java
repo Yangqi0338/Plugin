@@ -30,11 +30,21 @@ public class CkcChainClient implements EvidenceClient {
      */
     private static final String CLIENT_ID = "ckc";
 
+    /**
+     * 链展示名
+     */
+    private static final String CHAIN_NAME = "中国知链CKC主网";
+
     private final CkcChainApi ckcChainApi;
 
     @Override
     public String clientId() {
         return CLIENT_ID;
+    }
+
+    @Override
+    public String chainName() {
+        return CHAIN_NAME;
     }
 
     /**

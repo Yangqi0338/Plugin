@@ -35,4 +35,21 @@ public interface EvidenceSubmitApi {
      * @return 链上交易 hash (empty 表示链上不存在)
      */
     Optional<String> queryChainTxHash(BizType bizType, String evidenceNo);
+
+    /**
+     * 存证介质客户端标识 (block_evidence.client_id 同源; 兼作存证编号前缀的大写来源)
+     *
+     * @return 客户端标识
+     */
+    String clientId();
+
+    /**
+     * 按存证介质标识查链展示名
+     *
+     * <p>核验结果卡片展示用; 介质与当前客户端不符或为伪存证时返回 null</p>
+     *
+     * @param clientId 存证介质标识 (block_evidence.client_id)
+     * @return 链展示名 (未收录返回 null)
+     */
+    String chainName(String clientId);
 }

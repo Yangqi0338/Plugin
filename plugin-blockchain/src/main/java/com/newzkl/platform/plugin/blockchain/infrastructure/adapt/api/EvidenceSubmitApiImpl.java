@@ -31,4 +31,16 @@ public class EvidenceSubmitApiImpl implements EvidenceSubmitApi {
     public Optional<String> queryChainTxHash(BizType bizType, String evidenceNo) {
         return evidenceClient.queryChainTxHash(bizType, evidenceNo);
     }
+
+    @Override
+    public String clientId() {
+        return evidenceClient.clientId();
+    }
+
+    @Override
+    public String chainName(String clientId) {
+        // 历史记录可能由切换前的介质落库, 介质不符不冒名展示
+        return clientId != null && clientId.equals(evidenceClient.clientId())
+                ? evidenceClient.chainName() : null;
+    }
 }

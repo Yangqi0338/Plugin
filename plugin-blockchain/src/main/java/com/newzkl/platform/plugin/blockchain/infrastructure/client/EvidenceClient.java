@@ -14,11 +14,18 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 public interface EvidenceClient {
 
     /**
-     * 客户端标识 (落 block_evidence.client_id, 供追溯存证介质)
+     * 客户端标识 (落 block_evidence.client_id, 供追溯存证介质; 兼作存证编号前缀的大写来源)
      *
      * @return 客户端标识
      */
     String clientId();
+
+    /**
+     * 链展示名 (核验结果卡片展示用)
+     *
+     * @return 链展示名 (伪存证不出链, 返回 null)
+     */
+    String chainName();
 
     /**
      * 提交内容 hash 到存证介质
