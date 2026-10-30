@@ -5,7 +5,7 @@ import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQ
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -27,7 +27,7 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
     /**
      * 存证业务类型
      */
-    private static final EvidenceBizType BIZ_TYPE = EvidenceBizType.GOODS_AUDIT;
+    private static final BizType BIZ_TYPE = BizType.GOODS_AUDIT;
 
     /**
      * 商品查询服务

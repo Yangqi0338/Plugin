@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.model.query;
 
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.ddd.model.query.BizPageQuery;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import lombok.AllArgsConstructor;
@@ -25,12 +25,12 @@ public class EvidenceQuery extends BizPageQuery {
     /**
      * 存证状态 (eq 查询; CAS 守卫/单状态查询用)
      */
-    private EvidenceStateEnum evidenceState;
+    private State evidenceState;
 
     /**
      * 排除状态 (!= 查询; 控制台分页排除 WAIT 即「上链中及以后」, 新增状态自动包含)
      */
-    private EvidenceStateEnum excludeState;
+    private State excludeState;
 
     /**
      * 排序字段

@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.domain.adapt.api;
 
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 
 import java.util.Optional;
 
@@ -22,7 +22,7 @@ public interface EvidenceSubmitApi {
      * @param meta        扩展信息 JSON (可空; 如 bizType/bizNo 追溯定位字段, 不放原文)
      * @return 链上交易 hash (伪存证阶段为 null)
      */
-    String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta);
+    String submit(BizType bizType, String evidenceNo, String contentHash, String meta);
 
     /**
      * 按存证编号查询链上交易 hash
@@ -34,5 +34,5 @@ public interface EvidenceSubmitApi {
      * @param evidenceNo 存证编号
      * @return 链上交易 hash (empty 表示链上不存在)
      */
-    Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo);
+    Optional<String> queryChainTxHash(BizType bizType, String evidenceNo);
 }

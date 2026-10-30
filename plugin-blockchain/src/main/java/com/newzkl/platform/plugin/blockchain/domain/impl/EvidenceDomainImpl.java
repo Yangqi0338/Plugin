@@ -18,13 +18,13 @@ import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.plugin.blockchain.model.event.BlockchainOnChainEvent;
 import com.newzkl.platform.plugin.blockchain.model.event.BlockchainVerifyEvent;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
@@ -107,7 +107,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             fixed.setAccountIdList(List.of(accountId));
             fixed.setAccountType(loginAccountType());
         }
-        fixed.setExcludeState(EvidenceStateEnum.WAIT);
+        fixed.setExcludeState(State.WAIT);
         return evidenceRepository.pageByQuery(fixed);
     }
 
@@ -121,7 +121,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     @Override
     public boolean preEvidence(BlockEvidenceDTO record) {
         if (record.getEvidenceState() == null) {
-            record.setEvidenceState(EvidenceStateEnum.WAIT);
+            record.setEvidenceState(State.WAIT);
         }
         record.setEvidenceNo(generateEvidenceNo());
         if (evidenceRepository.findByBizTypeAndBizNo(record.getBizType(), record.getBizNo()) != null) {
@@ -139,7 +139,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     @Override
     public int chargeWaiting(int limit) {
-        List<BlockEvidenceDTO> waiting = evidenceRepository.listByState(EvidenceStateEnum.WAIT, limit);
+        List<BlockEvidenceDTO> waiting = evidenceRepository.listByState(State.WAIT, limit);
         int charged = 0;
         for (BlockEvidenceDTO record : waiting) {
             if (charge(record)) {
@@ -170,7 +170,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         boolean deducted = chainAccountApi.deductFee(record.getAccountId(), record.getAccountType(),
                 feeCent, record.getEvidenceNo(), record.getBizType().getDesc());
         if (!deducted) {
-            evidenceRepository.updateRetry(record.getId(), FAIL_REASON_INSUFFICIENT, EvidenceStateEnum.FAIL);
+            evidenceRepository.updateRetry(record.getId(), FAIL_REASON_INSUFFICIENT, State.FAIL);
             log.info("扣链账户费用失败, 记录置上链失败, id : {}, evidenceNo : {}, accountId : {}",
                     record.getId(), record.getEvidenceNo(), record.getAccountId());
             return false;
@@ -180,7 +180,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     @Override
     public List<BlockEvidenceDTO> listChaining(int limit) {
-        return evidenceRepository.listByState(EvidenceStateEnum.CHAINING, limit);
+        return evidenceRepository.listByState(State.CHAINING, limit);
     }
 
     @Override
@@ -251,7 +251,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             // 回填内存对象使 record 与库内行一致, 节点 onSuccess 可读取链上结果
             record.setContentHash(contentHash);
             record.setChainTxHash(chainTxHash);
-            record.setEvidenceState(EvidenceStateEnum.SUCCESS);
+            record.setEvidenceState(State.SUCCESS);
             dispatchOnSuccess(record);
             return true;
         });
@@ -285,8 +285,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * @param record 核验目标记录
      * @param result 核验结果
      */
-    private void publishVerifyEvent(BlockEvidenceDTO record, EvidenceVerifyResult result) {
-        EvidenceVerifyChannel channel = isPlatform() ? EvidenceVerifyChannel.PLATFORM : EvidenceVerifyChannel.SUPPLIER;
+    private void publishVerifyEvent(BlockEvidenceDTO record, VerifyResult result) {
+        VerifyChannel channel = isPlatform() ? VerifyChannel.PLATFORM : VerifyChannel.SUPPLIER;
         MQUtil.send(MQ.Tag.BLOCKCHAIN_VERIFY, new BlockchainVerifyEvent(
                 record.getAccountId(), record.getId(), channel, result, LocalDateTime.now()));
         log.info("存证核验事件已投递, tag : {}, id : {}, accountId : {}, channel : {}, result : {}",
@@ -299,7 +299,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * @param record 已回填 SUCCESS 的记录
      */
     private void dispatchOnSuccess(BlockEvidenceDTO record) {
-        EvidenceBizType bizType = record.getBizType();
+        BizType bizType = record.getBizType();
         evidenceNodeDispatcher.route(bizType.getEvent()).ifPresentOrElse(
                 handler -> handler.onSuccess(record),
                 () -> log.warn("节点后置处理无对应 handler(实现类已下线?), event : {}, id : {}", bizType.getEvent(), record.getId()));
@@ -341,7 +341,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * @return meta JSON 串
      */
     private String buildMeta(BlockEvidenceDTO record) {
-        EvidenceBizType bizType = record.getBizType();
+        BizType bizType = record.getBizType();
         JSONObject meta = new JSONObject().set("bizType", bizType == null ? null : bizType.getCode());
         if (bizType != null) {
             meta.set("bizNode", bizType.name()).set("event", bizType.getEvent());
@@ -355,7 +355,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         BlockEvidenceDTO record = evidenceRepository.findById(id);
         boolean reachLimit = record != null && record.getRetryCount() != null
                 && record.getRetryCount() + 1 >= BlockchainEvidenceProperties.maxRetry;
-        EvidenceStateEnum nextState = reachLimit ? EvidenceStateEnum.FAIL : EvidenceStateEnum.CHAINING;
+        State nextState = reachLimit ? State.FAIL : State.CHAINING;
         boolean updated = evidenceRepository.updateRetry(id, reason, nextState);
         // 终态迁移成功才退款: 守卫重复退款(并发/重入下 updateRetry 条件更新只有一方命中)
         if (reachLimit && updated && record.getFeeCent() != null) {
@@ -408,7 +408,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      */
     private void doManualRetry(BlockEvidenceDTO record) {
         BlockEvidenceDTO current = evidenceRepository.findById(record.getId());
-        if (current == null || current.getEvidenceState() != EvidenceStateEnum.FAIL) {
+        if (current == null || current.getEvidenceState() != State.FAIL) {
             throw new BusinessException(BaseErrorCode.PARAM, "仅上链失败记录可重新上链");
         }
         Long feeCent = current.getFeeCent();
@@ -448,12 +448,12 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         // 非平台仅可核验自己链账户的记录 (越权与不存在同文案防探测); 先于核验历史/链回查副作用
         checkOwn(record);
         // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
-        if (record.getEvidenceState() == EvidenceStateEnum.VERIFIED) {
+        if (record.getEvidenceState() == State.VERIFIED) {
             evidenceRepository.saveVerifyLog(record);
-            publishVerifyEvent(record, EvidenceVerifyResult.PASS);
+            publishVerifyEvent(record, VerifyResult.PASS);
             return assembleVerifyResult(record);
         }
-        if (record.getEvidenceState() != EvidenceStateEnum.SUCCESS) {
+        if (record.getEvidenceState() != State.SUCCESS) {
             throw new BusinessException(BaseErrorCode.PARAM, "仅已上链记录可核验");
         }
         if (StrUtil.isBlank(record.getChainTxHash())) {
@@ -462,13 +462,13 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         // 链上回查: 未查到或与本地回执不一致都视为核验不通过, 记录保持已上链
         String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo()).orElse(null);
         if (chainTxHash == null) {
-            publishVerifyEvent(record, EvidenceVerifyResult.FAIL);
+            publishVerifyEvent(record, VerifyResult.FAIL);
             throw new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上未查到该存证");
         }
         if (!record.getChainTxHash().equals(chainTxHash)) {
             log.error("链上核验 hash 不一致, id : {}, evidenceNo : {}, 本地 : {}, 链上 : {}",
                     record.getId(), record.getEvidenceNo(), record.getChainTxHash(), chainTxHash);
-            publishVerifyEvent(record, EvidenceVerifyResult.FAIL);
+            publishVerifyEvent(record, VerifyResult.FAIL);
             throw new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上交易与本地回执不一致");
         }
 
@@ -478,7 +478,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             evidenceRepository.saveVerifyLog(record);
             return true;
         });
-        publishVerifyEvent(record, EvidenceVerifyResult.PASS);
+        publishVerifyEvent(record, VerifyResult.PASS);
         return assembleVerifyResult(record);
     }
 

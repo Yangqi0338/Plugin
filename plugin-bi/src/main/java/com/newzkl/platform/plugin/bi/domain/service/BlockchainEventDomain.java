@@ -2,9 +2,9 @@ package com.newzkl.platform.plugin.bi.domain.service;
 
 import java.time.LocalDateTime;
 
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 
 /**
  * 存证链事件写入领域服务
@@ -24,7 +24,7 @@ public interface BlockchainEventDomain {
      * @param occurredAt 业务真实发生时间
      * @param eventId    幂等键(调用方传入)
      */
-    void onEvidenceOnChain(Long supplierId, Long evidenceId, EvidenceBizType bizType, LocalDateTime occurredAt, String eventId);
+    void onEvidenceOnChain(Long supplierId, Long evidenceId, BizType bizType, LocalDateTime occurredAt, String eventId);
 
     /**
      * 证书签发: 平台端 + 供应商端同时写
@@ -46,6 +46,6 @@ public interface BlockchainEventDomain {
      * @param occurredAt 业务真实发生时间
      * @param eventId    幂等键(调用方传入)
      */
-    void onVerifyQueried(Long supplierId, Long evidenceId, EvidenceVerifyChannel channel,
-                         EvidenceVerifyResult result, LocalDateTime occurredAt, String eventId);
+    void onVerifyQueried(Long supplierId, Long evidenceId, VerifyChannel channel,
+                         VerifyResult result, LocalDateTime occurredAt, String eventId);
 }

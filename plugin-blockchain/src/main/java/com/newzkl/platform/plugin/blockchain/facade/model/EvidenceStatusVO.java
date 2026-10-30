@@ -23,7 +23,7 @@ public class EvidenceStatusVO implements Serializable {
     /**
      * 存证业务类型码
      *
-     * @ext 取值见 {@code EvidenceBizType} (1 商品审核/2 订单支付/3 供应商注册/4 渠道商注册)
+     * @ext 取值见 {@code BizType} (1 商品审核/2 订单支付/3 供应商注册/4 渠道商注册)
      */
     private Integer bizType;
 

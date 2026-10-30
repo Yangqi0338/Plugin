@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 
 /**
  * 存证底层客户端 SPI (内部)
@@ -32,7 +32,7 @@ public interface EvidenceClient {
      * @param meta        扩展信息 JSON (可空; 追溯定位字段, 不放原文)
      * @return 链上交易 hash
      */
-    String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta);
+    String submit(BizType bizType, String evidenceNo, String contentHash, String meta);
 
     /**
      * 按存证编号查询链上交易 hash (提交前预查, 防中断后重复上链)
@@ -44,7 +44,7 @@ public interface EvidenceClient {
      * @param evidenceNo 存证编号
      * @return 链上交易 hash (empty 表示链上不存在)
      */
-    default java.util.Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
+    default java.util.Optional<String> queryChainTxHash(BizType bizType, String evidenceNo) {
         return java.util.Optional.empty();
     }
 }

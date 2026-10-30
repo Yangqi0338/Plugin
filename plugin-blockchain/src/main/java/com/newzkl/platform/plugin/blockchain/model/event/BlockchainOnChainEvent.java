@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.model.event;
 
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -29,10 +29,10 @@ public class BlockchainOnChainEvent implements Serializable {
     private Long evidenceId;
     /**
      * 存证业务类型
-     * @ext {@link com.newzkl.platform.base.common.core.model.enums.EvidenceBizType},
+     * @ext {@link com.newzkl.platform.base.common.ddd.model.enums.blockchain.BizType},
      * 序列化为 code 数值, 订阅方按类型维度归集
      */
-    private EvidenceBizType bizType;
+    private BizType bizType;
     /**
      * 业务真实发生时间(上链成功时刻)
      */

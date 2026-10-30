@@ -1,9 +1,9 @@
 package com.newzkl.platform.plugin.blockchain.model.event;
 
 import cn.hutool.json.JSONUtil;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -25,7 +25,7 @@ class EventHutoolJsonRoundTripTest {
     @DisplayName("上链事件序列化输出 code 数值而非枚举名")
     void shouldSerializeOnChainEnumAsCode() {
         BlockchainOnChainEvent event = new BlockchainOnChainEvent(
-                7L, 1001L, EvidenceBizType.ORDER_PAY, LocalDateTime.of(2026, 10, 30, 10, 0));
+                7L, 1001L, BizType.ORDER_PAY, LocalDateTime.of(2026, 10, 30, 10, 0));
         String json = JSONUtil.toJsonStr(event);
         assertTrue(json.contains("\"bizType\":2"), "bizType 应序列化为 code=2: " + json);
     }
@@ -35,14 +35,14 @@ class EventHutoolJsonRoundTripTest {
     void shouldDeserializeOnChainCodeToEnum() {
         String json = "{\"supplierId\":7,\"evidenceId\":1001,\"bizType\":2,\"occurredAt\":null}";
         BlockchainOnChainEvent event = JSONUtil.toBean(json, BlockchainOnChainEvent.class, false);
-        assertEquals(EvidenceBizType.ORDER_PAY, event.getBizType());
+        assertEquals(BizType.ORDER_PAY, event.getBizType());
     }
 
     @Test
     @DisplayName("核验事件序列化输出 code 数值而非枚举名")
     void shouldSerializeVerifyEnumAsCode() {
         BlockchainVerifyEvent event = new BlockchainVerifyEvent(
-                7L, 1001L, EvidenceVerifyChannel.PLATFORM, EvidenceVerifyResult.PASS,
+                7L, 1001L, VerifyChannel.PLATFORM, VerifyResult.PASS,
                 LocalDateTime.of(2026, 10, 30, 10, 0));
         String json = JSONUtil.toJsonStr(event);
         assertTrue(json.contains("\"channel\":4"), "channel 应序列化为 code=4: " + json);
@@ -54,7 +54,7 @@ class EventHutoolJsonRoundTripTest {
     void shouldDeserializeVerifyCodeToEnum() {
         String json = "{\"supplierId\":7,\"evidenceId\":1001,\"channel\":2,\"result\":2,\"occurredAt\":null}";
         BlockchainVerifyEvent event = JSONUtil.toBean(json, BlockchainVerifyEvent.class, false);
-        assertEquals(EvidenceVerifyChannel.SUPPLIER, event.getChannel());
-        assertEquals(EvidenceVerifyResult.FAIL, event.getResult());
+        assertEquals(VerifyChannel.SUPPLIER, event.getChannel());
+        assertEquals(VerifyResult.FAIL, event.getResult());
     }
 }

@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
 import cn.hutool.json.JSONObject;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -59,7 +59,7 @@ class AbstractEvidenceNodeHandlerTest {
                 return Optional.empty();
             }
             BlockEvidenceDTO record = new BlockEvidenceDTO();
-            record.setBizType(EvidenceBizType.GOODS_AUDIT);
+            record.setBizType(BizType.GOODS_AUDIT);
             // 故意设置错误 bizNo, 验证基类兜底覆盖
             record.setBizNo("wrong");
             record.setSummary("组装摘要-" + bizNo);
@@ -78,7 +78,7 @@ class AbstractEvidenceNodeHandlerTest {
         assertTrue(record.isPresent());
         assertEquals(List.of("9527"), handler.receivedBizNos);
         assertEquals("9527", record.get().getBizNo());
-        assertEquals(EvidenceBizType.GOODS_AUDIT, record.get().getBizType());
+        assertEquals(BizType.GOODS_AUDIT, record.get().getBizType());
         assertEquals("组装摘要-9527", record.get().getSummary());
     }
 

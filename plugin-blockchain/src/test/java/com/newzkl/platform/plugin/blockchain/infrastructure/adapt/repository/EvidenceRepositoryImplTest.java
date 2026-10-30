@@ -10,8 +10,8 @@ import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapp
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
@@ -69,9 +69,9 @@ class EvidenceRepositoryImplTest {
     private BlockEvidenceDO sampleDO() {
         BlockEvidenceDO entity = new BlockEvidenceDO();
         entity.setId(100L);
-        entity.setBizType(EvidenceBizType.GOODS_AUDIT);
+        entity.setBizType(BizType.GOODS_AUDIT);
         entity.setBizNo("9527");
-        entity.setEvidenceState(EvidenceStateEnum.WAIT);
+        entity.setEvidenceState(State.WAIT);
         entity.setRetryCount(0);
         entity.setSummary("商品审核通过摘要");
         return entity;
@@ -81,7 +81,7 @@ class EvidenceRepositoryImplTest {
     @DisplayName("create: DTO 转 DO 插入, 返回回填的 id")
     void create_transfersAndInserts_returnsId() {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
-        record.setBizType(EvidenceBizType.GOODS_AUDIT);
+        record.setBizType(BizType.GOODS_AUDIT);
         record.setBizNo("9527");
         record.setSummary("商品审核通过摘要");
         doAnswer(invocation -> {
@@ -95,7 +95,7 @@ class EvidenceRepositoryImplTest {
         assertEquals(88L, id);
         ArgumentCaptor<BlockEvidenceDO> captor = ArgumentCaptor.forClass(BlockEvidenceDO.class);
         verify(blockEvidenceDAO).insert(captor.capture());
-        assertEquals(EvidenceBizType.GOODS_AUDIT, captor.getValue().getBizType());
+        assertEquals(BizType.GOODS_AUDIT, captor.getValue().getBizType());
         assertEquals("9527", captor.getValue().getBizNo());
         assertEquals("商品审核通过摘要", captor.getValue().getSummary());
     }
@@ -107,11 +107,11 @@ class EvidenceRepositoryImplTest {
         when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
 
         BlockEvidenceDTO record = evidenceRepository.findByBizTypeAndBizNo(
-                EvidenceBizType.GOODS_AUDIT, "9527");
+                BizType.GOODS_AUDIT, "9527");
 
         assertNotNull(record);
         assertEquals(100L, record.getId());
-        assertEquals(EvidenceStateEnum.WAIT, record.getEvidenceState());
+        assertEquals(State.WAIT, record.getEvidenceState());
         assertEquals("商品审核通过摘要", record.getSummary());
     }
 
@@ -120,7 +120,7 @@ class EvidenceRepositoryImplTest {
     void findByBizTypeAndBizNo_miss_returnsNull() {
         when(blockEvidenceDAO.selectList(any())).thenReturn(List.of());
 
-        assertNull(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT, "9527"));
+        assertNull(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"));
     }
 
     @Test
@@ -139,11 +139,11 @@ class EvidenceRepositoryImplTest {
     void listByState_transfersList() {
         when(blockEvidenceDAO.selectList(any(Wrapper.class))).thenReturn(List.of(sampleDO()));
 
-        List<BlockEvidenceDTO> list = evidenceRepository.listByState(EvidenceStateEnum.WAIT, 100);
+        List<BlockEvidenceDTO> list = evidenceRepository.listByState(State.WAIT, 100);
 
         assertEquals(1, list.size());
         assertEquals(100L, list.get(0).getId());
-        assertEquals(EvidenceStateEnum.WAIT, list.get(0).getEvidenceState());
+        assertEquals(State.WAIT, list.get(0).getEvidenceState());
     }
 
     @Test
@@ -172,7 +172,7 @@ class EvidenceRepositoryImplTest {
     void updateRetry_setsReasonStateAndIncrementsRetry() {
         when(blockEvidenceDAO.update(any(Wrapper.class))).thenReturn(1);
 
-        boolean updated = evidenceRepository.updateRetry(100L, "boom", EvidenceStateEnum.WAIT);
+        boolean updated = evidenceRepository.updateRetry(100L, "boom", State.WAIT);
 
         assertTrue(updated);
         @SuppressWarnings("unchecked")
@@ -193,13 +193,13 @@ class EvidenceRepositoryImplTest {
         when(blockEvidenceDAO.selectPage(any(Page.class), any(Wrapper.class))).thenReturn(source);
 
         EvidenceQuery query = new EvidenceQuery();
-        query.setExcludeState(EvidenceStateEnum.WAIT);
+        query.setExcludeState(State.WAIT);
         IPage<BlockEvidenceDTO> page = evidenceRepository.pageByQuery(query);
 
         assertEquals(1, page.getTotal());
         assertEquals(1, page.getRecords().size());
         assertEquals(100L, page.getRecords().get(0).getId());
-        assertEquals(EvidenceStateEnum.WAIT, page.getRecords().get(0).getEvidenceState());
+        assertEquals(State.WAIT, page.getRecords().get(0).getEvidenceState());
     }
 
     @Test
@@ -208,7 +208,7 @@ class EvidenceRepositoryImplTest {
         EvidenceQuery query = new EvidenceQuery();
         query.setAccountIdList(List.of(66L));
         query.setAccountType(1);
-        query.setExcludeState(EvidenceStateEnum.WAIT);
+        query.setExcludeState(State.WAIT);
 
         BaseLambdaQueryWrapper<BlockEvidenceDO> lw = blockEvidenceDAO.getLw(query);
 
@@ -218,7 +218,7 @@ class EvidenceRepositoryImplTest {
         assertTrue(sql.contains("evidence_state"));
         assertTrue(lw.getParamNameValuePairs().containsValue(66L));
         assertTrue(lw.getParamNameValuePairs().containsValue(1));
-        assertTrue(lw.getParamNameValuePairs().containsValue(EvidenceStateEnum.WAIT));
+        assertTrue(lw.getParamNameValuePairs().containsValue(State.WAIT));
     }
 
     @Test

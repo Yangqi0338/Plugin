@@ -15,7 +15,7 @@ import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClien
 import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -45,7 +45,7 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
 
     @Override
     public EvidenceResult evidence(EvidenceRequest request) {
-        EvidenceBizType bizType = parseBizType(request.getBizType());
+        BizType bizType = parseBizType(request.getBizType());
         String contentHash = SecureUtil.sha256(StrUtil.nullToEmpty(request.getContent()));
         String chainTxHash = evidenceClient.submit(bizType, request.getBizNo(), contentHash, request.getSummary());
         String evidenceNo = generateEvidenceNo();
@@ -95,12 +95,12 @@ public class EvidenceFacadeImpl implements EvidenceFacade {
      * @return 对应枚举
      * @throws IllegalArgumentException 空白或未知枚举名时抛出 (外部契约非法, fail-fast)
      */
-    private EvidenceBizType parseBizType(String bizType) {
+    private BizType parseBizType(String bizType) {
         try {
-            return EvidenceBizType.valueOf(StrUtil.trim(bizType));
+            return BizType.valueOf(StrUtil.trim(bizType));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("未知的存证业务类型 : " + bizType
-                    + ", 合法取值见 EvidenceBizType 枚举名");
+                    + ", 合法取值见 BizType 枚举名");
         }
     }
 

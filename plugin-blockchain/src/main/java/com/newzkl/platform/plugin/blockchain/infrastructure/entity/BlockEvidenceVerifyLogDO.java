@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseIdDO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -32,7 +32,7 @@ public class BlockEvidenceVerifyLogDO extends BaseIdDO {
     /**
      * 存证业务类型码
      */
-    private EvidenceBizType bizType;
+    private BizType bizType;
 
     /**
      * 客户id (链账户口径, 登录人数据圈定)

@@ -10,9 +10,9 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyD
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -33,7 +33,7 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     @Override
-    public void onEvidenceOnChain(Long supplierId, Long evidenceId, EvidenceBizType bizType,
+    public void onEvidenceOnChain(Long supplierId, Long evidenceId, BizType bizType,
                                   LocalDateTime occurredAt, String eventId) {
         if (!validateCommon(supplierId, eventId, "存证", evidenceId)) {
             return;
@@ -87,8 +87,8 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
     }
 
     @Override
-    public void onVerifyQueried(Long supplierId, Long evidenceId, EvidenceVerifyChannel channel,
-                                EvidenceVerifyResult result, LocalDateTime occurredAt, String eventId) {
+    public void onVerifyQueried(Long supplierId, Long evidenceId, VerifyChannel channel,
+                                VerifyResult result, LocalDateTime occurredAt, String eventId) {
         if (!validateCommon(supplierId, eventId, "核验", evidenceId)) {
             return;
         }
@@ -101,7 +101,7 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
             return;
         }
         LocalDateTime effectiveOccurredAt = effectiveOccurredAt(occurredAt, eventId);
-        BiEventType eventType = result == EvidenceVerifyResult.PASS
+        BiEventType eventType = result == VerifyResult.PASS
                 ? BiEventType.EVIDENCE_VERIFY
                 : BiEventType.EVIDENCE_VERIFY_FAILED;
 

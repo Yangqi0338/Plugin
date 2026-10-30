@@ -15,8 +15,8 @@ import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidence
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceVerifyLogDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
@@ -41,7 +41,7 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     private final BlockEvidenceVerifyLogDAO blockEvidenceVerifyLogDAO;
 
     @Override
-    public BlockEvidenceDTO findByBizTypeAndBizNo(EvidenceBizType bizType, String bizNo) {
+    public BlockEvidenceDTO findByBizTypeAndBizNo(BizType bizType, String bizNo) {
         BlockEvidenceDO entity = getOne(blockEvidenceDAO, new BaseLambdaQueryWrapper<BlockEvidenceDO>()
                 .notEmptyEq(BlockEvidenceDO::getBizType, bizType)
                 .notEmptyEq(BlockEvidenceDO::getBizNo, bizNo));
@@ -61,7 +61,7 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
                         .notNullEq(BlockEvidenceDO::getAccountId, accountId)
                         .notNullEq(BlockEvidenceDO::getAccountType, accountType)
                         .in(BlockEvidenceDO::getEvidenceState,
-                                EvidenceStateEnum.SUCCESS, EvidenceStateEnum.VERIFIED)
+                                State.SUCCESS, State.VERIFIED)
                         .orderByDesc(BlockEvidenceDO::getEvidenceTime)
                         .last("limit " + limit));
         return TransferUtils.transfers(records, BlockEvidenceDTO.class);
@@ -99,7 +99,7 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
-    public List<BlockEvidenceDTO> listByState(EvidenceStateEnum state, Integer limit) {
+    public List<BlockEvidenceDTO> listByState(State state, Integer limit) {
         // 单状态等值查询不进 EvidenceQuery (查询对象只服务控制台分页), 仓储直构 wrapper
         List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(
                 new BaseLambdaQueryWrapper<BlockEvidenceDO>()
@@ -121,7 +121,7 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         return blockEvidenceDAO.update(blockEvidenceDAO.getLw(query).toUpdate()
                 .set(BlockEvidenceDO::getContentHash, contentHash)
                 .set(BlockEvidenceDO::getChainTxHash, chainTxHash)
-                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.SUCCESS)
+                .set(BlockEvidenceDO::getEvidenceState, State.SUCCESS)
                 // 上链成功后 retry_count 归零
                 .set(BlockEvidenceDO::getRetryCount, 0)
                 .set(BlockEvidenceDO::getFailReason, null)
@@ -138,7 +138,7 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
-    public boolean updateRetry(Long id, String failReason, EvidenceStateEnum state) {
+    public boolean updateRetry(Long id, String failReason, State state) {
         if (id == null) return false;
         EvidenceQuery query = new EvidenceQuery();
         query.setId(id);
@@ -154,8 +154,8 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         if (id == null) return false;
         return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
                 .eq(BlockEvidenceDO::getId, id)
-                .eq(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.WAIT)
-                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.CHAINING)
+                .eq(BlockEvidenceDO::getEvidenceState, State.WAIT)
+                .set(BlockEvidenceDO::getEvidenceState, State.CHAINING)
                 .set(BlockEvidenceDO::getFeeCent, feeCent)) > 0;
     }
 
@@ -165,7 +165,7 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         if (id == null) return false;
         return blockEvidenceDAO.update(new BaseLambdaUpdateWrapper<BlockEvidenceDO>()
                 .eq(BlockEvidenceDO::getId, id)
-                .eq(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.SUCCESS)
-                .set(BlockEvidenceDO::getEvidenceState, EvidenceStateEnum.VERIFIED)) > 0;
+                .eq(BlockEvidenceDO::getEvidenceState, State.SUCCESS)
+                .set(BlockEvidenceDO::getEvidenceState, State.VERIFIED)) > 0;
     }
 }

@@ -2,8 +2,8 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseIdDO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -30,7 +30,7 @@ public class BlockEvidenceDO extends BaseIdDO {
     /**
      * 存证业务类型码
      */
-    private EvidenceBizType bizType;
+    private BizType bizType;
 
     /**
      * 存证业务编号 (订单号/商品ID/用户ID)
@@ -40,7 +40,7 @@ public class BlockEvidenceDO extends BaseIdDO {
     /**
      * 存证状态码
      */
-    private EvidenceStateEnum evidenceState;
+    private State evidenceState;
 
     /**
      * 上链费用 (分, 扣费段落库; null=免费上链, 终态退款金额以此为准)

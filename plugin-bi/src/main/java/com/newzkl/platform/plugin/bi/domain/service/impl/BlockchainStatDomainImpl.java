@@ -12,8 +12,8 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.enums.EvidenceTypeEnum;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceTrendItemRes;
@@ -251,7 +251,7 @@ public class BlockchainStatDomainImpl implements BlockchainStatDomain {
         for (Integer channel : channels) {
             VerifyChannelItemRes item = new VerifyChannelItemRes();
             item.setChannel(channel);
-            EvidenceVerifyChannel channelEnum = EvidenceVerifyChannel.getByCode(channel);
+            VerifyChannel channelEnum = VerifyChannel.getByCode(channel);
             item.setChannelName(channelEnum == null ? null : channelEnum.getValue());
             long count = channelCounts.getOrDefault(channel, 0L);
             item.setCount(count);
@@ -262,11 +262,11 @@ public class BlockchainStatDomainImpl implements BlockchainStatDomain {
     }
 
     private boolean isPass(Integer result) {
-        return EvidenceVerifyResult.getByCode(result) == EvidenceVerifyResult.PASS;
+        return VerifyResult.getByCode(result) == VerifyResult.PASS;
     }
 
     private boolean isFail(Integer result) {
-        return EvidenceVerifyResult.getByCode(result) == EvidenceVerifyResult.FAIL;
+        return VerifyResult.getByCode(result) == VerifyResult.FAIL;
     }
 
     /**

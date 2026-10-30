@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -64,7 +64,7 @@ class GoodsOrderDeliverNodeHandlerTest {
         Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj(message));
 
         assertTrue(record.isPresent());
-        assertEquals(EvidenceBizType.LOGISTICS_DELIVERY, record.get().getBizType());
+        assertEquals(BizType.LOGISTICS_DELIVERY, record.get().getBizType());
         assertEquals("OD20261028001", record.get().getBizNo());
         assertEquals("交易单 OD20261028001 已发货", record.get().getSummary());
         assertEquals(77L, record.get().getAccountId());

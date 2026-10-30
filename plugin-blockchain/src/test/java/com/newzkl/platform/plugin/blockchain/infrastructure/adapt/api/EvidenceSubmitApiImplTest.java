@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -35,22 +35,22 @@ class EvidenceSubmitApiImplTest {
     @Test
     @DisplayName("submit: 透传 bizType+evidenceNo+摘要+meta 至存证介质并返回链上 hash")
     void submit_delegatesToClient() {
-        when(evidenceClient.submit(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta"))
+        when(evidenceClient.submit(BizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta"))
                 .thenReturn("tx-xyz");
 
-        String chainTxHash = evidenceSubmitApi.submit(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta");
+        String chainTxHash = evidenceSubmitApi.submit(BizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta");
 
         assertEquals("tx-xyz", chainTxHash);
-        verify(evidenceClient).submit(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta");
+        verify(evidenceClient).submit(BizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta");
     }
 
     @Test
     @DisplayName("queryChainTxHash: 透传预查至存证介质")
     void queryChainTxHash_delegatesToClient() {
-        when(evidenceClient.queryChainTxHash(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c"))
+        when(evidenceClient.queryChainTxHash(BizType.ORDER_PAY, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-xyz"));
 
         assertEquals(Optional.of("tx-xyz"),
-                evidenceSubmitApi.queryChainTxHash(EvidenceBizType.ORDER_PAY, "CKC-20261006-1a2b3c"));
+                evidenceSubmitApi.queryChainTxHash(BizType.ORDER_PAY, "CKC-20261006-1a2b3c"));
     }
 }

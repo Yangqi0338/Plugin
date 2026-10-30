@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
 import cn.hutool.crypto.SecureUtil;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -43,7 +43,7 @@ public class MysqlEvidenceClient implements EvidenceClient {
      * 幂等与核验比对全链路自洽; bizType/contentHash/meta 不参与派生</p>
      */
     @Override
-    public String submit(EvidenceBizType bizType, String evidenceNo, String contentHash, String meta) {
+    public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
         return mockChainTxHash(evidenceNo);
     }
 
@@ -51,7 +51,7 @@ public class MysqlEvidenceClient implements EvidenceClient {
      * 伪存证回查: 与提交同一派生源, 核验比对恒一致
      */
     @Override
-    public Optional<String> queryChainTxHash(EvidenceBizType bizType, String evidenceNo) {
+    public Optional<String> queryChainTxHash(BizType bizType, String evidenceNo) {
         return Optional.of(mockChainTxHash(evidenceNo));
     }
 
