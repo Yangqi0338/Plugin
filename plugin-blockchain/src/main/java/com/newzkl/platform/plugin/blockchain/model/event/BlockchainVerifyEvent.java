@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.model.event;
 
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -26,13 +28,15 @@ public class BlockchainVerifyEvent implements Serializable {
      */
     private Long evidenceId;
     /**
-     * 核验渠道码 (2 供应商核验 / 4 监管审计, 按登录身份解析; 扫码/API 入口落地后扩展)
+     * 核验渠道 ({@link com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel},
+     * 按登录身份解析; 序列化为 code 数值; 扫码/API 入口落地后扩展)
      */
-    private Integer channel;
+    private EvidenceVerifyChannel channel;
     /**
-     * 核验结果码 (1 通过 / 2 异常拦截)
+     * 核验结果 ({@link com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult},
+     * 序列化为 code 数值)
      */
-    private Integer result;
+    private EvidenceVerifyResult result;
     /**
      * 业务真实发生时间(核验发起时刻)
      */

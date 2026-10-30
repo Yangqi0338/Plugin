@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -29,14 +31,14 @@ public class BiBlockchainVerifyEvent implements Serializable {
     private Long evidenceId;
 
     /**
-     * 核验渠道码 (2 供应商核验 / 4 监管审计)
+     * 核验渠道 ({@code EvidenceVerifyChannel}, 按 code 数值反序列化)
      */
-    private Integer channel;
+    private EvidenceVerifyChannel channel;
 
     /**
-     * 核验结果码 (1 通过 / 2 异常拦截)
+     * 核验结果 ({@code EvidenceVerifyResult}, 按 code 数值反序列化)
      */
-    private Integer result;
+    private EvidenceVerifyResult result;
 
     /**
      * 业务真实发生时间(核验发起时刻, 由生产方携带)

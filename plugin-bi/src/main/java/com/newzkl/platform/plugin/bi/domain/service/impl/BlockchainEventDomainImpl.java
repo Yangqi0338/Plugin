@@ -11,8 +11,8 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvid
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyChannelEnum;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyResultEnum;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -87,8 +87,8 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
     }
 
     @Override
-    public void onVerifyQueried(Long supplierId, Long evidenceId, EvidenceVerifyChannelEnum channel,
-                                EvidenceVerifyResultEnum result, LocalDateTime occurredAt, String eventId) {
+    public void onVerifyQueried(Long supplierId, Long evidenceId, EvidenceVerifyChannel channel,
+                                EvidenceVerifyResult result, LocalDateTime occurredAt, String eventId) {
         if (!validateCommon(supplierId, eventId, "核验", evidenceId)) {
             return;
         }
@@ -101,7 +101,7 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
             return;
         }
         LocalDateTime effectiveOccurredAt = effectiveOccurredAt(occurredAt, eventId);
-        BiEventType eventType = result == EvidenceVerifyResultEnum.PASS
+        BiEventType eventType = result == EvidenceVerifyResult.PASS
                 ? BiEventType.EVIDENCE_VERIFY
                 : BiEventType.EVIDENCE_VERIFY_FAILED;
 

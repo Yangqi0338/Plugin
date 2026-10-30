@@ -4,8 +4,6 @@ import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsu
 import com.newzkl.platform.base.common.core.mq.infrastructure.consumer.AbstractMessageMQPushConsumer;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
 import com.newzkl.platform.plugin.bi.domain.service.BlockchainEventDomain;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyChannelEnum;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyResultEnum;
 import com.newzkl.platform.plugin.bi.model.event.BiBlockchainVerifyEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,8 +29,7 @@ public class BlockchainVerifyBiConsumer extends AbstractMessageMQPushConsumer<Bi
         log.info("[BI] 存证核验消费, supplierId: {}, evidenceId: {}, channel: {}, result: {}",
                 message.getSupplierId(), message.getEvidenceId(), message.getChannel(), message.getResult());
         blockchainEventDomain.onVerifyQueried(message.getSupplierId(), message.getEvidenceId(),
-                EvidenceVerifyChannelEnum.of(message.getChannel()),
-                EvidenceVerifyResultEnum.of(message.getResult()), message.getOccurredAt(),
+                message.getChannel(), message.getResult(), message.getOccurredAt(),
                 BiMessageExtUtils.eventId(extMap));
     }
 }

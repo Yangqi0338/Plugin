@@ -4,7 +4,6 @@ import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsu
 import com.newzkl.platform.base.common.core.mq.infrastructure.consumer.AbstractMessageMQPushConsumer;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
 import com.newzkl.platform.plugin.bi.domain.service.BlockchainEventDomain;
-import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import com.newzkl.platform.plugin.bi.model.event.BiBlockchainOnChainEvent;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,7 +28,7 @@ public class BlockchainOnBiConsumer extends AbstractMessageMQPushConsumer<BiBloc
         log.info("[BI] 存证上链成功消费, supplierId: {}, evidenceId: {}, bizType: {}",
                 message.getSupplierId(), message.getEvidenceId(), message.getBizType());
         blockchainEventDomain.onEvidenceOnChain(message.getSupplierId(), message.getEvidenceId(),
-                EvidenceBizType.of(message.getBizType()), message.getOccurredAt(),
+                message.getBizType(), message.getOccurredAt(),
                 BiMessageExtUtils.eventId(extMap));
     }
 }

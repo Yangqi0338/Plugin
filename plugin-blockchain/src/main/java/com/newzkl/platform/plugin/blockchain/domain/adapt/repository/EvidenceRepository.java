@@ -36,14 +36,6 @@ public interface EvidenceRepository {
     BlockEvidenceDTO findById(Long id);
 
     /**
-     * 按存证编号查存证记录 (编号唯一, 核验入口键)
-     *
-     * @param evidenceNo 存证编号
-     * @return 存证记录 (不存在返回 null)
-     */
-    BlockEvidenceDTO findByEvidenceNo(String evidenceNo);
-
-    /**
      * 最近上链成功记录 (含已核验, 按上链时间倒序取前 N 条, 圈定登录人链账户)
      *
      * @param limit       限量

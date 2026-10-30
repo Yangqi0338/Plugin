@@ -3,8 +3,8 @@ package com.newzkl.platform.plugin.bi.domain.service;
 import java.time.LocalDateTime;
 
 import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyChannelEnum;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceVerifyResultEnum;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
 
 /**
  * 存证链事件写入领域服务
@@ -46,6 +46,6 @@ public interface BlockchainEventDomain {
      * @param occurredAt 业务真实发生时间
      * @param eventId    幂等键(调用方传入)
      */
-    void onVerifyQueried(Long supplierId, Long evidenceId, EvidenceVerifyChannelEnum channel,
-                         EvidenceVerifyResultEnum result, LocalDateTime occurredAt, String eventId);
+    void onVerifyQueried(Long supplierId, Long evidenceId, EvidenceVerifyChannel channel,
+                         EvidenceVerifyResult result, LocalDateTime occurredAt, String eventId);
 }

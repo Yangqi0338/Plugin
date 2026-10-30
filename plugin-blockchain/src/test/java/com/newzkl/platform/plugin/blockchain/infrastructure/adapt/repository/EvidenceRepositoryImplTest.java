@@ -6,6 +6,7 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.BlockEvidenceDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.BlockEvidenceDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
@@ -31,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -57,6 +59,8 @@ class EvidenceRepositoryImplTest {
         // 非 Spring 环境下 lambda 缓存未初始化, 手动注册 DO 元数据供 getSqlSet 解析列名
         TableInfoHelper.initTableInfo(new MapperBuilderAssistant(new MybatisConfiguration(), ""),
                 BlockEvidenceDO.class);
+        // getLw 为接口 default 方法, mock 默认拦截返回 null, 放行真实实现以构建查询条件
+        lenient().when(blockEvidenceDAO.getLw(any())).thenCallRealMethod();
     }
 
     /**
@@ -99,7 +103,8 @@ class EvidenceRepositoryImplTest {
     @Test
     @DisplayName("findByBizTypeAndBizNo: 命中转 DTO, 字段镜像")
     void findByBizTypeAndBizNo_hit_transfersToDTO() {
-        when(blockEvidenceDAO.selectOne(any())).thenReturn(sampleDO());
+        // getOne 底层走 selectList 取 first
+        when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
 
         BlockEvidenceDTO record = evidenceRepository.findByBizTypeAndBizNo(
                 EvidenceBizType.GOODS_AUDIT, "9527");
@@ -113,7 +118,7 @@ class EvidenceRepositoryImplTest {
     @Test
     @DisplayName("findByBizTypeAndBizNo: 未命中返回 null")
     void findByBizTypeAndBizNo_miss_returnsNull() {
-        when(blockEvidenceDAO.selectOne(any())).thenReturn(null);
+        when(blockEvidenceDAO.selectList(any())).thenReturn(List.of());
 
         assertNull(evidenceRepository.findByBizTypeAndBizNo(EvidenceBizType.GOODS_AUDIT, "9527"));
     }
@@ -130,9 +135,9 @@ class EvidenceRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("listByState: DO 列表转 DTO 列表")
+    @DisplayName("listByState: 直构 wrapper 等值查询, DO 列表转 DTO 列表")
     void listByState_transfersList() {
-        when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
+        when(blockEvidenceDAO.selectList(any(Wrapper.class))).thenReturn(List.of(sampleDO()));
 
         List<BlockEvidenceDTO> list = evidenceRepository.listByState(EvidenceStateEnum.WAIT, 100);
 
@@ -188,13 +193,42 @@ class EvidenceRepositoryImplTest {
         when(blockEvidenceDAO.selectPage(any(Page.class), any(Wrapper.class))).thenReturn(source);
 
         EvidenceQuery query = new EvidenceQuery();
-        query.setBizType(EvidenceBizType.GOODS_AUDIT);
-        query.setBizNo("9527");
+        query.setExcludeState(EvidenceStateEnum.WAIT);
         IPage<BlockEvidenceDTO> page = evidenceRepository.pageByQuery(query);
 
         assertEquals(1, page.getTotal());
         assertEquals(1, page.getRecords().size());
         assertEquals(100L, page.getRecords().get(0).getId());
         assertEquals(EvidenceStateEnum.WAIT, page.getRecords().get(0).getEvidenceState());
+    }
+
+    @Test
+    @DisplayName("getLw: 数据权限圈定拼 account_id IN + account_type, 排除状态拼 evidence_state !=")
+    void getLw_appliesScopeAndStateConditions() {
+        EvidenceQuery query = new EvidenceQuery();
+        query.setAccountIdList(List.of(66L));
+        query.setAccountType(1);
+        query.setExcludeState(EvidenceStateEnum.WAIT);
+
+        BaseLambdaQueryWrapper<BlockEvidenceDO> lw = blockEvidenceDAO.getLw(query);
+
+        String sql = lw.getSqlSegment();
+        assertTrue(sql.contains("account_id"));
+        assertTrue(sql.contains("account_type"));
+        assertTrue(sql.contains("evidence_state"));
+        assertTrue(lw.getParamNameValuePairs().containsValue(66L));
+        assertTrue(lw.getParamNameValuePairs().containsValue(1));
+        assertTrue(lw.getParamNameValuePairs().containsValue(EvidenceStateEnum.WAIT));
+    }
+
+    @Test
+    @DisplayName("getLw: 圈定参数全空不拼账户/状态条件, 仅主键空判")
+    void getLw_emptyScope_noConditions() {
+        BaseLambdaQueryWrapper<BlockEvidenceDO> lw = blockEvidenceDAO.getLw(new EvidenceQuery());
+
+        String sql = lw.getSqlSegment() == null ? "" : lw.getSqlSegment();
+        assertFalse(sql.contains("account_id"));
+        assertFalse(sql.contains("account_type"));
+        assertFalse(sql.contains("evidence_state"));
     }
 }

@@ -23,6 +23,8 @@ import com.newzkl.platform.plugin.blockchain.model.event.BlockchainOnChainEvent;
 import com.newzkl.platform.plugin.blockchain.model.event.BlockchainVerifyEvent;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
@@ -68,26 +70,6 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     private static final String LOCK_KEY_PREFIX = "blockchain:evidence:";
 
     /**
-     * 核验结果码: 通过
-     */
-    private static final int VERIFY_RESULT_PASS = 1;
-
-    /**
-     * 核验结果码: 异常拦截 (链上未查到 / hash 不一致)
-     */
-    private static final int VERIFY_RESULT_BLOCKED = 2;
-
-    /**
-     * 核验渠道码: 供应商核验 (登录主体核验自己链账户记录)
-     */
-    private static final int VERIFY_CHANNEL_SUPPLIER = 2;
-
-    /**
-     * 核验渠道码: 监管/审计通道 (平台侧核验任意记录)
-     */
-    private static final int VERIFY_CHANNEL_PLATFORM = 4;
-
-    /**
      * 锁租约时长(秒): 须覆盖单条 预查+链提交+事务 的最长耗时
      */
     private static final int LOCK_LEASE_SECONDS = 60;
@@ -97,10 +79,6 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      */
     private static final Map<String, String> CHAIN_NAMES = Map.of("ckc", "中国知链 CKC 主网");
 
-    /**
-     * 快捷试例/历史记录取数限量
-     */
-    private static final int RECENT_LIMIT = 10;
 
     private final EvidenceRepository evidenceRepository;
 
@@ -115,6 +93,23 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     private final RedissonClient redissonClient;
 
     private final PlatformTransactionManager transactionManager;
+
+
+    @Override
+    public IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query) {
+        EvidenceQuery fixed = new EvidenceQuery();
+        fixed.reset(query);
+        if (!isPlatform()) {
+            Long accountId = SecurityUtils.getAccountId();
+            if (accountId == null) {
+                return new Page<>(query.getPageNo(), query.getPageSize(), 0);
+            }
+            fixed.setAccountIdList(List.of(accountId));
+            fixed.setAccountType(loginAccountType());
+        }
+        fixed.setExcludeState(EvidenceStateEnum.WAIT);
+        return evidenceRepository.pageByQuery(fixed);
+    }
 
     /**
      * 发送前幂等落一条待上链记录
@@ -190,8 +185,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     @Override
     public boolean process(BlockEvidenceDTO record) {
-        RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX
-                + record.getBizType() + ":" + record.getBizNo());
+        RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + record.getBizType() + ":" + record.getBizNo());
         boolean locked = false;
         try {
             // 等待 0 秒: 多实例争锁时立即放弃, 该记录由抢到锁的实例处理
@@ -276,7 +270,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      */
     private void publishOnChainEvent(BlockEvidenceDTO record) {
         MQUtil.send(MQ.Tag.BLOCKCHAIN_ON, new BlockchainOnChainEvent(
-                record.getAccountId(), record.getId(), record.getBizType().getCode(), LocalDateTime.now()));
+                record.getAccountId(), record.getId(), record.getBizType(), LocalDateTime.now()));
         log.info("上链成功事件已投递, tag : {}, id : {}, accountId : {}, bizType : {}",
                 MQ.Tag.BLOCKCHAIN_ON, record.getId(), record.getAccountId(), record.getBizType());
     }
@@ -289,10 +283,10 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 扫码/API 渠道待对应入口落地后在此扩展</p>
      *
      * @param record 核验目标记录
-     * @param result 核验结果码 (1 通过 / 2 异常拦截)
+     * @param result 核验结果
      */
-    private void publishVerifyEvent(BlockEvidenceDTO record, int result) {
-        int channel = isPlatform() ? VERIFY_CHANNEL_PLATFORM : VERIFY_CHANNEL_SUPPLIER;
+    private void publishVerifyEvent(BlockEvidenceDTO record, EvidenceVerifyResult result) {
+        EvidenceVerifyChannel channel = isPlatform() ? EvidenceVerifyChannel.PLATFORM : EvidenceVerifyChannel.SUPPLIER;
         MQUtil.send(MQ.Tag.BLOCKCHAIN_VERIFY, new BlockchainVerifyEvent(
                 record.getAccountId(), record.getId(), channel, result, LocalDateTime.now()));
         log.info("存证核验事件已投递, tag : {}, id : {}, accountId : {}, channel : {}, result : {}",
@@ -355,14 +349,13 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         return meta.toString();
     }
 
+
     @Override
     public void markFail(Long id, String reason) {
         BlockEvidenceDTO record = evidenceRepository.findById(id);
         boolean reachLimit = record != null && record.getRetryCount() != null
                 && record.getRetryCount() + 1 >= BlockchainEvidenceProperties.maxRetry;
-        EvidenceStateEnum nextState = reachLimit
-                ? EvidenceStateEnum.FAIL
-                : EvidenceStateEnum.CHAINING;
+        EvidenceStateEnum nextState = reachLimit ? EvidenceStateEnum.FAIL : EvidenceStateEnum.CHAINING;
         boolean updated = evidenceRepository.updateRetry(id, reason, nextState);
         // 终态迁移成功才退款: 守卫重复退款(并发/重入下 updateRetry 条件更新只有一方命中)
         if (reachLimit && updated && record.getFeeCent() != null) {
@@ -457,7 +450,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
         if (record.getEvidenceState() == EvidenceStateEnum.VERIFIED) {
             evidenceRepository.saveVerifyLog(record);
-            publishVerifyEvent(record, VERIFY_RESULT_PASS);
+            publishVerifyEvent(record, EvidenceVerifyResult.PASS);
             return assembleVerifyResult(record);
         }
         if (record.getEvidenceState() != EvidenceStateEnum.SUCCESS) {
@@ -469,36 +462,49 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         // 链上回查: 未查到或与本地回执不一致都视为核验不通过, 记录保持已上链
         String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo()).orElse(null);
         if (chainTxHash == null) {
-            publishVerifyEvent(record, VERIFY_RESULT_BLOCKED);
+            publishVerifyEvent(record, EvidenceVerifyResult.FAIL);
             throw new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上未查到该存证");
         }
         if (!record.getChainTxHash().equals(chainTxHash)) {
             log.error("链上核验 hash 不一致, id : {}, evidenceNo : {}, 本地 : {}, 链上 : {}",
                     record.getId(), record.getEvidenceNo(), record.getChainTxHash(), chainTxHash);
-            publishVerifyEvent(record, VERIFY_RESULT_BLOCKED);
+            publishVerifyEvent(record, EvidenceVerifyResult.FAIL);
             throw new BusinessException(BaseErrorCode.CUSTOM, "核验失败: 链上交易与本地回执不一致");
         }
-        // CAS 守卫 SUCCESS: 并发核验只有一方推进, 落空视为已被核验, 同样按查询回显
-        // 状态推进 + 核验历史两写包同一事务, 避免中断留下已 VERIFIED 而历史缺失;
-        // 链上回查是外部调用不进事务(与 commitSuccess 同风格, 事务只包本地两写)
+
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         transactionTemplate.execute(status -> {
             evidenceRepository.markVerified(record.getId());
             evidenceRepository.saveVerifyLog(record);
             return true;
         });
-        publishVerifyEvent(record, VERIFY_RESULT_PASS);
+        publishVerifyEvent(record, EvidenceVerifyResult.PASS);
         return assembleVerifyResult(record);
     }
 
     @Override
     public List<BlockEvidenceDTO> listRecentChained() {
-        return evidenceRepository.listRecentChained(RECENT_LIMIT, SecurityUtils.getAccountId(), loginAccountType());
+        if (isPlatform()) {
+            return evidenceRepository.listRecentChained(10, null, null);
+        }
+        Long accountId = SecurityUtils.getAccountId();
+        if (accountId == null) {
+            return List.of();
+        }
+        return evidenceRepository.listRecentChained(10, accountId, loginAccountType());
     }
+
 
     @Override
     public List<EvidenceVerifyLogDTO> listRecentVerifyLogs() {
-        return evidenceRepository.listRecentVerifyLogs(RECENT_LIMIT, SecurityUtils.getAccountId(), loginAccountType());
+        if (isPlatform()) {
+            return evidenceRepository.listRecentVerifyLogs(10, null, null);
+        }
+        Long accountId = SecurityUtils.getAccountId();
+        if (accountId == null) {
+            return List.of();
+        }
+        return evidenceRepository.listRecentVerifyLogs(10, accountId, loginAccountType());
     }
 
     /**
@@ -557,21 +563,6 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         result.setEvidenceTime(record.getEvidenceTime());
         result.setChainName(record.getClientId() == null ? null : CHAIN_NAMES.get(record.getClientId()));
         return result;
-    }
-
-    @Override
-    public IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query) {
-        if (!isPlatform()) {
-            Long accountId = SecurityUtils.getAccountId();
-            if (accountId == null) {
-                // 无登录态: 不允许查任何数据, 回空分页 (getLw 的 notEmptyEq 对 null 不拼条件, 不可放行到 DAO)
-                return new Page<>(query.getPageNo(), query.getPageSize(), 0);
-            }
-            // 非平台强制圈定自己的链账户: 整体覆写 accountIdList, 防 @RequestBody 自带 accountId 注入越权
-            query.setAccountIdList(List.of(accountId));
-        }
-        // 平台分支不触碰 query, 原样透传
-        return evidenceRepository.pageByQuery(query);
     }
 
     /**

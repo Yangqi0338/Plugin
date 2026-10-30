@@ -1,5 +1,8 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyChannel;
+import com.newzkl.platform.base.common.core.model.enums.EvidenceVerifyResult;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
@@ -50,7 +53,7 @@ class BlockchainEventDomainImplTest {
 
     private static final Long CERT_ID = 9001L;
 
-    private static final Integer BIZ_TYPE = 2;
+    private static final EvidenceBizType BIZ_TYPE = EvidenceBizType.ORDER_PAY;
 
     private static final LocalDateTime OCCURRED_AT = LocalDateTime.of(2026, 10, 28, 10, 0);
 
@@ -60,13 +63,13 @@ class BlockchainEventDomainImplTest {
 
     private static final String VERIFY_EVENT_ID = "verify-evt-1";
 
-    private static final Integer CHANNEL_SCAN = 1;
+    private static final EvidenceVerifyChannel CHANNEL_SCAN = EvidenceVerifyChannel.CONSUMER_SCAN;
 
-    private static final Integer CHANNEL_AUDIT = 4;
+    private static final EvidenceVerifyChannel CHANNEL_AUDIT = EvidenceVerifyChannel.PLATFORM;
 
-    private static final Integer RESULT_PASS = 1;
+    private static final EvidenceVerifyResult RESULT_PASS = EvidenceVerifyResult.PASS;
 
-    private static final Integer RESULT_FAIL = 2;
+    private static final EvidenceVerifyResult RESULT_FAIL = EvidenceVerifyResult.FAIL;
 
     @Mock
     private BiEventWriteDomain eventWriteDomain;
@@ -90,7 +93,7 @@ class BlockchainEventDomainImplTest {
                 BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
 
         EvidenceTypeDO adminType = row(rows, EvidenceTypeDO.class);
-        assertEquals(BIZ_TYPE, adminType.getBizType());
+        assertEquals(BIZ_TYPE.getCode(), adminType.getBizType());
         assertEquals(1, adminType.getEvidenceCount());
         verifyWrite(adminType, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
                 BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
@@ -101,7 +104,7 @@ class BlockchainEventDomainImplTest {
                 BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
 
         SupplierEvidenceTypeDO supplierType = row(rows, SupplierEvidenceTypeDO.class);
-        assertEquals(BIZ_TYPE, supplierType.getBizType());
+        assertEquals(BIZ_TYPE.getCode(), supplierType.getBizType());
         assertEquals(1, supplierType.getEvidenceCount());
         verifyWrite(supplierType, AccountEnum.Client.SUPPLIER, SUPPLIER_ID, EVIDENCE_ID,
                 BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
@@ -177,8 +180,8 @@ class BlockchainEventDomainImplTest {
                 BiEventType.EVIDENCE_VERIFY, VERIFY_EVENT_ID);
 
         EvidenceVerifyDO verify = row(rows, EvidenceVerifyDO.class);
-        assertEquals(CHANNEL_SCAN, verify.getVerifyChannel());
-        assertEquals(RESULT_PASS, verify.getVerifyResult());
+        assertEquals(CHANNEL_SCAN.getCode(), verify.getVerifyChannel());
+        assertEquals(RESULT_PASS.getCode(), verify.getVerifyResult());
         assertEquals(1, verify.getVerifyCount());
         verifyWrite(verify, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
                 BiEventType.EVIDENCE_VERIFY, VERIFY_EVENT_ID);
@@ -202,8 +205,8 @@ class BlockchainEventDomainImplTest {
                 BiEventType.EVIDENCE_VERIFY_FAILED, VERIFY_EVENT_ID);
 
         EvidenceVerifyDO verify = row(rows, EvidenceVerifyDO.class);
-        assertEquals(CHANNEL_AUDIT, verify.getVerifyChannel());
-        assertEquals(RESULT_FAIL, verify.getVerifyResult());
+        assertEquals(CHANNEL_AUDIT.getCode(), verify.getVerifyChannel());
+        assertEquals(RESULT_FAIL.getCode(), verify.getVerifyResult());
         verifyWrite(verify, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
                 BiEventType.EVIDENCE_VERIFY_FAILED, VERIFY_EVENT_ID);
 
@@ -217,8 +220,8 @@ class BlockchainEventDomainImplTest {
     @DisplayName("核验结果非法时零写入")
     void shouldSkipVerifyWhenResultInvalid() {
         for (Integer result : Arrays.asList(null, 0, 3)) {
-            blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, CHANNEL_SCAN, result,
-                    OCCURRED_AT, VERIFY_EVENT_ID);
+            blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, CHANNEL_SCAN,
+                    EvidenceVerifyResult.getByCode(result), OCCURRED_AT, VERIFY_EVENT_ID);
         }
 
         verifyNoInteractions(eventWriteDomain);
@@ -228,7 +231,8 @@ class BlockchainEventDomainImplTest {
     @DisplayName("核验渠道非法时零写入")
     void shouldSkipVerifyWhenChannelInvalid() {
         for (Integer channel : Arrays.asList(null, 0, 5)) {
-            blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID, channel, RESULT_PASS,
+            blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID,
+                    EvidenceVerifyChannel.getByCode(channel), RESULT_PASS,
                     OCCURRED_AT, VERIFY_EVENT_ID);
         }
 

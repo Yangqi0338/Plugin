@@ -12,6 +12,7 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHa
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import com.newzkl.platform.base.common.core.model.enums.EvidenceStateEnum;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
@@ -39,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,6 +50,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -529,13 +532,27 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("pageByQuery: 透传仓储分页查询")
-    void pageByQuery_delegates() {
+    @DisplayName("pageByQuery: 丢弃前端注入的排序/账户/主键圈定, 固定排除待上链状态, 仅保留分页")
+    void pageByQuery_stripsConditions_fixedStates() {
         EvidenceQuery query = new EvidenceQuery();
+        query.reset();
+        query.setSortField(List.of("id"));
+        query.setAccountIdList(List.of(999L));
+        query.setIdList(List.of(1L));
 
         evidenceDomain.pageByQuery(query);
 
-        verify(evidenceRepository).pageByQuery(query);
+        ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
+        verify(evidenceRepository).pageByQuery(captor.capture());
+        EvidenceQuery fixed = captor.getValue();
+        assertNull(fixed.getSortField());
+        assertNull(fixed.getAccountIdList());
+        assertNull(fixed.getIdList());
+        // 上链中及以后: 排除待上链(WAIT), 其余状态全出
+        assertEquals(EvidenceStateEnum.WAIT, fixed.getExcludeState());
+        assertNull(fixed.getEvidenceState());
+        assertEquals(query.getPageNo(), fixed.getPageNo());
+        assertEquals(query.getPageSize(), fixed.getPageSize());
     }
 
     @Test
@@ -687,6 +704,48 @@ class EvidenceDomainImplTest {
     }
 
     @Test
+    @DisplayName("listRecentChained: 平台账号即使带 accountId 也查全量 (圈定参数透传 null)")
+    void listRecentChained_platform_ignoresOwnScope() {
+        loginAs(9L, AccountEnum.Identity.PLATFORM);
+
+        evidenceDomain.listRecentChained();
+
+        verify(evidenceRepository).listRecentChained(10, null, null);
+    }
+
+    @Test
+    @DisplayName("listRecentChained: 无登录态回空列表, 不触仓储")
+    void listRecentChained_noLogin_returnsEmpty() {
+        SecurityContextHolder.remove();
+
+        List<BlockEvidenceDTO> result = evidenceDomain.listRecentChained();
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(evidenceRepository);
+    }
+
+    @Test
+    @DisplayName("listRecentVerifyLogs: 平台账号即使带 accountId 也查全量 (圈定参数透传 null)")
+    void listRecentVerifyLogs_platform_ignoresOwnScope() {
+        loginAs(9L, AccountEnum.Identity.PLATFORM);
+
+        evidenceDomain.listRecentVerifyLogs();
+
+        verify(evidenceRepository).listRecentVerifyLogs(10, null, null);
+    }
+
+    @Test
+    @DisplayName("listRecentVerifyLogs: 无登录态回空列表, 不触仓储")
+    void listRecentVerifyLogs_noLogin_returnsEmpty() {
+        SecurityContextHolder.remove();
+
+        List<EvidenceVerifyLogDTO> result = evidenceDomain.listRecentVerifyLogs();
+
+        assertTrue(result.isEmpty());
+        verifyNoInteractions(evidenceRepository);
+    }
+
+    @Test
     @DisplayName("verify: 存证编号不存在, 抛业务异常")
     void verify_recordMissing_throws() {
         when(evidenceRepository.findById(100L)).thenReturn(null);
@@ -766,6 +825,8 @@ class EvidenceDomainImplTest {
         ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
         verify(evidenceRepository).pageByQuery(captor.capture());
         assertEquals(List.of(66L), captor.getValue().getAccountIdList());
+        // 非平台按 身份换算的客户类型 圈定 (SUPPLIER → 1), 双条件与 recentChained 口径一致
+        assertEquals(1, captor.getValue().getAccountType());
     }
 
     @Test
@@ -781,8 +842,8 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("数据权限 pageQuery: 平台原样透传, 不触碰入参圈定")
-    void pageQuery_platform_passthrough() {
+    @DisplayName("数据权限 pageQuery: 平台不带账户圈定查全量, 仅保留分页与状态圈定")
+    void pageQuery_platform_fullScope() {
         loginAs(66L, AccountEnum.Identity.PLATFORM);
         EvidenceQuery query = new EvidenceQuery();
         query.setAccountIdList(List.of(999L));
@@ -791,7 +852,10 @@ class EvidenceDomainImplTest {
 
         ArgumentCaptor<EvidenceQuery> captor = ArgumentCaptor.forClass(EvidenceQuery.class);
         verify(evidenceRepository).pageByQuery(captor.capture());
-        assertEquals(List.of(999L), captor.getValue().getAccountIdList());
+        assertNull(captor.getValue().getAccountIdList());
+        assertNull(captor.getValue().getAccountType());
+        // 平台同样只出「上链中及以后」: 排除 WAIT
+        assertEquals(EvidenceStateEnum.WAIT, captor.getValue().getExcludeState());
     }
 
     @Test

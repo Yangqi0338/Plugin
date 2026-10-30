@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.enums.EvidenceBizType;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -30,10 +31,11 @@ public class BiBlockchainOnChainEvent implements Serializable {
     private Long evidenceId;
 
     /**
-     * 存证业务类型码
-     * @ext EvidenceBizType 的 code, 消费侧按码归集类型维度
+     * 存证业务类型
+     * @ext {@link com.newzkl.platform.base.common.core.model.enums.EvidenceBizType},
+     * 按 code 数值反序列化, 消费侧按类型维度归集
      */
-    private Integer bizType;
+    private EvidenceBizType bizType;
 
     /**
      * 业务真实发生时间(上链成功时刻, 由生产方携带)
