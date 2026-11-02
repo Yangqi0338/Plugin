@@ -9,9 +9,6 @@ import org.springframework.stereotype.Component;
 
 /**
  * 上链存证定时任务
- *
- * <p>单条失败不中断本轮, 领域侧 markFail 计数重试, 超限置 FAIL 终态退款</p>
- *
  * @author noah
  */
 @Component

@@ -2,21 +2,29 @@ package com.newzkl.platform.plugin.blockchain.domain;
 
 import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
-import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
+import org.redisson.api.RAtomicLong;
+import org.redisson.api.RedissonClient;
+import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Locale;
 
 /**
- * 存证编号生成器 {@code {clientId大写}-{yyyyMMdd}-{雪花ID36进制}}
- *
- * <p>domain 落库链路与 facade 直提链路共用同一规则, 单点维护防止格式分叉;
- * 日期段人可读, 序号段为雪花 ID 的 36 进制串(双射变换, 唯一性无损, 可反解回数字),
- * 较十进制 19 位缩至约 12 位</p>
+ * 存证编号生成器 {@code {clientId大写}-{yyyyMMdd}-{当日序号6位补零}}
  */
-public final class EvidenceNoGenerator {
+@Component
+public class EvidenceNoGenerator {
 
-    private EvidenceNoGenerator() {
+    /**
+     * 存证编号当日序号 Redis 键前缀 (键尾拼 {clientId}:{yyyyMMdd})
+     */
+    private static final String SEQ_KEY_PREFIX = "blockchain:evidence:no:seq:";
+
+    private final RedissonClient redissonClient;
+
+    public EvidenceNoGenerator(RedissonClient redissonClient) {
+        this.redissonClient = redissonClient;
     }
 
     /**
@@ -25,9 +33,24 @@ public final class EvidenceNoGenerator {
      * @param clientId 存证介质客户端标识 (前缀取其大写, 如 ckc → CKC)
      * @return 存证编号
      */
-    public static String generate(String clientId) {
-        return StrUtil.format("{}-{}-{}", clientId.toUpperCase(Locale.ROOT),
-                DateUtil.format(LocalDateTime.now(), "yyyyMMdd"),
-                Long.toString(SnowflakeGenerator.getSnowflakeId(), Character.MAX_RADIX));
+    public String generate(String clientId) {
+        String date = DateUtil.format(LocalDateTime.now(), "yyyyMMdd");
+        RAtomicLong seqCounter = redissonClient.getAtomicLong(SEQ_KEY_PREFIX + clientId + ":" + date);
+        // 键只在首次创建时设过期, 跨天自然换键
+        seqCounter.expireIfNotSet(Duration.ofDays(2));
+        return format(clientId, date, seqCounter.incrementAndGet());
+    }
+
+    /**
+     * 拼装存证编号 (日期段与序号 key 的同源约束由 generate 保证)
+     *
+     * @param clientId 存证介质客户端标识
+     * @param date     日期段 yyyyMMdd
+     * @param seq      当日序号, 从 1 起
+     * @return 存证编号
+     */
+    static String format(String clientId, String date, long seq) {
+        return StrUtil.format("{}-{}-{}", clientId.toUpperCase(Locale.ROOT), date,
+                String.format("%06d", seq));
     }
 }

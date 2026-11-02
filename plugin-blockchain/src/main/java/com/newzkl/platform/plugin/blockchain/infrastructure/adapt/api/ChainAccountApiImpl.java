@@ -7,6 +7,7 @@ import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.ChainAccountApi;
+import com.newzkl.platform.plugin.blockchain.model.enums.DeductResult;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -30,23 +31,23 @@ public class ChainAccountApiImpl implements ChainAccountApi {
     private PurseFacade purseFacade;
 
     @Override
-    public boolean deductFee(Long accountId, Integer accountType, Long feeCent, String bizNo, String remark) {
+    public DeductResult deductFee(Long accountId, Integer accountType, Long feeCent, String bizNo, String remark) {
         PurseAlterRpcReq req = buildReq(accountId, accountType, feeCent, bizNo, remark, PurseEnum.AlterType.BLOCKCHAIN_DEDUCT);
         if (req == null) {
-            return false;
+            return DeductResult.INSUFFICIENT;
         }
         try {
             purseFacade.purseDeduct(req);
-            return true;
+            return DeductResult.SUCCESS;
         } catch (PlatformException e) {
-            // 财务域条件更新命中 0 行 = 科目缺失或余额不足
+            // 财务域条件更新命中 0 行 = 科目缺失或余额不足, 明确未扣到
             log.info("链账户预扣费失败, accountId : {}, accountType : {}, feeCent : {}, bizNo : {}",
                     accountId, accountType, feeCent, bizNo);
-            return false;
+            return DeductResult.INSUFFICIENT;
         } catch (Exception e) {
-            // 动账结果未知按失败处理, 不上链避免漏扣
-            log.error("链账户预扣费动账异常, accountId : {}, bizNo : {}", accountId, bizNo, e);
-            return false;
+            // 动账结果未知: 是否已扣款无法确定, 必须对账确认, 禁止换号重试(绕开财务域按 bizNo 查重有双扣风险)
+            log.error("链账户预扣费动账结果未知, 需对账确认, accountId : {}, bizNo : {}", accountId, bizNo, e);
+            return DeductResult.UNKNOWN;
         }
     }
 

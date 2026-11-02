@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHandler;
@@ -63,7 +64,10 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
             log.warn("业务单据查询失败, 跳过本次存证不阻断发送, event : {}, {} : {}", event(), bizNoField, bizNo, e);
             return List.of();
         }
-        records.forEach(r -> r.setBizNo(bizNo));
+        records.forEach(r -> {
+            r.setBizNo(bizNo);
+            r.setEvidenceState(BlockchainEnum.State.WAIT);
+        });
         return records;
     }
 
@@ -71,15 +75,6 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
      * 组装待上链记录
      */
     protected abstract List<BlockEvidenceDTO> assemble(String bizNo);
-
-    /**
-     * 上链成功后置处理默认空实现 (无业务表冗余回写的节点不重写)
-     */
-    @Override
-    public void onChainSuccess(BlockEvidenceDTO record) {
-        // 默认无业务表回写
-    }
-
 
     /**
      * 统一记录骨架: 业务类型/归属角色账户/摘要一次成型 (bizNo 由 build 模板兜底回填)
@@ -91,5 +86,14 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
         record.setAccountId(accountId);
         record.setSummary(summary);
         return record;
+    }
+
+
+    /**
+     * 上链成功后置处理默认空实现 (无业务表冗余回写的节点不重写)
+     */
+    @Override
+    public void onChainSuccess(BlockEvidenceDTO record) {
+        // 默认无业务表回写
     }
 }

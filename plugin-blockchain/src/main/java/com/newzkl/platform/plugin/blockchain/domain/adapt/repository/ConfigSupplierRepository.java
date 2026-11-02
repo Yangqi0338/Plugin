@@ -1,12 +1,13 @@
 package com.newzkl.platform.plugin.blockchain.domain.adapt.repository;
 
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
+import com.newzkl.platform.plugin.blockchain.model.dto.ConfigSupplierDTO;
 
 /**
  * 供应商区块链配置仓储端口
  *
- * <p>一行一供应商, 行内 JSON 与 {@link BlockchainConfigVO} 互转在本端口内完成;
- * 实现落 infrastructure {@code adapt/repository}</p>
+ * <p>一个方法只命中一次持久化 IO, 行存在性判断与写入编排由领域层组合;
+ * JSON 解析在本侧收敛, 调用方免重复解析</p>
  */
 public interface ConfigSupplierRepository {
 
@@ -16,7 +17,17 @@ public interface ConfigSupplierRepository {
     BlockchainConfigVO querySupplierConfig(Long supplierId);
 
     /**
-     * 保存供应商配置 (存在则整行覆盖, 不存在则新增; 价格归平台管只落开关字段)
+     * 按供应商查配置行 (不存在返回 null)
      */
-    void save(Long supplierId, BlockchainConfigVO configVO);
+    ConfigSupplierDTO find(Long supplierId);
+
+    /**
+     * 新增供应商配置行 (并发撞 supplier_id 唯一索引抛 DuplicateKeyException, 由调用方幂等处理)
+     */
+    void insert(ConfigSupplierDTO dto);
+
+    /**
+     * 按供应商整行覆盖更新配置行 (行存在由调用方保证)
+     */
+    void update(ConfigSupplierDTO dto);
 }

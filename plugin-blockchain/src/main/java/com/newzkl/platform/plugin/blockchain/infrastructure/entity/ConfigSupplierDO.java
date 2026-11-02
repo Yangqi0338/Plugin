@@ -6,6 +6,7 @@ import com.newzkl.platform.base.common.core.mybatis.handler.RawJsonStringTypeHan
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.dromara.autotable.annotation.Index;
+import org.dromara.autotable.annotation.enums.IndexTypeEnum;
 import org.dromara.mpe.autofill.annotation.JsonSerializable;
 
 /**
@@ -21,8 +22,9 @@ public class ConfigSupplierDO extends BaseDO {
 
     /**
      * 供应商id
+     * @ext 唯一索引, 一行一供应商; 并发首插撞索引由领域层 catch DuplicateKeyException 幂等转 update
      */
-    @Index
+    @Index(type = IndexTypeEnum.UNIQUE)
     private Long supplierId;
 
     /**

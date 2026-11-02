@@ -8,6 +8,7 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHa
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.ConfigSupplierRepository;
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.ConfigSupplierDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -61,6 +62,11 @@ class EvidenceNodeDispatcherTest {
      * 平台配置桩容器 (用例内可改开关)
      */
     private final BlockchainConfigVO stubConfig = new BlockchainConfigVO();
+
+    /**
+     * 供应商配置查询调用计数 (验证未携带供应商身份时零交互)
+     */
+    private int supplierQueryCalls;
 
     @Test
     @DisplayName("route: 按事件键命中 handler")
@@ -152,8 +158,8 @@ class EvidenceNodeDispatcherTest {
     }
 
     @Test
-    @DisplayName("build: 无供应商归属记录时按供应商未配置处理 (查不到行默认全关)")
-    void build_noSupplierRole_treatedAsSupplierOff() {
+    @DisplayName("build: 无供应商归属记录时按仅平台开关判定放行, 不查供应商配置")
+    void build_noSupplierRole_platformSwitchOnly() {
         stubConfig.setSpuAudit(true);
         StubHandler handler = new StubHandler();
         handler.result = List.of(channelRecordOf(88L));
@@ -161,7 +167,8 @@ class EvidenceNodeDispatcherTest {
         List<BlockEvidenceDTO> records = dispatcher(List.of(handler)).build(
                 "goods:spu:audit:pass", "{\"spuId\":1}");
 
-        assertTrue(records.isEmpty());
+        assertEquals(1, records.size());
+        assertEquals(0, supplierQueryCalls);
     }
 
     @Test
@@ -218,6 +225,7 @@ class EvidenceNodeDispatcherTest {
         ConfigSupplierRepository supplierRepository = new ConfigSupplierRepository() {
             @Override
             public BlockchainConfigVO querySupplierConfig(Long supplierId) {
+                supplierQueryCalls++;
                 BlockchainConfigVO configVO = new BlockchainConfigVO();
                 configVO.setSpuAudit(false);
                 configVO.setOrderPay(false);
@@ -235,7 +243,18 @@ class EvidenceNodeDispatcherTest {
             }
 
             @Override
-            public void save(Long supplierId, BlockchainConfigVO configVO) {
+            public ConfigSupplierDTO find(Long supplierId) {
+                // 判定路径不触达
+                return null;
+            }
+
+            @Override
+            public void insert(ConfigSupplierDTO dto) {
+                // 判定路径不触达
+            }
+
+            @Override
+            public void update(ConfigSupplierDTO dto) {
                 // 判定路径不触达
             }
         };

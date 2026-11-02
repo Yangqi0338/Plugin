@@ -3,7 +3,8 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
-import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
+import com.newzkl.platform.base.biz.order.facade.OrderEvidenceFacade;
+import com.newzkl.platform.base.biz.order.facade.model.order.OrderEvidenceRpcReq;
 import com.newzkl.platform.base.biz.order.model.vo.OrderAmountVO;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.base.common.core.model.money.Money;
@@ -11,13 +12,14 @@ import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -41,10 +43,18 @@ class GoodsOrderPayNodeHandlerTest {
     private QueryService orderQueryService;
 
     @Mock
-    private OrderRepository orderRepository;
+    private OrderEvidenceFacade orderEvidenceFacade;
 
-    @InjectMocks
     private OrderPayNodeHandler handler;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        handler = new OrderPayNodeHandler(orderQueryService);
+        // @RpcReference 字段注入不走构造器, 单测经反射注入 mock
+        Field field = OrderPayNodeHandler.class.getDeclaredField("orderEvidenceFacade");
+        field.setAccessible(true);
+        field.set(handler, orderEvidenceFacade);
+    }
 
     /**
      * 构造单条结果的交易单分页
@@ -144,8 +154,8 @@ class GoodsOrderPayNodeHandlerTest {
 
         handler.onChainSuccess(record);
 
-        verify(orderRepository).markEvidence(88L, State.SUCCESS,
-                "CKC-20261007-kw9x2pq4f7r", "0x7ac2_f103");
+        verify(orderEvidenceFacade).markEvidence(OrderEvidenceRpcReq.of(88L, State.SUCCESS.getCode(),
+                "CKC-20261007-kw9x2pq4f7r", "0x7ac2_f103"));
     }
 
     @Test
@@ -160,8 +170,8 @@ class GoodsOrderPayNodeHandlerTest {
 
         assertDoesNotThrow(() -> handler.onChainSuccess(record));
 
-        verify(orderRepository).markEvidence(88L, State.SUCCESS,
-                "CKC-20261007-kw9x2pq4f7r", null);
+        verify(orderEvidenceFacade).markEvidence(OrderEvidenceRpcReq.of(88L, State.SUCCESS.getCode(),
+                "CKC-20261007-kw9x2pq4f7r", null));
     }
 
     @Test

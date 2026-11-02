@@ -5,9 +5,6 @@ import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 /**
  * 区块链配置出站端口 (plugin-blockchain → biz-sys)
  *
- * <p>配置整体以 JSON 存 dict 表 {@code BLOCKCHAIN_CONFIG}(1011) 一行;
- * 端口实现落 infrastructure {@code adapt/api} 以 {@code @RpcReference} 调对端
- * {@code IDictFacade}, 单体/微服务可切换</p>
  */
 public interface BlockchainConfigApi {
 

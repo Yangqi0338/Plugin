@@ -13,25 +13,21 @@ public class SupplierConfigVO {
 
     /**
      * 商品审核上链开关
-     * @ext 对应枚举 BizType.GOODS_AUDIT; null=平台未开启(前端不显示), 非null=供应商开关值
      */
     private Boolean spuAudit;
 
     /**
      * 订单支付凭证上链开关
-     * @ext 对应枚举 BizType.ORDER_PAY; null=平台未开启(前端不显示), 非null=供应商开关值
      */
     private Boolean orderPay;
 
     /**
      * 物流发货上链开关
-     * @ext 对应枚举 BizType.LOGISTICS_DELIVERY; null=平台未开启(前端不显示), 非null=供应商开关值
      */
     private Boolean logisticsDelivery;
 
     /**
      * 上链价格(元/次)
-     * @ext 透传平台配置, 字典口径存分, 0~9999999; 页面展示由前端换算为元
      */
     private Long chainPrice;
 }

@@ -35,7 +35,10 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
 
     @Override
     protected List<BlockEvidenceDTO> assemble(String bizNo) {
-        OrderRes order = queryOrder(bizNo);
+        OrderQuery query = new OrderQuery();
+        query.setOutOrderNo(bizNo);
+        Page<OrderRes> page = orderQueryService.orderAggVOList(query);
+        OrderRes order = page == null || CollUtil.isEmpty(page.getRecords()) ? null : page.getRecords().get(0);
         if (order == null) {
             log.warn("业务单据查询为空, 不产生存证记录, event : {}, outOrderNo : {}", event(), bizNo);
             return List.of();
@@ -51,18 +54,8 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
 
             records.add(newRecord(role, accountId, summary));
         }
-        
-        return records;
-    }
 
-    /**
-     * 按外部单号查交易单 (未命中返回 null)
-     */
-    private OrderRes queryOrder(String bizNo) {
-        OrderQuery query = new OrderQuery();
-        query.setOutOrderNo(bizNo);
-        Page<OrderRes> page = orderQueryService.orderAggVOList(query);
-        return page == null || CollUtil.isEmpty(page.getRecords()) ? null : page.getRecords().get(0);
+        return records;
     }
 
     /**

@@ -6,9 +6,6 @@ import java.util.Optional;
 
 /**
  * 存证提交出站端口
- *
- * <p>domain 对存证介质的抽象, infra 以 {@code EvidenceClient} 实现; 真链切换只换 infra 实现</p>
- *
  * @author noah
  */
 public interface EvidenceSubmitApi {

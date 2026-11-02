@@ -17,8 +17,7 @@ import java.util.Optional;
  * @author noah
  */
 @Component
-@ConditionalOnProperty(prefix = "blockchain.evidence.chain", name = "provider",
-        havingValue = "mysql", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "blockchain.evidence.chain", name = "provider", havingValue = "mysql", matchIfMissing = true)
 public class MysqlEvidenceClient implements EvidenceClient {
 
     /**

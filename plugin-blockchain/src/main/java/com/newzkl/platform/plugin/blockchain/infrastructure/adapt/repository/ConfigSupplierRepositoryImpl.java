@@ -7,17 +7,17 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.ConfigSuppl
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.dao.ConfigSupplierDAO;
 import com.newzkl.platform.plugin.blockchain.infrastructure.entity.ConfigSupplierDO;
+import com.newzkl.platform.plugin.blockchain.model.dto.ConfigSupplierDTO;
 import com.newzkl.platform.plugin.blockchain.model.query.ConfigSupplierQuery;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Repository;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@code ConfigSupplierRepository} 的仓储实现
  *
- * <p>upsert 照 {@code ConfigChannelRepositoryImpl} 先例: 按供应商 exists 则整行覆盖更新,
- * 否则新增; 行内 JSON 解析在本实现收敛, 调用方免重复解析</p>
+ * <p>每方法单次持久化 IO, 存在性判断与 insert/update 编排上移领域层
+ * (照 OrderRepositoryImpl 拆单 IO 先例); 行内 JSON 解析在本实现收敛, 调用方免重复解析</p>
  */
 @Slf4j
 @RequiredArgsConstructor
@@ -48,16 +48,32 @@ public class ConfigSupplierRepositoryImpl extends RepositorySupport implements C
     }
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
-    public void save(Long supplierId, BlockchainConfigVO configVO) {
-        ConfigSupplierDO configSupplierDO = new ConfigSupplierDO();
-        configSupplierDO.setSupplierId(supplierId);
-        configSupplierDO.setBlockchainConfig(JSONUtil.toJsonStr(configVO));
-        if (configSupplierDAO.exists(configSupplierDAO.getLw(queryOf(supplierId)))) {
-            configSupplierDAO.update(configSupplierDO, configSupplierDAO.getLw(queryOf(supplierId)));
-        } else {
-            configSupplierDAO.insert(configSupplierDO);
+    public ConfigSupplierDTO find(Long supplierId) {
+        ConfigSupplierDO configSupplierDO = configSupplierDAO.selectOne(configSupplierDAO.getLw(queryOf(supplierId)));
+        if (configSupplierDO == null) {
+            return null;
         }
+        return ConfigSupplierDTO.builder()
+                .supplierId(configSupplierDO.getSupplierId())
+                .blockchainConfig(configSupplierDO.getBlockchainConfig())
+                .build();
+    }
+
+    @Override
+    public void insert(ConfigSupplierDTO dto) {
+        configSupplierDAO.insert(doOf(dto));
+    }
+
+    @Override
+    public void update(ConfigSupplierDTO dto) {
+        configSupplierDAO.update(doOf(dto), configSupplierDAO.getLw(queryOf(dto.getSupplierId())));
+    }
+
+    private ConfigSupplierDO doOf(ConfigSupplierDTO dto) {
+        ConfigSupplierDO configSupplierDO = new ConfigSupplierDO();
+        configSupplierDO.setSupplierId(dto.getSupplierId());
+        configSupplierDO.setBlockchainConfig(dto.getBlockchainConfig());
+        return configSupplierDO;
     }
 
     private BlockchainConfigVO defaultOffConfig() {

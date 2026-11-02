@@ -24,6 +24,11 @@ public interface EvidenceDomain {
      */
     boolean preEvidence(BlockEvidenceDTO record);
 
+    /**
+     * MQ 同步发送前钩子
+     */
+    int interceptMessageSend(String tag, String message);
+
 
     void processCharge();
 

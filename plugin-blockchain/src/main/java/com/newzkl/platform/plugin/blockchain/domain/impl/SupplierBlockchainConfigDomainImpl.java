@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
+import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.plugin.blockchain.domain.SupplierBlockchainConfigDomain;
@@ -8,27 +9,27 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.ConfigSuppl
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigItemVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigVO;
+import com.newzkl.platform.plugin.blockchain.model.dto.ConfigSupplierDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * 供应商区块链配置领域服务实现
- *
- * <p>显隐与取值合并规则:
- * 平台关 → 该场景不出现在查询列表 (保存强制 false);
- * 平台开 → 供应商自身开关值, 未配置/解析失败按 false (签1 默认关)</p>
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainConfigDomain {
 
     /**
      * 受配置管控的上链场景
-     * @ext 与 BlockchainConfigVO.sceneOn 的 switch 保持同一场景集合
      */
     private static final List<BizType> CONTROLLED_SCENES = List.of(
             BizType.GOODS_AUDIT, BizType.ORDER_PAY, BizType.LOGISTICS_DELIVERY);
@@ -56,6 +57,7 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public void saveSupplierConfig(Long supplierId, SupplierConfigVO configVO) {
         BlockchainConfigVO platformConfig = blockchainConfigApi.queryConfig();
         // 平台未开的场景供应商不能开, 平台关的场景强制落 false (平台后来关闭时存量 true 不再生效)
@@ -68,7 +70,22 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
         storageVO.setSpuAudit(configVO.getSpuAudit());
         storageVO.setOrderPay(configVO.getOrderPay());
         storageVO.setLogisticsDelivery(configVO.getLogisticsDelivery());
-        configSupplierRepository.save(supplierId, storageVO);
+        ConfigSupplierDTO dto = ConfigSupplierDTO.builder()
+                .supplierId(supplierId)
+                .blockchainConfig(JSONUtil.toJsonStr(storageVO))
+                .build();
+
+        // 行存在性判断与写入编排上移领域层 (仓储每方法单 IO); 并发首插撞唯一索引幂等转 update
+        if (configSupplierRepository.find(supplierId) == null) {
+            try {
+                configSupplierRepository.insert(dto);
+            } catch (DuplicateKeyException e) {
+                log.info("供应商区块链配置并发首插撞唯一索引, 幂等转更新, supplierId : {}", supplierId);
+                configSupplierRepository.update(dto);
+            }
+        } else {
+            configSupplierRepository.update(dto);
+        }
     }
 
     /**

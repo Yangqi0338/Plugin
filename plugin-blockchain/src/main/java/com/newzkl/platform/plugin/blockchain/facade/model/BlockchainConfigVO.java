@@ -5,40 +5,32 @@ import lombok.Data;
 
 /**
  * 区块链配置视图对象
- *
- * <p>平台后台「系统设置-业务参数-区块链配置」页签用, 整体以 JSON 存 dict 表
- * {@code BLOCKCHAIN_CONFIG}(1011) 一行, 未配置时读侧兜底全关+价 0</p>
  */
 @Data
 public class BlockchainConfigVO {
 
     /**
      * 商品审核上链开关
-     * @ext JSON 字段 spuAudit, 对应枚举 {@link BizType#GOODS_AUDIT}; true=上链
      */
     private Boolean spuAudit;
 
     /**
      * 订单支付凭证上链开关
-     * @ext JSON 字段 orderPay, 对应枚举 {@link BizType#ORDER_PAY}; true=上链
      */
     private Boolean orderPay;
 
     /**
      * 物流发货上链开关
-     * @ext JSON 字段 logisticsDelivery, 对应枚举 {@link BizType#LOGISTICS_DELIVERY}; true=上链
      */
     private Boolean logisticsDelivery;
 
     /**
      * 上链价格(元/次)
-     * @ext 字典口径存分, 0~9999999; 页面展示由前端换算为元
      */
     private Long chainPrice;
 
     /**
-     * 查询上链场景开关 ({@code BizType} → 布尔字段的唯一关联点, switch 钉死枚举常量;
-     * 未收录场景不受配置管控恒 false)
+     * 查询上链场景开关
      */
     public boolean sceneOn(BizType type) {
         if (type == null) {

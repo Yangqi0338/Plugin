@@ -18,10 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * 上链节点分发器: 按事件键路由 handler 并统一完成负载 JSON 解析与上链判定, handler 只管业务组装
- *
- * <p>重复事件键启动即抛错; 上链判定在写入存证记录时进行,
- * 平台开关与供应商个性化开关同时开启才落记录</p>
+ * 上链节点分发器
  *
  * @author noah
  */
@@ -92,9 +89,6 @@ public class EvidenceNodeDispatcher {
 
     /**
      * 上链判定 (整单同判): 平台开关与供应商个性化开关同时开启才落存证记录
-     *
-     * <p>未收录场景不受管控恒放行; 个性化开关口径为供应商, 取供应商归属记录的账户定位配置,
-     * 同单渠道商/客户记录跟随该判定 (供应商配置查不到行默认全关, 宁可拒不可放)</p>
      */
     private boolean chainAllowed(List<BlockEvidenceDTO> records) {
         BlockEvidenceDTO first = records.get(0);
@@ -110,6 +104,12 @@ public class EvidenceNodeDispatcher {
                 .map(BlockEvidenceDTO::getAccountId)
                 .findFirst()
                 .orElse(null);
+        if (supplierId == null) {
+            // 记录未携带供应商身份 (脏数据/口径变化), 查供应商配置会退化为无条件查询, 按仅平台开关判定放行
+            log.warn("存证记录未携带供应商身份, 按仅平台开关判定上链, bizType : {}, bizNo : {}",
+                    first.getBizType(), first.getBizNo());
+            return true;
+        }
         boolean allowed = configSupplierRepository.querySupplierConfig(supplierId).sceneOn(first.getBizType());
         if (!allowed) {
             log.info("上链判定未通过, 不产生存证记录, bizType : {}, bizNo : {}, supplierId : {}",

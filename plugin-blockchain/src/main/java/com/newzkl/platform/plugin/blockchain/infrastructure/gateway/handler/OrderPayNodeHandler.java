@@ -4,10 +4,12 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
-import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
+import com.newzkl.platform.base.biz.order.facade.OrderEvidenceFacade;
+import com.newzkl.platform.base.biz.order.facade.model.order.OrderEvidenceRpcReq;
 import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import lombok.extern.slf4j.Slf4j;
@@ -18,11 +20,6 @@ import java.util.List;
 
 /**
  * 订单支付成功上链节点
- *
- * <p>按 orderId 查交易单组装摘要 (查询服务仅支持按单号取单, 经 orderIdList 过滤取首条);
- * 按 bizType 声明的上链角色逐角色出记录 (供应商/渠道商/客户);
- * 上链成功后置把存证三字段(evidenceState/evidenceNo/chainTxHash)冗余回订单行;
- * 订单写入幂等, 重试安全</p>
  *
  * @author noah
  */
@@ -35,14 +32,14 @@ public class OrderPayNodeHandler extends AbstractEvidenceNodeHandler {
     private final QueryService orderQueryService;
 
     /**
-     * 订单仓储端口 (存证后置回写)
+     * 订单存证回写门面 (存证后置回写; Base 单体下 @RpcReference 直调本地实现, 与调用方同事务)
      */
-    private final OrderRepository orderRepository;
+    @RpcReference
+    private OrderEvidenceFacade orderEvidenceFacade;
 
-    public OrderPayNodeHandler(QueryService orderQueryService, OrderRepository orderRepository) {
+    public OrderPayNodeHandler(QueryService orderQueryService) {
         super(BizType.ORDER_PAY, "orderId");
         this.orderQueryService = orderQueryService;
-        this.orderRepository = orderRepository;
     }
 
     @Override
@@ -80,13 +77,13 @@ public class OrderPayNodeHandler extends AbstractEvidenceNodeHandler {
     }
 
     /**
-     * 上链成功后置: 存证三字段冗余回订单行 (bizNo 即订单主键)
+     * 上链成功后置: 存证三字段冗余回订单行 (bizNo 即订单主键, 经 OrderEvidenceFacade 契约)
      */
     @Override
     public void onChainSuccess(BlockEvidenceDTO record) {
-        orderRepository.markEvidence(Long.valueOf(record.getBizNo()),
-                record.getEvidenceState(),
+        orderEvidenceFacade.markEvidence(OrderEvidenceRpcReq.of(Long.valueOf(record.getBizNo()),
+                record.getEvidenceState().getCode(),
                 record.getEvidenceNo(),
-                record.getChainTxHash());
+                record.getChainTxHash()));
     }
 }

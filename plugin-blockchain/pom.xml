@@ -40,7 +40,7 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>core-redis</artifactId>
         </dependency>
-        <!-- 上链节点按 bizNo 查业务单据, 依赖业务应用层查询服务与订单域仓储端口 -->
+        <!-- 上链节点按 bizNo 查业务单据, 依赖业务应用层查询服务; 存证回写经 OrderEvidenceFacade 调订单能力 -->
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-goods-application</artifactId>
@@ -55,7 +55,7 @@
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-order-domain</artifactId>
+            <artifactId>biz-order-facade</artifactId>
         </dependency>
         <!-- 区块链配置存取走 dict 表, 经 IDictFacade 调 biz-sys 字典能力 -->
         <dependency>
