@@ -61,11 +61,6 @@ public class BlockchainConfigApiImpl implements BlockchainConfigApi {
         dictFacade.set(DictRpcReq.of(DictEnum.Key.BLOCKCHAIN_CONFIG.getCode(), JSONUtil.toJsonStr(configVO)));
     }
 
-    /**
-     * 兜底值: 场景全关 + 价 0
-     *
-     * @param configVO 待填充的空对象
-     */
     private void defaultFallback(BlockchainConfigVO configVO) {
         configVO.setSpuAudit(false);
         configVO.setOrderPay(false);

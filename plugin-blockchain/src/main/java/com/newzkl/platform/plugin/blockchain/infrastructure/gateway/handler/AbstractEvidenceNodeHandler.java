@@ -2,57 +2,94 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHandler;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import lombok.extern.slf4j.Slf4j;
 
-import java.util.Optional;
+import java.util.List;
 
 /**
  * 上链节点 handler 模板基类
- *
- * <p>{@link #build} 为 final 模板方法: 提取业务编号 → 委托 {@link #assemble} 子类组装
- * → 基类兜底回填 bizNo。子类按业务编号自行查业务单据组装上链信息(bizType/summary),
- * 查询为空/异常的降级语义由子类按节点语义把握(展示性信息缺失不阻断上链,
- * 决定是否存证的过滤性信息缺失应返回 empty 不产生脏记录)</p>
  *
  * @author noah
  */
 @Slf4j
 public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler {
+
     /**
-     * 模板方法: 提取业务编号并委托子类组装, 再兜底回填 bizNo
-     *
-     * <p>子类 assemble 产出记录后, bizNo 由本方法统一回填, 子类设置的同名字段被覆盖;
-     * 过滤场景(身份白名单外等)返回 empty 不产生脏记录</p>
+     * 存证业务类型 (event 默认取其事件键, 上链归属角色取其 chainRoles)
      */
-    @Override
-    public final Optional<BlockEvidenceDTO> build(JSONObject payload) {
-        String bizNo = payload.getStr(bizNoField());
-        if (StrUtil.isEmpty(bizNo)) {
-            log.warn("节点命中但负载缺业务编号字段, event : {}, bizNoField : {}", event(), bizNoField());
-            return Optional.empty();
-        }
-        Optional<BlockEvidenceDTO> record = assemble(bizNo);
-        record.ifPresent(r -> r.setBizNo(bizNo));
-        return record;
+    private final BizType bizType;
+
+    /**
+     * 负载中业务编号字段名 (如 spuId/orderId/outOrderNo)
+     */
+    private final String bizNoField;
+
+    protected AbstractEvidenceNodeHandler(BizType bizType, String bizNoField) {
+        this.bizType = bizType;
+        this.bizNoField = bizNoField;
     }
 
     /**
-     * 声明负载中业务编号字段名
-     *
-     * @return 业务编号字段名 (如 spuId/orderId/accountId)
+     * 本节点存证业务类型 (子类按其 chainRoles 逐角色出记录)
      */
-    protected abstract String bizNoField();
+    protected final BizType bizType() {
+        return bizType;
+    }
+
+
+    @Override
+    public String event() {
+        return bizType.getEvent();
+    }
 
     /**
-     * 子类组装待上链记录
-     *
-     * <p>职责: 按业务编号查业务单据, 组装 bizType 与 summary 等上链信息;
-     * 决定是否存证的过滤场景(如账号注册身份白名单外)返回 empty, 不产生脏记录</p>
-     *
-     * @param bizNo 业务编号 (基类已提取并校验非空)
-     * @return 待上链记录 (过滤场景返回 empty)
+     * 模板方法: 提取业务编号并委托组装, 再逐条兜底回填 bizNo (覆盖子类设置的同名字段)
      */
-    protected abstract Optional<BlockEvidenceDTO> assemble(String bizNo);
+    @Override
+    public final List<BlockEvidenceDTO> build(JSONObject payload) {
+        String bizNo = payload.getStr(bizNoField);
+        if (StrUtil.isEmpty(bizNo)) {
+            log.warn("节点命中但负载缺业务编号字段, event : {}, bizNoField : {}", event(), bizNoField);
+            return List.of();
+        }
+        List<BlockEvidenceDTO> records;
+        try {
+            records = assemble(bizNo);
+        } catch (Exception e) {
+            log.warn("业务单据查询失败, 跳过本次存证不阻断发送, event : {}, {} : {}", event(), bizNoField, bizNo, e);
+            return List.of();
+        }
+        records.forEach(r -> r.setBizNo(bizNo));
+        return records;
+    }
+
+    /**
+     * 组装待上链记录
+     */
+    protected abstract List<BlockEvidenceDTO> assemble(String bizNo);
+
+    /**
+     * 上链成功后置处理默认空实现 (无业务表冗余回写的节点不重写)
+     */
+    @Override
+    public void onChainSuccess(BlockEvidenceDTO record) {
+        // 默认无业务表回写
+    }
+
+
+    /**
+     * 统一记录骨架: 业务类型/归属角色账户/摘要一次成型 (bizNo 由 build 模板兜底回填)
+     */
+    protected final BlockEvidenceDTO newRecord(PurseEnum.User role, Long accountId, String summary) {
+        BlockEvidenceDTO record = new BlockEvidenceDTO();
+        record.setBizType(bizType);
+        record.setAccountType(role.getCode());
+        record.setAccountId(accountId);
+        record.setSummary(summary);
+        return record;
+    }
 }

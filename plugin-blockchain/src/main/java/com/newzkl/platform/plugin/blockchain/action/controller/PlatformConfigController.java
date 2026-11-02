@@ -27,9 +27,7 @@ public class PlatformConfigController {
     private final BlockchainConfigDomain blockchainConfigDomain;
 
     /**
-     * 查询区块链配置
-     *
-     * @return 区块链配置, 未配置时开关全 false + 价格 0
+     * 查询区块链配置 (未配置时开关全 false + 价格 0)
      */
     @PostMapping("/query")
     @FuncPermission("区块链配置查询")
@@ -37,12 +35,6 @@ public class PlatformConfigController {
         return PlatformResult.success(blockchainConfigDomain.queryConfig());
     }
 
-    /**
-     * 保存区块链配置
-     *
-     * @param configVO 区块链配置
-     * @return 空结果
-     */
     @PostMapping("/save")
     @FuncPermission("区块链配置保存")
     public PlatformResult<Void> saveBlockchainConfig(@RequestBody BlockchainConfigVO configVO) {

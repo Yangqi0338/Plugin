@@ -25,7 +25,7 @@ class EventHutoolJsonRoundTripTest {
     @DisplayName("上链事件序列化输出 code 数值而非枚举名")
     void shouldSerializeOnChainEnumAsCode() {
         BlockchainOnChainEvent event = new BlockchainOnChainEvent(
-                7L, 1001L, BizType.ORDER_PAY, LocalDateTime.of(2026, 10, 30, 10, 0));
+                7L, 1, 1001L, BizType.ORDER_PAY, LocalDateTime.of(2026, 10, 30, 10, 0));
         String json = JSONUtil.toJsonStr(event);
         assertTrue(json.contains("\"bizType\":2"), "bizType 应序列化为 code=2: " + json);
     }
@@ -33,7 +33,7 @@ class EventHutoolJsonRoundTripTest {
     @Test
     @DisplayName("上链事件数字 code 反序列化还原枚举")
     void shouldDeserializeOnChainCodeToEnum() {
-        String json = "{\"supplierId\":7,\"evidenceId\":1001,\"bizType\":2,\"occurredAt\":null}";
+        String json = "{\"accountId\":7,\"accountType\":1,\"evidenceId\":1001,\"bizType\":2,\"occurredAt\":null}";
         BlockchainOnChainEvent event = JSONUtil.toBean(json, BlockchainOnChainEvent.class, false);
         assertEquals(BizType.ORDER_PAY, event.getBizType());
     }

@@ -3,12 +3,12 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 import cn.hutool.json.JSONObject;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,12 +16,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * {@code AbstractEvidenceNodeHandler} 模板流程测试
  *
- * <p>用最小 Stub 子类驱动 build 模板: 验证业务编号提取/委托参数/兜底回填各分支,
- * 业务单据查询与组装属子类职责, 由各节点自测</p>
+ * <p>用最小 Stub 子类驱动 build 模板: 验证业务编号提取/委托参数/逐条兜底回填/空列表与异常降级各分支,
+ * 聚合查询与角色归属组装属子类职责, 由各节点自测</p>
  *
  * @author noah
  */
-@DisplayName("节点基类: 提取业务编号委托 assemble, 兜底回填 bizNo")
+@DisplayName("节点基类: 提取业务编号委托组装, 逐条兜底回填 bizNo, 空列表/异常降级")
 class AbstractEvidenceNodeHandlerTest {
 
     /**
@@ -35,61 +35,66 @@ class AbstractEvidenceNodeHandlerTest {
         final List<String> receivedBizNos = new ArrayList<>();
 
         /**
-         * 置 true 时 assemble 返回 empty (过滤场景)
+         * 置 true 时组装返回空列表 (单据未命中场景)
          */
-        boolean filtered = false;
+        boolean aggregateMissing = false;
+
+        /**
+         * 置 true 时组装抛异常 (查询故障场景)
+         */
+        boolean queryExplodes = false;
 
         TestHandler() {
+            super(BizType.GOODS_AUDIT, "spuId");
         }
 
         @Override
-        public String event() {
-            return "test:event";
-        }
-
-        @Override
-        protected String bizNoField() {
-            return "spuId";
-        }
-
-        @Override
-        protected Optional<BlockEvidenceDTO> assemble(String bizNo) {
+        protected List<BlockEvidenceDTO> assemble(String bizNo) {
             receivedBizNos.add(bizNo);
-            if (filtered) {
-                return Optional.empty();
+            if (queryExplodes) {
+                throw new IllegalStateException("db down");
             }
-            BlockEvidenceDTO record = new BlockEvidenceDTO();
-            record.setBizType(BizType.GOODS_AUDIT);
-            // 故意设置错误 bizNo, 验证基类兜底覆盖
-            record.setBizNo("wrong");
-            record.setSummary("组装摘要-" + bizNo);
-            return Optional.of(record);
+            if (aggregateMissing) {
+                return List.of();
+            }
+            return List.of(newRecord(PurseEnum.User.SUPPLIER, 66L, "组装摘要-" + bizNo));
         }
     }
 
     @Test
-    @DisplayName("模板流程: 提取 bizNo 委托 assemble, 基类兜底回填覆盖子类同名设置")
+    @DisplayName("模板流程: 提取 bizNo 委托组装, 骨架成型并兜底回填覆盖子类同名设置")
     void build_extractsAndBackfillsBizNo() {
         TestHandler handler = new TestHandler();
         String message = "{\"spuId\":9527}";
 
-        Optional<BlockEvidenceDTO> record = handler.build(new JSONObject(message));
+        List<BlockEvidenceDTO> records = handler.build(new JSONObject(message));
 
-        assertTrue(record.isPresent());
+        assertEquals(1, records.size());
         assertEquals(List.of("9527"), handler.receivedBizNos);
-        assertEquals("9527", record.get().getBizNo());
-        assertEquals(BizType.GOODS_AUDIT, record.get().getBizType());
-        assertEquals("组装摘要-9527", record.get().getSummary());
+        BlockEvidenceDTO record = records.get(0);
+        assertEquals("9527", record.getBizNo());
+        assertEquals(BizType.GOODS_AUDIT, record.getBizType());
+        assertEquals(PurseEnum.User.SUPPLIER.getCode(), record.getAccountType());
+        assertEquals(66L, record.getAccountId());
+        assertEquals("组装摘要-9527", record.getSummary());
     }
 
     @Test
-    @DisplayName("负载缺业务编号字段: 返回 empty 且不委托 assemble")
+    @DisplayName("event 默认取 bizType 的事件键")
+    void event_defaultsToBizTypeEvent() {
+        TestHandler handler = new TestHandler();
+
+        assertEquals(BizType.GOODS_AUDIT.getEvent(), handler.event());
+    }
+
+    @Test
+    @DisplayName("负载缺业务编号字段: 返回空列表且不委托组装")
     void build_missingBizNo_returnsEmptyWithoutAssemble() {
         TestHandler handler = new TestHandler();
 
-        Optional<BlockEvidenceDTO> record = handler.build(new JSONObject("{}"));
+        List<BlockEvidenceDTO> records = handler.build(new JSONObject("{}"));
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
         assertTrue(handler.receivedBizNos.isEmpty());
     }
 
@@ -98,20 +103,31 @@ class AbstractEvidenceNodeHandlerTest {
     void build_blankBizNo_returnsEmpty() {
         TestHandler handler = new TestHandler();
 
-        Optional<BlockEvidenceDTO> record = handler.build(new JSONObject("{\"spuId\":\"\"}"));
+        List<BlockEvidenceDTO> records = handler.build(new JSONObject("{\"spuId\":\"\"}"));
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
         assertTrue(handler.receivedBizNos.isEmpty());
     }
 
     @Test
-    @DisplayName("子类过滤场景返回 empty: 不产生脏记录")
-    void build_assembleFiltered_returnsEmpty() {
+    @DisplayName("业务单据未命中(组装空列表): 降级空列表不产生脏记录")
+    void build_aggregateMissing_returnsEmpty() {
         TestHandler handler = new TestHandler();
-        handler.filtered = true;
+        handler.aggregateMissing = true;
 
-        Optional<BlockEvidenceDTO> record = handler.build(new JSONObject("{\"spuId\":9527}"));
+        List<BlockEvidenceDTO> records = handler.build(new JSONObject("{\"spuId\":9527}"));
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
+    }
+
+    @Test
+    @DisplayName("组装异常: 降级空列表不阻断发送")
+    void build_assembleThrows_returnsEmpty() {
+        TestHandler handler = new TestHandler();
+        handler.queryExplodes = true;
+
+        List<BlockEvidenceDTO> records = handler.build(new JSONObject("{\"spuId\":9527}"));
+
+        assertTrue(records.isEmpty());
     }
 }

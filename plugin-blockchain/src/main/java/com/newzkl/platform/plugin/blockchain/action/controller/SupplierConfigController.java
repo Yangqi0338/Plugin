@@ -32,11 +32,7 @@ public class SupplierConfigController {
     private final SupplierBlockchainConfigDomain supplierBlockchainConfigDomain;
 
     /**
-     * 查询供应商区块链配置 (合并平台配置)
-     *
-     * <p>仅平台开启的场景出现在列表中; 每项 = 场景 key + 供应商开关 + 上链价格</p>
-     *
-     * @return 配置项列表; 供应商未配置的开关 = false
+     * 查询供应商区块链配置 (合并平台配置, 仅平台开启的场景出现在列表中; 未配置的开关 = false)
      */
     @PostMapping("/queryConfig")
     @FuncPermission("供应商区块链配置查询")
@@ -45,10 +41,7 @@ public class SupplierConfigController {
     }
 
     /**
-     * 保存供应商区块链配置
-     *
-     * @param configVO 配置 (开关三字段, 平台未开启场景传 true 报参数异常)
-     * @return 空结果
+     * 保存供应商区块链配置 (平台未开启场景传 true 报参数异常)
      */
     @PostMapping("/saveConfig")
     @FuncPermission("供应商区块链配置保存")

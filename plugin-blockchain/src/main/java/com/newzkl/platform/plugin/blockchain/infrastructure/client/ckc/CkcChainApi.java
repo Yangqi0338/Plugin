@@ -25,24 +25,13 @@ import java.util.Map;
 public interface CkcChainApi {
 
     /**
-     * 业务数据摘要上链
-     *
-     * <p>POST /api/order_hash/create, 业务字段: order_no(客户侧唯一号)/hash(摘要)/meta(扩展 JSON)</p>
-     *
-     * @param bizParams 业务参数(key 为平台 API 字段名)
-     * @return 平台响应 (data 含链上记录编号)
+     * 业务数据摘要上链 (POST /api/order_hash/create)
      */
     @Post(url = "/api/order_hash/create")
     CKCResponse<CKCChainData> createOrderHash(@DataObject Map<String, String> bizParams);
 
     /**
-     * 链上记录查询
-     *
-     * <p>POST /api/order_hash/query, 业务字段: order_no 或 chain_id 二选一;
-     * 本期 create 已回填, 查询留作对账/补查扩展</p>
-     *
-     * @param bizParams 业务参数(key 为平台 API 字段名)
-     * @return 平台响应 (data 含链上记录信息)
+     * 链上记录查询 (POST /api/order_hash/query; 本期 create 已回填, 留作对账/补查扩展)
      */
     @Post(url = "/api/order_hash/query")
     CKCResponse<CKCChainData> queryOrderHash(@DataObject Map<String, String> bizParams);

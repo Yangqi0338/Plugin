@@ -20,16 +20,7 @@ public final class CKCSignUtil {
     }
 
     /**
-     * 组装含公共参数与签名的完整请求参数
-     *
-     * <p>sign 本身不参与签名; 入参 businessMap 不做防御性拷贝之外的修改</p>
-     *
-     * @param bizParams 业务参数(key 为平台 API 字段名, 可为 null 值)
-     * @param appId     平台分配的应用 ID
-     * @param appSecret 平台分配的密钥
-     * @param timestamp 10 位 Unix 时间戳(秒)
-     * @param nonce     16 位随机字符串
-     * @return 完整参数(业务参数 + appid/timestamp/nonce/sign), TreeMap 保证字典序
+     * 组装含公共参数与签名的完整请求参数 (sign 本身不参与签名; TreeMap 保证字典序)
      */
     public static Map<String, String> signAll(Map<String, String> bizParams, String appId,
                                               String appSecret, String timestamp, String nonce) {

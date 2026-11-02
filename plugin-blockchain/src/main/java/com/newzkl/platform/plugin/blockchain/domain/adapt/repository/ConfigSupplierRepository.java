@@ -1,26 +1,22 @@
 package com.newzkl.platform.plugin.blockchain.domain.adapt.repository;
 
-import com.newzkl.platform.plugin.blockchain.infrastructure.entity.ConfigSupplierDO;
+import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 
 /**
  * 供应商区块链配置仓储端口
  *
- * <p>一行一供应商; 实现落 infrastructure {@code adapt/repository}</p>
+ * <p>一行一供应商, 行内 JSON 与 {@link BlockchainConfigVO} 互转在本端口内完成;
+ * 实现落 infrastructure {@code adapt/repository}</p>
  */
 public interface ConfigSupplierRepository {
 
     /**
-     * 按供应商查询配置
-     *
-     * @param supplierId 供应商账号ID
-     * @return 配置行; 未配置过返回 null
+     * 按供应商查询区块链开关配置 (未配置/解析失败按全关兜底, 永不返回 null)
      */
-    ConfigSupplierDO queryBySupplierId(Long supplierId);
+    BlockchainConfigVO querySupplierConfig(Long supplierId);
 
     /**
-     * 保存供应商配置 (存在则整行覆盖, 不存在则新增)
-     *
-     * @param configSupplierDO 配置行 (含 supplierId)
+     * 保存供应商配置 (存在则整行覆盖, 不存在则新增; 价格归平台管只落开关字段)
      */
-    void save(ConfigSupplierDO configSupplierDO);
+    void save(Long supplierId, BlockchainConfigVO configVO);
 }

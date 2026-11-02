@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
@@ -12,7 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,20 +41,24 @@ class GoodsSpuAuditNodeHandlerTest {
     }
 
     @Test
-    @DisplayName("组装: bizType=GOODS_AUDIT, bizNo=spuId, summary 含商品信息")
+    @DisplayName("组装: bizType=GOODS_AUDIT, bizNo=spuId, 归属=供应商, summary 含商品信息")
     void build_queriesSpuAndAssembles() {
         SpuVO spu = new SpuVO();
         spu.setName("测试商品");
         spu.setCode("SP001");
+        spu.setAccountId(66L);
         when(goodsQueryService.spuVO(9527L)).thenReturn(spu);
         String message = "{\"spuId\":9527,\"auditState\":2}";
 
-        Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj(message));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(message));
 
-        assertTrue(record.isPresent());
-        assertEquals(BizType.GOODS_AUDIT, record.get().getBizType());
-        assertEquals("9527", record.get().getBizNo());
-        assertEquals("商品「测试商品」(编码 SP001) 审核通过", record.get().getSummary());
+        assertEquals(1, records.size());
+        BlockEvidenceDTO record = records.get(0);
+        assertEquals(BizType.GOODS_AUDIT, record.getBizType());
+        assertEquals("9527", record.getBizNo());
+        assertEquals(PurseEnum.User.SUPPLIER.getCode(), record.getAccountType());
+        assertEquals(66L, record.getAccountId());
+        assertEquals("商品「测试商品」(编码 SP001) 审核通过", record.getSummary());
     }
 
     @Test
@@ -61,16 +66,16 @@ class GoodsSpuAuditNodeHandlerTest {
     void build_spuNotFound_returnsEmpty() {
         when(goodsQueryService.spuVO(9527L)).thenReturn(null);
 
-        Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj("{\"spuId\":9527}"));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"spuId\":9527}"));
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
     }
 
     @Test
     @DisplayName("负载缺 spuId: 不命中不产生脏记录")
     void build_missingBizNo_returnsEmpty() {
-        Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj("{\"auditState\":2}"));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"auditState\":2}"));
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
     }
 }

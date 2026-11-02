@@ -21,16 +21,11 @@ public class BlockchainEvidenceJob {
     private final EvidenceDomain evidenceDomain;
 
     /**
-     * 上链存证任务: 先扣费段后上链段
-     *
-     * <p>扣费段扫待处理记录推进到上链中(解析费用 → CAS → 扣费);
-     * 上链段扫上链中记录逐条提交, 成败由领域侧记账与重试</p>
+     * 上链存证任务: 先扣费段扫待处理记录推进上链中, 再上链段扫上链中记录逐条提交
      */
     @XxlJob("blockchainEvidence")
     public void blockchainEvidence() {
-        evidenceDomain.chargeWaiting(BlockchainEvidenceProperties.batchSize);
-        for (BlockEvidenceDTO record : evidenceDomain.listChaining(BlockchainEvidenceProperties.batchSize)) {
-            evidenceDomain.process(record);
-        }
+        evidenceDomain.processCharge();
+        evidenceDomain.processOnChain();
     }
 }

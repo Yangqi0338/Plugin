@@ -14,13 +14,7 @@ import org.apache.ibatis.annotations.Mapper;
 public interface BlockEvidenceVerifyLogDAO extends BaseMapper<BlockEvidenceVerifyLogDO> {
 
     /**
-     * 核验历史 upsert (单条 SQL 命中一次 IO, 保持仓储方法纯净)
-     *
-     * <p>按 evidence_no 唯一索引兜底: 首次核验插入, 重复核验刷新核验时间;
-     * 主键由仓储侧雪花生成后传入</p>
-     *
-     * @param log 核验历史记录
-     * @return 影响行数
+     * 核验历史 upsert (按 evidence_no 唯一索引兜底: 首核插入, 重复核验刷新核验时间)
      */
     @Insert("insert into block_evidence_verify_log (id, evidence_id, evidence_no, biz_type, account_id, account_type, verify_time) "
             + "values (#{id}, #{evidenceId}, #{evidenceNo}, #{bizType}, #{accountId}, #{accountType}, #{verifyTime}) "

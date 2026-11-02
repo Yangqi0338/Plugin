@@ -1,14 +1,13 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
-import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.mq.infrastructure.utils.MQUtil;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
-import com.newzkl.platform.base.common.core.utils.generator.SnowflakeGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
+import com.newzkl.platform.plugin.blockchain.domain.EvidenceNoGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.ChainAccountApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
@@ -22,6 +21,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.plugin.blockchain.model.event.BlockchainOnChainEvent;
 import com.newzkl.platform.plugin.blockchain.model.event.BlockchainVerifyEvent;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
+import com.newzkl.platform.plugin.blockchain.model.update.EvidenceUpdate;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
@@ -42,7 +42,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -55,19 +54,9 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 public class EvidenceDomainImpl implements EvidenceDomain {
     /**
-     * 余额不足失败原因 (页面上链失败展示文案)
-     */
-    private static final String FAIL_REASON_INSUFFICIENT = "上链失败: 费用不足, 请充值后重试";
-
-    /**
      * 存证处理分布式锁键前缀
      */
     private static final String LOCK_KEY_PREFIX = "blockchain:evidence:";
-
-    /**
-     * 锁租约时长(秒): 须覆盖单条 预查+链提交+事务 的最长耗时
-     */
-    private static final int LOCK_LEASE_SECONDS = 60;
 
     private final EvidenceRepository evidenceRepository;
 
@@ -88,32 +77,28 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     public IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query) {
         EvidenceQuery fixed = new EvidenceQuery();
         fixed.reset(query);
-        if (!isPlatform()) {
-            Long accountId = SecurityUtils.getAccountId();
-            if (accountId == null) {
-                return new Page<>(query.getPageNo(), query.getPageSize(), 0);
-            }
-            fixed.setAccountIdList(List.of(accountId));
-            fixed.setAccountType(loginAccountType());
+        AccountScope scope = loginScope();
+        if (scope == null) {
+            return new Page<>(query.getPageNo(), query.getPageSize(), 0);
+        }
+        if (scope.accountId() != null) {
+            fixed.setAccountIdList(List.of(scope.accountId()));
+            fixed.setAccountType(scope.accountType());
         }
         fixed.setExcludeState(State.WAIT);
         return evidenceRepository.pageByQuery(fixed);
     }
 
     /**
-     * 发送前幂等落一条待上链记录
-     *
-     * <p>查重与插入两步, 事务保证一致性; 并发下唯一索引兜底;
-     * 存证编号落库时即生成(雪花算法), 与上链成败解耦</p>
+     * 发送前幂等落一条待上链记录 (按 bizType+bizNo+accountType 判重, 并发撞唯一索引视为已存在, 不阻断发送)
      */
-    @Transactional
     @Override
     public boolean preEvidence(BlockEvidenceDTO record) {
         if (record.getEvidenceState() == null) {
             record.setEvidenceState(State.WAIT);
         }
-        record.setEvidenceNo(generateEvidenceNo());
-        if (evidenceRepository.findByBizTypeAndBizNo(record.getBizType(), record.getBizNo()) != null) {
+        record.setEvidenceNo(EvidenceNoGenerator.generate(evidenceSubmitApi.clientId()));
+        if (evidenceRepository.find(null, record.getBizType(), record.getBizNo(), record.getAccountType()) != null) {
             return false;
         }
         try {
@@ -126,89 +111,114 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         }
     }
 
+    /**
+     * 扣费段: 扫描待上链记录逐条加锁推进
+     *
+     * <p>单条失败不中断本轮; 分布式锁等待 0 秒, 多实例争锁时该记录由抢到锁的实例处理</p>
+     */
     @Override
-    public int chargeWaiting(int limit) {
-        List<BlockEvidenceDTO> waiting = evidenceRepository.listByState(State.WAIT, limit);
-        int charged = 0;
-        for (BlockEvidenceDTO record : waiting) {
-            if (charge(record)) {
-                charged++;
+    public void processCharge() {
+        EvidenceQuery query = new EvidenceQuery();
+        query.setEvidenceState(State.WAIT);
+        query.resetQueryList(BlockchainEvidenceProperties.batchSize);
+        List<BlockEvidenceDTO> records = evidenceRepository.pageByQuery(query).getRecords();
+        for (BlockEvidenceDTO record : records) {
+            RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + record.getBizType() + ":" + record.getBizNo());
+            boolean locked = false;
+            try {
+                locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
+                if (!locked) {
+                    log.info("存证记录已被其它实例加锁, 本轮跳过扣费, bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo());
+                    continue;
+                }
+                charge(record);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.warn("扣费段分布式锁等待被中断, bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo(), e);
+            } finally {
+                if (locked && lock.isLocked() && lock.isHeldByCurrentThread()) {
+                    lock.unlock();
+                }
             }
         }
-        return charged;
     }
 
     /**
-     * 单条扣费段推进: CAS(WAIT→CHAINING, 落 fee_cent) 先行, 收费场景再扣链账户费用
-     *
-     * <p>CAS 守卫 WAIT: 已推进的记录条件更新 0 行, 重入不重复扣费;
-     * CAS 后扣费前崩溃 = 上链中未扣费, 下轮上链段按免费上链放行(平台损一单费, 不双重扣费);
-     * 扣费失败(余额不足/科目缺失/结果未知)置 FAIL 终态, 钱未动不返还</p>
-     *
-     * @param record 待上链记录
-     * @return true=推进到上链中; false=CAS 未命中或已置失败
+     * 单条扣费
      */
-    private boolean charge(BlockEvidenceDTO record) {
-        Long feeCent = resolveFee(record);
-        if (!evidenceRepository.markChaining(record.getId(), feeCent)) {
-            return false;
+    private void charge(BlockEvidenceDTO record) {
+        // 解析本条记录的上链费用 (金额落 fee_cent 供终态退款), 免费上链为 null
+        Long feeCent = null;
+        BlockchainConfigVO platformConfig = blockchainConfigApi.queryConfig();
+        if (platformConfig.controlled(record.getBizType())) {
+            Long chainPrice = platformConfig.getChainPrice();
+            if (chainPrice != null && chainPrice > 0) {
+                if (record.getAccountId() == null) {
+                    log.warn("记录缺扣费账户, 按免费上链放行, id : {}, bizType : {}, bizNo : {}",
+                            record.getId(), record.getBizType(), record.getBizNo());
+                } else {
+                    feeCent = chainPrice;
+                }
+            }
+        }
+        if (!evidenceRepository.update(new EvidenceUpdate().setId(record.getId())
+                .setExpect(State.WAIT).setTarget(State.CHAINING).setFeeCent(feeCent))) {
+            return;
         }
         if (feeCent == null) {
-            return true;
+            return;
         }
         boolean deducted = chainAccountApi.deductFee(record.getAccountId(), record.getAccountType(),
                 feeCent, record.getEvidenceNo(), record.getBizType().getDesc());
         if (!deducted) {
-            evidenceRepository.updateRetry(record.getId(), FAIL_REASON_INSUFFICIENT, State.FAIL);
+            evidenceRepository.update(new EvidenceUpdate().setId(record.getId())
+                    .setTarget(State.FAIL)
+                    .setFailReason("上链失败: 费用不足, 请充值后重试")
+                    .setCountRetry(true));
             log.info("扣链账户费用失败, 记录置上链失败, id : {}, evidenceNo : {}, accountId : {}",
                     record.getId(), record.getEvidenceNo(), record.getAccountId());
-            return false;
         }
-        return true;
     }
 
-    @Override
-    public List<BlockEvidenceDTO> listChaining(int limit) {
-        return evidenceRepository.listByState(State.CHAINING, limit);
-    }
 
+    /**
+     * 上链段: 扫描上链中记录逐条加锁提交上链
+     */
     @Override
-    public boolean process(BlockEvidenceDTO record) {
-        RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + record.getBizType() + ":" + record.getBizNo());
-        boolean locked = false;
-        try {
-            // 等待 0 秒: 多实例争锁时立即放弃, 该记录由抢到锁的实例处理
-            locked = lock.tryLock(0, LOCK_LEASE_SECONDS, TimeUnit.SECONDS);
-            if (!locked) {
-                log.info("存证记录已被其它实例加锁, 本轮跳过, bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo());
-                return false;
-            }
-            doProcess(record);
-            return true;
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            log.warn("存证分布式锁等待被中断, bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo(), e);
-            return false;
-        } catch (Exception e) {
-            log.error("上链存证失败, id : {}, bizType : {}, bizNo : {}",
-                    record.getId(), record.getBizType(), record.getBizNo(), e);
-            markFail(record.getId(), e.getMessage());
-            return false;
-        } finally {
-            if (locked && lock.isLocked() && lock.isHeldByCurrentThread()) {
-                lock.unlock();
+    public void processOnChain() {
+        EvidenceQuery query = new EvidenceQuery();
+        query.setEvidenceState(State.CHAINING);
+        query.resetQueryList(BlockchainEvidenceProperties.batchSize);
+        List<BlockEvidenceDTO> records = evidenceRepository.pageByQuery(query).getRecords();
+        for (BlockEvidenceDTO record : records) {
+            RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + record.getBizType() + ":" + record.getBizNo());
+            boolean locked = false;
+            try {
+                // 等待 0 秒: 多实例争锁时立即放弃, 该记录由抢到锁的实例处理
+                locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
+                if (!locked) {
+                    log.info("存证记录已被其它实例加锁, 本轮跳过, bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo());
+                    continue;
+                }
+                doProcess(record);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                log.warn("存证分布式锁等待被中断, bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo(), e);
+            } catch (Exception e) {
+                log.error("上链存证失败, id : {}, bizType : {}, bizNo : {}",
+                        record.getId(), record.getBizType(), record.getBizNo(), e);
+                markFail(record.getId(), e.getMessage());
+            } finally {
+                if (locked && lock.isLocked() && lock.isHeldByCurrentThread()) {
+                    lock.unlock();
+                }
             }
         }
     }
 
 
     /**
-     * 单条上链编排 (调用方已持分布式锁): 链上预查 → 提交上链 → 事务提交
-     *
-     * <p>费用已在扣费段扣过并落 fee_cent, 本编排零动账;
-     * 失败由 process 内聚 markFail 计数推进, 全程不再扣费</p>
-     *
-     * @param record 上链中记录
+     * 单条上链编排 (调用方已持分布式锁): 链上预查 → 提交上链 → 事务提交; 费用已在扣费段扣过, 本编排零动账
      */
     private void doProcess(BlockEvidenceDTO record) {
         // TODO 哈希源待定: 原 content 字段已删, contentHash 暂为空值透传, 定稿后在此补计算
@@ -223,111 +233,36 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 事务提交上链结果: 回填 SUCCESS 与 节点后置(业务表冗余)原子生效
-     *
-     * <p>用编程式事务: 上链为不可回滚的外部调用, 必须先于事务完成;
-     * 事务只包本地回填与业务冗余两写。失败由调用方 markFail 计数重试,
-     * 重试经链上预查短路不会重复上链; onSuccess 实现仍须幂等(at-least-once)</p>
-     *
-     * @param record      已上链成功的记录
-     * @param contentHash 内容摘要 hash
-     * @param chainTxHash 链上交易 hash (伪存证为 null)
+     * 事务提交上链结果: 回填 SUCCESS 与节点后置(业务表冗余)原子生效
      */
     private void commitSuccess(BlockEvidenceDTO record, String contentHash, String chainTxHash) {
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         transactionTemplate.execute(status -> {
-            evidenceRepository.updateResult(record.getId(), contentHash, chainTxHash);
-            // 回填内存对象使 record 与库内行一致, 节点 onSuccess 可读取链上结果
+            evidenceRepository.update(EvidenceUpdate.success(record.getId(), contentHash, chainTxHash));
+            // 回填内存对象使 record 与库内行一致, 节点 onChainSuccess 可读取链上结果
             record.setContentHash(contentHash);
             record.setChainTxHash(chainTxHash);
             record.setEvidenceState(State.SUCCESS);
-            dispatchOnSuccess(record);
+            // 节点后置处理 (业务表冗余上链信息)
+            BizType bizType = record.getBizType();
+            evidenceNodeDispatcher.route(bizType.getEvent()).ifPresentOrElse(
+                    handler -> handler.onChainSuccess(record),
+                    () -> log.warn("节点后置处理无对应 handler(实现类已下线?), event : {}, id : {}", bizType.getEvent(), record.getId()));
             return true;
         });
-        publishOnChainEvent(record);
-        log.info("上链存证完成, id : {}, bizType : {}, bizNo : {}, evidenceNo : {}",
-                record.getId(), record.getBizType(), record.getBizNo(), record.getEvidenceNo());
-    }
-
-    /**
-     * 事务提交后投递上链成功事件 (BI 统计口径)
-     *
-     * <p>放在事务外: 消费者不能早于提交读到回填结果; MQUtil.send 内部已吞异常只 log,
-     * 发送失败不阻断上链结果, BI 侧按 eventId 幂等可重放补数</p>
-     *
-     * @param record 已回填 SUCCESS 的记录
-     */
-    private void publishOnChainEvent(BlockEvidenceDTO record) {
+        // ---- 事务已提交, 以下为事务外动作 ----
+        // 投递上链成功事件 (BI 统计口径; 事务外投递防消费早读, 发送失败不阻断), 勿移入上方事务 lambda
         MQUtil.send(MQ.Tag.BLOCKCHAIN_ON, new BlockchainOnChainEvent(
-                record.getAccountId(), record.getId(), record.getBizType(), LocalDateTime.now()));
-        log.info("上链成功事件已投递, tag : {}, id : {}, accountId : {}, bizType : {}",
-                MQ.Tag.BLOCKCHAIN_ON, record.getId(), record.getAccountId(), record.getBizType());
+                record.getAccountId(), record.getAccountType(), record.getId(), record.getBizType(), LocalDateTime.now()));
+        log.info("上链成功事件已投递, tag : {}, id : {}, accountType : {}, accountId : {}, bizType : {}",
+                MQ.Tag.BLOCKCHAIN_ON, record.getId(), record.getAccountType(), record.getAccountId(), record.getBizType());
+        log.info("上链存证完成, id : {}, bizType : {}, bizNo : {}, evidenceNo : {}", record.getId(),
+                record.getBizType(), record.getBizNo(), record.getEvidenceNo());
     }
 
-    /**
-     * 投递存证核验事件 (BI 统计口径, 通过/拦截共用)
-     *
-     * <p>核验为查询动作无事务边界, 直接同步发送; MQUtil.send 内部已吞异常只 log,
-     * 失败不阻断核验主流程。渠道按登录身份解析: 平台侧走监管审计, 其余按供应商核验;
-     * 扫码/API 渠道待对应入口落地后在此扩展</p>
-     *
-     * @param record 核验目标记录
-     * @param result 核验结果
-     */
-    private void publishVerifyEvent(BlockEvidenceDTO record, VerifyResult result) {
-        VerifyChannel channel = isPlatform() ? VerifyChannel.PLATFORM : VerifyChannel.SUPPLIER;
-        MQUtil.send(MQ.Tag.BLOCKCHAIN_VERIFY, new BlockchainVerifyEvent(
-                record.getAccountId(), record.getId(), channel, result, LocalDateTime.now()));
-        log.info("存证核验事件已投递, tag : {}, id : {}, accountId : {}, channel : {}, result : {}",
-                MQ.Tag.BLOCKCHAIN_VERIFY, record.getId(), record.getAccountId(), channel, result);
-    }
 
     /**
-     * 按业务类型路由节点后置处理 (业务表冗余上链信息)
-     *
-     * @param record 已回填 SUCCESS 的记录
-     */
-    private void dispatchOnSuccess(BlockEvidenceDTO record) {
-        BizType bizType = record.getBizType();
-        evidenceNodeDispatcher.route(bizType.getEvent()).ifPresentOrElse(
-                handler -> handler.onSuccess(record),
-                () -> log.warn("节点后置处理无对应 handler(实现类已下线?), event : {}, id : {}", bizType.getEvent(), record.getId()));
-    }
-
-    /**
-     * 解析本条记录的上链费用 (扣费段调用, 金额落 fee_cent 供终态退款)
-     *
-     * <p>仅受配置管控场景收费, 取平台配置单价(分); 未收录场景/未配置价格/价格 0 = 免费上链返回 null;
-     * 无法定位扣费账户(accountId 空)按免费上链放行, 不阻断存量记录</p>
-     *
-     * @param record 待上链记录
-     * @return 费用 (分); 免费上链返回 null
-     */
-    private Long resolveFee(BlockEvidenceDTO record) {
-        BlockchainConfigVO platformConfig = blockchainConfigApi.queryConfig();
-        if (!platformConfig.controlled(record.getBizType())) {
-            return null;
-        }
-        Long chainPrice = platformConfig.getChainPrice();
-        if (chainPrice == null || chainPrice <= 0) {
-            return null;
-        }
-        if (record.getAccountId() == null) {
-            log.warn("记录缺扣费账户, 按免费上链放行, id : {}, bizType : {}, bizNo : {}",
-                    record.getId(), record.getBizType(), record.getBizNo());
-            return null;
-        }
-        return chainPrice;
-    }
-
-    /**
-     * 构建上链 meta (追溯定位字段)
-     *
-     * <p>meta 与 contentHash 是唯一上链内容(原文不上链), 故三件套自包含:
-     * 数值码 + 枚举名 + 事件键, 脱离代码字典亦可读; 未知码只落数值不阻断上链</p>
-     *
-     * @param record 待上链记录
-     * @return meta JSON 串
+     * 构建上链 meta (数值码 + 枚举名 + 事件键自包含, 脱离代码字典亦可读; 未知码只落数值不阻断)
      */
     private String buildMeta(BlockEvidenceDTO record) {
         BizType bizType = record.getBizType();
@@ -339,14 +274,17 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
 
-    @Override
-    public void markFail(Long id, String reason) {
-        BlockEvidenceDTO record = evidenceRepository.findById(id);
+    /**
+     * 记录一次存证处理失败 (计数 +1, 超限置 FAIL 终态; 重试经链上预查短路不会重复上链)
+     */
+    private void markFail(Long id, String reason) {
+        BlockEvidenceDTO record = evidenceRepository.find(id, null, null, null);
         boolean reachLimit = record != null && record.getRetryCount() != null
                 && record.getRetryCount() + 1 >= BlockchainEvidenceProperties.maxRetry;
         State nextState = reachLimit ? State.FAIL : State.CHAINING;
-        boolean updated = evidenceRepository.updateRetry(id, reason, nextState);
-        // 终态迁移成功才退款: 守卫重复退款(并发/重入下 updateRetry 条件更新只有一方命中)
+        boolean updated = evidenceRepository.update(new EvidenceUpdate().setId(id)
+                .setTarget(nextState).setFailReason(reason).setCountRetry(true));
+        // 终态迁移成功才退款: 守卫重复退款(并发/重入下 update 条件更新只有一方命中)
         if (reachLimit && updated && record.getFeeCent() != null) {
             chainAccountApi.refundFee(record.getAccountId(),
                     record.getAccountType(),
@@ -359,7 +297,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     @Transactional(rollbackFor = Exception.class)
     @Override
     public void manualRetry(Long id) {
-        BlockEvidenceDTO record = evidenceRepository.findById(id);
+        BlockEvidenceDTO record = evidenceRepository.find(id, null, null, null);
         if (record == null) {
             throw new BusinessException(BaseErrorCode.PARAM, "存证记录不存在");
         }
@@ -368,7 +306,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         RLock lock = redissonClient.getLock(LOCK_KEY_PREFIX + record.getBizType() + ":" + record.getBizNo());
         boolean locked = false;
         try {
-            locked = lock.tryLock(0, LOCK_LEASE_SECONDS, TimeUnit.SECONDS);
+            locked = lock.tryLock(0, 60, TimeUnit.SECONDS);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
@@ -388,22 +326,19 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     /**
      * 手动重新上链单条编排 (调用方已持分布式锁): 锁内复核 → 扣费 → 上链 → 回填
      *
-     * <p>不走 CHAINING 间态, 状态由 FAIL 直落 SUCCESS。扣费与本地回填同处外层数据库事务
-     * ({@code purseDeduct} 为本地 REQUIRED, 加入调用方事务): 上链提交失败抛业务异常统一回滚,
-     * 扣款随事务一并冲销, 无需返还; 记录保持原 FAIL(可再次手动重试), 失败原因不落库仅回传前端。
-     * 扣费单号加 -MR 后缀: 原存证编号已被自动扣费段占用, 同号再扣会被财务域查重拦截</p>
-     *
-     * @param record 请求时点读出的记录 (锁内以复核结果为准)
+     * <p>不走 CHAINING 间态, FAIL 直落 SUCCESS; 扣费与回填同处外层数据库事务,
+     * 上链失败抛业务异常统一回滚冲销扣款, 记录保持 FAIL 原因仅回传前端不落库;
+     * 扣费单号加 -MR 后缀避财务域同号查重</p>
      */
     private void doManualRetry(BlockEvidenceDTO record) {
-        BlockEvidenceDTO current = evidenceRepository.findById(record.getId());
+        BlockEvidenceDTO current = evidenceRepository.find(record.getId(), null, null, null);
         if (current == null || current.getEvidenceState() != State.FAIL) {
             throw new BusinessException(BaseErrorCode.PARAM, "仅上链失败记录可重新上链");
         }
         Long feeCent = current.getFeeCent();
         if (feeCent != null && !chainAccountApi.deductFee(current.getAccountId(), current.getAccountType(),
                 feeCent, retryBizNo(current.getEvidenceNo()), current.getBizType().getDesc())) {
-            throw new BusinessException(BaseErrorCode.EXECUTE, FAIL_REASON_INSUFFICIENT);
+            throw new BusinessException(BaseErrorCode.EXECUTE, "上链失败: 费用不足, 请充值后重试");
         }
         try {
             doProcess(current);
@@ -415,14 +350,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 手动重试扣费业务单号: 存证编号加 -MR 后缀
-     *
-     * <p>财务域按 bizNo + alterType 查重, 自动扣费段已用原编号落过出账流水,
-     * 同号再扣会被"重复的动账请求"拦截; 手动重试扣费随外层事务提交, 失败回滚不留流水,
-     * 成功即 SUCCESS 终态, 固定后缀不产生第二条已提交流水</p>
-     *
-     * @param evidenceNo 存证编号
-     * @return 手动重试扣费单号
+     * 手动重试扣费业务单号: 存证编号加 -MR 后缀 (原编号已被自动扣费段占用, 同号再扣被财务域查重拦截)
      */
     private String retryBizNo(String evidenceNo) {
         return evidenceNo + "-MR";
@@ -430,7 +358,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     @Override
     public EvidenceVerifyDTO verify(Long id) {
-        BlockEvidenceDTO record = evidenceRepository.findById(id);
+        BlockEvidenceDTO record = evidenceRepository.find(id, null, null, null);
         if (record == null) {
             throw new BusinessException(BaseErrorCode.PARAM, "存证记录不存在");
         }
@@ -463,53 +391,75 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         transactionTemplate.execute(status -> {
-            evidenceRepository.markVerified(record.getId());
+            evidenceRepository.update(new EvidenceUpdate().setId(record.getId())
+                    .setExpect(State.SUCCESS).setTarget(State.VERIFIED));
             evidenceRepository.saveVerifyLog(record);
             return true;
         });
+
         publishVerifyEvent(record, VerifyResult.PASS);
+
         return assembleVerifyResult(record);
     }
 
+
+    /**
+     * 投递存证核验事件 (BI 统计口径, 通过/拦截共用; 渠道按登录身份: 平台走监管审计, 其余按供应商核验)
+     */
+    private void publishVerifyEvent(BlockEvidenceDTO record, VerifyResult result) {
+        VerifyChannel channel = isPlatform() ? VerifyChannel.PLATFORM : VerifyChannel.SUPPLIER;
+        MQUtil.send(MQ.Tag.BLOCKCHAIN_VERIFY, new BlockchainVerifyEvent(
+                record.getAccountId(), record.getId(), channel, result, LocalDateTime.now()));
+        log.info("存证核验事件已投递, tag : {}, id : {}, accountId : {}, channel : {}, result : {}",
+                MQ.Tag.BLOCKCHAIN_VERIFY, record.getId(), record.getAccountId(), channel, result);
+    }
+
+
     @Override
     public List<BlockEvidenceDTO> listRecentChained() {
-        if (isPlatform()) {
-            return evidenceRepository.listRecentChained(10, null, null);
-        }
-        Long accountId = SecurityUtils.getAccountId();
-        if (accountId == null) {
+        AccountScope scope = loginScope();
+        if (scope == null) {
             return List.of();
         }
-        return evidenceRepository.listRecentChained(10, accountId, loginAccountType());
+        return evidenceRepository.listRecentChained(10, scope.accountId(), scope.accountType());
     }
 
 
     @Override
     public List<EvidenceVerifyLogDTO> listRecentVerifyLogs() {
-        if (isPlatform()) {
-            return evidenceRepository.listRecentVerifyLogs(10, null, null);
-        }
-        Long accountId = SecurityUtils.getAccountId();
-        if (accountId == null) {
+        AccountScope scope = loginScope();
+        if (scope == null) {
             return List.of();
         }
-        return evidenceRepository.listRecentVerifyLogs(10, accountId, loginAccountType());
+        return evidenceRepository.listRecentVerifyLogs(10, scope.accountId(), scope.accountType());
     }
 
     /**
-     * 登录身份 → 链账户客户类型 (0会员 1供应商 2渠道商 3快快通渠道商)
-     *
-     * <p>身份未映射(如平台侧无身份)返回 null, 查询仅按 accountId 圈定</p>
+     * 解析当前登录人的链账户圈定 (平台侧 UNSCOPED 不圈定; 非平台无登录态返回 null, 调用方按空结果处理)
      */
-    private Integer loginAccountType() {
+    private AccountScope loginScope() {
+        if (isPlatform()) {
+            return AccountScope.UNSCOPED;
+        }
+        Long accountId = SecurityUtils.getAccountId();
         PurseEnum.User user = PurseEnum.User.getByRole(SecurityUtils.getIdentity());
-        return user == null ? null : user.getCode();
+        Integer loginAccountType = user == null ? null : user.getCode();
+        return accountId == null ? null : new AccountScope(accountId, loginAccountType);
     }
 
     /**
-     * 当前登录人是否平台侧 (平台管理员/平台员工)
-     *
-     * <p>identity 为 null (无登录态/无身份) 按非平台处理 —— retry 涉及扣费, 宁可拒不可放</p>
+     * 登录人链账户圈定参数 (accountId null = 平台侧不圈定; accountType 身份未映射为 null)
+     */
+    private record AccountScope(Long accountId, Integer accountType) {
+
+        /**
+         * 平台侧不圈定 (查全量)
+         */
+        static final AccountScope UNSCOPED = new AccountScope(null, null);
+    }
+
+    /**
+     * 当前登录人是否平台侧 (identity 为 null 按非平台处理, 涉扣费宁可拒不可放)
      */
     private boolean isPlatform() {
         AccountEnum.Identity identity = SecurityUtils.getIdentity();
@@ -517,12 +467,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 归属校验: 非平台仅可操作自己链账户的记录
-     *
-     * <p>只按 accountId 圈定, accountType 不参与; 越权统一报「存证记录不存在」防 id 探测,
-     * record 为空与越权同文案, 调用点的空判可交由本方法一并覆盖</p>
-     *
-     * @param record 目标记录 (findById 结果, 可为 null)
+     * 归属校验: 非平台仅可操作自己链账户的记录 (越权与不存在同文案防 id 探测, record 为 null 一并覆盖)
      */
     private void checkOwn(BlockEvidenceDTO record) {
         if (isPlatform()) {
@@ -535,13 +480,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 组装核验结果 (本地记录直出, 链侧扩展字段联调后补)
-     *
-     * <p>区块高度待 CKC 查询响应解析后映射; 存证主体名称数据源未接, 本期留空;
-     * 链名称按存证介质取自介质客户端</p>
-     *
-     * @param record 已上链/已核验记录
-     * @return 核验结果
+     * 组装核验结果 (本地记录直出; 区块高度/存证主体名称数据源未接本期留空, 链名称取自介质客户端)
      */
     private EvidenceVerifyDTO assembleVerifyResult(BlockEvidenceDTO record) {
         EvidenceVerifyDTO result = new EvidenceVerifyDTO();
@@ -552,16 +491,5 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         result.setEvidenceTime(record.getEvidenceTime());
         result.setChainName(evidenceSubmitApi.chainName(record.getClientId()));
         return result;
-    }
-
-    /**
-     * 生成存证编号 {@code {clientId大写}-{yyyyMMdd}-{雪花ID36进制}}
-     *
-     * @return 存证编号
-     */
-    private String generateEvidenceNo() {
-        return StrUtil.format("{}-{}-{}", evidenceSubmitApi.clientId().toUpperCase(Locale.ROOT),
-                DateUtil.format(LocalDateTime.now(), "yyyyMMdd"),
-                Long.toString(SnowflakeGenerator.getSnowflakeId(), Character.MAX_RADIX));
     }
 }

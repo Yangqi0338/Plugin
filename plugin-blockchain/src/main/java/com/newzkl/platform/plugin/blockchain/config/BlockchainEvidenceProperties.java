@@ -25,20 +25,10 @@ public class BlockchainEvidenceProperties {
      */
     public static int batchSize = 100;
 
-    /**
-     * 设置存证失败重试上限
-     *
-     * @param maxRetry 重试上限
-     */
     public void setMaxRetry(int maxRetry) {
         BlockchainEvidenceProperties.maxRetry = maxRetry;
     }
 
-    /**
-     * 设置定时任务单批扫描量
-     *
-     * @param batchSize 单批扫描量
-     */
     public void setBatchSize(int batchSize) {
         BlockchainEvidenceProperties.batchSize = batchSize;
     }
@@ -70,38 +60,18 @@ public class BlockchainEvidenceProperties {
          */
         public static String appSecret;
 
-        /**
-         * 设置存证介质标识
-         *
-         * @param provider 介质标识
-         */
         public void setProvider(String provider) {
             Chain.provider = provider;
         }
 
-        /**
-         * 设置链平台基础地址
-         *
-         * @param baseUrl 基础地址
-         */
         public void setBaseUrl(String baseUrl) {
             Chain.baseUrl = baseUrl;
         }
 
-        /**
-         * 设置平台应用 ID
-         *
-         * @param appId 应用 ID
-         */
         public void setAppId(String appId) {
             Chain.appId = appId;
         }
 
-        /**
-         * 设置平台密钥
-         *
-         * @param appSecret 密钥
-         */
         public void setAppSecret(String appSecret) {
             Chain.appSecret = appSecret;
         }

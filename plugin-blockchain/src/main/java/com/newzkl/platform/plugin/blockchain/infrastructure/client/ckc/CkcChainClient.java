@@ -48,11 +48,7 @@ public class CkcChainClient implements EvidenceClient {
     }
 
     /**
-     * 提交内容摘要至 CKC 平台上链
-     *
-     * <p>order_hash 通道业务字段与平台 API 对齐(snake_case): order_no=evidenceNo 审计锚点,
-     * hash=内容摘要, meta=扩展信息 JSON(可空); meta 不放事件原文, 只放追溯定位字段
-     * (平台建议敏感场景只交摘要)</p>
+     * 提交内容摘要至 CKC 平台上链 (order_hash 通道, snake_case 与平台 API 对齐; meta 只放追溯定位字段)
      */
     @Override
     public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
@@ -60,10 +56,7 @@ public class CkcChainClient implements EvidenceClient {
     }
 
     /**
-     * 按存证编号预查链上交易 hash
-     *
-     * <p>查询异常或非 200 响应均按"链上不存在"处理返回 empty, 不阻断提交路径;
-     * 重复上链由介质侧唯一编号幂等兜底</p>
+     * 按存证编号预查链上交易 hash (异常/非 200 均按链上不存在返回 empty, 不阻断提交路径)
      */
     @Override
     public Optional<String> queryChainTxHash(BizType bizType, String evidenceNo) {
@@ -80,11 +73,6 @@ public class CkcChainClient implements EvidenceClient {
 
     /**
      * 通用摘要上链 (/api/order_hash/create)
-     *
-     * @param evidenceNo  存证编号 (链侧唯一编号)
-     * @param contentHash 内容摘要 hash
-     * @param meta        扩展信息 JSON (可空)
-     * @return 链上交易 hash
      */
     private String submitOrderHash(String evidenceNo, String contentHash, String meta) {
         Map<String, String> bizParams = new LinkedHashMap<>();
@@ -97,13 +85,6 @@ public class CkcChainClient implements EvidenceClient {
         return checkSubmit(response, evidenceNo);
     }
 
-    /**
-     * 校验提交响应并取链上记录编号
-     *
-     * @param response   平台响应
-     * @param evidenceNo 存证编号 (日志定位)
-     * @return 链上交易 hash
-     */
     private String checkSubmit(CKCResponse<CKCChainData> response, String evidenceNo) {
         if (response == null || response.getCode() == null || response.getCode() != 200) {
             String msg = response == null ? "null response" : "code=" + response.getCode() + ", msg=" + response.getMsg();

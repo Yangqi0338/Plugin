@@ -1,7 +1,5 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
-import cn.hutool.core.util.StrUtil;
-import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.plugin.blockchain.domain.SupplierBlockchainConfigDomain;
@@ -10,10 +8,8 @@ import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.ConfigSuppl
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigItemVO;
 import com.newzkl.platform.plugin.blockchain.facade.model.SupplierConfigVO;
-import com.newzkl.platform.plugin.blockchain.infrastructure.entity.ConfigSupplierDO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -26,7 +22,6 @@ import java.util.List;
  * 平台关 → 该场景不出现在查询列表 (保存强制 false);
  * 平台开 → 供应商自身开关值, 未配置/解析失败按 false (签1 默认关)</p>
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainConfigDomain {
@@ -44,7 +39,7 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
     @Override
     public List<SupplierConfigItemVO> querySupplierConfig(Long supplierId) {
         BlockchainConfigVO platformConfig = blockchainConfigApi.queryConfig();
-        BlockchainConfigVO supplierConfig = parseSupplierConfig(supplierId);
+        BlockchainConfigVO supplierConfig = configSupplierRepository.querySupplierConfig(supplierId);
 
         List<SupplierConfigItemVO> resultList = new ArrayList<>();
         for (BizType scene : CONTROLLED_SCENES) {
@@ -68,53 +63,16 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
         configVO.setOrderPay(normalizeSwitch(platformConfig.getOrderPay(), configVO.getOrderPay(), "订单支付凭证"));
         configVO.setLogisticsDelivery(normalizeSwitch(platformConfig.getLogisticsDelivery(), configVO.getLogisticsDelivery(), "物流发货"));
 
-        ConfigSupplierDO configSupplierDO = new ConfigSupplierDO();
-        configSupplierDO.setSupplierId(supplierId);
         // 价格归平台管, 供应商行只存开关三字段
-        SupplierConfigVO storageVO = new SupplierConfigVO();
+        BlockchainConfigVO storageVO = new BlockchainConfigVO();
         storageVO.setSpuAudit(configVO.getSpuAudit());
         storageVO.setOrderPay(configVO.getOrderPay());
         storageVO.setLogisticsDelivery(configVO.getLogisticsDelivery());
-        configSupplierDO.setBlockchainConfig(JSONUtil.toJsonStr(storageVO));
-        configSupplierRepository.save(configSupplierDO);
+        configSupplierRepository.save(supplierId, storageVO);
     }
 
     /**
-     * 读取供应商自身开关 JSON
-     *
-     * @param supplierId 供应商账号ID
-     * @return 开关配置; 未配置/解析失败返回全 false 的空对象, 永不返回 null
-     */
-    private BlockchainConfigVO parseSupplierConfig(Long supplierId) {
-        BlockchainConfigVO supplierConfig = new BlockchainConfigVO();
-        supplierConfig.setSpuAudit(false);
-        supplierConfig.setOrderPay(false);
-        supplierConfig.setLogisticsDelivery(false);
-        ConfigSupplierDO configSupplierDO = configSupplierRepository.queryBySupplierId(supplierId);
-        if (configSupplierDO == null || StrUtil.isBlank(configSupplierDO.getBlockchainConfig())) {
-            return supplierConfig;
-        }
-        try {
-            BlockchainConfigVO parsed = JSONUtil.toBean(configSupplierDO.getBlockchainConfig(), BlockchainConfigVO.class);
-            if (parsed != null) {
-                supplierConfig.setSpuAudit(Boolean.TRUE.equals(parsed.getSpuAudit()));
-                supplierConfig.setOrderPay(Boolean.TRUE.equals(parsed.getOrderPay()));
-                supplierConfig.setLogisticsDelivery(Boolean.TRUE.equals(parsed.getLogisticsDelivery()));
-            }
-        } catch (Exception e) {
-            // 供应商行 JSON 损坏按默认关继续, 不把读入口打挂
-            log.error("[blockchain][supplierConfig] 供应商区块链配置解析失败, 按全关兜底, supplierId : {}", supplierId, e);
-        }
-        return supplierConfig;
-    }
-
-    /**
-     * 保存路径归一单个开关
-     *
-     * @param platformOn 平台开关
-     * @param supplierOn 供应商提交开关
-     * @param sceneDesc  场景描述 (报错文案)
-     * @return 归一后的开关值 (平台关恒 false)
+     * 保存路径归一单个开关 (平台关恒 false, 平台未开场景传 true 报参数异常)
      */
     private boolean normalizeSwitch(Boolean platformOn, Boolean supplierOn, String sceneDesc) {
         if (!Boolean.TRUE.equals(platformOn)) {

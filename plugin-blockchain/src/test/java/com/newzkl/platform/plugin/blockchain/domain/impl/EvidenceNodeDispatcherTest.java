@@ -1,32 +1,32 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
 import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.BlockchainConfigApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.handler.EvidenceNodeHandler;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.ConfigSupplierRepository;
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
-import com.newzkl.platform.plugin.blockchain.infrastructure.entity.ConfigSupplierDO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * {@code EvidenceNodeDispatcher} 行为测试
  *
- * <p>用手工 Stub handler, 不引 Mockito: 验证事件键路由 + 统一 JSON 解析 + 结果透传 + 写入前上链判定</p>
+ * <p>用手工 Stub handler, 不引 Mockito: 验证事件键路由 + 统一 JSON 解析 + 结果透传 + 写入前整单同判上链判定</p>
  *
  * @author noah
  */
-@DisplayName("节点分发器: 事件键路由 + 统一解析 + 重复事件键启动即抛错 + 写入前上链判定")
+@DisplayName("节点分发器: 事件键路由 + 统一解析 + 重复事件键启动即抛错 + 写入前整单同判上链判定")
 class EvidenceNodeDispatcherTest {
 
     /**
@@ -36,7 +36,7 @@ class EvidenceNodeDispatcherTest {
 
         private String event = "goods:spu:audit:pass";
 
-        private Optional<BlockEvidenceDTO> result = Optional.empty();
+        private List<BlockEvidenceDTO> result = List.of();
 
         private JSONObject lastPayload;
 
@@ -46,9 +46,14 @@ class EvidenceNodeDispatcherTest {
         }
 
         @Override
-        public Optional<BlockEvidenceDTO> build(JSONObject payload) {
+        public List<BlockEvidenceDTO> build(JSONObject payload) {
             lastPayload = payload;
             return result;
+        }
+
+        @Override
+        public void onChainSuccess(BlockEvidenceDTO record) {
+            // 后置路径不触达
         }
     }
 
@@ -67,11 +72,11 @@ class EvidenceNodeDispatcherTest {
     }
 
     @Test
-    @DisplayName("build: 未知事件键直接 empty, 不解析不调 handler")
+    @DisplayName("build: 未知事件键直接空列表, 不解析不调 handler")
     void build_unknownTag_returnsEmpty() {
-        Optional<BlockEvidenceDTO> record = dispatcher(List.of()).build("order:create", "{\"a\":1}");
+        List<BlockEvidenceDTO> records = dispatcher(List.of()).build("order:create", "{\"a\":1}");
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
     }
 
     @Test
@@ -79,75 +84,97 @@ class EvidenceNodeDispatcherTest {
     void build_hit_passesRawMessageAndParsedPayload() {
         StubHandler handler = new StubHandler();
         BlockEvidenceDTO expected = new BlockEvidenceDTO();
-        handler.result = Optional.of(expected);
+        handler.result = List.of(expected);
 
-        Optional<BlockEvidenceDTO> record = dispatcher(List.of(handler)).build(
+        List<BlockEvidenceDTO> records = dispatcher(List.of(handler)).build(
                 "goods:spu:audit:pass", "{\"spuId\":9527}");
 
-        assertTrue(record.isPresent());
-        assertEquals(expected, record.get());
+        assertEquals(1, records.size());
+        assertEquals(expected, records.get(0));
         assertEquals(9527, handler.lastPayload.getInt("spuId"));
     }
 
     @Test
-    @DisplayName("build: 非 JSON 负载不路由 handler, 返回 empty 不抛异常")
+    @DisplayName("build: 非 JSON 负载不路由 handler, 返回空列表不抛异常")
     void build_nonJsonMessage_returnsEmpty() {
         StubHandler handler = new StubHandler();
 
-        Optional<BlockEvidenceDTO> record = dispatcher(List.of(handler)).build("goods:spu:audit:pass", "plain-text");
+        List<BlockEvidenceDTO> records = dispatcher(List.of(handler)).build("goods:spu:audit:pass", "plain-text");
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
     }
 
     @Test
-    @DisplayName("build: handler 返回 empty(身份过滤等) 原样透传")
+    @DisplayName("build: handler 返回空列表(单据未命中等) 原样透传")
     void build_handlerEmpty_returnsEmpty() {
         StubHandler handler = new StubHandler();
 
-        assertFalse(dispatcher(List.of(handler)).build("goods:spu:audit:pass", "{\"spuId\":1}").isPresent());
+        assertTrue(dispatcher(List.of(handler)).build("goods:spu:audit:pass", "{\"spuId\":1}").isEmpty());
     }
 
     @Test
-    @DisplayName("build: 受控场景平台关, 不落存证记录")
+    @DisplayName("build: 受控场景平台关, 整单不落存证记录")
     void build_controlledScenePlatformOff_returnsEmpty() {
         stubConfig.setSpuAudit(false);
         StubHandler handler = new StubHandler();
-        handler.result = Optional.of(recordOf(BizType.GOODS_AUDIT));
+        handler.result = List.of(recordOf(BizType.GOODS_AUDIT));
 
-        Optional<BlockEvidenceDTO> record = dispatcher(List.of(handler)).build(
+        List<BlockEvidenceDTO> records = dispatcher(List.of(handler)).build(
                 "goods:spu:audit:pass", "{\"spuId\":1}");
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
     }
 
     @Test
-    @DisplayName("build: 平台开但供应商未配置(默认关), 不落存证记录")
+    @DisplayName("build: 平台开但供应商未配置(默认关), 整单不落存证记录")
     void build_platformOnSupplierUnconfigured_returnsEmpty() {
         stubConfig.setSpuAudit(true);
         StubHandler handler = new StubHandler();
-        BlockEvidenceDTO record = recordOf(BizType.GOODS_AUDIT);
-        record.setAccountId(9527L);
-        handler.result = Optional.of(record);
+        handler.result = List.of(supplierRecordOf(9527L));
 
-        Optional<BlockEvidenceDTO> actual = dispatcher(List.of(handler)).build(
+        List<BlockEvidenceDTO> records = dispatcher(List.of(handler)).build(
                 "goods:spu:audit:pass", "{\"spuId\":1}");
 
-        assertTrue(actual.isEmpty());
+        assertTrue(records.isEmpty());
     }
 
     @Test
-    @DisplayName("build: 平台开且供应商行开关开, 放行落记录")
+    @DisplayName("build: 平台开且供应商行开关开, 整单放行落全部角色记录")
     void build_platformOnSupplierOn_passes() {
         stubConfig.setSpuAudit(true);
         StubHandler handler = new StubHandler();
-        BlockEvidenceDTO record = recordOf(BizType.GOODS_AUDIT);
-        record.setAccountId(9527L);
-        handler.result = Optional.of(record);
+        handler.result = List.of(supplierRecordOf(9527L), channelRecordOf(88L));
 
-        Optional<BlockEvidenceDTO> actual = dispatcher(List.of(handler), "{\"spuAudit\":true}").build(
+        List<BlockEvidenceDTO> records = dispatcher(List.of(handler), "{\"spuAudit\":true}").build(
                 "goods:spu:audit:pass", "{\"spuId\":1}");
 
-        assertTrue(actual.isPresent());
+        assertEquals(2, records.size());
+    }
+
+    @Test
+    @DisplayName("build: 无供应商归属记录时按供应商未配置处理 (查不到行默认全关)")
+    void build_noSupplierRole_treatedAsSupplierOff() {
+        stubConfig.setSpuAudit(true);
+        StubHandler handler = new StubHandler();
+        handler.result = List.of(channelRecordOf(88L));
+
+        List<BlockEvidenceDTO> records = dispatcher(List.of(handler)).build(
+                "goods:spu:audit:pass", "{\"spuId\":1}");
+
+        assertTrue(records.isEmpty());
+    }
+
+    @Test
+    @DisplayName("build: 整单同判 — 供应商开关关, 同单渠道商记录一并拦截")
+    void build_supplierOff_blocksWholeOrder() {
+        stubConfig.setSpuAudit(true);
+        StubHandler handler = new StubHandler();
+        handler.result = new ArrayList<>(List.of(supplierRecordOf(9527L), channelRecordOf(88L)));
+
+        List<BlockEvidenceDTO> records = dispatcher(List.of(handler), "{\"spuAudit\":false}").build(
+                "goods:spu:audit:pass", "{\"spuId\":1}");
+
+        assertTrue(records.isEmpty());
     }
 
     @Test
@@ -190,17 +217,25 @@ class EvidenceNodeDispatcherTest {
         };
         ConfigSupplierRepository supplierRepository = new ConfigSupplierRepository() {
             @Override
-            public ConfigSupplierDO queryBySupplierId(Long supplierId) {
+            public BlockchainConfigVO querySupplierConfig(Long supplierId) {
+                BlockchainConfigVO configVO = new BlockchainConfigVO();
+                configVO.setSpuAudit(false);
+                configVO.setOrderPay(false);
+                configVO.setLogisticsDelivery(false);
                 if (supplierConfigRow == null) {
-                    return null;
+                    return configVO;
                 }
-                ConfigSupplierDO configSupplierDO = new ConfigSupplierDO();
-                configSupplierDO.setBlockchainConfig(supplierConfigRow);
-                return configSupplierDO;
+                BlockchainConfigVO parsed = JSONUtil.toBean(supplierConfigRow, BlockchainConfigVO.class);
+                if (parsed != null) {
+                    configVO.setSpuAudit(Boolean.TRUE.equals(parsed.getSpuAudit()));
+                    configVO.setOrderPay(Boolean.TRUE.equals(parsed.getOrderPay()));
+                    configVO.setLogisticsDelivery(Boolean.TRUE.equals(parsed.getLogisticsDelivery()));
+                }
+                return configVO;
             }
 
             @Override
-            public void save(ConfigSupplierDO configSupplierDO) {
+            public void save(Long supplierId, BlockchainConfigVO configVO) {
                 // 判定路径不触达
             }
         };
@@ -216,6 +251,32 @@ class EvidenceNodeDispatcherTest {
     private BlockEvidenceDTO recordOf(BizType bizType) {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setBizType(bizType);
+        return record;
+    }
+
+    /**
+     * 组装供应商归属记录 (链上判定按该记录定位供应商配置)
+     *
+     * @param supplierId 供应商账户主键
+     * @return 供应商归属记录
+     */
+    private BlockEvidenceDTO supplierRecordOf(Long supplierId) {
+        BlockEvidenceDTO record = recordOf(BizType.GOODS_AUDIT);
+        record.setAccountType(PurseEnum.User.SUPPLIER.getCode());
+        record.setAccountId(supplierId);
+        return record;
+    }
+
+    /**
+     * 组装渠道商归属记录 (同单跟随供应商判定)
+     *
+     * @param channelId 渠道商账户主键
+     * @return 渠道商归属记录
+     */
+    private BlockEvidenceDTO channelRecordOf(Long channelId) {
+        BlockEvidenceDTO record = recordOf(BizType.GOODS_AUDIT);
+        record.setAccountType(PurseEnum.User.CHANNEL.getCode());
+        record.setAccountId(channelId);
         return record;
     }
 }

@@ -11,26 +11,27 @@ import java.time.LocalDateTime;
 /**
  * 上链成功事件
  *
- * <p>存证记录回填 SUCCESS 后投递一条, 语义 = 该供应商该存证上链 +1,
- * 见 EvidenceDomainImpl#commitSuccess; 负载四字段即 BI 统计契约, 订阅方按 eventId 幂等</p>
+ * <p>按存证记录逐条投递: 同一业务单据按上链角色 (供应商/渠道商/客户) 可能产生多条记录,
+ * 每条成功各投一次, 消费侧按 accountType 路由端侧统计口径</p>
  */
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
 public class BlockchainOnChainEvent implements Serializable {
     /**
-     * 归属供应商账号
-     * @ext 数据归属主体, 订阅方据此归集供应商端宽表行, 不再反查存证域
+     * 归属账号 (该条存证记录的供应商/渠道商/客户账号)
      */
-    private Long supplierId;
+    private Long accountId;
+    /**
+     * 归属角色 (PurseEnum.User code: 0会员/1供应商/2渠道商/3脉脉通渠道商)
+     */
+    private Integer accountType;
     /**
      * 存证记录主键 (block_evidence.id)
      */
     private Long evidenceId;
     /**
      * 存证业务类型
-     * @ext {@link com.newzkl.platform.base.common.ddd.model.enums.blockchain.BizType},
-     * 序列化为 code 数值, 订阅方按类型维度归集
      */
     private BizType bizType;
     /**

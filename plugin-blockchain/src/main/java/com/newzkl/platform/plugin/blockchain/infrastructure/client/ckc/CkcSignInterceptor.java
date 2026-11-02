@@ -27,10 +27,8 @@ import cn.hutool.core.util.RandomUtil;
 public class CkcSignInterceptor implements Interceptor<Void> {
 
     /**
-     * 请求发送前注入公共参数与签名
-     *
-     * <p>首个方法参数约定为业务参数 Map(key 为平台 API 字段名); 空值业务参数
-     * 不参与签名亦不随请求发送(平台规则)</p>
+     * 请求发送前注入公共参数与签名 (首个方法参数约定为业务参数 Map;
+     * 空值业务参数不参与签名亦不随请求发送, 平台规则)
      */
     @Override
     public boolean beforeExecute(ForestRequest request) {
@@ -47,10 +45,7 @@ public class CkcSignInterceptor implements Interceptor<Void> {
     }
 
     /**
-     * 提取请求方法的首个参数为业务参数 Map
-     *
-     * @param request Forest 请求对象
-     * @return 业务参数 (参数缺失或类型不符返回空 Map)
+     * 提取请求方法的首个参数为业务参数 Map (参数缺失或类型不符返回空 Map)
      */
     private Map<String, String> extractBizParams(ForestRequest request) {
         Object argument = request.getArgument(0);

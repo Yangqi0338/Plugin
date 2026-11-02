@@ -12,16 +12,12 @@ import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
 public interface BlockchainConfigApi {
 
     /**
-     * 查询区块链配置
-     *
-     * @return 配置, 恒非 null (字典未配置/解析失败时兜底: 开关全 false + 价格 0)
+     * 查询区块链配置 (恒非 null, 未配置/解析失败兜底开关全 false + 价格 0)
      */
     BlockchainConfigVO queryConfig();
 
     /**
-     * 保存区块链配置
-     *
-     * @param configVO 配置 (整体覆盖写)
+     * 保存区块链配置 (整体覆盖写)
      */
     void saveConfig(BlockchainConfigVO configVO);
 }

@@ -40,10 +40,7 @@ public class MysqlEvidenceClient implements EvidenceClient {
     }
 
     /**
-     * 伪存证提交: 不出链, 返回伪造交易 hash
-     *
-     * <p>hash 按存证编号确定性派生: 同一编号重复提交/预查/核验回查恒得同一值,
-     * 幂等与核验比对全链路自洽; bizType/contentHash/meta 不参与派生</p>
+     * 伪存证提交: 不出链, 返回按存证编号确定性派生的伪造交易 hash (同一编号恒同值, 幂等与核验比对自洽)
      */
     @Override
     public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
@@ -58,12 +55,6 @@ public class MysqlEvidenceClient implements EvidenceClient {
         return Optional.of(mockChainTxHash(evidenceNo));
     }
 
-    /**
-     * 按存证编号派生伪造交易 hash
-     *
-     * @param evidenceNo 存证编号
-     * @return 伪造交易 hash (MOCK- 前缀 + SHA-256 十六进制)
-     */
     private String mockChainTxHash(String evidenceNo) {
         return clientId() + "-" + SecureUtil.sha256(evidenceNo);
     }

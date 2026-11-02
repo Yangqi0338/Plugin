@@ -11,29 +11,12 @@ package com.newzkl.platform.plugin.blockchain.domain.adapt.api;
 public interface ChainAccountApi {
 
     /**
-     * 预扣链账户上链费用
-     *
-     * <p>余额不足或科目缺失时扣费失败, 返回 false 由调用方决定失败语义</p>
-     *
-     * @param accountId   账号ID (链账户表 account_id)
-     * @param accountType 客户类型 (链账户口径 0会员 1供应商 2渠道商 3快快通渠道商)
-     * @param feeCent     费用 (分)
-     * @param bizNo       业务单号 (存证编号, 供对账与幂等追溯)
-     * @param remark      备注 (流水展示)
-     * @return true=扣费成功; false=余额不足/科目缺失/动账失败
+     * 预扣链账户上链费用 (false=余额不足/科目缺失/动账失败, 失败语义由调用方决定)
      */
     boolean deductFee(Long accountId, Integer accountType, Long feeCent, String bizNo, String remark);
 
     /**
-     * 返还预扣的链账户上链费用
-     *
-     * <p>上链失败回补用; 返还失败不抛错只记日志, 由对账兜底</p>
-     *
-     * @param accountId   账号ID (链账户表 account_id)
-     * @param accountType 客户类型 (链账户口径 0会员 1供应商 2渠道商 3快快通渠道商)
-     * @param feeCent     费用 (分, 与预扣额一致)
-     * @param bizNo       业务单号 (存证编号)
-     * @param remark      备注 (流水展示)
+     * 返还预扣的链账户上链费用 (上链失败回补; 返还失败不抛错只记日志, 由对账兜底)
      */
     void refundFee(Long accountId, Integer accountType, Long feeCent, String bizNo, String remark);
 }

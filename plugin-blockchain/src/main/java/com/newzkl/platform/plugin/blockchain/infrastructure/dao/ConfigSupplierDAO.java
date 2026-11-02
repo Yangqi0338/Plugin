@@ -13,12 +13,7 @@ import org.apache.ibatis.annotations.Mapper;
 public interface ConfigSupplierDAO extends BaseMapper<ConfigSupplierDO> {
 
     /**
-     * 构建供应商配置查询条件
-     *
-     * <p>supplierId 为 null 时不拼该条件(全表); 调用方保证供应商维度查询必传</p>
-     *
-     * @param query 查询条件
-     * @return 查询条件包装, 恒非 null
+     * 构建供应商配置查询条件 (supplierId 为 null 不拼该条件, 调用方保证必传)
      */
     default BaseLambdaQueryWrapper<ConfigSupplierDO> getLw(ConfigSupplierQuery query) {
         BaseLambdaQueryWrapper<ConfigSupplierDO> wrapper = new BaseLambdaQueryWrapper<>(ConfigSupplierDO.class);

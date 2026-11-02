@@ -13,6 +13,7 @@ import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
+import com.newzkl.platform.plugin.blockchain.model.update.EvidenceUpdate;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,10 +30,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -101,13 +104,13 @@ class EvidenceRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("findByBizTypeAndBizNo: 命中转 DTO, 字段镜像")
-    void findByBizTypeAndBizNo_hit_transfersToDTO() {
+    @DisplayName("find: 幂等键命中转 DTO, 字段镜像")
+    void find_byBizKey_hit_transfersToDTO() {
         // getOne 底层走 selectList 取 first
         when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
 
-        BlockEvidenceDTO record = evidenceRepository.findByBizTypeAndBizNo(
-                BizType.GOODS_AUDIT, "9527");
+        BlockEvidenceDTO record = evidenceRepository.find(
+                null, BizType.GOODS_AUDIT, "9527", null);
 
         assertNotNull(record);
         assertEquals(100L, record.getId());
@@ -116,42 +119,37 @@ class EvidenceRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("findByBizTypeAndBizNo: 未命中返回 null")
-    void findByBizTypeAndBizNo_miss_returnsNull() {
+    @DisplayName("find: 幂等键未命中返回 null")
+    void find_byBizKey_miss_returnsNull() {
         when(blockEvidenceDAO.selectList(any())).thenReturn(List.of());
 
-        assertNull(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"));
+        assertNull(evidenceRepository.find(null, BizType.GOODS_AUDIT, "9527", null));
     }
 
     @Test
-    @DisplayName("findById: 命中转 DTO")
-    void findById_hit_transfersToDTO() {
-        when(blockEvidenceDAO.selectById(100L)).thenReturn(sampleDO());
+    @DisplayName("find: 按 id 命中转 DTO")
+    void find_byId_hit_transfersToDTO() {
+        when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
 
-        BlockEvidenceDTO record = evidenceRepository.findById(100L);
+        BlockEvidenceDTO record = evidenceRepository.find(100L, null, null, null);
 
         assertNotNull(record);
         assertEquals(100L, record.getId());
     }
 
     @Test
-    @DisplayName("listByState: 直构 wrapper 等值查询, DO 列表转 DTO 列表")
-    void listByState_transfersList() {
-        when(blockEvidenceDAO.selectList(any(Wrapper.class))).thenReturn(List.of(sampleDO()));
-
-        List<BlockEvidenceDTO> list = evidenceRepository.listByState(State.WAIT, 100);
-
-        assertEquals(1, list.size());
-        assertEquals(100L, list.get(0).getId());
-        assertEquals(State.WAIT, list.get(0).getEvidenceState());
+    @DisplayName("find: 条件全空拒绝")
+    void find_allNull_throws() {
+        assertThrows(IllegalArgumentException.class,
+                () -> evidenceRepository.find(null, null, null, null));
     }
 
     @Test
-    @DisplayName("updateResult: 回填 hash 置 SUCCESS, 清失败标记并清零 retry_count")
-    void updateResult_fillsFieldsAndMarksSuccess() {
+    @DisplayName("update: 成功回填置 SUCCESS, 回填存证时间并清零 retry_count/失败原因")
+    void update_successBackfill_fillsFieldsAndMarksSuccess() {
         when(blockEvidenceDAO.update(any(Wrapper.class))).thenReturn(1);
 
-        boolean updated = evidenceRepository.updateResult(100L, "hash-abc", "tx-abc");
+        boolean updated = evidenceRepository.update(EvidenceUpdate.success(100L, "hash-abc", "tx-abc"));
 
         assertTrue(updated);
         @SuppressWarnings("unchecked")
@@ -168,11 +166,12 @@ class EvidenceRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("updateRetry: failReason + 状态 + retryCount 自增")
-    void updateRetry_setsReasonStateAndIncrementsRetry() {
+    @DisplayName("update: failReason + 状态 + retryCount 自增")
+    void update_setsReasonStateAndIncrementsRetry() {
         when(blockEvidenceDAO.update(any(Wrapper.class))).thenReturn(1);
 
-        boolean updated = evidenceRepository.updateRetry(100L, "boom", State.WAIT);
+        boolean updated = evidenceRepository.update(new EvidenceUpdate()
+                .setId(100L).setTarget(State.WAIT).setFailReason("boom").setCountRetry(true));
 
         assertTrue(updated);
         @SuppressWarnings("unchecked")
@@ -183,6 +182,14 @@ class EvidenceRepositoryImplTest {
         assertTrue(sqlSet.contains("fail_reason"));
         assertTrue(sqlSet.contains("evidence_state"));
         assertTrue(sqlSet.contains("retry_count"));
+    }
+
+    @Test
+    @DisplayName("update: id 为空短路返回 false, 不触发更新")
+    void update_nullId_shortCircuits() {
+        assertFalse(evidenceRepository.update(new EvidenceUpdate().setTarget(State.CHAINING)));
+
+        verify(blockEvidenceDAO, never()).update(any(Wrapper.class));
     }
 
     @Test
@@ -203,11 +210,12 @@ class EvidenceRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("getLw: 数据权限圈定拼 account_id IN + account_type, 排除状态拼 evidence_state !=")
+    @DisplayName("getLw: 数据权限圈定拼 account_id IN + account_type, 状态等值/排除拼 evidence_state")
     void getLw_appliesScopeAndStateConditions() {
         EvidenceQuery query = new EvidenceQuery();
         query.setAccountIdList(List.of(66L));
         query.setAccountType(1);
+        query.setEvidenceState(State.CHAINING);
         query.setExcludeState(State.WAIT);
 
         BaseLambdaQueryWrapper<BlockEvidenceDO> lw = blockEvidenceDAO.getLw(query);
@@ -218,6 +226,7 @@ class EvidenceRepositoryImplTest {
         assertTrue(sql.contains("evidence_state"));
         assertTrue(lw.getParamNameValuePairs().containsValue(66L));
         assertTrue(lw.getParamNameValuePairs().containsValue(1));
+        assertTrue(lw.getParamNameValuePairs().containsValue(State.CHAINING));
         assertTrue(lw.getParamNameValuePairs().containsValue(State.WAIT));
     }
 

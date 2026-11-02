@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
@@ -17,6 +18,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
+import com.newzkl.platform.plugin.blockchain.model.update.EvidenceUpdate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -173,7 +176,7 @@ class EvidenceDomainImplTest {
     }
 
     /**
-     * 桩抢锁成功 (process 内部按 业务类型:业务编号 加分布式锁, finally 持锁校验通过释放)
+     * 桩抢锁成功 (上链段/重试链路按 业务类型:业务编号 加分布式锁, finally 持锁校验通过释放)
      */
     private void stubLockAcquired() {
         when(redissonClient.getLock(anyString())).thenReturn(rLock);
@@ -196,12 +199,42 @@ class EvidenceDomainImplTest {
         when(blockchainConfigApi.queryConfig()).thenReturn(config);
     }
 
+    /**
+     * 构造扣费段 CAS 推进的期望更新参数
+     */
+    private EvidenceUpdate chargeAdvance(Long feeCent) {
+        return new EvidenceUpdate().setId(100L).setExpect(State.WAIT).setTarget(State.CHAINING).setFeeCent(feeCent);
+    }
+
+    /**
+     * 构造失败推进 (retry 计数自增) 的期望更新参数
+     */
+    private EvidenceUpdate failAdvance(State target, String reason) {
+        return new EvidenceUpdate().setId(100L).setTarget(target).setFailReason(reason).setCountRetry(true);
+    }
+
+    /**
+     * 构造按状态拉取的分页结果
+     */
+    private IPage<BlockEvidenceDTO> statePage(BlockEvidenceDTO record) {
+        Page<BlockEvidenceDTO> page = new Page<>(1, 100, 1);
+        page.setRecords(List.of(record));
+        return page;
+    }
+
+    /**
+     * 桩上链段扫描 (按 CHAINING 拉取返回单条记录)
+     */
+    private void stubOnChainScan(BlockEvidenceDTO record) {
+        when(evidenceRepository.pageByQuery(argThat(q -> q.getEvidenceState() == State.CHAINING))).thenReturn(statePage(record));
+    }
+
     @Test
     @DisplayName("preEvidence: 首次落库返回 true, 存证编号落库即生成")
     void preEvidence_firstInsert_returnsTrue() {
         BlockEvidenceDTO record = waitingRecord();
         record.setEvidenceNo(null);
-        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
+        when(evidenceRepository.find(null, BizType.GOODS_AUDIT, "9527", null))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class))).thenReturn(1L);
         when(evidenceSubmitApi.clientId()).thenReturn("ckc");
@@ -221,7 +254,7 @@ class EvidenceDomainImplTest {
     void preEvidence_alreadyExists_returnsFalseAndSkips() {
         BlockEvidenceDTO record = waitingRecord();
         when(evidenceSubmitApi.clientId()).thenReturn("ckc");
-        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
+        when(evidenceRepository.find(null, BizType.GOODS_AUDIT, "9527", null))
                 .thenReturn(new BlockEvidenceDTO());
 
         boolean inserted = evidenceDomain.preEvidence(record);
@@ -235,7 +268,7 @@ class EvidenceDomainImplTest {
     void preEvidence_duplicateKey_race_returnsFalse() {
         BlockEvidenceDTO record = waitingRecord();
         when(evidenceSubmitApi.clientId()).thenReturn("ckc");
-        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
+        when(evidenceRepository.find(null, BizType.GOODS_AUDIT, "9527", null))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class)))
                 .thenThrow(new DuplicateKeyException("uk_biz_type_biz_no"));
@@ -250,7 +283,7 @@ class EvidenceDomainImplTest {
     void preEvidence_otherError_propagates() {
         BlockEvidenceDTO record = waitingRecord();
         when(evidenceSubmitApi.clientId()).thenReturn("ckc");
-        when(evidenceRepository.findByBizTypeAndBizNo(BizType.GOODS_AUDIT, "9527"))
+        when(evidenceRepository.find(null, BizType.GOODS_AUDIT, "9527", null))
                 .thenReturn(null);
         when(evidenceRepository.create(any(BlockEvidenceDTO.class)))
                 .thenThrow(new IllegalStateException("db down"));
@@ -259,16 +292,17 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("process: 链上预查不存在才提交, 以 evidenceNo 为链侧幂等键")
+    @DisplayName("processOnChain: 链上预查不存在才提交, 以 evidenceNo 为链侧幂等键")
     void process_notOnChain_submitsThenCommits() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         stubLockAcquired();
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(eq(BizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), anyString()))
                 .thenReturn("tx-abc");
         record.setContentHash("preset-hash");
 
-        evidenceDomain.process(record);
+        evidenceDomain.processOnChain();
 
         ArgumentCaptor<String> metaCaptor = ArgumentCaptor.forClass(String.class);
         verify(evidenceSubmitApi).submit(eq(BizType.GOODS_AUDIT), eq("CKC-20261006-1a2b3c"), eq("preset-hash"), metaCaptor.capture());
@@ -277,30 +311,32 @@ class EvidenceDomainImplTest {
         assertTrue(metaCaptor.getValue().contains("\"event\":\"goods:spu:audit:pass\""));
 
         // 事务提交: 回填 SUCCESS(重试清零) + 节点后置业务冗余
-        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+        verify(evidenceRepository).update(EvidenceUpdate.success(100L, "preset-hash", "tx-abc"));
         // 未配置价格 = 免费上链, 不动账
         verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
 
     @Test
-    @DisplayName("process: 链上已存在(中断窗口)直接取回交易 hash, 不重复上链")
+    @DisplayName("processOnChain: 链上已存在(中断窗口)直接取回交易 hash, 不重复上链")
     void process_alreadyOnChain_skipsSubmit() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         record.setContentHash("preset-hash");
         stubLockAcquired();
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
-        evidenceDomain.process(record);
+        evidenceDomain.processOnChain();
 
         verify(evidenceSubmitApi, never()).submit(any(), anyString(), anyString(), anyString());
-        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+        verify(evidenceRepository).update(EvidenceUpdate.success(100L, "preset-hash", "tx-abc"));
     }
 
     @Test
-    @DisplayName("process: 上链段零动账 (费用已在扣费段扣过, 不扣不退)")
+    @DisplayName("processOnChain: 上链段零动账 (费用已在扣费段扣过, 不扣不退)")
     void process_charged_noLedgerOps() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         record.setContentHash("preset-hash");
         record.setAccountId(66L);
         record.setAccountType(1);
@@ -309,83 +345,96 @@ class EvidenceDomainImplTest {
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
-        evidenceDomain.process(record);
+        evidenceDomain.processOnChain();
 
         verify(evidenceSubmitApi).submit(any(), anyString(), anyString(), anyString());
         verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
-        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+        verify(evidenceRepository).update(EvidenceUpdate.success(100L, "preset-hash", "tx-abc"));
     }
 
     @Test
-    @DisplayName("chargeWaiting: 收费记录 CAS 推进上链中并扣费, 不置失败")
+    @DisplayName("processCharge: 收费记录 CAS 推进上链中并扣费, 不置失败")
     void chargeWaiting_charged_advancesAndDeducts() {
         BlockEvidenceDTO record = waitingRecord();
         record.setAccountId(66L);
         record.setAccountType(1);
         stubChargedConfig();
-        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
-        when(evidenceRepository.markChaining(100L, 100L)).thenReturn(true);
+        stubLockAcquired();
+        when(evidenceRepository.pageByQuery(argThat(q -> q.getEvidenceState() == State.WAIT))).thenReturn(statePage(record));
+        when(evidenceRepository.update(eq(chargeAdvance(100L)))).thenReturn(true);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString())).thenReturn(true);
 
-        int charged = evidenceDomain.chargeWaiting(100);
-
-        assertEquals(1, charged);
-        verify(evidenceRepository, never()).updateRetry(anyLong(), anyString(), any());
+        evidenceDomain.processCharge();
+        verify(evidenceRepository, never()).update(argThat(EvidenceUpdate::isCountRetry));
     }
 
     @Test
-    @DisplayName("chargeWaiting: 扣费失败(余额不足)置终态 FAIL 写失败原因, 不上链")
+    @DisplayName("processCharge: 扣费失败(余额不足)置终态 FAIL 写失败原因, 不上链")
     void chargeWaiting_deductFails_marksTerminalFail() {
         BlockEvidenceDTO record = waitingRecord();
         record.setAccountId(66L);
         record.setAccountType(1);
         stubChargedConfig();
-        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
-        when(evidenceRepository.markChaining(100L, 100L)).thenReturn(true);
+        stubLockAcquired();
+        when(evidenceRepository.pageByQuery(argThat(q -> q.getEvidenceState() == State.WAIT))).thenReturn(statePage(record));
+        when(evidenceRepository.update(eq(chargeAdvance(100L)))).thenReturn(true);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString())).thenReturn(false);
 
-        int charged = evidenceDomain.chargeWaiting(100);
-
-        assertEquals(0, charged);
-        verify(evidenceRepository).updateRetry(eq(100L), eq(FAIL_REASON_INSUFFICIENT), eq(State.FAIL));
+        evidenceDomain.processCharge();
+        verify(evidenceRepository).update(failAdvance(State.FAIL, FAIL_REASON_INSUFFICIENT));
     }
 
     @Test
-    @DisplayName("chargeWaiting: 免费(未配价/缺账户)直接推进零动账")
+    @DisplayName("processCharge: 免费(未配价/缺账户)直接推进零动账")
     void chargeWaiting_free_advancesWithoutLedger() {
         BlockEvidenceDTO record = waitingRecord();
         when(blockchainConfigApi.queryConfig()).thenReturn(new BlockchainConfigVO());
-        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
-        when(evidenceRepository.markChaining(100L, null)).thenReturn(true);
+        stubLockAcquired();
+        when(evidenceRepository.pageByQuery(argThat(q -> q.getEvidenceState() == State.WAIT))).thenReturn(statePage(record));
+        when(evidenceRepository.update(eq(chargeAdvance(null)))).thenReturn(true);
 
-        int charged = evidenceDomain.chargeWaiting(100);
-
-        assertEquals(1, charged);
+        evidenceDomain.processCharge();
         verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
-        verify(evidenceRepository, never()).updateRetry(anyLong(), anyString(), any());
+        verify(evidenceRepository, never()).update(argThat(EvidenceUpdate::isCountRetry));
     }
 
     @Test
-    @DisplayName("chargeWaiting: CAS 未命中(已推进/并发重入)跳过, 不重复扣费")
+    @DisplayName("processCharge: CAS 未命中(已推进/并发重入)跳过, 不重复扣费")
     void chargeWaiting_casMiss_skipsDeduct() {
         BlockEvidenceDTO record = waitingRecord();
         record.setAccountId(66L);
         record.setAccountType(1);
         stubChargedConfig();
-        when(evidenceRepository.listByState(State.WAIT, 100)).thenReturn(List.of(record));
-        when(evidenceRepository.markChaining(100L, 100L)).thenReturn(false);
+        stubLockAcquired();
+        when(evidenceRepository.pageByQuery(argThat(q -> q.getEvidenceState() == State.WAIT))).thenReturn(statePage(record));
+        when(evidenceRepository.update(eq(chargeAdvance(100L)))).thenReturn(false);
 
-        int charged = evidenceDomain.chargeWaiting(100);
-
-        assertEquals(0, charged);
+        evidenceDomain.processCharge();
         verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
 
     @Test
-    @DisplayName("process: 上链提交失败内聚处理 —— markFail 计数留 CHAINING, 返回 false 不抛(重试零动账, 退款只在终态)")
+    @DisplayName("processCharge: 锁被其它实例占用跳过该条不扣费, 不中断本轮")
+    void chargeWaiting_lockHeldElsewhere_skipsRecord() throws InterruptedException {
+        BlockEvidenceDTO record = waitingRecord();
+        record.setAccountId(66L);
+        record.setAccountType(1);
+        when(redissonClient.getLock(anyString())).thenReturn(rLock);
+        when(rLock.tryLock(eq(0L), eq(60L), any(TimeUnit.class))).thenReturn(false);
+        when(evidenceRepository.pageByQuery(argThat(q -> q.getEvidenceState() == State.WAIT))).thenReturn(statePage(record));
+
+        evidenceDomain.processCharge();
+        verify(evidenceRepository, never()).update(any(EvidenceUpdate.class));
+        verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
+        verify(rLock, never()).unlock();
+    }
+
+    @Test
+    @DisplayName("processOnChain: 上链提交失败内聚处理 —— markFail 计数留 CHAINING, 返回 false 不抛(重试零动账, 退款只在终态)")
     void process_submitFails_marksFailAndReturnsFalse() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         record.setContentHash("preset-hash");
         record.setAccountId(66L);
         record.setAccountType(1);
@@ -395,61 +444,63 @@ class EvidenceDomainImplTest {
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString()))
                 .thenThrow(new IllegalStateException("chain down"));
 
-        boolean processed = evidenceDomain.process(record);
+        evidenceDomain.processOnChain();
 
-        assertFalse(processed);
-        verify(evidenceRepository).updateRetry(eq(100L), eq("chain down"), eq(State.CHAINING));
+        verify(evidenceRepository).update(failAdvance(State.CHAINING, "chain down"));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
-        verify(evidenceRepository, never()).updateResult(anyLong(), anyString(), anyString());
+        verify(evidenceRepository, never()).update(argThat(u -> u.getTarget() == State.SUCCESS));
         verify(rLock).unlock();
     }
 
     @Test
-    @DisplayName("process: 其它实例已加锁, 跳过处理返回 false 不碰链")
+    @DisplayName("processOnChain: 其它实例已加锁, 跳过处理返回 false 不碰链")
     void process_lockHeldElsewhere_skips() throws InterruptedException {
+        stubOnChainScan(waitingRecord());
         when(redissonClient.getLock(anyString())).thenReturn(rLock);
         when(rLock.tryLock(eq(0L), eq(60L), any(TimeUnit.class))).thenReturn(false);
 
-        boolean processed = evidenceDomain.process(waitingRecord());
+        evidenceDomain.processOnChain();
 
-        assertFalse(processed);
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
         verify(rLock, never()).unlock();
     }
 
     @Test
-    @DisplayName("process: 处理完释放分布式锁")
+    @DisplayName("processOnChain: 处理完释放分布式锁")
     void process_releasesLock() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         record.setContentHash("preset-hash");
         stubLockAcquired();
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
-        assertTrue(evidenceDomain.process(record));
+        evidenceDomain.processOnChain();
 
         verify(rLock).unlock();
     }
 
     @Test
-    @DisplayName("process: 事务提交内按 bizType 反查事件路由 handler 调 onSuccess(业务冗余)")
+    @DisplayName("processOnChain: 事务提交内按 bizType 反查事件路由 handler 调 onChainSuccess(业务冗余)")
     void process_commit_routesHandlerOnSuccess() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         record.setContentHash("preset-hash");
         stubLockAcquired();
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
 
-        evidenceDomain.process(record);
+        evidenceDomain.processOnChain();
 
-        verify(evidenceNodeHandler).onSuccess(record);
+        verify(evidenceNodeHandler).onChainSuccess(record);
     }
 
     @Test
-    @DisplayName("process: 分发 onSuccess 前回填内存 record (chainTxHash/contentHash/SUCCESS), handler 可读链上结果")
+    @DisplayName("processOnChain: 分发 onChainSuccess 前回填内存 record (chainTxHash/contentHash/SUCCESS), handler 可读链上结果")
     void process_backfillsRecordBeforeDispatch() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         record.setContentHash("preset-hash");
         stubLockAcquired();
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
@@ -458,7 +509,7 @@ class EvidenceDomainImplTest {
         record.setChainTxHash(null);
         record.setEvidenceState(State.WAIT);
 
-        evidenceDomain.process(record);
+        evidenceDomain.processOnChain();
 
         assertEquals("tx-abc", record.getChainTxHash());
         assertEquals("preset-hash", record.getContentHash());
@@ -466,71 +517,89 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("process: 无 handler(已下线节点) 告警但提交不回滚, 防记录卡死")
+    @DisplayName("processOnChain: 无 handler(已下线节点) 告警但提交不回滚, 防记录卡死")
     void process_noHandler_stillCommits() {
         BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
         record.setContentHash("preset-hash");
         stubLockAcquired();
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
         when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.empty());
 
-        evidenceDomain.process(record);
+        evidenceDomain.processOnChain();
 
-        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
-        verify(evidenceNodeHandler, never()).onSuccess(any());
+        verify(evidenceRepository).update(EvidenceUpdate.success(100L, "preset-hash", "tx-abc"));
+        verify(evidenceNodeHandler, never()).onChainSuccess(any());
+    }
+
+    /**
+     * 桩上链提交失败 (经 processOnChain 触发内部 markFail 计数推进)
+     */
+    private void stubSubmitFails(BlockEvidenceDTO record, String reason) {
+        record.setContentHash("preset-hash");
+        stubOnChainScan(record);
+        stubLockAcquired();
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString()))
+                .thenThrow(new IllegalStateException(reason));
     }
 
     @Test
-    @DisplayName("markFail: 未达重试上限留 CHAINING 等下轮 (重试零动账)")
+    @DisplayName("markFail(经 processOnChain 触发): 未达重试上限留 CHAINING 等下轮 (重试零动账)")
     void markFail_belowThreshold_staysChaining() {
-        evidenceDomain.markFail(100L, "boom");
+        BlockEvidenceDTO record = waitingRecord();
+        stubSubmitFails(record, "boom");
 
-        verify(evidenceRepository).updateRetry(eq(100L), eq("boom"), eq(State.CHAINING));
+        evidenceDomain.processOnChain();
+
+        verify(evidenceRepository).update(failAdvance(State.CHAINING, "boom"));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
 
     @Test
-    @DisplayName("markFail: 达到重试上限置 FAIL 终态, 收费记录按 fee_cent 退款一次")
+    @DisplayName("markFail(经 processOnChain 触发): 达到重试上限置 FAIL 终态, 收费记录按 fee_cent 退款一次")
     void markFail_reachesThreshold_marksFailAndRefunds() {
         BlockEvidenceDTO record = waitingRecord();
         record.setRetryCount(2);
         record.setAccountId(66L);
         record.setAccountType(1);
         record.setFeeCent(100L);
-        when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(State.FAIL))).thenReturn(true);
+        stubSubmitFails(record, "boom");
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
+        when(evidenceRepository.update(eq(failAdvance(State.FAIL, "boom")))).thenReturn(true);
 
-        evidenceDomain.markFail(100L, "boom");
+        evidenceDomain.processOnChain();
 
         verify(chainAccountApi).refundFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c"), anyString());
     }
 
     @Test
-    @DisplayName("markFail: 终态免费记录不退款")
+    @DisplayName("markFail(经 processOnChain 触发): 终态免费记录不退款")
     void markFail_reachesThreshold_free_noRefund() {
         BlockEvidenceDTO record = waitingRecord();
         record.setRetryCount(2);
-        when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(State.FAIL))).thenReturn(true);
+        stubSubmitFails(record, "boom");
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
+        when(evidenceRepository.update(eq(failAdvance(State.FAIL, "boom")))).thenReturn(true);
 
-        evidenceDomain.markFail(100L, "boom");
+        evidenceDomain.processOnChain();
 
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
 
     @Test
-    @DisplayName("markFail: 终态迁移未命中(并发重入)不退款, 守卫重复退款")
+    @DisplayName("markFail(经 processOnChain 触发): 终态迁移未命中(并发重入)不退款, 守卫重复退款")
     void markFail_terminalUpdateMissed_noRefund() {
         BlockEvidenceDTO record = waitingRecord();
         record.setRetryCount(2);
         record.setAccountId(66L);
         record.setAccountType(1);
         record.setFeeCent(100L);
-        when(evidenceRepository.findById(100L)).thenReturn(record);
-        when(evidenceRepository.updateRetry(eq(100L), eq("boom"), eq(State.FAIL))).thenReturn(false);
+        stubSubmitFails(record, "boom");
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
+        when(evidenceRepository.update(eq(failAdvance(State.FAIL, "boom")))).thenReturn(false);
 
-        evidenceDomain.markFail(100L, "boom");
+        evidenceDomain.processOnChain();
 
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
@@ -565,14 +634,14 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = failRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(true);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         evidenceDomain.manualRetry(100L);
 
-        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+        verify(evidenceRepository).update(EvidenceUpdate.success(100L, "preset-hash", "tx-abc"));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
         verify(rLock).unlock();
     }
@@ -584,14 +653,14 @@ class EvidenceDomainImplTest {
         record.setFeeCent(null);
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         evidenceDomain.manualRetry(100L);
 
         verify(chainAccountApi, never()).deductFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
-        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+        verify(evidenceRepository).update(EvidenceUpdate.success(100L, "preset-hash", "tx-abc"));
     }
 
     @Test
@@ -599,14 +668,14 @@ class EvidenceDomainImplTest {
     void manualRetry_deductFails_throwsInsufficient() {
         BlockEvidenceDTO record = failRecord();
         stubLockAcquired();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(false);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
 
         assertTrue(ex.getMessage().contains("费用不足"));
         verify(evidenceSubmitApi, never()).submit(any(), anyString(), anyString(), anyString());
-        verify(evidenceRepository, never()).updateRetry(anyLong(), anyString(), any());
+        verify(evidenceRepository, never()).update(argThat(EvidenceUpdate::isCountRetry));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
     }
 
@@ -616,7 +685,7 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = failRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(true);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString()))
@@ -626,8 +695,8 @@ class EvidenceDomainImplTest {
 
         assertTrue(ex.getMessage().contains("重新上链失败"));
         verify(chainAccountApi, never()).refundFee(anyLong(), anyInt(), anyLong(), anyString(), anyString());
-        verify(evidenceRepository, never()).updateRetry(anyLong(), anyString(), any());
-        verify(evidenceRepository, never()).updateResult(anyLong(), anyString(), anyString());
+        verify(evidenceRepository, never()).update(argThat(EvidenceUpdate::isCountRetry));
+        verify(evidenceRepository, never()).update(argThat(u -> u.getTarget() == State.SUCCESS));
     }
 
     @Test
@@ -636,7 +705,7 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = failRecord();
         record.setEvidenceState(State.CHAINING);
         stubLockAcquired();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
 
         assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
 
@@ -648,7 +717,7 @@ class EvidenceDomainImplTest {
     @DisplayName("manualRetry: 锁被占(双击/任务侧并发)拒绝, 提示勿重复提交")
     void manualRetry_lockHeld_throwsBusy() throws InterruptedException {
         BlockEvidenceDTO record = failRecord();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(redissonClient.getLock(anyString())).thenReturn(rLock);
         when(rLock.tryLock(eq(0L), eq(60L), any(TimeUnit.class))).thenReturn(false);
 
@@ -662,13 +731,13 @@ class EvidenceDomainImplTest {
     @DisplayName("verify: 链上 hash 与本地回执一致, CAS 推进已核验并返回核验结果")
     void verify_hashMatches_marksVerified() {
         BlockEvidenceDTO record = successRecord();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
         EvidenceVerifyDTO result = evidenceDomain.verify(100L);
 
-        verify(evidenceRepository).markVerified(100L);
+        verify(evidenceRepository).update(new EvidenceUpdate().setId(100L).setExpect(State.SUCCESS).setTarget(State.VERIFIED));
         verify(evidenceRepository).saveVerifyLog(record);
         assertEquals("CKC-20261006-1a2b3c", result.getEvidenceNo());
         assertEquals("商品审核通过", result.getBizTypeDesc());
@@ -680,7 +749,7 @@ class EvidenceDomainImplTest {
     void verify_alreadyVerified_querySemantics() {
         BlockEvidenceDTO record = successRecord();
         record.setEvidenceState(State.VERIFIED);
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
 
         EvidenceVerifyDTO result = evidenceDomain.verify(100L);
 
@@ -688,7 +757,7 @@ class EvidenceDomainImplTest {
         assertEquals("tx-abc", result.getChainTxHash());
         verify(evidenceRepository).saveVerifyLog(record);
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
-        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).update(any());
     }
 
     @Test
@@ -752,38 +821,38 @@ class EvidenceDomainImplTest {
     @Test
     @DisplayName("verify: 存证编号不存在, 抛业务异常")
     void verify_recordMissing_throws() {
-        when(evidenceRepository.findById(100L)).thenReturn(null);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(null);
 
         assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
-        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).update(any());
     }
 
     @Test
     @DisplayName("verify: 非已上链状态拒绝, 不回查链")
     void verify_stateNotSuccess_rejected() {
         BlockEvidenceDTO record = failRecord();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
 
         assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
-        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).update(any());
     }
 
     @Test
     @DisplayName("verify: 链上未查到该存证, 核验失败保持已上链")
     void verify_chainMissing_throws() {
         BlockEvidenceDTO record = successRecord();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.empty());
 
         BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         assertTrue(ex.getMessage().contains("链上未查到"));
-        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).update(any());
         verify(evidenceRepository, never()).saveVerifyLog(any());
     }
 
@@ -791,14 +860,14 @@ class EvidenceDomainImplTest {
     @DisplayName("verify: 链上 hash 与本地回执不一致, 核验失败保持已上链")
     void verify_hashMismatch_throws() {
         BlockEvidenceDTO record = successRecord();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-other"));
 
         BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         assertTrue(ex.getMessage().contains("不一致"));
-        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).update(any());
         verify(evidenceRepository, never()).saveVerifyLog(any());
     }
 
@@ -807,12 +876,12 @@ class EvidenceDomainImplTest {
     void verify_noLocalHash_rejected() {
         BlockEvidenceDTO record = successRecord();
         record.setChainTxHash(null);
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
 
         assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
-        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).update(any());
     }
 
     /* -------------- 数据权限 (12-evidence-data-permission) -------------- */
@@ -867,7 +936,7 @@ class EvidenceDomainImplTest {
     void manualRetry_notOwn_throwsNotFound() {
         loginAs(77L, AccountEnum.Identity.SUPPLIER);
         // failRecord accountId=66, 登录人 77 → 越权
-        when(evidenceRepository.findById(100L)).thenReturn(failRecord());
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(failRecord());
 
         BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.manualRetry(100L));
 
@@ -883,14 +952,14 @@ class EvidenceDomainImplTest {
         BlockEvidenceDTO record = failRecord();
         record.setContentHash("preset-hash");
         stubLockAcquired();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(chainAccountApi.deductFee(eq(66L), eq(1), eq(100L), eq("CKC-20261006-1a2b3c-MR"), anyString())).thenReturn(true);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
         when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
 
         evidenceDomain.manualRetry(100L);
 
-        verify(evidenceRepository).updateResult(eq(100L), eq("preset-hash"), eq("tx-abc"));
+        verify(evidenceRepository).update(EvidenceUpdate.success(100L, "preset-hash", "tx-abc"));
     }
 
     @Test
@@ -898,13 +967,13 @@ class EvidenceDomainImplTest {
     void verify_notOwn_throwsNoSideEffect() {
         loginAs(77L, AccountEnum.Identity.SUPPLIER);
         // successRecord 未设 accountId, 与登录人 77 不匹配 → 越权
-        when(evidenceRepository.findById(100L)).thenReturn(successRecord());
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(successRecord());
 
         BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verify(100L));
 
         assertEquals("存证记录不存在", ex.getMessage());
         verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
-        verify(evidenceRepository, never()).markVerified(anyLong());
+        verify(evidenceRepository, never()).update(any());
         verify(evidenceRepository, never()).saveVerifyLog(any());
     }
 
@@ -913,13 +982,13 @@ class EvidenceDomainImplTest {
     void verify_platform_proceeds() {
         loginAs(77L, AccountEnum.Identity.PLATFORM);
         BlockEvidenceDTO record = successRecord();
-        when(evidenceRepository.findById(100L)).thenReturn(record);
+        when(evidenceRepository.find(100L, null, null, null)).thenReturn(record);
         when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c"))
                 .thenReturn(Optional.of("tx-abc"));
 
         EvidenceVerifyDTO result = evidenceDomain.verify(100L);
 
-        verify(evidenceRepository).markVerified(100L);
+        verify(evidenceRepository).update(new EvidenceUpdate().setId(100L).setExpect(State.SUCCESS).setTarget(State.VERIFIED));
         verify(evidenceRepository).saveVerifyLog(record);
         assertEquals("CKC-20261006-1a2b3c", result.getEvidenceNo());
     }

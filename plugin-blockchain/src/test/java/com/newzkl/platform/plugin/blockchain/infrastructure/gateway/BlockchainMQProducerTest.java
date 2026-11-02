@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway;
 import com.newzkl.platform.base.common.core.mq.domain.LocalMessageDomain;
 import com.newzkl.platform.base.common.core.mq.infrastructure.producer.AbstractMQProducer;
 import com.newzkl.platform.base.common.core.mq.model.dto.LocalMessageDTO;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.domain.impl.EvidenceNodeDispatcher;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
@@ -15,12 +16,13 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -32,7 +34,7 @@ import static org.mockito.Mockito.when;
  * @author noah
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("上链 Producer: 白名单命中先落记录再放行原发送逻辑")
+@DisplayName("上链 Producer: 白名单命中先逐条落记录再放行原发送逻辑")
 class BlockchainMQProducerTest {
 
     @Mock
@@ -73,52 +75,86 @@ class BlockchainMQProducerTest {
     void syncSend_whitelistHit_preEvidenceThenSend() throws Exception {
         LocalMessageDTO dto = message();
         BlockEvidenceDTO record = new BlockEvidenceDTO();
-        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(Optional.of(record));
+        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(List.of(record));
         when(evidenceDomain.preEvidence(record)).thenReturn(true);
-        when(localMessageDomain.preSave(dto)).thenReturn(1L);
+        when(localMessageDomain.preSave(dto, CommonEnum.YesOrNo.YES)).thenReturn(1L);
 
         producer.syncSend(dto);
 
         verify(evidenceDomain).preEvidence(record);
-        verify(localMessageDomain).preSave(dto);
-        verify(rocketProducer).sendOneway(any(org.apache.rocketmq.common.message.Message.class));
+        verify(localMessageDomain).preSave(dto, CommonEnum.YesOrNo.YES);
+        verify(rocketProducer).send(any(org.apache.rocketmq.common.message.Message.class));
+    }
+
+    @Test
+    @DisplayName("白名单命中多角色: 逐条幂等落库后再走原发送逻辑")
+    void syncSend_multiRoleRecords_preEvidenceEachThenSend() throws Exception {
+        LocalMessageDTO dto = message();
+        BlockEvidenceDTO supplierRecord = new BlockEvidenceDTO();
+        BlockEvidenceDTO channelRecord = new BlockEvidenceDTO();
+        when(dispatcher.build("goods:spu:audit:pass", "plain-content"))
+                .thenReturn(List.of(supplierRecord, channelRecord));
+        when(evidenceDomain.preEvidence(any())).thenReturn(true);
+        when(localMessageDomain.preSave(dto, CommonEnum.YesOrNo.YES)).thenReturn(1L);
+
+        producer.syncSend(dto);
+
+        // 两条空记录字段全等, 用 any() 断言逐条各落一次
+        verify(evidenceDomain, times(2)).preEvidence(any());
+        verify(rocketProducer).send(any(org.apache.rocketmq.common.message.Message.class));
     }
 
     @Test
     @DisplayName("白名单未命中: 不落记录, 直接走原发送逻辑")
     void syncSend_whitelistMiss_sendsWithoutEvidence() throws Exception {
         LocalMessageDTO dto = message();
-        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(Optional.empty());
-        when(localMessageDomain.preSave(dto)).thenReturn(1L);
+        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(List.of());
+        when(localMessageDomain.preSave(dto, CommonEnum.YesOrNo.YES)).thenReturn(1L);
 
         producer.syncSend(dto);
 
         verify(evidenceDomain, never()).preEvidence(any());
-        verify(rocketProducer).sendOneway(any(org.apache.rocketmq.common.message.Message.class));
+        verify(rocketProducer).send(any(org.apache.rocketmq.common.message.Message.class));
     }
 
     @Test
     @DisplayName("记录已存在(重发幂等): 返回 false 不重复落库, 发送照常放行")
     void syncSend_duplicateRecord_sendsAnyway() throws Exception {
         LocalMessageDTO dto = message();
-        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(Optional.of(new BlockEvidenceDTO()));
+        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(List.of(new BlockEvidenceDTO()));
         when(evidenceDomain.preEvidence(any())).thenReturn(false);
-        when(localMessageDomain.preSave(dto)).thenReturn(1L);
+        when(localMessageDomain.preSave(dto, CommonEnum.YesOrNo.YES)).thenReturn(1L);
 
         producer.syncSend(dto);
 
-        verify(rocketProducer).sendOneway(any(org.apache.rocketmq.common.message.Message.class));
+        verify(rocketProducer).send(any(org.apache.rocketmq.common.message.Message.class));
     }
 
     @Test
     @DisplayName("落记录异常: 阻断发送, 异常上抛")
     void syncSend_preEvidenceFails_blocksSend() throws Exception {
         LocalMessageDTO dto = message();
-        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(Optional.of(new BlockEvidenceDTO()));
+        when(dispatcher.build("goods:spu:audit:pass", "plain-content")).thenReturn(List.of(new BlockEvidenceDTO()));
         when(evidenceDomain.preEvidence(any())).thenThrow(new IllegalStateException("db down"));
 
         assertThrows(IllegalStateException.class, () -> producer.syncSend(dto));
 
-        verify(rocketProducer, never()).sendOneway(any());
+        verify(rocketProducer, never()).send(any(org.apache.rocketmq.common.message.Message.class));
+    }
+
+    @Test
+    @DisplayName("多角色第二条落库异常: 前一条已落, 发送阻断异常上抛")
+    void syncSend_secondRecordFails_blocksSend() throws Exception {
+        LocalMessageDTO dto = message();
+        when(dispatcher.build("goods:spu:audit:pass", "plain-content"))
+                .thenReturn(List.of(new BlockEvidenceDTO(), new BlockEvidenceDTO()));
+        when(evidenceDomain.preEvidence(any()))
+                .thenReturn(true)
+                .thenThrow(new IllegalStateException("db down"));
+
+        assertThrows(IllegalStateException.class, () -> producer.syncSend(dto));
+
+        verify(evidenceDomain, times(2)).preEvidence(any());
+        verify(rocketProducer, never()).send(any(org.apache.rocketmq.common.message.Message.class));
     }
 }

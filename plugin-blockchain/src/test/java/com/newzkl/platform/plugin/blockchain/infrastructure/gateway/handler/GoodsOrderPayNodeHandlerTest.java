@@ -4,8 +4,10 @@ import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
+import com.newzkl.platform.base.biz.order.model.vo.OrderAmountVO;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
-import com.newzkl.platform.base.biz.order.model.vo.OrderVO;
+import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
@@ -17,7 +19,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,7 +34,7 @@ import static org.mockito.Mockito.when;
  * @author noah
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("订单支付节点: 事件固定 + 按 orderId 查交易单组装 + 上链成功回写订单")
+@DisplayName("订单支付节点: 事件固定 + 按 orderId 查交易单按角色出多条记录 + 上链成功回写订单")
 class GoodsOrderPayNodeHandlerTest {
 
     @Mock
@@ -54,6 +55,21 @@ class GoodsOrderPayNodeHandlerTest {
         return page;
     }
 
+    /**
+     * 构造三角色归属齐全的交易单
+     */
+    private OrderRes fullOrder() {
+        OrderRes agg = new OrderRes();
+        agg.setOrderNo("OD20261006001");
+        agg.setSupplierId(77L);
+        agg.setChannelId(88L);
+        agg.setMemberId(99L);
+        OrderAmountVO amountVO = new OrderAmountVO();
+        amountVO.setPayAmount(new Money(1234L));
+        agg.setAmount(amountVO);
+        return agg;
+    }
+
     @Test
     @DisplayName("事件声明为 goodsorder:paysuccess")
     void event_isGoodsOrderPaySuccess() {
@@ -61,21 +77,39 @@ class GoodsOrderPayNodeHandlerTest {
     }
 
     @Test
-    @DisplayName("组装: bizType=ORDER_PAY, bizNo=orderId, summary 含交易单号与金额")
-    void build_queriesOrderAndAssembles() {
-        OrderVO orderVO = new OrderVO();
-        orderVO.setOrderNo("OD20261006001");
-        OrderRes agg = new OrderRes();
-//        agg.setOrderVO(orderVO);
-        when(orderQueryService.orderAggVOList(any())).thenReturn(pageOf(agg));
+    @DisplayName("组装: 三角色归属齐全, 按 chainRoles 出供应商/渠道商/客户三条记录")
+    void build_fullOwnership_producesThreeRoleRecords() {
+        when(orderQueryService.orderAggVOList(any())).thenReturn(pageOf(fullOrder()));
         String message = "{\"orderId\":88,\"amount\":1234}";
 
-        Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj(message));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(message));
 
-        assertTrue(record.isPresent());
-        assertEquals(BizType.ORDER_PAY, record.get().getBizType());
-        assertEquals("88", record.get().getBizNo());
-        assertEquals("交易单 OD20261006001 支付成功，支付金额 12.34 元", record.get().getSummary());
+        assertEquals(3, records.size());
+        assertEquals(List.of(
+                PurseEnum.User.SUPPLIER.getCode(),
+                PurseEnum.User.CHANNEL.getCode(),
+                PurseEnum.User.MEMBER.getCode()), records.stream().map(BlockEvidenceDTO::getAccountType).toList());
+        assertEquals(List.of(77L, 88L, 99L), records.stream().map(BlockEvidenceDTO::getAccountId).toList());
+        for (BlockEvidenceDTO record : records) {
+            assertEquals(BizType.ORDER_PAY, record.getBizType());
+            assertEquals("88", record.getBizNo());
+            assertEquals("交易单 OD20261006001 支付成功，支付金额 12.34 元", record.getSummary());
+        }
+    }
+
+    @Test
+    @DisplayName("组装: 渠道商归属缺失, 跳过该角色只出其余两条")
+    void build_channelOwnershipMissing_skipsChannelRole() {
+        OrderRes agg = fullOrder();
+        agg.setChannelId(null);
+        when(orderQueryService.orderAggVOList(any())).thenReturn(pageOf(agg));
+
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"orderId\":88,\"amount\":1234}"));
+
+        assertEquals(2, records.size());
+        assertEquals(List.of(
+                PurseEnum.User.SUPPLIER.getCode(),
+                PurseEnum.User.MEMBER.getCode()), records.stream().map(BlockEvidenceDTO::getAccountType).toList());
     }
 
     @Test
@@ -85,22 +119,22 @@ class GoodsOrderPayNodeHandlerTest {
         emptyPage.setRecords(List.of());
         when(orderQueryService.orderAggVOList(any())).thenReturn(emptyPage);
 
-        Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj("{\"orderId\":88}"));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"orderId\":88}"));
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
     }
 
     @Test
     @DisplayName("负载缺 orderId: 不命中不产生脏记录")
     void build_missingBizNo_returnsEmpty() {
-        Optional<BlockEvidenceDTO> record = handler.build(JSONUtil.parseObj("{}"));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{}"));
 
-        assertTrue(record.isEmpty());
+        assertTrue(records.isEmpty());
     }
 
     @Test
-    @DisplayName("onSuccess: 按订单主键回写存证三字段 (状态码/编号/交易hash)")
-    void onSuccess_marksOrderEvidence() {
+    @DisplayName("onChainSuccess: 按订单主键回写存证三字段 (状态码/编号/交易hash)")
+    void onChainSuccess_marksOrderEvidence() {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setBizType(BizType.ORDER_PAY);
         record.setBizNo("88");
@@ -108,15 +142,15 @@ class GoodsOrderPayNodeHandlerTest {
         record.setEvidenceNo("CKC-20261007-kw9x2pq4f7r");
         record.setChainTxHash("0x7ac2_f103");
 
-        handler.onSuccess(record);
+        handler.onChainSuccess(record);
 
         verify(orderRepository).markEvidence(88L, State.SUCCESS,
                 "CKC-20261007-kw9x2pq4f7r", "0x7ac2_f103");
     }
 
     @Test
-    @DisplayName("onSuccess: 伪存证交易 hash 为 null 照常透传")
-    void onSuccess_nullChainTxHash_passesThrough() {
+    @DisplayName("onChainSuccess: 伪存证交易 hash 为 null 照常透传")
+    void onChainSuccess_nullChainTxHash_passesThrough() {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setBizType(BizType.ORDER_PAY);
         record.setBizNo("88");
@@ -124,15 +158,15 @@ class GoodsOrderPayNodeHandlerTest {
         record.setEvidenceNo("CKC-20261007-kw9x2pq4f7r");
         record.setChainTxHash(null);
 
-        assertDoesNotThrow(() -> handler.onSuccess(record));
+        assertDoesNotThrow(() -> handler.onChainSuccess(record));
 
         verify(orderRepository).markEvidence(88L, State.SUCCESS,
                 "CKC-20261007-kw9x2pq4f7r", null);
     }
 
     @Test
-    @DisplayName("onSuccess: bizNo 非数字异常上抛 (不吞, 触发整体回滚重试)")
-    void onSuccess_nonNumericBizNo_throws() {
+    @DisplayName("onChainSuccess: bizNo 非数字异常上抛 (不吞, 触发整体回滚重试)")
+    void onChainSuccess_nonNumericBizNo_throws() {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setBizType(BizType.ORDER_PAY);
         record.setBizNo("OD20261006001");
@@ -140,6 +174,6 @@ class GoodsOrderPayNodeHandlerTest {
         record.setEvidenceNo("CKC-20261007-kw9x2pq4f7r");
         record.setChainTxHash("0x7ac2_f103");
 
-        assertThrows(NumberFormatException.class, () -> handler.onSuccess(record));
+        assertThrows(NumberFormatException.class, () -> handler.onChainSuccess(record));
     }
 }

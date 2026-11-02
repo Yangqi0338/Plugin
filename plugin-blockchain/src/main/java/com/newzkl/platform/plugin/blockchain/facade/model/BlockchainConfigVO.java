@@ -37,63 +37,38 @@ public class BlockchainConfigVO {
     private Long chainPrice;
 
     /**
-     * 查询上链场景开关
-     *
-     * <p>{@code BizType} 可配置场景 → 本对象布尔字段的唯一关联点: switch 钉死枚举常量,
-     * 枚举增删改名时此处编译期报错强制同步; 未收录场景(注册/退货/结算/证书)不受配置管控, 恒 false</p>
-     *
-     * @param type 存证业务类型 (null 按 false)
-     * @return 该场景开关是否打开
+     * 查询上链场景开关 ({@code BizType} → 布尔字段的唯一关联点, switch 钉死枚举常量;
+     * 未收录场景不受配置管控恒 false)
      */
     public boolean sceneOn(BizType type) {
         if (type == null) {
             return false;
         }
-        switch (type) {
-            case GOODS_AUDIT:
-                return Boolean.TRUE.equals(spuAudit);
-            case ORDER_PAY:
-                return Boolean.TRUE.equals(orderPay);
-            case LOGISTICS_DELIVERY:
-                return Boolean.TRUE.equals(logisticsDelivery);
-            default:
-                return false;
-        }
+        return switch (type) {
+            case GOODS_AUDIT -> Boolean.TRUE.equals(spuAudit);
+            case ORDER_PAY -> Boolean.TRUE.equals(orderPay);
+            case LOGISTICS_DELIVERY -> Boolean.TRUE.equals(logisticsDelivery);
+            default -> false;
+        };
     }
 
     /**
-     * 查询场景对应配置字段名
-     *
-     * <p>与 {@link #sceneOn(BizType)} 同一关联点: 返回值 = 本对象 JSON 字段名,
-     * 供供应商配置查询出参 key 使用, 前端按字段名直接对应保存</p>
-     *
-     * @param type 存证业务类型 (null 返回 null)
-     * @return JSON 字段名 (spuAudit/orderPay/logisticsDelivery); 未收录场景返回 null
+     * 查询场景对应配置字段名 (返回本对象 JSON 字段名, 供应商配置出参 key; 未收录场景返回 null)
      */
     public String sceneField(BizType type) {
         if (type == null) {
             return null;
         }
-        switch (type) {
-            case GOODS_AUDIT:
-                return "spuAudit";
-            case ORDER_PAY:
-                return "orderPay";
-            case LOGISTICS_DELIVERY:
-                return "logisticsDelivery";
-            default:
-                return null;
-        }
+        return switch (type) {
+            case GOODS_AUDIT -> "spuAudit";
+            case ORDER_PAY -> "orderPay";
+            case LOGISTICS_DELIVERY -> "logisticsDelivery";
+            default -> null;
+        };
     }
 
     /**
-     * 判断场景是否受配置管控
-     *
-     * <p>与 {@link #sceneOn(BizType)} / {@link #sceneField(BizType)} 同一关联点:
-     * 受控 = 配置 JSON 有对应字段, 未收录场景(注册/退货/结算/证书)不受管控, 上链判定恒放行</p>
-     *
-     * @param type 存证业务类型 (null 按不受管控)
-     * @return true=受配置管控
+     * 判断场景是否受配置管控 (受控 = 配置 JSON 有对应字段, 未收录场景恒放行)
      */
     public boolean controlled(BizType type) {
         return sceneField(type) != null;
