@@ -1,11 +1,15 @@
 package com.newzkl.platform.plugin.hdh.spi;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletApi;
+import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyGoodsSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.pallet.*;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.plugin.hdh.model.Item;
 import com.newzkl.platform.plugin.hdh.model.req.*;
 import com.newzkl.platform.plugin.hdh.model.res.*;
+import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsSnapshotConverter;
 import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -24,38 +28,21 @@ import java.util.stream.Collectors;
 public class HuiDingHuoGoodsApiImpl implements GoodsPalletApi {
 
     @Override
-    public PalletProductDetail getProductById(String productId) {
+    public ThirdPartyGoodsSnapshotDTO getProductById(String productId) {
         try {
             HuiDingHuoProductGetReq request = new HuiDingHuoProductGetReq();
             request.setIds(CollUtil.newArrayList(productId));
             HuiDingHuoProductDetailRes response = HuiDingHuoGoodsUtils.getProductById(request);
 
-            if (response == null || response.getData() == null) {
+            if (response == null || CollUtil.isEmpty(response.getData())) {
                 return null;
             }
 
-            return TransferUtils.transfer(response.getData(), PalletProductDetail.class);
+            Item item = JSONUtil.toBean(JSONUtil.toJsonStr(CollUtil.getFirst(response.getData())), Item.class);
+            return HuiDingHuoGoodsSnapshotConverter.toSnapshot(item);
         } catch (Exception e) {
             log.error("获取商品信息失败，productId={}", productId, e);
             return null;
-        }
-    }
-
-    @Override
-    public List<PalletProductDetail> batchGetProducts(List<String> productIds) {
-        try {
-            HuiDingHuoProductBatchGetReq request = new HuiDingHuoProductBatchGetReq();
-//            request.setItemIds(productIds);
-            HuiDingHuoProductBatchRes response = HuiDingHuoGoodsUtils.batchGetProducts(request);
-
-            if (response == null || response.getData() == null) {
-                return new ArrayList<>();
-            }
-
-            return TransferUtils.transfers(response.getData().getItemList(), PalletProductDetail.class);
-        } catch (Exception e) {
-            log.error("批量获取商品信息失败，productIds={}", productIds, e);
-            return new ArrayList<>();
         }
     }
 

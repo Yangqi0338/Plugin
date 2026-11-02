@@ -3,9 +3,12 @@ package com.newzkl.platform.plugin.hdh;
 import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.biz.goods.domain.service.ThirdPartyGoodsDomain;
 import com.newzkl.platform.base.biz.goods.domain.spi.ThirdPartyGoodsStrategy;
+import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
+import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyGoodsSnapshotDTO;
 import com.newzkl.platform.base.common.ddd.facade.ThirdPartyGoodsResult;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum;
 import com.newzkl.platform.plugin.hdh.model.Item;
+import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsSnapshotConverter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -31,13 +34,16 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
 
     private final ThirdPartyGoodsDomain thirdPartyGoodsDomain;
 
+    private final SpuDomain spuDomain;
+
     @Override
     public ThirdPartyGoodsResult sync(ThirdPartyOrderEnum.PlatformTypeEnum platformType, String outSpuId, String itemJson) {
         // 反序列化会订货商品数据
         Item item = JSONUtil.toBean(itemJson, Item.class);
         if (item == null || item.getId() == null) {
             log.warn("会订货商品同步报文非法 outSpuId={}", outSpuId);
-            return new HuiDingHuoGoodsResultAdapter(outSpuId, itemJson, goodsRes(false, null, null, "item payload invalid"));
+            return new HuiDingHuoGoodsResultAdapter(outSpuId, itemJson,
+                    goodsRes(false, null, null, "item payload invalid", false, "item payload invalid"));
         }
         log.info("会订货商品同步 outSpuId={} name={} shelfStatus={}",
                 item.getId(), item.getName(), item.getShelfStatus());
@@ -49,9 +55,24 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
             // 查无 SPU: 落同步记录 + 返回失败原因, 不抛异常栈
             log.warn("会订货商品同步查无 SPU outSpuId={}", item.getId());
             return new HuiDingHuoGoodsResultAdapter(item.getId(), itemJson,
-                    goodsRes(false, null, outState, "spu not found by outSpuId"));
+                    goodsRes(false, null, outState, "spu not found by outSpuId", false, "spu not found"));
         }
-        return new HuiDingHuoGoodsResultAdapter(item.getId(), itemJson, goodsRes(true, spuId, outState, null));
+        boolean dataSynced = false;
+        String dataReason = null;
+        if (shouldSyncGoodsData(item)) {
+            try {
+                ThirdPartyGoodsSnapshotDTO snapshot = HuiDingHuoGoodsSnapshotConverter.toSnapshot(item);
+                spuDomain.syncThirdPartyGoods(snapshot);
+                dataSynced = true;
+            } catch (Exception e) {
+                dataReason = e.getMessage();
+                log.error("会订货商品数据同步失败 outSpuId={}", item.getId(), e);
+            }
+        } else {
+            dataReason = "sku list empty or goods deleted";
+        }
+        return new HuiDingHuoGoodsResultAdapter(item.getId(), itemJson,
+                goodsRes(true, spuId, outState, null, dataSynced, dataReason));
     }
 
     @Override
@@ -68,9 +89,11 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
      * @param reason   失败原因 可空
      * @return 响应 JSON 文本
      */
-    private String goodsRes(boolean synced, Long spuId, Integer outState, String reason) {
+    private String goodsRes(boolean synced, Long spuId, Integer outState, String reason,
+                            boolean dataSynced, String dataReason) {
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("synced", synced);
+        res.put("dataSynced", dataSynced);
         if (spuId != null) {
             res.put("spuId", spuId);
             res.put("state", "PLATFORM_DOWN");
@@ -81,6 +104,20 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
         if (reason != null) {
             res.put("reason", reason);
         }
+        if (dataReason != null) {
+            res.put("dataReason", dataReason);
+        }
         return JSONUtil.toJsonStr(res);
+    }
+
+    /**
+     * 判断当前回调是否携带可同步的商品数据
+     *
+     * @param item 会订货商品
+     * @return SKU 非空且商品未删除时返回 true
+     */
+    private boolean shouldSyncGoodsData(Item item) {
+        return (item.getIsDelete() == null || item.getIsDelete() != 1)
+                && item.getSkuList() != null && !item.getSkuList().isEmpty();
     }
 }

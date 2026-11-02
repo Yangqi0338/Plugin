@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.hdh;
 
 import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.biz.goods.domain.service.ThirdPartyGoodsDomain;
+import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.common.ddd.facade.ThirdPartyGoodsResult;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum;
 import com.newzkl.platform.plugin.hdh.model.Item;
@@ -11,6 +12,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -35,6 +39,9 @@ class HuiDingHuoGoodsStrategyTest {
 
     @Mock
     private ThirdPartyGoodsDomain thirdPartyGoodsDomain;
+
+    @Mock
+    private SpuDomain spuDomain;
 
     @InjectMocks
     private HuiDingHuoGoodsStrategy strategy;
@@ -114,6 +121,73 @@ class HuiDingHuoGoodsStrategyTest {
         sync(item);
 
         verify(thirdPartyGoodsDomain, org.mockito.Mockito.times(2)).syncSpuOutState(eq("hdh-100"), eq(0));
+    }
+
+    /**
+     * 带 SKU 回调: 下架后触发商品数据同步
+     */
+    @Test
+    @DisplayName("带 SKU 回调同步商品数据")
+    void syncWithSkuListSyncsGoodsData() {
+        Item item = item("hdh-200", 1);
+        item.setSkuList(List.of(sku()));
+        when(thirdPartyGoodsDomain.syncSpuOutState("hdh-200", 0)).thenReturn(88L);
+
+        ThirdPartyGoodsResult result = sync(item);
+
+        verify(spuDomain).syncThirdPartyGoods(org.mockito.ArgumentMatchers.any());
+        assertTrue(JSONUtil.parseObj(result.getGoodsRes()).getBool("dataSynced"));
+    }
+
+    /**
+     * 空 SKU 回调: 只下架, 不触发商品数据同步
+     */
+    @Test
+    @DisplayName("空 SKU 回调不触发数据同步")
+    void syncWithoutSkuListSkipsGoodsData() {
+        Item item = item("hdh-201", 1);
+        when(thirdPartyGoodsDomain.syncSpuOutState("hdh-201", 0)).thenReturn(88L);
+
+        ThirdPartyGoodsResult result = sync(item);
+
+        verify(spuDomain, never()).syncThirdPartyGoods(org.mockito.ArgumentMatchers.any());
+        assertFalse(JSONUtil.parseObj(result.getGoodsRes()).getBool("dataSynced"));
+    }
+
+    /**
+     * 数据同步异常: 不影响下架结果
+     */
+    @Test
+    @DisplayName("数据同步异常不影响下架")
+    void syncFailureKeepsDownResult() {
+        Item item = item("hdh-202", 1);
+        item.setSkuList(List.of(sku()));
+        when(thirdPartyGoodsDomain.syncSpuOutState("hdh-202", 0)).thenReturn(88L);
+        org.mockito.Mockito.doThrow(new RuntimeException("sync fail"))
+                .when(spuDomain).syncThirdPartyGoods(org.mockito.ArgumentMatchers.any());
+
+        ThirdPartyGoodsResult result = sync(item);
+
+        assertTrue(JSONUtil.parseObj(result.getGoodsRes()).getBool("synced"));
+        assertFalse(JSONUtil.parseObj(result.getGoodsRes()).getBool("dataSynced"));
+    }
+
+    private Item.Sku sku() {
+        Item.Sku sku = new Item.Sku();
+        sku.setSkuId("sku-1");
+        sku.setUnit("件");
+        sku.setUnitQuantity(1);
+        Item.SkuDetailValue value = new Item.SkuDetailValue();
+        value.setSkuName("颜色");
+        value.setSkuValue("白");
+        sku.setSkuValues(List.of(value));
+        Item.SkuChannel channel = new Item.SkuChannel();
+        channel.setChannelType("1101");
+        channel.setPrice(new BigDecimal("10"));
+        channel.setOriginalPrice(new BigDecimal("20"));
+        channel.setSalesStatus(1);
+        sku.setSkuChannels(List.of(channel));
+        return sku;
     }
 
     private ThirdPartyGoodsResult sync(Item item) {

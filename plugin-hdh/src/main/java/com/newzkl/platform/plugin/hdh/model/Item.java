@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.hdh.model;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
 
 import jakarta.validation.constraints.NotBlank;
@@ -31,6 +32,7 @@ public class Item implements Serializable {
     private String modifier; // 修饰词（可选）
     private String desc; // 商品描述（可选）
     private String richDesc; // 图文详情html（可选）
+    @JsonAlias("sellingPoint")
     private List<String> sellingPoints; // 商品卖点（可选）
     private Integer gift; // 是否赠品(0不是 1是)
     private Integer presell; // 是否预售(0不是 1是)
@@ -115,6 +117,7 @@ public class Item implements Serializable {
     @Data
     public static class Material implements Serializable {
         private Integer type; // 素材类型（1：前置素材，2：后置素材）
+        @JsonAlias("imageUrl")
         private String imgUrl; // 素材Url（可选）
         private Date startTime; // 有效期开始时间（可选）
         private Date endTime; // 有效期结束时间（可选）
