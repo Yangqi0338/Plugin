@@ -4,6 +4,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
@@ -49,6 +50,12 @@ class BlockchainEventDomainImplTest {
 
     private static final Long SUPPLIER_ID = 7L;
 
+    private static final Long CHANNEL_ID = 66L;
+
+    private static final Integer ROLE_SUPPLIER = PurseEnum.User.SUPPLIER.getCode();
+
+    private static final Integer ROLE_CHANNEL = PurseEnum.User.CHANNEL.getCode();
+
     private static final Long EVIDENCE_ID = 1001L;
 
     private static final Long CERT_ID = 9001L;
@@ -84,7 +91,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("存证一次调用写平台与供应商各两张表")
     void shouldDualWriteEvidence() {
-        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
 
         List<BIBaseDO> rows = captureRows(4);
         BlockchainOverviewDO adminOverview = row(rows, BlockchainOverviewDO.class);
@@ -111,9 +118,9 @@ class BlockchainEventDomainImplTest {
     }
 
     @Test
-    @DisplayName("供应商账号缺失时存证零写入")
-    void shouldSkipEvidenceWhenSupplierIdMissing() {
-        blockchainEventDomain.onEvidenceOnChain(null, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+    @DisplayName("归属账号缺失时存证零写入")
+    void shouldSkipEvidenceWhenAccountIdMissing() {
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, null, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
 
         verifyNoInteractions(eventWriteDomain);
     }
@@ -121,7 +128,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("事件ID为空时存证零写入")
     void shouldSkipEvidenceWhenEventIdBlank() {
-        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, " ");
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, " ");
 
         verifyNoInteractions(eventWriteDomain);
     }
@@ -129,9 +136,27 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("存证类型为空时存证零写入")
     void shouldSkipEvidenceWhenBizTypeMissing() {
-        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, null, OCCURRED_AT, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, null, OCCURRED_AT, EVENT_ID);
 
         verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("归属角色非法时存证零写入")
+    void shouldSkipEvidenceWhenRoleInvalid() {
+        blockchainEventDomain.onEvidenceOnChain(9, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+
+        verifyNoInteractions(eventWriteDomain);
+    }
+
+    @Test
+    @DisplayName("渠道商归属记录只写平台端两张表, 端侧宽表未建跳过")
+    void shouldPlatformOnlyWriteWhenRoleChannel() {
+        blockchainEventDomain.onEvidenceOnChain(ROLE_CHANNEL, CHANNEL_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+
+        List<BIBaseDO> rows = captureRows(2);
+        row(rows, BlockchainOverviewDO.class);
+        row(rows, EvidenceTypeDO.class);
     }
 
     @Test
@@ -260,7 +285,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("业务时间为空时所有行使用同一个退化时间")
     void shouldUseSameOccurredAtWhenInputMissing() {
-        blockchainEventDomain.onEvidenceOnChain(SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, null, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, null, EVENT_ID);
 
         ArgumentCaptor<LocalDateTime> timeCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(eventWriteDomain, times(4)).write(any(), any(), any(), any(), any(), timeCaptor.capture(), any());

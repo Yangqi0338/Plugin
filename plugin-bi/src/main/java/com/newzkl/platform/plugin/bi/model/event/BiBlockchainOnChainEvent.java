@@ -12,7 +12,7 @@ import java.time.LocalDateTime;
  * 上链成功事件
  *
  * <p>BI 侧镜像 blockchain 域的 {@code BlockchainOnChainEvent}, 只保留统计需要的字段, 按字段名反序列化;
- * 一条消息等价于该供应商该存证上链 +1, 按 eventId 幂等</p>
+ * 一条消息等价于该归属角色该存证上链 +1, 按 eventId 幂等</p>
  */
 @Data
 @AllArgsConstructor
@@ -20,10 +20,16 @@ import java.time.LocalDateTime;
 public class BiBlockchainOnChainEvent implements Serializable {
 
     /**
-     * 归属供应商账号
-     * @ext 数据归属主体, 消费侧据此归集供应商端宽表行, 不再反查存证域
+     * 归属账号 (该条存证记录的供应商/渠道商/客户账号)
+     * @ext 数据归属主体, 消费侧据此归集对应端侧宽表行, 不再反查存证域
      */
-    private Long supplierId;
+    private Long accountId;
+
+    /**
+     * 归属角色 (PurseEnum.User code: 0会员/1供应商/2渠道商/3脉脉通渠道商)
+     * @ext 端侧统计路由键, 供应商写供应商宽表, 其余角色 BI 宽表未建前仅写平台端
+     */
+    private Integer accountType;
 
     /**
      * 存证记录主键 (block_evidence.id)

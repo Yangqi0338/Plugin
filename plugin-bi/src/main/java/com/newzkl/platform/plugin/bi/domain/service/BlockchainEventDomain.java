@@ -16,15 +16,17 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 public interface BlockchainEventDomain {
 
     /**
-     * 存证上链: 平台端 + 供应商端同时写
+     * 存证上链: 平台端每条必写, 端侧按归属角色路由 (供应商写供应商宽表, 其余角色宽表未建前仅平台端)
      *
-     * @param supplierId 供应商账号(必填, 数据归属)
-     * @param evidenceId 存证记录主键(事实单据主键)
-     * @param bizType    存证业务类型(必填)
-     * @param occurredAt 业务真实发生时间
-     * @param eventId    幂等键(调用方传入)
+     * @param accountType 归属角色码 (PurseEnum.User, 必填)
+     * @param accountId   归属账号(必填, 数据归属)
+     * @param evidenceId  存证记录主键(事实单据主键)
+     * @param bizType     存证业务类型(必填)
+     * @param occurredAt  业务真实发生时间
+     * @param eventId     幂等键(调用方传入)
      */
-    void onEvidenceOnChain(Long supplierId, Long evidenceId, BizType bizType, LocalDateTime occurredAt, String eventId);
+    void onEvidenceOnChain(Integer accountType, Long accountId, Long evidenceId,
+                           BizType bizType, LocalDateTime occurredAt, String eventId);
 
     /**
      * 证书签发: 平台端 + 供应商端同时写

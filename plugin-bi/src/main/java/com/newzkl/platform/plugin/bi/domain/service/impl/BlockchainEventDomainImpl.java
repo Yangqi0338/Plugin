@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BlockchainEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
@@ -22,8 +23,8 @@ import java.time.LocalDateTime;
 /**
  * 存证链事件写入领域服务实现
  *
- * <p>事实级双写: 一次调用同时写平台端与供应商端; 供应商账号缺失视为上游契约缺陷, 整次跳过。
- * 同一事件的所有行复用同一 eventId 与 occurredAt。</p>
+ * <p>事实级写入: 平台端每条必写, 端侧按归属角色路由 (供应商写供应商宽表, 其余角色宽表未建前跳过);
+ * 归属账号缺失视为上游契约缺陷, 整次跳过。同一事件的所有行复用同一 eventId 与 occurredAt。</p>
  */
 @Slf4j
 @Service
@@ -33,17 +34,23 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
     private final BiEventWriteDomain eventWriteDomain;
 
     @Override
-    public void onEvidenceOnChain(Long supplierId, Long evidenceId, BizType bizType,
-                                  LocalDateTime occurredAt, String eventId) {
-        if (!validateCommon(supplierId, eventId, "存证", evidenceId)) {
+    public void onEvidenceOnChain(Integer accountType, Long accountId, Long evidenceId,
+                                  BizType bizType, LocalDateTime occurredAt, String eventId) {
+        if (!validateCommon(accountId, eventId, "存证", evidenceId)) {
             return;
         }
         if (bizType == null) {
             log.warn("[BI][blockchain] 存证写入跳过: 存证类型非法或为空, evidenceId={}", evidenceId);
             return;
         }
+        PurseEnum.User role = PurseEnum.User.getByCode(accountType);
+        if (role == null) {
+            log.warn("[BI][blockchain] 存证写入跳过: 归属角色非法, accountType={}, evidenceId={}", accountType, evidenceId);
+            return;
+        }
         LocalDateTime effectiveOccurredAt = effectiveOccurredAt(occurredAt, eventId);
 
+        // 平台端: 存证记录数与类型分布, 角色无关每条必写
         BlockchainOverviewDO adminOverview = new BlockchainOverviewDO();
         adminOverview.setEvidenceCount(1);
         eventWriteDomain.write(adminOverview, AccountEnum.Client.ADMIN, null, evidenceId,
@@ -55,16 +62,23 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
         eventWriteDomain.write(adminType, AccountEnum.Client.ADMIN, null, evidenceId,
                 BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
 
-        SupplierEvidenceOverviewDO supplierOverview = new SupplierEvidenceOverviewDO();
-        supplierOverview.setEvidenceCount(1);
-        eventWriteDomain.write(supplierOverview, AccountEnum.Client.SUPPLIER, supplierId, evidenceId,
-                BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
+        // 端侧: 按归属角色路由, 宽表未建的角色跳过 (渠道商/客户后续建表后在此扩展)
+        switch (role) {
+            case SUPPLIER -> {
+                SupplierEvidenceOverviewDO supplierOverview = new SupplierEvidenceOverviewDO();
+                supplierOverview.setEvidenceCount(1);
+                eventWriteDomain.write(supplierOverview, AccountEnum.Client.SUPPLIER, accountId, evidenceId,
+                        BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
 
-        SupplierEvidenceTypeDO supplierType = new SupplierEvidenceTypeDO();
-        supplierType.setBizType(bizType.getCode());
-        supplierType.setEvidenceCount(1);
-        eventWriteDomain.write(supplierType, AccountEnum.Client.SUPPLIER, supplierId, evidenceId,
-                BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
+                SupplierEvidenceTypeDO supplierType = new SupplierEvidenceTypeDO();
+                supplierType.setBizType(bizType.getCode());
+                supplierType.setEvidenceCount(1);
+                eventWriteDomain.write(supplierType, AccountEnum.Client.SUPPLIER, accountId, evidenceId,
+                        BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
+            }
+            default -> log.info("[BI][blockchain] 存证端侧写入跳过: 角色宽表未建, role : {}, evidenceId : {}",
+                    role, evidenceId);
+        }
     }
 
     @Override
@@ -124,13 +138,13 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
     }
 
     /**
-     * 公共校验: 供应商账号与幂等键为必填事实归属
+     * 公共校验: 归属账号与幂等键为必填事实归属
      *
      * @return true 表示校验通过
      */
-    private boolean validateCommon(Long supplierId, String eventId, String scene, Long factId) {
-        if (supplierId == null) {
-            log.warn("[BI][blockchain] {}写入跳过: 供应商账号为空, factId={}", scene, factId);
+    private boolean validateCommon(Long accountId, String eventId, String scene, Long factId) {
+        if (accountId == null) {
+            log.warn("[BI][blockchain] {}写入跳过: 归属账号为空, factId={}", scene, factId);
             return false;
         }
         if (StrUtil.isBlank(eventId)) {
