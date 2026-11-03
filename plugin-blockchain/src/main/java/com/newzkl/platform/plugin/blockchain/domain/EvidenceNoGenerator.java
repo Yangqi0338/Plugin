@@ -36,9 +36,13 @@ public class EvidenceNoGenerator {
     public String generate(String clientId) {
         String date = DateUtil.format(LocalDateTime.now(), "yyyyMMdd");
         RAtomicLong seqCounter = redissonClient.getAtomicLong(SEQ_KEY_PREFIX + clientId + ":" + date);
-        // 键只在首次创建时设过期, 跨天自然换键
-        seqCounter.expireIfNotSet(Duration.ofDays(2));
-        return format(clientId, date, seqCounter.incrementAndGet());
+        long seq = seqCounter.incrementAndGet();
+        // 键只在无过期时补设 TTL, 跨天自然换键。不用 Redisson expireIfNotSet: 其实现是
+        // INCR 后键必已存在, remainTimeToLive<0 即无 TTL, 并发下重复设同值过期无害
+        if (seqCounter.remainTimeToLive() < 0) {
+            seqCounter.expire(Duration.ofDays(2));
+        }
+        return format(clientId, date, seq);
     }
 
     /**

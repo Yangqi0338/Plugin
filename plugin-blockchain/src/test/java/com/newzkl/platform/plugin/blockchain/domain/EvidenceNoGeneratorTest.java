@@ -5,10 +5,14 @@ import org.junit.jupiter.api.Test;
 import org.redisson.api.RAtomicLong;
 import org.redisson.api.RedissonClient;
 
+import java.time.Duration;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -25,12 +29,30 @@ class EvidenceNoGeneratorTest {
         RAtomicLong seqCounter = mock(RAtomicLong.class);
         when(redissonClient.getAtomicLong(anyString())).thenReturn(seqCounter);
         when(seqCounter.incrementAndGet()).thenReturn(2153L);
+        // 键已有 TTL: 不再补设过期
+        when(seqCounter.remainTimeToLive()).thenReturn(172_800_000L);
         EvidenceNoGenerator generator = new EvidenceNoGenerator(redissonClient);
 
         String evidenceNo = generator.generate("ckc");
 
         assertTrue(evidenceNo.matches("CKC-\\d{8}-002153"), "编号格式应为 CKC-{yyyyMMdd}-002153 : " + evidenceNo);
         verify(redissonClient).getAtomicLong(anyString());
+        verify(seqCounter, never()).expire(any(Duration.class));
+    }
+
+    @Test
+    @DisplayName("generate: 键无 TTL 时补设 2 天过期 (兼容 Redis<7, 不用 PEXPIRE NX)")
+    void generate_setsTtlWhenAbsent() {
+        RedissonClient redissonClient = mock(RedissonClient.class);
+        RAtomicLong seqCounter = mock(RAtomicLong.class);
+        when(redissonClient.getAtomicLong(anyString())).thenReturn(seqCounter);
+        when(seqCounter.incrementAndGet()).thenReturn(1L);
+        when(seqCounter.remainTimeToLive()).thenReturn(-1L);
+        EvidenceNoGenerator generator = new EvidenceNoGenerator(redissonClient);
+
+        generator.generate("ckc");
+
+        verify(seqCounter).expire(Duration.ofDays(2));
     }
 
     @Test
