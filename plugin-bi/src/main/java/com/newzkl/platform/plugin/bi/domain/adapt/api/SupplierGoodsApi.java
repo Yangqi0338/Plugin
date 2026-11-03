@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.adapt.api;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -22,5 +23,5 @@ public interface SupplierGoodsApi {
      * @param spuIds SPU 主键集合
      * @return spuId → 商品名称; 未命中的主键不含键
      */
-    Map<Long, String> spuNames(Collection<Long> spuIds);
+    Map<Long, String> spuNames(List<Long> spuIds);
 }
