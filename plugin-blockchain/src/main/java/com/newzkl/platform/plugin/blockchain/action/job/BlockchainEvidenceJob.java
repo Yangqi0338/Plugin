@@ -5,12 +5,14 @@ import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.xxl.job.core.handler.annotation.XxlJob;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
  * 上链存证定时任务
  * @author noah
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 public class BlockchainEvidenceJob {
@@ -22,7 +24,10 @@ public class BlockchainEvidenceJob {
      */
     @XxlJob("blockchainEvidence")
     public void blockchainEvidence() {
-        evidenceDomain.processCharge();
-        evidenceDomain.processOnChain();
+        long start = System.currentTimeMillis();
+        int charged = evidenceDomain.processCharge();
+        int chained = evidenceDomain.processOnChain();
+        log.info("上链存证任务完成, 扣费段 {} 条, 上链段 {} 条, 耗时 {} ms",
+                charged, chained, System.currentTimeMillis() - start);
     }
 }

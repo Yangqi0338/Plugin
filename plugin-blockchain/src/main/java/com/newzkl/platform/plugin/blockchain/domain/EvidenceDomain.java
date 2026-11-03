@@ -30,10 +30,19 @@ public interface EvidenceDomain {
     int interceptMessageSend(String tag, String message);
 
 
-    void processCharge();
+    /**
+     * 扣费段: 扫描待上链记录逐条加锁推进
+     *
+     * @return 本轮扫到并处理的记录条数
+     */
+    int processCharge();
 
-
-    void processOnChain();
+    /**
+     * 上链段: 扫描上链中记录逐条提交
+     *
+     * @return 本轮扫到并处理的记录条数
+     */
+    int processOnChain();
 
     /**
      * 手动重新上链 (上链失败 → 上链成功, 同步; 扣费+上链+回填同一事务, 失败整体回滚留 FAIL)

@@ -142,9 +142,11 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     /**
      * 扣费段: 扫描待上链记录逐条加锁推进
+     *
+     * @return 本轮扫到并处理的记录条数
      */
     @Override
-    public void processCharge() {
+    public int processCharge() {
         EvidenceQuery query = new EvidenceQuery();
         query.setEvidenceState(State.WAIT);
         query.resetQueryList(BlockchainEvidenceProperties.batchSize);
@@ -160,6 +162,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                         record.getBizType(), record.getBizNo());
             }
         }
+        return records.size();
     }
 
     /**
@@ -189,7 +192,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             return;
         }
         DeductResult deducted = chainAccountApi.deductFee(record.getAccountId(), record.getAccountType(),
-                feeCent, record.getEvidenceNo(), record.getBizType().getDesc());
+                feeCent, record.getEvidenceNo(), purseRemark(record));
         if (deducted == DeductResult.SUCCESS) {
             return;
         }
@@ -204,9 +207,11 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
     /**
      * 上链段: 扫描上链中记录逐条加锁提交上链
+     *
+     * @return 本轮扫到并处理的记录条数
      */
     @Override
-    public void processOnChain() {
+    public int processOnChain() {
         EvidenceQuery query = new EvidenceQuery();
         query.setEvidenceState(State.CHAINING);
         query.resetQueryList(BlockchainEvidenceProperties.batchSize);
@@ -233,10 +238,11 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                             record.getAccountType(),
                             record.getFeeCent(),
                             record.getEvidenceNo(),
-                            record.getBizType().getDesc());
+                            purseRemark(record));
                 }
             }
         }
+        return records.size();
     }
 
     /**
@@ -342,7 +348,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         }
         Long feeCent = current.getFeeCent();
         if (feeCent != null && chainAccountApi.deductFee(current.getAccountId(), current.getAccountType(),
-                feeCent, retryBizNo(current.getEvidenceNo()), current.getBizType().getDesc()) != DeductResult.SUCCESS) {
+                feeCent, retryBizNo(current.getEvidenceNo()), purseRemark(current)) != DeductResult.SUCCESS) {
             throw new BusinessException(BaseErrorCode.EXECUTE, FAIL_REASON_INSUFFICIENT);
         }
         try {
@@ -359,6 +365,13 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      */
     private String retryBizNo(String evidenceNo) {
         return evidenceNo + "-MR";
+    }
+
+    /**
+     * 链账户流水备注: 关联单号 + 存证编号, 随钱包流水 remark 落库, 前端备注列直接展示
+     */
+    private String purseRemark(BlockEvidenceDTO record) {
+        return StrUtil.format("关联单号: {}, 存证编号: {}", record.getBizNo(), record.getEvidenceNo());
     }
 
     /**
