@@ -16,7 +16,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -86,5 +88,50 @@ class BlockchainMQProducerTest {
         assertThrows(IllegalStateException.class, () -> producer.syncSend(dto));
 
         verify(rocketProducer, never()).send(any(org.apache.rocketmq.common.message.Message.class));
+    }
+
+    @Test
+    @DisplayName("顺序发送: hashKey 为空回落 syncSend, 钩子只跑一次(防空 hashKey 虚调用双钩子)")
+    void syncSendOrderly_emptyHashKey_hookRunsOnce() throws Exception {
+        LocalMessageDTO dto = message();
+        when(evidenceDomain.interceptMessageSend("goods:spu:audit:pass", "plain-content")).thenReturn(1);
+        when(localMessageDomain.preSave(dto, CommonEnum.YesOrNo.YES)).thenReturn(1L);
+
+        producer.syncSendOrderly(dto, "");
+
+        verify(evidenceDomain, times(1)).interceptMessageSend("goods:spu:audit:pass", "plain-content");
+        verify(rocketProducer).send(any(org.apache.rocketmq.common.message.Message.class));
+    }
+
+    @Test
+    @DisplayName("顺序发送: 非空 hashKey 钩子后按 hashKey 投递")
+    void syncSendOrderly_delegatesHook_thenSends() throws Exception {
+        LocalMessageDTO dto = message();
+        when(evidenceDomain.interceptMessageSend("goods:spu:audit:pass", "plain-content")).thenReturn(1);
+        when(localMessageDomain.preSave(dto, CommonEnum.YesOrNo.YES)).thenReturn(1L);
+        // 顺序投递后父类取 sendResult.getMsgId() 打日志, mock 必须回非空结果
+        when(rocketProducer.send(any(org.apache.rocketmq.common.message.Message.class),
+                any(org.apache.rocketmq.client.producer.MessageQueueSelector.class), eq("order-1")))
+                .thenReturn(new org.apache.rocketmq.client.producer.SendResult());
+
+        producer.syncSendOrderly(dto, "order-1");
+
+        verify(evidenceDomain).interceptMessageSend("goods:spu:audit:pass", "plain-content");
+        verify(rocketProducer).send(any(org.apache.rocketmq.common.message.Message.class),
+                any(org.apache.rocketmq.client.producer.MessageQueueSelector.class), eq("order-1"));
+    }
+
+    @Test
+    @DisplayName("异步发送: 钩子后投递")
+    void asyncSend_delegatesHook_thenSends() throws Exception {
+        LocalMessageDTO dto = message();
+        when(evidenceDomain.interceptMessageSend("goods:spu:audit:pass", "plain-content")).thenReturn(1);
+        when(localMessageDomain.preSave(dto, CommonEnum.YesOrNo.YES)).thenReturn(1L);
+
+        producer.asyncSend(dto, null);
+
+        verify(evidenceDomain).interceptMessageSend("goods:spu:audit:pass", "plain-content");
+        verify(rocketProducer).send(any(org.apache.rocketmq.common.message.Message.class),
+                any(org.apache.rocketmq.client.producer.SendCallback.class));
     }
 }
