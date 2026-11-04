@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
 /**
  * 供应商交易宽表(逻辑)
  *
- * <p>粒度 = 一次成交/退款/供货统计事件对某供应商的一份贡献; 查询侧 SUM 还原</p>
+ * <p>粒度 = 一次成交/退款/发货事件对某供应商的一份贡献; 查询侧 SUM 还原</p>
  */
 @EqualsAndHashCode(callSuper = true)
 @Data

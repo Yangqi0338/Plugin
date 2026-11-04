@@ -24,9 +24,12 @@ public class BiSettleDoneEvent implements Serializable {
     /** 归属供应商账号 */
     private Long supplierId;
 
-    /** 结算金额 */
+    /** 结算单应结毛额 */
     private Money settleAmount;
 
-    /** 业务真实发生时间(结算单生成时刻) */
+    /** 保证金抽成金额; 实际入账 = settleAmount - depositAmount */
+    private Money depositAmount;
+
+    /** 实际入账时间 */
     private LocalDateTime occurredAt;
 }

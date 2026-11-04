@@ -351,7 +351,7 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
         query.addField("COUNT(DISTINCT supplier_order_id) AS order_count");
         query.addGroupField("stat_date");
         BizCountMap map = statSumDomain.sum(TradeDO.class,
-                dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_PAY),
+                dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_DELIVER),
                 toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), query);
         Map<String, Money> byDate = new HashMap<>();
         if (CollUtil.isNotEmpty(map)) {

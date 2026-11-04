@@ -19,6 +19,9 @@ public abstract class TradeFieldsDO extends BIBaseDO {
     /** 本次成交订单数增量 */
     protected Integer payOrderCount;
 
+    /** 本次供货订单数增量(全部发货完成) */
+    protected Integer supplyOrderCount;
+
     /** 本次退款金额增量 */
     protected Money refundAmount;
 

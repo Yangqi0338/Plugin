@@ -154,7 +154,9 @@ class SupplierWorkbenchStatDomainImplTest {
         when(statSumDomain.sum(eq(SettlementDO.class), eq(SUPPLIER_ID), any(), any(), any()))
                 .thenReturn(map(Map.of("stat_date", LocalDateTime.now().toLocalDate().withDayOfMonth(1).toString(),
                         "settle_amount", 20000L)));
-        when(statSumDomain.sum(eq(TradeDO.class), anyMap(), any(), any(), any()))
+        when(statSumDomain.sum(eq(TradeDO.class),
+                eq(Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_DELIVER")),
+                any(), any(), any()))
                 .thenReturn(map(Map.of("stat_date", LocalDateTime.now().toLocalDate().withDayOfMonth(1).toString(),
                         "order_count", 20)));
 

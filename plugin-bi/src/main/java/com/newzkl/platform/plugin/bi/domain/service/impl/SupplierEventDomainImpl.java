@@ -15,6 +15,7 @@ import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierGoodsBehaviorType;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
 import com.newzkl.platform.plugin.bi.model.event.BiGoodsBehaviorEvent;
+import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
 import com.newzkl.platform.plugin.bi.model.event.BiRefundPassEvent;
@@ -153,13 +154,31 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
     }
 
     @Override
+    public void onOrderDelivered(BiOrderDeliveryDoneEvent event, String eventId) {
+        if (event == null || StrUtil.isBlank(eventId) || event.getSupplierId() == null
+                || event.getOrderId() == null) {
+            log.warn("[BI][supplier] 发货完成事件缺少订单、供应商或事件ID, 跳过");
+            return;
+        }
+        LocalDateTime occurredAt = event.getOccurredAt();
+        TradeDO trade = new TradeDO();
+        trade.setSupplierOrderId(event.getOrderId());
+        trade.setSupplyOrderCount(1);
+        trade.setStatDate(businessDate(occurredAt));
+        eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, event.getSupplierId(), event.getOrderId(),
+                BiEventType.SUPPLIER_TRADE_DELIVER, occurredAt, eventId + ":trade:" + event.getSupplierId());
+    }
+
+    @Override
     public void onSettlement(BiSettleDoneEvent event, String eventId) {
         if (event == null || StrUtil.isBlank(eventId) || event.getSupplierId() == null) {
             log.warn("[BI][supplier] 结算事件缺少供应商或事件ID, 跳过");
             return;
         }
+        Money settleAmount = event.getSettleAmount() == null ? Money.ZERO : event.getSettleAmount();
+        Money depositAmount = event.getDepositAmount() == null ? Money.ZERO : event.getDepositAmount();
         SettlementDO row = new SettlementDO();
-        row.setSettleAmount(event.getSettleAmount());
+        row.setSettleAmount(settleAmount.subtract(depositAmount));
         row.setStatDate(businessDate(event.getOccurredAt()));
         eventWriteDomain.write(row, AccountEnum.Client.SUPPLIER, event.getSupplierId(),
                 event.getSettleRecordId(), BiEventType.SUPPLIER_SETTLEMENT, event.getOccurredAt(), eventId);
