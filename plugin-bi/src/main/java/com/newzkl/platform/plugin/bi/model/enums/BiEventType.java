@@ -105,6 +105,8 @@ public enum BiEventType {
     SUPPLIER_TRADE_PAY,
     /** 退款成功: 供应商交易退款增量 */
     SUPPLIER_TRADE_REFUND,
+    /** 全部发货完成: 供应商供货订单增量 */
+    SUPPLIER_TRADE_DELIVER,
     /** 支付成功: 供应商商品销售明细增量 */
     SUPPLIER_GOODS_SALE,
     /** 退款成功: 供应商商品销售退款明细增量 */

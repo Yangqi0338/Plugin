@@ -13,6 +13,7 @@ import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierGoodsBehaviorType;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
 import com.newzkl.platform.plugin.bi.model.event.BiGoodsBehaviorEvent;
+import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
 import com.newzkl.platform.plugin.bi.model.event.BiRefundPassEvent;
@@ -133,12 +134,33 @@ class SupplierEventDomainImplTest {
     }
 
     @Test
-    @DisplayName("结算完成按结算单写一行总金额")
-    void shouldWriteSettlementTotalRow() {
+    @DisplayName("全部发货完成写一条供货订单交易行")
+    void shouldWriteSupplyOrderRow() {
+        BiOrderDeliveryDoneEvent event = new BiOrderDeliveryDoneEvent(ORDER_ID, "ORD-1", SUPPLIER_ID, OCCURRED_AT);
+
+        domain.onOrderDelivered(event, "evt-5");
+
+        ArgumentCaptor<BIBaseDO> captor = ArgumentCaptor.forClass(BIBaseDO.class);
+        ArgumentCaptor<Long> factIdCaptor = ArgumentCaptor.forClass(Long.class);
+        ArgumentCaptor<String> eventIdCaptor = ArgumentCaptor.forClass(String.class);
+        verify(eventWriteDomain).write(captor.capture(), any(), any(), factIdCaptor.capture(),
+                eq(BiEventType.SUPPLIER_TRADE_DELIVER), any(), eventIdCaptor.capture());
+        TradeDO trade = (TradeDO) captor.getValue();
+        assertEquals(1, trade.getSupplyOrderCount());
+        assertEquals(ORDER_ID, trade.getSupplierOrderId());
+        assertEquals("2025-03-01", trade.getStatDate());
+        assertEquals(ORDER_ID, factIdCaptor.getValue());
+        assertEquals("evt-5:trade:" + SUPPLIER_ID, eventIdCaptor.getValue());
+    }
+
+    @Test
+    @DisplayName("结算实际入账金额扣除保证金抽成")
+    void shouldWriteSettlementCreditedAmount() {
         BiSettleDoneEvent event = new BiSettleDoneEvent();
         event.setSettleRecordId(300L);
         event.setSupplierId(SUPPLIER_ID);
         event.setSettleAmount(Money.of(1000L));
+        event.setDepositAmount(Money.of(200L));
         event.setOccurredAt(OCCURRED_AT);
 
         domain.onSettlement(event, "evt-3");
@@ -149,7 +171,7 @@ class SupplierEventDomainImplTest {
         verify(eventWriteDomain).write(captor.capture(), any(), any(), factIdCaptor.capture(), any(), any(),
                 eventIdCaptor.capture());
         SettlementDO row = (SettlementDO) captor.getValue();
-        assertEquals(Money.of(1000L), row.getSettleAmount());
+        assertEquals(Money.of(800L), row.getSettleAmount());
         assertEquals(300L, factIdCaptor.getValue());
         assertEquals("evt-3", eventIdCaptor.getValue());
     }
