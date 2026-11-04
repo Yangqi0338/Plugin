@@ -11,6 +11,7 @@ import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
@@ -40,6 +41,17 @@ public class SupplierWorkbenchServiceImpl implements SupplierWorkbenchService {
         }
         return BiCache.getOrSet("bi:supplier:workbench:overview:" + accountId,
                 BiProperties.supplierCacheTtl, () -> workbenchStatDomain.overview(accountId));
+    }
+
+    @Override
+    public SupplierWorkbenchCurrentRes currentMetrics() {
+        Long accountId = SecurityUtils.getAccountId();
+        if (accountId == null) {
+            log.warn("[BI][supplier] 工作台当前值缺少登录账号, fail-closed");
+            return new SupplierWorkbenchCurrentRes();
+        }
+        return BiCache.getOrSet("bi:supplier:workbench:current:" + accountId,
+                BiProperties.supplierCacheTtl, () -> workbenchStatDomain.currentMetrics(accountId));
     }
 
     @Override

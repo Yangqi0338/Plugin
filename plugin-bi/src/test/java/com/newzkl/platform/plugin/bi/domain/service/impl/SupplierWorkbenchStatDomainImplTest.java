@@ -15,6 +15,7 @@ import com.newzkl.platform.plugin.bi.model.dto.SupplierSpuBrief;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -65,6 +66,8 @@ class SupplierWorkbenchStatDomainImplTest {
         SupplierWorkbenchOverviewRes res = domain.overview(null);
         assertEquals(0, res.getTodayTrade().getPayOrderCount());
         assertNull(res.getTradeRatios().getPayAmountRatio());
+        SupplierWorkbenchCurrentRes current = domain.currentMetrics(null);
+        assertEquals(0, current.getOnShelfSkuCount());
         assertTrue(domain.goodsSalesTop(null, 7).isEmpty());
         assertEquals(0L, domain.dailySales(null, 7, 1, 10).getTotal());
     }
@@ -80,6 +83,18 @@ class SupplierWorkbenchStatDomainImplTest {
                 .thenReturn(map(Map.of("uv_count", 9)));
         when(statSumDomain.sum(eq(UvDO.class), anyMap(), eq(BiStatRange.YESTERDAY), any()))
                 .thenReturn(map(Map.of("uv_count", 8)));
+
+        SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID);
+
+        assertEquals(Money.of(100000L), res.getTodayTrade().getPayAmount());
+        assertEquals(10, res.getTodayTrade().getPayOrderCount());
+        assertEquals(Money.of(80000L), res.getYesterdayTrade().getPayAmount());
+        assertEquals(new BigDecimal("25.0"), res.getTradeRatios().getPayAmountRatio());
+    }
+
+    @Test
+    @DisplayName("当前值独立返回在架、待审核、市场、渠道、保证金与席位")
+    void shouldAssembleCurrentMetrics() {
         SupplierCurrentValueInfo current = new SupplierCurrentValueInfo();
         current.setOnShelfSkuCount(23);
         current.setPendingAuditSkuCount(5);
@@ -90,15 +105,15 @@ class SupplierWorkbenchStatDomainImplTest {
         current.setSeatTotal(50);
         when(currentValueApi.current(SUPPLIER_ID)).thenReturn(current);
 
-        SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID);
+        SupplierWorkbenchCurrentRes res = domain.currentMetrics(SUPPLIER_ID);
 
-        assertEquals(Money.of(100000L), res.getTodayTrade().getPayAmount());
-        assertEquals(10, res.getTodayTrade().getPayOrderCount());
-        assertEquals(Money.of(80000L), res.getYesterdayTrade().getPayAmount());
-        assertEquals(new BigDecimal("25.0"), res.getTradeRatios().getPayAmountRatio());
-        assertEquals(23, res.getCurrent().getOnShelfSkuCount());
-        assertEquals(10, res.getCurrent().getSeatUsed());
-        assertEquals(50, res.getCurrent().getSeatTotal());
+        assertEquals(23, res.getOnShelfSkuCount());
+        assertEquals(5, res.getPendingAuditSkuCount());
+        assertEquals(5, res.getDistributedMarketCount());
+        assertEquals(123, res.getCoveredChannelCount());
+        assertEquals(Money.of(100000L), res.getDepositAmount());
+        assertEquals(10, res.getSeatUsed());
+        assertEquals(50, res.getSeatTotal());
     }
 
     @Test

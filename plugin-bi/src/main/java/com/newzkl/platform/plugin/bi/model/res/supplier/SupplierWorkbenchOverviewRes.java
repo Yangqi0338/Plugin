@@ -28,9 +28,6 @@ public class SupplierWorkbenchOverviewRes implements Serializable {
     /** 流量环比 */
     private TrafficRatios trafficRatios = new TrafficRatios();
 
-    /** 当前值 */
-    private CurrentMetrics current = new CurrentMetrics();
-
     @Data
     public static class TradeMetrics implements Serializable {
         /** 成交金额 */
@@ -66,16 +63,5 @@ public class SupplierWorkbenchOverviewRes implements Serializable {
     public static class TrafficRatios implements Serializable {
         private BigDecimal visitorCountRatio;
         private BigDecimal clickCountRatio;
-    }
-
-    @Data
-    public static class CurrentMetrics implements Serializable {
-        private Integer onShelfSkuCount = 0;
-        private Integer pendingAuditSkuCount = 0;
-        private Integer distributedMarketCount = 0;
-        private Integer coveredChannelCount = 0;
-        private Money depositAmount = Money.ZERO;
-        private Integer seatUsed = 0;
-        private Integer seatTotal = 0;
     }
 }

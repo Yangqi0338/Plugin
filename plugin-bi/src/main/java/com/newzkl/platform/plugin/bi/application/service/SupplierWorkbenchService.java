@@ -4,6 +4,7 @@ import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
@@ -14,6 +15,8 @@ import java.util.List;
 public interface SupplierWorkbenchService {
 
     SupplierWorkbenchOverviewRes overview();
+
+    SupplierWorkbenchCurrentRes currentMetrics();
 
     SupplierWorkbenchTrendRes trend();
 

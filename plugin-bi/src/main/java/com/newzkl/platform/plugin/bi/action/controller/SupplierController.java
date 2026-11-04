@@ -11,6 +11,7 @@ import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
@@ -38,11 +39,21 @@ public class SupplierController {
     /**
      * 供应商工作台经营总览
      *
-     * @return 今日/昨日经营指标、流量指标、当前值与环比
+     * @return 今日/昨日经营指标、流量指标与环比
      */
     @PostMapping("/workbench/overview")
     public PlatformResult<SupplierWorkbenchOverviewRes> workbenchOverview() {
         return PlatformResult.success(supplierWorkbenchService.overview());
+    }
+
+    /**
+     * 供应商工作台当前值
+     *
+     * @return 在架 SKU、待审核 SKU、已分发市场、覆盖渠道、保证金、商品席位
+     */
+    @PostMapping("/workbench/current")
+    public PlatformResult<SupplierWorkbenchCurrentRes> workbenchCurrent() {
+        return PlatformResult.success(supplierWorkbenchService.currentMetrics());
     }
 
     /**

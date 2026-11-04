@@ -21,8 +21,8 @@ import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes.SupplierDailySalesItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.CurrentMetrics;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TradeMetrics;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TrafficMetrics;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
@@ -89,16 +89,24 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
                 res.getYesterdayTraffic().getVisitorCount()));
         res.getTrafficRatios().setClickCountRatio(ratio(res.getTodayTraffic().getClickCount(),
                 res.getYesterdayTraffic().getClickCount()));
+        return res;
+    }
+
+    @Override
+    public SupplierWorkbenchCurrentRes currentMetrics(Long supplierId) {
+        SupplierWorkbenchCurrentRes res = new SupplierWorkbenchCurrentRes();
+        if (supplierId == null) {
+            log.warn("[BI][supplier] 工作台当前值缺少供应商账号, fail-closed");
+            return res;
+        }
         SupplierCurrentValueInfo current = currentValueApi.current(supplierId);
-        CurrentMetrics cm = new CurrentMetrics();
-        cm.setOnShelfSkuCount(current.getOnShelfSkuCount());
-        cm.setPendingAuditSkuCount(current.getPendingAuditSkuCount());
-        cm.setDistributedMarketCount(current.getDistributedMarketCount());
-        cm.setCoveredChannelCount(current.getCoveredChannelCount());
-        cm.setDepositAmount(current.getDepositAmount());
-        cm.setSeatUsed(current.getSeatUsed());
-        cm.setSeatTotal(current.getSeatTotal());
-        res.setCurrent(cm);
+        res.setOnShelfSkuCount(current.getOnShelfSkuCount());
+        res.setPendingAuditSkuCount(current.getPendingAuditSkuCount());
+        res.setDistributedMarketCount(current.getDistributedMarketCount());
+        res.setCoveredChannelCount(current.getCoveredChannelCount());
+        res.setDepositAmount(current.getDepositAmount());
+        res.setSeatUsed(current.getSeatUsed());
+        res.setSeatTotal(current.getSeatTotal());
         return res;
     }
 

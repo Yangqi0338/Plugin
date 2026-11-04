@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service;
 
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
 
@@ -16,6 +17,9 @@ public interface SupplierWorkbenchStatDomain {
 
     /** 经营总览 */
     SupplierWorkbenchOverviewRes overview(Long supplierId);
+
+    /** 当前值 */
+    SupplierWorkbenchCurrentRes currentMetrics(Long supplierId);
 
     /** 本月/上月同期趋势 */
     SupplierWorkbenchTrendRes trend(Long supplierId);
