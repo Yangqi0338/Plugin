@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -27,11 +28,18 @@ public class StatUnionRepositoryImpl extends RepositorySupport implements StatUn
     @Override
     public <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Long userId, LocalDate from, LocalDate to,
                                                      QuerySupport query) {
+        Map<String, Object> filters = userId == null ? null : Map.of("user_id", userId);
+        return sumUnion(entityClass, filters, from, to, query);
+    }
+
+    @Override
+    public <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Map<String, Object> dimFilters,
+                                                     LocalDate from, LocalDate to, QuerySupport query) {
         BizCountMap countMap = unionWideTableDAO.sumUnionMapOne(
                 TableNameResolver.realtimeTable(entityClass),
                 TableNameResolver.dayTable(entityClass),
                 String.join(", ", UnionWideTableDAO.allColumns(entityClass)),
-                userId,
+                dimFilters,
                 // 实时表按事件时间收成整天; 日表按业务日期(= 记录自身 eventTime 的日历日)
                 from == null ? null : from.atStartOfDay(),
                 to == null ? null : to.atTime(LocalTime.MAX),

@@ -16,18 +16,13 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierCurrentValueInfo;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierSpuBrief;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
+import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.*;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes.SupplierDailySalesItemRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TradeMetrics;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TrafficMetrics;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes.TrendPoint;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes.TrendSeries;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,12 +33,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 /**
  * 供应商工作台统计领域实现
@@ -65,30 +55,23 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
     private final SupplierGoodsApi supplierGoodsApi;
 
     @Override
-    public SupplierWorkbenchOverviewRes overview(Long supplierId) {
+    public SupplierWorkbenchOverviewRes overview(Long supplierId, SupplierOverviewPeriod period) {
+        SupplierOverviewPeriod safePeriod = period == null ? SupplierOverviewPeriod.TODAY : period;
         SupplierWorkbenchOverviewRes res = new SupplierWorkbenchOverviewRes();
+        res.setPeriod(safePeriod);
         if (supplierId == null) {
             log.warn("[BI][supplier] 工作台总览缺少供应商账号, fail-closed");
             return res;
         }
-        res.setTodayTrade(tradeMetrics(supplierId, BiStatRange.TODAY));
-        res.setYesterdayTrade(tradeMetrics(supplierId, BiStatRange.YESTERDAY));
-        res.setTodayTraffic(trafficMetrics(supplierId, BiStatRange.TODAY));
-        res.setYesterdayTraffic(trafficMetrics(supplierId, BiStatRange.YESTERDAY));
-        res.getTradeRatios().setPayAmountRatio(ratio(res.getTodayTrade().getPayAmount().getAmount(),
-                res.getYesterdayTrade().getPayAmount().getAmount()));
-        res.getTradeRatios().setPayOrderCountRatio(ratio(res.getTodayTrade().getPayOrderCount(),
-                res.getYesterdayTrade().getPayOrderCount()));
-        res.getTradeRatios().setBuyerCountRatio(ratio(res.getTodayTrade().getBuyerCount(),
-                res.getYesterdayTrade().getBuyerCount()));
-        res.getTradeRatios().setRefundAmountRatio(ratio(res.getTodayTrade().getRefundAmount().getAmount(),
-                res.getYesterdayTrade().getRefundAmount().getAmount()));
-        res.getTradeRatios().setRefundOrderCountRatio(ratio(res.getTodayTrade().getRefundOrderCount(),
-                res.getYesterdayTrade().getRefundOrderCount()));
-        res.getTrafficRatios().setVisitorCountRatio(ratio(res.getTodayTraffic().getVisitorCount(),
-                res.getYesterdayTraffic().getVisitorCount()));
-        res.getTrafficRatios().setClickCountRatio(ratio(res.getTodayTraffic().getClickCount(),
-                res.getYesterdayTraffic().getClickCount()));
+        LocalDate today = LocalDate.now();
+        int days = safePeriod.getDays();
+        LocalDate currentStart = today.minusDays(days - 1L);
+        LocalDate previousEnd = currentStart.minusDays(1L);
+        LocalDate previousStart = previousEnd.minusDays(days - 1L);
+        res.setCurrentTrade(tradeMetrics(supplierId, currentStart, today));
+        res.setPreviousTrade(tradeMetrics(supplierId, previousStart, previousEnd));
+        res.setCurrentTraffic(trafficMetrics(supplierId, currentStart, today));
+        res.setPreviousTraffic(trafficMetrics(supplierId, previousStart, previousEnd));
         return res;
     }
 
@@ -290,12 +273,13 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
 
     // ==================== 私有 ====================
 
-    private TradeMetrics tradeMetrics(Long supplierId, BiStatRange range) {
+    private TradeMetrics tradeMetrics(Long supplierId, LocalDate start, LocalDate end) {
         TradeMetrics metrics = new TradeMetrics();
         QuerySupport payQuery = new QuerySupport();
         payQuery.addSumField("pay_amount", "pay_order_count");
-        BizCountMap payMap = statSumDomain.sum(TradeDO.class,
-                dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_PAY), range, payQuery);
+        BizCountMap payMap = statSumDomain.sumAcrossTables(TradeDO.class,
+                dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_PAY),
+                toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), payQuery);
         if (CollUtil.isNotEmpty(payMap)) {
             Map<String, Object> row = payMap.getFirst();
             metrics.setPayAmount(toMoney(row.get("pay_amount")));
@@ -305,29 +289,36 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
         QuerySupport refundQuery = new QuerySupport();
         refundQuery.addSumField("refund_amount");
         refundQuery.addField("COUNT(DISTINCT supplier_order_id) AS refund_order_count");
-        BizCountMap refundMap = statSumDomain.sum(TradeDO.class,
-                dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_REFUND), range, refundQuery);
+        BizCountMap refundMap = statSumDomain.sumAcrossTables(TradeDO.class,
+                dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_REFUND),
+                toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), refundQuery);
         if (CollUtil.isNotEmpty(refundMap)) {
             Map<String, Object> row = refundMap.getFirst();
             metrics.setRefundAmount(toMoney(row.get("refund_amount")));
             metrics.setRefundOrderCount(toInt(row.get("refund_order_count")));
         }
-        metrics.setBuyerCount(uvCount(supplierId, SupplierUvMetricType.PAY_BUYER, range));
+        metrics.setBuyerCount(distinctUvCount(supplierId, SupplierUvMetricType.PAY_BUYER, start, end));
         return metrics;
     }
 
-    private TrafficMetrics trafficMetrics(Long supplierId, BiStatRange range) {
+    private TrafficMetrics trafficMetrics(Long supplierId, LocalDate start, LocalDate end) {
         TrafficMetrics metrics = new TrafficMetrics();
-        metrics.setVisitorCount(uvCount(supplierId, SupplierUvMetricType.GOODS_VISIT, range));
-        metrics.setClickCount(uvCount(supplierId, SupplierUvMetricType.GOODS_CLICK, range));
+        metrics.setVisitorCount(distinctUvCount(supplierId, SupplierUvMetricType.GOODS_VISIT, start, end));
+        metrics.setClickCount(distinctUvCount(supplierId, SupplierUvMetricType.GOODS_CLICK, start, end));
         return metrics;
     }
 
-    private int uvCount(Long supplierId, SupplierUvMetricType metricType, BiStatRange range) {
+    /**
+     * 周期内按对象全局去重
+     *
+     * <p>实时表与日表合并成单一集合后 COUNT(DISTINCT object_id), 不能两张表各自去重后相加</p>
+     */
+    private int distinctUvCount(Long supplierId, SupplierUvMetricType metricType, LocalDate start, LocalDate end) {
         QuerySupport query = new QuerySupport();
-        query.addField("COUNT(*) AS uv_count");
-        BizCountMap map = statSumDomain.sum(UvDO.class,
-                dimFiltersMetric(supplierId, metricType), range, query);
+        query.addField("COUNT(DISTINCT object_id) AS uv_count");
+        BizCountMap map = statSumDomain.sumAcrossTables(UvDO.class,
+                dimFiltersMetric(supplierId, metricType),
+                toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), query);
         if (CollUtil.isEmpty(map)) {
             return 0;
         }

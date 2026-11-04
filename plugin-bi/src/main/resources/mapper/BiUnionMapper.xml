@@ -17,14 +17,22 @@
         SELECT ${query.fieldSQL} FROM (
             SELECT ${columns} FROM ${realtimeTable}
             <where>
-                <if test="userId != null">user_id = #{userId}</if>
+                <if test="dimFilters != null">
+                    <foreach collection="dimFilters" index="column" item="value">
+                        AND ${column} = #{value}
+                    </foreach>
+                </if>
                 <if test="fromTime != null">AND event_time &gt;= #{fromTime}</if>
                 <if test="toTime != null">AND event_time &lt;= #{toTime}</if>
             </where>
             UNION ALL
             SELECT ${columns} FROM ${dayTable}
             <where>
-                <if test="userId != null">user_id = #{userId}</if>
+                <if test="dimFilters != null">
+                    <foreach collection="dimFilters" index="column" item="value">
+                        AND ${column} = #{value}
+                    </foreach>
+                </if>
                 <if test="fromDate != null">AND biz_date &gt;= #{fromDate}</if>
                 <if test="toDate != null">AND biz_date &lt;= #{toDate}</if>
             </where>

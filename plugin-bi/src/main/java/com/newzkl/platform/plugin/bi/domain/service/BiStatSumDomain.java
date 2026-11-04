@@ -109,4 +109,20 @@ public interface BiStatSumDomain {
      */
     <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Long userId, DateTime startTime,
                                                      DateTime endTime, QuerySupport query);
+
+    /**
+     * 按业务维度过滤后做显式日期区间跨表聚合
+     *
+     * <p>供跨表全局去重指标使用(如 UV: 实时表与日表合并后 {@code COUNT(DISTINCT object_id)}),
+     * 避免两张表各自去重后相加导致同一对象重复计数</p>
+     *
+     * @param entityClass 宽表实体
+     * @param dimFilters  维度列过滤
+     * @param startTime   开始时间(含, 整天), null 表示不限
+     * @param endTime     结束时间(含, 整天), null 表示不限
+     * @param query       字段/分组/排序声明
+     * @return 聚合结果, 无数据返回 null
+     */
+    <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Map<String, Object> dimFilters,
+                                                     DateTime startTime, DateTime endTime, QuerySupport query);
 }

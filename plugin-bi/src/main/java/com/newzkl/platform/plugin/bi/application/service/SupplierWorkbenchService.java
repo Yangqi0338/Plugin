@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.application.service;
 
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierOverviewReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
@@ -14,7 +15,7 @@ import java.util.List;
 /** 供应商工作台应用服务 */
 public interface SupplierWorkbenchService {
 
-    SupplierWorkbenchOverviewRes overview();
+    SupplierWorkbenchOverviewRes overview(SupplierOverviewReq req);
 
     SupplierWorkbenchCurrentRes currentMetrics();
 

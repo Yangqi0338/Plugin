@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.bi.application.service.SupplierBlockchainStatS
 import com.newzkl.platform.plugin.bi.application.service.SupplierWorkbenchService;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierOverviewReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceOverviewRes;
@@ -39,11 +40,13 @@ public class SupplierController {
     /**
      * 供应商工作台经营总览
      *
-     * @return 今日/昨日经营指标、流量指标与环比
+     * @param req 统计周期, 缺省今日
+     * @return 本周期/上周期经营指标与流量指标
      */
     @PostMapping("/workbench/overview")
-    public PlatformResult<SupplierWorkbenchOverviewRes> workbenchOverview() {
-        return PlatformResult.success(supplierWorkbenchService.overview());
+    public PlatformResult<SupplierWorkbenchOverviewRes> workbenchOverview(
+            @RequestBody(required = false) SupplierOverviewReq req) {
+        return PlatformResult.success(supplierWorkbenchService.overview(req));
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service;
 
+import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
@@ -16,7 +17,7 @@ import java.util.List;
 public interface SupplierWorkbenchStatDomain {
 
     /** 经营总览 */
-    SupplierWorkbenchOverviewRes overview(Long supplierId);
+    SupplierWorkbenchOverviewRes overview(Long supplierId, SupplierOverviewPeriod period);
 
     /** 当前值 */
     SupplierWorkbenchCurrentRes currentMetrics(Long supplierId);

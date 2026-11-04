@@ -12,6 +12,7 @@ import java.lang.reflect.Modifier;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -30,7 +31,7 @@ public interface UnionWideTableDAO {
      * @param realtimeTable 实时宽表名
      * @param dayTable      日宽表名
      * @param columns       两侧共用的列清单(逗号分隔, 见 {@link #allColumns(Class)})
-     * @param userId        统计主体(为 null 不按主体过滤)
+     * @param dimFilters    维度列过滤(为 null 或空不按维度过滤)
      * @param fromTime      实时表事件时间下界(含), 为 null 不限
      * @param toTime        实时表事件时间上界(含), 为 null 不限
      * @param fromDate      日表业务日期下界(含), 为 null 不限
@@ -41,7 +42,7 @@ public interface UnionWideTableDAO {
     BizCountMap sumUnionMapOne(@Param("realtimeTable") String realtimeTable,
                                @Param("dayTable") String dayTable,
                                @Param("columns") String columns,
-                               @Param("userId") Long userId,
+                               @Param("dimFilters") Map<String, Object> dimFilters,
                                @Param("fromTime") LocalDateTime fromTime,
                                @Param("toTime") LocalDateTime toTime,
                                @Param("fromDate") LocalDate fromDate,

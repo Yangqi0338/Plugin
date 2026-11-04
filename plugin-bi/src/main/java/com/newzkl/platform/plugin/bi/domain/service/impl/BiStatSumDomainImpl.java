@@ -115,6 +115,12 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
         return unionRepo.sumUnion(entityClass, userId, toLocalDate(startTime), toLocalDate(endTime), query);
     }
 
+    @Override
+    public <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Map<String, Object> dimFilters,
+                                                            DateTime startTime, DateTime endTime, QuerySupport query) {
+        return unionRepo.sumUnion(entityClass, dimFilters, toLocalDate(startTime), toLocalDate(endTime), query);
+    }
+
     // ==================== 私有 ====================
 
     /**

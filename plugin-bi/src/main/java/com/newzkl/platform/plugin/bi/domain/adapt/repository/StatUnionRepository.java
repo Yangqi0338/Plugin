@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 
 import java.time.LocalDate;
+import java.util.Map;
 
 /**
  * 跨表宽表聚合仓储
@@ -27,4 +28,17 @@ public interface StatUnionRepository {
      */
     <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Long userId, LocalDate from, LocalDate to,
                                               QuerySupport query);
+
+    /**
+     * 跨表聚合并按业务维度过滤
+     *
+     * @param entityClass 宽表实体
+     * @param dimFilters  维度列过滤(如 user_id/metric_type)
+     * @param from        开始日(含), null 表示该端不限
+     * @param to          结束日(含), null 表示该端不限
+     * @param query       字段/分组/排序声明
+     * @return 聚合结果, 无数据返回 null
+     */
+    <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Map<String, Object> dimFilters,
+                                              LocalDate from, LocalDate to, QuerySupport query);
 }

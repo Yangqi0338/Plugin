@@ -12,7 +12,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierCurrentValueInfo;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierSpuBrief;
-import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
+import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
@@ -63,9 +63,9 @@ class SupplierWorkbenchStatDomainImplTest {
     @Test
     @DisplayName("账号缺失 fail-closed 返回空结构")
     void shouldFailClosedWhenSupplierMissing() {
-        SupplierWorkbenchOverviewRes res = domain.overview(null);
-        assertEquals(0, res.getTodayTrade().getPayOrderCount());
-        assertNull(res.getTradeRatios().getPayAmountRatio());
+        SupplierWorkbenchOverviewRes res = domain.overview(null, SupplierOverviewPeriod.TODAY);
+        assertEquals(0, res.getCurrentTrade().getPayOrderCount());
+        assertEquals(SupplierOverviewPeriod.TODAY, res.getPeriod());
         SupplierWorkbenchCurrentRes current = domain.currentMetrics(null);
         assertEquals(0, current.getOnShelfSkuCount());
         assertTrue(domain.goodsSalesTop(null, 7).isEmpty());
@@ -73,23 +73,37 @@ class SupplierWorkbenchStatDomainImplTest {
     }
 
     @Test
-    @DisplayName("总览今日/昨日交易与流量按账号聚合并计算环比")
-    void shouldAssembleOverview() {
-        when(statSumDomain.sum(eq(TradeDO.class), anyMap(), eq(BiStatRange.TODAY), any()))
-                .thenReturn(map(Map.of("pay_amount", Money.of(100000L), "pay_order_count", 10)));
-        when(statSumDomain.sum(eq(TradeDO.class), anyMap(), eq(BiStatRange.YESTERDAY), any()))
-                .thenReturn(map(Map.of("pay_amount", Money.of(80000L), "pay_order_count", 8)));
-        when(statSumDomain.sum(eq(UvDO.class), anyMap(), eq(BiStatRange.TODAY), any()))
-                .thenReturn(map(Map.of("uv_count", 9)));
-        when(statSumDomain.sum(eq(UvDO.class), anyMap(), eq(BiStatRange.YESTERDAY), any()))
-                .thenReturn(map(Map.of("uv_count", 8)));
+    @DisplayName("近3天总览返回本周期与等长上周期交易/流量")
+    void shouldAssemblePeriodOverview() {
+        Map<String, Object> payFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_PAY");
+        Map<String, Object> refundFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_REFUND");
+        when(statSumDomain.sumAcrossTables(eq(TradeDO.class), eq(payFilter), any(), any(), any()))
+                .thenReturn(map(Map.of("pay_amount", Money.of(30000L), "pay_order_count", 3)),
+                        map(Map.of("pay_amount", Money.of(20000L), "pay_order_count", 2)));
+        when(statSumDomain.sumAcrossTables(eq(TradeDO.class), eq(refundFilter), any(), any(), any()))
+                .thenReturn(map(Map.of("refund_amount", Money.of(1000L), "refund_order_count", 1)),
+                        map(Map.of("refund_amount", Money.of(500L), "refund_order_count", 1)));
+        stubUvCount("PAY_BUYER", 3, 2);
+        stubUvCount("GOODS_VISIT", 10, 8);
+        stubUvCount("GOODS_CLICK", 5, 4);
 
-        SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID);
+        SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID, SupplierOverviewPeriod.LAST_3_DAYS);
 
-        assertEquals(Money.of(100000L), res.getTodayTrade().getPayAmount());
-        assertEquals(10, res.getTodayTrade().getPayOrderCount());
-        assertEquals(Money.of(80000L), res.getYesterdayTrade().getPayAmount());
-        assertEquals(new BigDecimal("25.0"), res.getTradeRatios().getPayAmountRatio());
+        assertEquals(SupplierOverviewPeriod.LAST_3_DAYS, res.getPeriod());
+        assertEquals(Money.of(30000L), res.getCurrentTrade().getPayAmount());
+        assertEquals(3, res.getCurrentTrade().getPayOrderCount());
+        assertEquals(3, res.getCurrentTrade().getBuyerCount());
+        assertEquals(Money.of(1000L), res.getCurrentTrade().getRefundAmount());
+        assertEquals(1, res.getCurrentTrade().getRefundOrderCount());
+        assertEquals(Money.of(20000L), res.getPreviousTrade().getPayAmount());
+        assertEquals(2, res.getPreviousTrade().getPayOrderCount());
+        assertEquals(2, res.getPreviousTrade().getBuyerCount());
+        assertEquals(Money.of(500L), res.getPreviousTrade().getRefundAmount());
+        assertEquals(1, res.getPreviousTrade().getRefundOrderCount());
+        assertEquals(10, res.getCurrentTraffic().getVisitorCount());
+        assertEquals(5, res.getCurrentTraffic().getClickCount());
+        assertEquals(8, res.getPreviousTraffic().getVisitorCount());
+        assertEquals(4, res.getPreviousTraffic().getClickCount());
     }
 
     @Test
@@ -178,6 +192,12 @@ class SupplierWorkbenchStatDomainImplTest {
         var trend = domain.trend(SUPPLIER_ID);
         assertTrue(trend.getSettlement().getCurrentMonth().size() >= 1);
         assertEquals(20L, trend.getSupplyOrder().getCurrentCount());
+    }
+
+    private void stubUvCount(String metricType, int current, int previous) {
+        when(statSumDomain.sumAcrossTables(eq(UvDO.class),
+                eq(Map.of("user_id", SUPPLIER_ID, "metric_type", metricType)), any(), any(), any()))
+                .thenReturn(map(Map.of("uv_count", current)), map(Map.of("uv_count", previous)));
     }
 
     private BizCountMap map(Map<String, Object> row) {

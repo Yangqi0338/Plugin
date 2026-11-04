@@ -7,8 +7,10 @@ import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierCurrentValueApi;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierWorkbenchStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierTodoCountInfo;
+import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierOverviewReq;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrentRes;
@@ -33,14 +35,19 @@ public class SupplierWorkbenchServiceImpl implements SupplierWorkbenchService {
     private final SupplierCurrentValueApi currentValueApi;
 
     @Override
-    public SupplierWorkbenchOverviewRes overview() {
+    public SupplierWorkbenchOverviewRes overview(SupplierOverviewReq req) {
+        SupplierOverviewPeriod period = req == null || req.getPeriod() == null
+                ? SupplierOverviewPeriod.TODAY : req.getPeriod();
+        SupplierWorkbenchOverviewRes res = new SupplierWorkbenchOverviewRes();
+        res.setPeriod(period);
         Long accountId = SecurityUtils.getAccountId();
         if (accountId == null) {
             log.warn("[BI][supplier] 工作台总览缺少登录账号, fail-closed");
-            return new SupplierWorkbenchOverviewRes();
+            return res;
         }
-        return BiCache.getOrSet("bi:supplier:workbench:overview:" + accountId,
-                BiProperties.supplierCacheTtl, () -> workbenchStatDomain.overview(accountId));
+        String key = "bi:supplier:workbench:overview:" + accountId + ":" + period.name();
+        return BiCache.getOrSet(key, BiProperties.supplierCacheTtl,
+                () -> workbenchStatDomain.overview(accountId, period));
     }
 
     @Override
