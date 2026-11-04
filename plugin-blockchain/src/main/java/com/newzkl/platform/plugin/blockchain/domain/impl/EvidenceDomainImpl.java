@@ -36,13 +36,12 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.rocketmq.client.producer.SendResult;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
@@ -280,13 +279,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             evidenceNodeDispatcher.route(bizType.getEvent()).ifPresentOrElse(
                     handler -> handler.onChainSuccess(record),
                     () -> log.warn("节点后置处理无对应 handler(实现类已下线?), event : {}, id : {}", bizType.getEvent(), record.getId()));
-            // 事件投递挂 afterCommit: job 链路无外层事务, 本事务提交即触发;
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    sendOnChainEvent(record);
-                }
-            });
+            // 事件投递须在事务体内经 MQUtil.send 登记, 框架统一在事务提交后投递;
+            sendOnChainEvent(record);
             return true;
         });
         log.info("上链存证完成, id : {}, bizType : {}, bizNo : {}, evidenceNo : {}", record.getId(),
@@ -294,18 +288,20 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 投递上链成功事件 (BI 统计口径; 仅在事务真正提交后由 afterCommit 调用, 发送失败只记日志不抛)
+     * 登记上链成功事件投递 (BI 统计口径; 须在事务体内调用, 框架于事务提交后统一投递)
+     *
+     * <p>MQUtil.send 落库失败吞异常返回 null, 此处判空补 BI 口径缺失日志;
+     * 提交后投递失败由框架回写 WAIT, 本地消息表补偿任务兜底重发</p>
      */
     private void sendOnChainEvent(BlockEvidenceDTO record) {
-        try {
-            MQUtil.send(MQ.Tag.BLOCKCHAIN_ON, new BlockchainOnChainEvent(
-                    record.getAccountId(), record.getAccountType(), record.getId(), record.getBizType(), LocalDateTime.now()));
-            log.info("上链成功事件已投递, tag : {}, id : {}, accountType : {}, accountId : {}, bizType : {}",
-                    MQ.Tag.BLOCKCHAIN_ON, record.getId(), record.getAccountType(), record.getAccountId(), record.getBizType());
-        } catch (Exception e) {
-            // 事务已提交, 回调异常无意义, 仅留 BI 口径缺失日志
-            log.error("上链成功事件投递失败, BI 口径缺失, id : {}, evidenceNo : {}", record.getId(), record.getEvidenceNo(), e);
+        SendResult sendResult = MQUtil.send(MQ.Tag.BLOCKCHAIN_ON, new BlockchainOnChainEvent(
+                record.getAccountId(), record.getAccountType(), record.getId(), record.getBizType(), LocalDateTime.now()));
+        if (sendResult == null) {
+            log.error("上链成功事件登记失败, BI 口径缺失, id : {}, evidenceNo : {}", record.getId(), record.getEvidenceNo());
+            return;
         }
+        log.info("上链成功事件已投递, tag : {}, id : {}, accountType : {}, accountId : {}, bizType : {}",
+                MQ.Tag.BLOCKCHAIN_ON, record.getId(), record.getAccountType(), record.getAccountId(), record.getBizType());
     }
 
     /**

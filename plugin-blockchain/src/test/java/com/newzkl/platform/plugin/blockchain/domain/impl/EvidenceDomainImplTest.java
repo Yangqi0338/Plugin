@@ -21,8 +21,16 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.mq.domain.LocalMessageDomain;
+import com.newzkl.platform.base.common.core.mq.infrastructure.config.MQProperties;
+import com.newzkl.platform.base.common.core.mq.infrastructure.producer.AbstractMQProducer;
+import com.newzkl.platform.base.common.core.mq.infrastructure.producer.AbstractMQTransactionProducer;
+import com.newzkl.platform.base.common.core.mq.infrastructure.utils.MQUtil;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.plugin.blockchain.model.update.EvidenceUpdate;
+import org.apache.rocketmq.client.producer.DefaultMQProducer;
+import org.apache.rocketmq.client.producer.SendResult;
+import org.apache.rocketmq.common.message.Message;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -36,9 +44,12 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Optional;
 
@@ -54,6 +65,8 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -546,6 +559,69 @@ class EvidenceDomainImplTest {
         evidenceDomain.processOnChain();
 
         verify(evidenceNodeHandler).onChainSuccess(record);
+    }
+
+    @Test
+    @DisplayName("onChainSuccess 事件投递: 事务提交触发框架登记的真实投递, 事件须在事务体内登记(防 afterCommit 内二次登记被吞)")
+    void process_commit_dispatchesOnChainEventAfterCommit() throws Exception {
+        BlockEvidenceDTO record = waitingRecord();
+        stubOnChainScan(record);
+        stubSelf();
+        record.setSummary(TEST_SUMMARY);
+        when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261006-1a2b3c")).thenReturn(Optional.empty());
+        when(evidenceSubmitApi.submit(any(), anyString(), anyString(), anyString())).thenReturn("tx-abc");
+        when(evidenceNodeDispatcher.route("goods:spu:audit:pass")).thenReturn(Optional.of(evidenceNodeHandler));
+
+        // 注入 MQUtil 静态依赖: mock 纯投递者 + 真实事务投递编排, 对齐生产装配
+        LocalMessageDomain localMessageDomain = mock(LocalMessageDomain.class);
+        lenient().when(localMessageDomain.preSave(any(), any())).thenReturn(1L);
+        DefaultMQProducer rocketProducer = mock(DefaultMQProducer.class);
+        lenient().when(rocketProducer.send(any(Message.class))).thenReturn(new SendResult());
+        AbstractMQProducer producer = new AbstractMQProducer();
+        producer.setProducer(rocketProducer);
+        injectProducerFields(producer, localMessageDomain);
+        injectMqUtilStatics(producer, new AbstractMQTransactionProducer(producer));
+        // MQProperties.topic 为 Spring 配置绑定静态量, 单测手动对齐生产值 (默认 topic = 应用名)
+        MQProperties.topic = "scm";
+        // 模拟真实事务: TransactionTemplate 执行期间 actualTransactionActive=true (生产由事务管理器置位)
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            evidenceDomain.processOnChain();
+
+            // 模拟 Spring 提交: 按快照逐个触发 afterCommit (与 TransactionSynchronizationUtils 一致)
+            for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+                sync.afterCommit();
+            }
+
+            // 提交后应真实投递; 事件若挂在 afterCommit 内再发 MQUtil, 会二次登记进已执行完的快照, dispatch 永不触发
+            verify(rocketProducer).send(any(Message.class));
+        } finally {
+            MQProperties.topic = null;
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+            injectMqUtilStatics(null, null);
+        }
+    }
+
+    /**
+     * 反射注入 {@link AbstractMQProducer} 的本地消息域依赖 (无 setter, 仅为 Spring 装配服务)
+     */
+    private void injectProducerFields(AbstractMQProducer producer, LocalMessageDomain localMessageDomain) throws Exception {
+        Field field = AbstractMQProducer.class.getDeclaredField("localMessageDomain");
+        field.setAccessible(true);
+        field.set(producer, localMessageDomain);
+    }
+
+    /**
+     * 反射注入/清空 MQUtil 静态生产者依赖 (私有 setter 仅为 Spring 装配服务, 用后须清防跨用例污染)
+     */
+    private void injectMqUtilStatics(AbstractMQProducer producer, AbstractMQTransactionProducer transactionProducer) throws Exception {
+        MQUtil mqUtil = new MQUtil();
+        Method p = MQUtil.class.getDeclaredMethod("setProducer", AbstractMQProducer.class);
+        p.setAccessible(true);
+        p.invoke(mqUtil, producer);
+        Method t = MQUtil.class.getDeclaredMethod("setTransactionProducer", AbstractMQTransactionProducer.class);
+        t.setAccessible(true);
+        t.invoke(mqUtil, transactionProducer);
     }
 
     @Test
