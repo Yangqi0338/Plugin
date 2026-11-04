@@ -2,7 +2,6 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
-import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
@@ -51,14 +50,11 @@ class GoodsSalesEventDomainImplStoreSalesTest {
     @Mock
     private BiEventWriteDomain eventWriteDomain;
 
-    @Mock
-    private SupplierEventDomain supplierEventDomain;
-
     private GoodsSalesEventDomainImpl goodsSalesEventDomain;
 
     @BeforeEach
     void setUp() {
-        goodsSalesEventDomain = new GoodsSalesEventDomainImpl(eventWriteDomain, supplierEventDomain);
+        goodsSalesEventDomain = new GoodsSalesEventDomainImpl(eventWriteDomain);
     }
 
     /**

@@ -4,14 +4,16 @@ import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.SupplierBlockchainStatService;
-import com.newzkl.platform.plugin.bi.application.service.SupplierService;
-import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesRankReq;
-import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
+import com.newzkl.platform.plugin.bi.application.service.SupplierWorkbenchService;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceOverviewRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.TodoOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierGoodsSalesTopItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTodoRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -29,50 +31,62 @@ import java.util.List;
 @RoleLimit(client = {AccountEnum.Client.SUPPLIER})
 public class SupplierController {
 
-    private final SupplierService biAppService;
+    private final SupplierWorkbenchService supplierWorkbenchService;
 
     private final SupplierBlockchainStatService supplierBlockchainStatService;
 
     /**
-     * 供应商 HOME 总览
+     * 供应商工作台经营总览
      *
-     * @return 供应商首页总览数据
+     * @return 今日/昨日经营指标、流量指标、当前值与环比
      */
-    @PostMapping("/home")
-    public PlatformResult<HomeOverviewRes> home() {
-        return PlatformResult.success(biAppService.supplierHome());
+    @PostMapping("/workbench/overview")
+    public PlatformResult<SupplierWorkbenchOverviewRes> workbenchOverview() {
+        return PlatformResult.success(supplierWorkbenchService.overview());
     }
 
     /**
-     * 供应商待办总览
+     * 供应商工作台本月趋势
      *
-     * @return 供应商待办数据(等待发货/售后单/待审核工单)
+     * @return 本月/上月同期结算金额与供货订单序列
      */
-    @PostMapping("/todo")
-    public PlatformResult<TodoOverviewRes> todo() {
-        return PlatformResult.success(biAppService.supplierTodo());
+    @PostMapping("/workbench/trend")
+    public PlatformResult<SupplierWorkbenchTrendRes> workbenchTrend() {
+        return PlatformResult.success(supplierWorkbenchService.trend());
     }
 
     /**
-     * 供应商商品销售排行(前 10)
+     * 供应商工作台商品销量 TOP5
      *
-     * @param req 排序请求(可空), sortBy=count 按销量, 缺省按销售额
-     * @return 商品销售排行项列表
+     * @param req 天数(7/30)
+     * @return TOP5 商品销量与占比
      */
-    @PostMapping("/goodsSalesTop")
-    public PlatformResult<List<GoodsSalesRankItemRes>> goodsSalesTop(
-            @RequestBody(required = false) SupplierGoodsSalesRankReq req) {
-        return PlatformResult.success(biAppService.supplierGoodsSalesRank(req));
+    @PostMapping("/workbench/goodsSalesTop")
+    public PlatformResult<List<SupplierGoodsSalesTopItemRes>> workbenchGoodsSalesTop(
+            @RequestBody(required = false) SupplierGoodsSalesTopReq req) {
+        return PlatformResult.success(supplierWorkbenchService.goodsSalesTop(req));
     }
 
     /**
-     * 供应商供货结算趋势
+     * 供应商工作台每日销售数据
      *
-     * @return 逐月结算趋势项列表
+     * @param req 天数与分页
+     * @return 每日销售数据分页
      */
-    @PostMapping("/settleTrend")
-    public PlatformResult<List<SettleTrendItemRes>> settleTrend() {
-        return PlatformResult.success(biAppService.supplierSettleTrend());
+    @PostMapping("/workbench/dailySales")
+    public PlatformResult<SupplierDailySalesRes> workbenchDailySales(
+            @RequestBody(required = false) SupplierDailySalesReq req) {
+        return PlatformResult.success(supplierWorkbenchService.dailySales(req));
+    }
+
+    /**
+     * 供应商工作台分组待办
+     *
+     * @return 商家/订单/售后/商品四组当前值
+     */
+    @PostMapping("/workbench/todo")
+    public PlatformResult<SupplierWorkbenchTodoRes> workbenchTodo() {
+        return PlatformResult.success(supplierWorkbenchService.todo());
     }
 
     // ==================== 存证链 ====================

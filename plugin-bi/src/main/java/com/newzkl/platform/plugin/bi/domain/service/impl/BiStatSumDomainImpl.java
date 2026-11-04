@@ -85,6 +85,12 @@ public class BiStatSumDomainImpl implements BiStatSumDomain {
     }
 
     @Override
+    public <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Map<String, Object> dimFilters,
+                                                DateTime startTime, DateTime endTime, QuerySupport query) {
+        return doSum(entityClass, null, dimFilters, toLocalDate(startTime), toLocalDate(endTime), true, query);
+    }
+
+    @Override
     public <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Long userId, BiStatRange range,
                                                             QuerySupport query) {
         LocalDate today = LocalDate.now();

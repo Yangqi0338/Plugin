@@ -68,6 +68,21 @@ public interface BiStatSumDomain {
                                          QuerySupport query);
 
     /**
+     * 按业务维度列过滤后做显式日期区间聚合
+     *
+     * <p>供多端共用事实表或供应商工作台按事件类型过滤的区间查询使用</p>
+     *
+     * @param entityClass 宽表实体
+     * @param dimFilters  维度列过滤(如 user_id/event_type)
+     * @param startTime   开始时间(含, 整天), null 表示不限
+     * @param endTime     结束时间(含, 整天), null 表示不限
+     * @param query       字段声明
+     * @return 聚合结果, 无数据返回 null
+     */
+    <T extends BIBaseDO> BizCountMap sum(Class<T> entityClass, Map<String, Object> dimFilters,
+                                         DateTime startTime, DateTime endTime, QuerySupport query);
+
+    /**
      * 按时间范围聚合宽表字段（**跨表合并成单一集合**后聚合）
      *
      * <p>供需要在"合并后的集合"上排序取 TOP-N 的指标使用（如供应商商品销售排行）。

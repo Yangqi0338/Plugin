@@ -10,12 +10,10 @@ import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.DerivedMetric;
 import com.newzkl.platform.base.biz.ai.model.bi.BiTableMeta.FieldMeta;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.plugin.bi.application.support.SupplierHomeAssembler;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.ChannelWalletApi;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelStatDomain;
-import com.newzkl.platform.plugin.bi.domain.service.SupplierStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.ChannelWalletInfo;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
@@ -23,15 +21,9 @@ import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
 import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
-import com.newzkl.platform.plugin.bi.model.query.SupplierGoodsSalesQuery;
-import com.newzkl.platform.plugin.bi.model.query.SupplierHomeQuery;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.TradeTrendItemRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.GoodsSalesRankItemRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.HomeOverviewRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SettleTrendItemRes;
-import com.newzkl.platform.plugin.bi.model.res.supplier.TodoOverviewRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -55,8 +47,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class BiDataProviderImpl implements BiDataProvider {
 
-    private final SupplierStatDomain supplierStatDomain;
-    private final SupplierHomeAssembler supplierHomeAssembler;
     private final ChannelStatDomain channelStatDomain;
     private final AdminStatDomain adminStatDomain;
     private final BiStatSumDomain statSumDomain;
@@ -84,10 +74,6 @@ public class BiDataProviderImpl implements BiDataProvider {
         log.info("BI 查询: className={} identity={} accountId={}", className, identity, accountId);
 
         return switch (className) {
-            case "supplier_home" -> querySupplierHome(accountId);
-            case "supplier_todo" -> querySupplierTodo(accountId);
-            case "supplier_goods_sales" -> querySupplierGoodsSales(accountId, request);
-            case "supplier_settle_trend" -> querySupplierSettleTrend(accountId, request);
             case "channel_home" -> queryChannelHome(accountId, identity);
             case "channel_week_trend" -> queryChannelWeekTrend(accountId);
             case "channel_month_trend" -> queryChannelMonthTrend(accountId);
@@ -97,49 +83,6 @@ public class BiDataProviderImpl implements BiDataProvider {
             case "admin_ai_overview" -> queryAdminAiOverview();
             default -> List.of(Map.of("error", "未知的宽表: " + className));
         };
-    }
-
-    // ==================== 供应商查询实现（桥接 SupplierStatDomain）====================
-
-    private List<Map<String, Object>> querySupplierHome(Long accountId) {
-        HomeOverviewRes res = supplierHomeAssembler.assemble(accountId);
-        return List.of(BeanUtil.beanToMap(res));
-    }
-
-    private List<Map<String, Object>> querySupplierTodo(Long accountId) {
-        SupplierHomeQuery query = new SupplierHomeQuery();
-        query.setUserId(accountId);
-        TodoOverviewRes res = supplierStatDomain.todo(query);
-        return List.of(BeanUtil.beanToMap(res));
-    }
-
-    private List<Map<String, Object>> querySupplierGoodsSales(Long accountId, BiQueryRequest request) {
-        SupplierGoodsSalesQuery query = new SupplierGoodsSalesQuery();
-        query.setUserId(accountId);
-        // 从 request 解析排序和 limit
-        // 排序指标取 orderBy.field(元数据指标名), 非 direction; domain 只认 count=销量, 其余=货款金额
-        String sortField = request.getOrderBy() == null || request.getOrderBy().isEmpty()
-                ? null : request.getOrderBy().get(0).getField();
-        query.setSortBy("salesCount".equals(sortField) ? "count" : "supply_amount");
-        int limit = 10;
-        if (request.getLimit() != null && request.getLimit() > 0) {
-            limit = request.getLimit();
-        }
-        query.setLimit(limit);
-
-        List<GoodsSalesRankItemRes> ranks = supplierStatDomain.goodsSalesRank(query);
-        return ranks.stream().map(BeanUtil::beanToMap).toList();
-    }
-
-    private List<Map<String, Object>> querySupplierSettleTrend(Long accountId, BiQueryRequest request) {
-        SupplierHomeQuery query = new SupplierHomeQuery();
-        query.setUserId(accountId);
-        // 从 request 解析时间范围
-        query.setStartTime(DateUtil.date(request.getDateFrom()));
-        query.setEndTime(DateUtil.date(request.getDateTo()));
-
-        List<SettleTrendItemRes> trends = supplierStatDomain.settleTrend(query);
-        return trends.stream().map(BeanUtil::beanToMap).toList();
     }
 
     // ==================== 渠道商查询实现（桥接 ChannelStatDomain + 钱包出站端口）====================
@@ -235,65 +178,8 @@ public class BiDataProviderImpl implements BiDataProvider {
     // ==================== 供应商宽表元数据 ====================
 
     private List<BiTableMeta> buildSupplierMetas() {
-        List<BiTableMeta> tables = new ArrayList<>();
-
-        tables.add(new BiTableMeta(
-                "supplier_home", "SUPPLIER", "供应商首页总览",
-                List.of(required("accountId", "LONG", "供应商账号ID（系统自动注入）")),
-                List.of(), List.of(),
-                List.of(
-                        metric("onShelfSkuCount", "INTEGER", "在架SKU数量", "件"),
-                        metric("pendingAuditCount", "INTEGER", "待审核商品数", "件"),
-                        metric("distributedMarketCount", "INTEGER", "已分发市场数", "个"),
-                        metric("coveredChannelCount", "INTEGER", "覆盖渠道数", "个"),
-                        metric("monthSupplyOrderCount", "INTEGER", "本月订单数", "单", "当月统计"),
-                        metric("monthSettleAmount", "DECIMAL", "本月结算金额", "元", "当月统计")
-                ),
-                List.of(), List.of()
-        ));
-
-        tables.add(new BiTableMeta(
-                "supplier_todo", "SUPPLIER", "供应商待办事项（当前存量）",
-                List.of(required("accountId", "LONG", "供应商账号ID")),
-                List.of(), List.of(),
-                List.of(
-                        metric("waitDeliveryCount", "INTEGER", "等待发货数量", "单"),
-                        metric("afterSaleCount", "INTEGER", "售后单数量", "单"),
-                        metric("pendingWorkOrderCount", "INTEGER", "待审核工单数量", "单")
-                ),
-                List.of(), List.of()
-        ));
-
-        tables.add(new BiTableMeta(
-                "supplier_goods_sales", "SUPPLIER", "供应商商品销售数据（按SPU维度）",
-                List.of(required("accountId", "LONG", "供应商账号ID")),
-                List.of(
-                        field("spuId", "LONG", "商品SPU ID", true, false, true, null, null, "分组条件，按商品聚合")
-                ),
-                List.of(),
-                List.of(
-                        metric("salesCount", "INTEGER", "销售量", "件"),
-                        metric("salesAmount", "DECIMAL", "销售额", "元")
-                ),
-                List.of(field("eventTime", "DATETIME", "事件时间", true, false, false, "近30天", null, "必传")),
-                List.of(
-                        derived("客单价", "salesAmount / salesCount", "元", "平均客单价")
-                )
-        ));
-
-        tables.add(new BiTableMeta(
-                "supplier_settle_trend", "SUPPLIER", "供应商供货结算趋势（按月）",
-                List.of(required("accountId", "LONG", "供应商账号ID")),
-                List.of(field("month", "STRING", "月份（yyyy-MM）", true, false, true, null, null, "分组条件，按月聚合")),
-                List.of(),
-                List.of(
-                        metric("amount", "DECIMAL", "结算金额", "元")
-                ),
-                List.of(field("eventTime", "DATETIME", "事件时间", true, false, false, "近12个月", null, "必传")),
-                List.of()
-        ));
-
-        return tables;
+        // 供应商工作台已迁移到 /bi/supplier/workbench，AI 供应商宽表元数据随旧供应商 BI 一并下线
+        return List.of();
     }
 
     // ==================== 渠道商宽表元数据 ====================

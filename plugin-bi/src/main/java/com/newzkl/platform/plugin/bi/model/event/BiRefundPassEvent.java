@@ -7,10 +7,12 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
- * 退款通过事件
- * @ext REFUND_PASS 触发, 含退款金额与商品维度
+ * 退款成功事件(BI 侧镜像)
+ *
+ * <p>BI 侧镜像 order 域的 {@code RefundPassEvent}, 按字段名反序列化; 含供应商、原订单与退款明细</p>
  */
 @Data
 @AllArgsConstructor
@@ -20,17 +22,45 @@ public class BiRefundPassEvent implements Serializable {
     /** 售后单ID */
     private Long id;
 
-    /** 订单ID */
+    /** 订单号 */
+    private String orderNo;
+
+    /** 订单主键 */
     private Long orderId;
 
-    /** 商品ID */
-    private Long goodsId;
+    /** 渠道商ID */
+    private Long channelId;
 
-    /** 退款金额
-     * @ext 按元解读
-     */
+    /** 供应商ID */
+    private Long supplierId;
+
+    /** 退款金额 */
     private Money refundAmount;
 
-    /** 业务真实发生时间(退款通过时刻, 由生产方携带) */
+    /** 货款退款合计 */
+    private Money supplierAmount;
+
+    /** 业务真实发生时间(退款成功时刻) */
     private LocalDateTime occurredAt;
+
+    /** 退款明细 */
+    private List<BiRefundItem> item;
+
+    @Data
+    @AllArgsConstructor
+    @NoArgsConstructor
+    public static class BiRefundItem implements Serializable {
+        /** SKU 订单行主键 */
+        private Long skuOrderId;
+        /** SPU 主键 */
+        private Long spuId;
+        /** SKU 主键 */
+        private Long skuId;
+        /** 退款数量 */
+        private Integer count;
+        /** 供应商货款退款金额 */
+        private Money supplierAmount;
+        /** 品牌快照 */
+        private Long brandId;
+    }
 }

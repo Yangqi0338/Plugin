@@ -88,18 +88,6 @@ public enum BiEventType {
     /** 门店证书签发 */
     STORE_CERT_ISSUED,
 
-    // ==================== 供应商在架供货SKU ====================
-
-    /** SKU 进入在架集合(在架供货SKU +SKU 个数) */
-    SUPPLIER_SKU_ADD,
-    /** SKU 移出在架集合(在架供货SKU -SKU 个数) */
-    SUPPLIER_SKU_DELETE,
-
-    // ==================== 供应商本月供货订单 ====================
-
-    /** 供货订单支付成功(本月供货订单 +1) */
-    SUPPLIER_SUPPLY_ORDER_PAID,
-
     // ==================== 商品销售(通用宽表, 三端共用) ====================
 
     /** 订单支付成功: 按 SKU 行投递(销量/货款额/C 端付款额 +) */
@@ -111,19 +99,28 @@ public enum BiEventType {
     /** 订单支付成功: 按门店 × SKU 行投递(店铺销量 +) */
     ADMIN_STORE_GOODS_SOLD,
 
-    // ==================== 供应商商品销售 ====================
+    // ==================== 供应商工作台交易/商品销售/结算/流量/UV ====================
 
-    /** 供货商品售出: 订单支付成功, 按"供应商 × SPU"投递(销量/销售额 +)
-     * @ext 正向已由 {@link #ADMIN_GOODS_SOLD} 取代, 本枚举仅兼容存量宽度行与退款配对
-     */
-    SUPPLIER_GOODS_SOLD,
-    /** 供货商品退款: 退款通过, 按"供应商 × SPU"投递(销量/销售额 -) */
-    SUPPLIER_GOODS_SOLD_REFUND,
-
-    // ==================== 供应商本月结算金额 ====================
-
-    /** 结算完成(本月结算金额 +结算金额) */
-    SUPPLIER_SETTLE_DONE,
+    /** 支付成功: 供应商交易成交增量 */
+    SUPPLIER_TRADE_PAY,
+    /** 退款成功: 供应商交易退款增量 */
+    SUPPLIER_TRADE_REFUND,
+    /** 支付成功: 供应商商品销售明细增量 */
+    SUPPLIER_GOODS_SALE,
+    /** 退款成功: 供应商商品销售退款明细增量 */
+    SUPPLIER_GOODS_REFUND,
+    /** 结算完成: 供应商结算明细增量 */
+    SUPPLIER_SETTLEMENT,
+    /** 商品访问行为 */
+    SUPPLIER_GOODS_VISIT,
+    /** 商品点击行为 */
+    SUPPLIER_GOODS_CLICK,
+    /** 买家去重 UV */
+    SUPPLIER_UV_PAY_BUYER,
+    /** 访客去重 UV */
+    SUPPLIER_UV_VISIT,
+    /** 点击人去重 UV */
+    SUPPLIER_UV_CLICK,
 
     // ==================== 渠道商 ====================
 

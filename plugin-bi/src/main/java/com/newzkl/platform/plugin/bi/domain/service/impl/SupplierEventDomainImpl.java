@@ -1,167 +1,242 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierGoodsSalesDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierHomeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierSettleTrendDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.GoodsSalesDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TrafficDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
+import com.newzkl.platform.plugin.bi.model.enums.SupplierGoodsBehaviorType;
+import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
+import com.newzkl.platform.plugin.bi.model.event.BiGoodsBehaviorEvent;
+import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
+import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
+import com.newzkl.platform.plugin.bi.model.event.BiRefundPassEvent;
+import com.newzkl.platform.plugin.bi.model.event.BiSettleDoneEvent;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
- * 供应商侧(supplier)BI 事件写入服务
+ * 供应商工作台事件写入服务
  *
- * <p>归属账号与 SKU 个数都由生产方随事件带来(负载已含 accountId 与 skuIdList),
- * 本服务不注入商品域、不反查业务数据, 只按带符号增量写入</p>
- *
- * <p>宽表行 = 增量 delta 不是快照; 增量为 0 或缺失归属账号时不写入。
- * 公共字段填充与业务日路由由 {@link BiEventWriteDomain} 统一承担</p>
+ * <p>一个事件 fan-out 多张宽表; 宽表行是增量 delta, 查询侧 SUM 还原。
+ * 供应商归属、金额、商品与业务时间均由生产端携带, 本服务不反查业务域</p>
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SupplierEventDomainImpl implements SupplierEventDomain {
 
-    /** 趋势月份键格式: 跨年不合并, 且字符串序 = 时间序(查询侧可直接排序) */
-    private static final DateTimeFormatter MONTH_KEY_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM");
-
     private final BiEventWriteDomain eventWriteDomain;
 
     @Override
-    public void onSkuAdd(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt,
-                         String eventId) {
-        writeSkuChange(accountId, spuId, CollUtil.size(skuIdList), BiEventType.SUPPLIER_SKU_ADD, occurredAt, eventId);
+    public void onOrderPaySuccess(BiOrderGoodsSoldEvent event, String eventId) {
+        if (event == null || StrUtil.isBlank(eventId) || event.getOrderId() == null) {
+            log.warn("[BI][supplier] 支付成功事件缺少订单或事件ID, 跳过");
+            return;
+        }
+        List<BiOrderGoodsSoldItem> items = event.getOrderItemList();
+        if (CollUtil.isEmpty(items)) {
+            log.warn("[BI][supplier] 支付成功事件无商品明细, 跳过: orderId={}", event.getOrderId());
+            return;
+        }
+        LocalDateTime occurredAt = event.getOccurredAt();
+        String statDate = businessDate(occurredAt);
+
+        Map<Long, List<BiOrderGoodsSoldItem>> bySupplier = new LinkedHashMap<>();
+        for (BiOrderGoodsSoldItem item : items) {
+            if (item != null && item.getSupplierId() != null) {
+                bySupplier.computeIfAbsent(item.getSupplierId(), k -> new java.util.ArrayList<>()).add(item);
+            }
+        }
+        if (bySupplier.isEmpty()) {
+            log.info("[BI][supplier] 支付成功事件无供应商归属, 不写供应商宽表: orderId={}", event.getOrderId());
+            return;
+        }
+
+        for (Map.Entry<Long, List<BiOrderGoodsSoldItem>> entry : bySupplier.entrySet()) {
+            Long supplierId = entry.getKey();
+            List<BiOrderGoodsSoldItem> supplierItems = entry.getValue();
+            Money payAmount = Money.ZERO;
+            for (BiOrderGoodsSoldItem item : supplierItems) {
+                payAmount = Money.add(payAmount, item.getSupplierAmount());
+            }
+
+            TradeDO trade = new TradeDO();
+            trade.setSupplierOrderId(event.getOrderId());
+            trade.setPayAmount(payAmount);
+            trade.setPayOrderCount(1);
+            trade.setStatDate(statDate);
+            eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
+                    BiEventType.SUPPLIER_TRADE_PAY, occurredAt, eventId + ":trade:" + supplierId);
+
+            for (BiOrderGoodsSoldItem item : supplierItems) {
+                writeSaleRow(supplierId, event, item, statDate, occurredAt, eventId);
+            }
+
+            if (event.getMemberId() == null) {
+                log.warn("[BI][supplier] 支付成功事件缺少买家账号, 买家 UV 不写: orderId={}, supplierId={}",
+                        event.getOrderId(), supplierId);
+                continue;
+            }
+            UvDO uv = new UvDO();
+            uv.setMetricType(SupplierUvMetricType.PAY_BUYER);
+            uv.setObjectId(String.valueOf(event.getMemberId()));
+            uv.setStatDate(statDate);
+            eventWriteDomain.write(uv, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
+                    BiEventType.SUPPLIER_UV_PAY_BUYER, occurredAt,
+                    eventId + ":uv:" + SupplierUvMetricType.PAY_BUYER.getCodeStr() + ":" + supplierId);
+        }
     }
 
     @Override
-    public void onSkuDelete(Long accountId, Long spuId, List<Long> skuIdList, LocalDateTime occurredAt,
-                            String eventId) {
-        writeSkuChange(accountId, spuId, -CollUtil.size(skuIdList), BiEventType.SUPPLIER_SKU_DELETE, occurredAt,
-                eventId);
+    public void onOrderRefundSuccess(BiRefundPassEvent event, String eventId) {
+        if (event == null || StrUtil.isBlank(eventId) || event.getSupplierId() == null) {
+            log.warn("[BI][supplier] 退款成功事件缺少供应商或事件ID, 跳过");
+            return;
+        }
+        LocalDateTime occurredAt = event.getOccurredAt();
+        String statDate = businessDate(occurredAt);
+        Long supplierId = event.getSupplierId();
+
+        Money refundAmount = event.getSupplierAmount();
+        if (refundAmount == null) {
+            refundAmount = Money.ZERO;
+            if (event.getItem() != null) {
+                for (BiRefundPassEvent.BiRefundItem item : event.getItem()) {
+                    refundAmount = Money.add(refundAmount, item.getSupplierAmount());
+                }
+            }
+        }
+
+        TradeDO trade = new TradeDO();
+        trade.setSupplierOrderId(event.getOrderId());
+        trade.setRefundAmount(refundAmount);
+        trade.setStatDate(statDate);
+        eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, supplierId, event.getId(),
+                BiEventType.SUPPLIER_TRADE_REFUND, occurredAt, eventId + ":trade:" + supplierId);
+
+        if (event.getItem() == null) {
+            return;
+        }
+        for (BiRefundPassEvent.BiRefundItem item : event.getItem()) {
+            if (item == null || item.getSpuId() == null) {
+                continue;
+            }
+            GoodsSalesDO goods = new GoodsSalesDO();
+            goods.setSupplierOrderId(event.getOrderId());
+            goods.setRefundItemId(item.getSkuOrderId());
+            goods.setSpuId(item.getSpuId());
+            goods.setSkuId(item.getSkuId());
+            goods.setBrandId(item.getBrandId());
+            goods.setRefundQty(item.getCount() == null ? BigDecimal.ZERO : BigDecimal.valueOf(item.getCount()));
+            goods.setRefundAmount(item.getSupplierAmount());
+            goods.setStatDate(statDate);
+            eventWriteDomain.write(goods, AccountEnum.Client.SUPPLIER, supplierId, event.getId(),
+                    BiEventType.SUPPLIER_GOODS_REFUND, occurredAt,
+                    eventId + ":goods:" + supplierId + ":" + rowKey(item));
+        }
     }
 
     @Override
-    public void onSupplyOrderPaid(Long supplierId, Long orderId, LocalDateTime occurredAt, String eventId) {
-        if (supplierId == null || orderId == null) {
-            log.warn("[BI][supplier] 供货订单事件缺少归属账号, 跳过: supplierId={}, orderId={}", supplierId, orderId);
+    public void onSettlement(BiSettleDoneEvent event, String eventId) {
+        if (event == null || StrUtil.isBlank(eventId) || event.getSupplierId() == null) {
+            log.warn("[BI][supplier] 结算事件缺少供应商或事件ID, 跳过");
             return;
         }
-        SupplierHomeDO entity = new SupplierHomeDO();
-        entity.setMonthSupplyOrderCount(1);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, orderId,
-                BiEventType.SUPPLIER_SUPPLY_ORDER_PAID, occurredAt, eventId);
-        log.info("[BI][supplier] 本月供货订单 +1: supplierId={}, orderId={}", supplierId, orderId);
+        SettlementDO row = new SettlementDO();
+        row.setSettleAmount(event.getSettleAmount());
+        row.setStatDate(businessDate(event.getOccurredAt()));
+        eventWriteDomain.write(row, AccountEnum.Client.SUPPLIER, event.getSupplierId(),
+                event.getSettleRecordId(), BiEventType.SUPPLIER_SETTLEMENT, event.getOccurredAt(), eventId);
     }
 
     @Override
-    public void onGoodsSoldRefund(Long supplierId, Long spuId, Long refundId, Integer count, Money salesAmount,
-                                  LocalDateTime occurredAt, String eventId) {
-        writeGoodsSalesRefund(supplierId, spuId, refundId, count, salesAmount, occurredAt, eventId);
+    public void onGoodsBehavior(BiGoodsBehaviorEvent event, String eventId) {
+        if (event == null || StrUtil.isBlank(eventId) || event.getSupplierId() == null) {
+            log.warn("[BI][supplier] 商品行为事件缺少供应商或事件ID, 跳过");
+            return;
+        }
+        SupplierGoodsBehaviorType behaviorType = SupplierGoodsBehaviorType.getByCode(event.getBehaviorType());
+        if (behaviorType == null) {
+            log.warn("[BI][supplier] 未知商品行为类型, 跳过: behaviorType={}", event.getBehaviorType());
+            return;
+        }
+        boolean visit = SupplierGoodsBehaviorType.VISIT == behaviorType;
+        LocalDateTime occurredAt = event.getOccurredAt();
+        String statDate = businessDate(occurredAt);
+        Long supplierId = event.getSupplierId();
+
+        TrafficDO traffic = new TrafficDO();
+        traffic.setSpuId(event.getSpuId());
+        traffic.setSkuId(event.getSkuId());
+        traffic.setBehaviorType(behaviorType);
+        traffic.setStatDate(statDate);
+        eventWriteDomain.write(traffic, AccountEnum.Client.SUPPLIER, supplierId, event.getSpuId(),
+                visit ? BiEventType.SUPPLIER_GOODS_VISIT : BiEventType.SUPPLIER_GOODS_CLICK,
+                occurredAt, eventId + ":traffic");
+
+        if (StrUtil.isBlank(event.getVisitorId())) {
+            log.warn("[BI][supplier] 商品行为事件缺少访客标识, UV 不写: supplierId={}, spuId={}, behaviorType={}",
+                    supplierId, event.getSpuId(), event.getBehaviorType());
+            return;
+        }
+        UvDO uv = new UvDO();
+        uv.setMetricType(behaviorType.getMetricType());
+        uv.setObjectId(event.getVisitorId());
+        uv.setStatDate(statDate);
+        eventWriteDomain.write(uv, AccountEnum.Client.SUPPLIER, supplierId, event.getSpuId(),
+                visit ? BiEventType.SUPPLIER_UV_VISIT : BiEventType.SUPPLIER_UV_CLICK,
+                occurredAt, eventId + ":uv:" + behaviorType.getMetricType().getCodeStr());
     }
 
-    /**
-     * 供应商商品销售宽表的退款回退写入: 销量/销售额按负数累加
-     *
-     * <p>事件金额以正数下发, 回退取负; 件数与金额都为 0 时不写入。
-     * 正向成交已改由通用商品销售宽表承接</p>
-     *
-     * @param refundId 事实单据主键(售后单主键), 早期消息缺失时为 null
-     */
-    private void writeGoodsSalesRefund(Long supplierId, Long spuId, Long refundId, Integer count, Money salesAmount,
-                                       LocalDateTime occurredAt, String eventId) {
-        if (supplierId == null || spuId == null) {
-            log.warn("[BI][supplier] 商品退款事件缺少归属账号或商品, 跳过: supplierId={}, spuId={}", supplierId, spuId);
+    private void writeSaleRow(Long supplierId, BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item,
+                              String statDate, LocalDateTime occurredAt, String eventId) {
+        if (item.getSpuId() == null) {
+            log.warn("[BI][supplier] 支付明细缺少 SPU, 跳过商品销售行: orderId={}, skuOrderId={}",
+                    event.getOrderId(), item.getSkuOrderId());
             return;
         }
-        int countDelta = -(count == null ? 0 : count);
-        Money amountDelta = Money.isNull(salesAmount) ? null : Money.ZERO.subtract(salesAmount);
-        if (countDelta == 0 && (amountDelta == null || amountDelta.getCent() == 0L)) {
-            log.info("[BI][supplier] 商品退款增量为 0, 不落库: supplierId={}, spuId={}", supplierId, spuId);
-            return;
-        }
-        SupplierGoodsSalesDO entity = new SupplierGoodsSalesDO();
-        entity.setSpuId(spuId);
-        entity.setSalesCount(countDelta);
-        entity.setSalesAmount(amountDelta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, refundId,
-                BiEventType.SUPPLIER_GOODS_SOLD_REFUND, occurredAt, eventId);
-        log.info("[BI][supplier] 商品退款变更: refundId={}, supplierId={}, spuId={}, countDelta={}, amountDelta={}",
-                refundId, supplierId, spuId, countDelta, amountDelta);
+        GoodsSalesDO goods = new GoodsSalesDO();
+        goods.setSupplierOrderId(event.getOrderId());
+        goods.setOrderItemId(item.getSkuOrderId());
+        goods.setSpuId(item.getSpuId());
+        goods.setSkuId(item.getSkuId());
+        goods.setBrandId(item.getBrandId());
+        goods.setSaleQty(item.getCount() == null ? BigDecimal.ZERO : BigDecimal.valueOf(item.getCount()));
+        goods.setSaleAmount(item.getSupplierAmount());
+        goods.setStatDate(statDate);
+        eventWriteDomain.write(goods, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
+                BiEventType.SUPPLIER_GOODS_SALE, occurredAt,
+                eventId + ":goods:" + supplierId + ":" + rowKey(item));
     }
 
-    @Override
-    public void onSettleDone(Long supplierId, Long settleRecordId, Money settleAmount, LocalDateTime occurredAt,
-                             String eventId) {
-        if (supplierId == null || Money.isNull(settleAmount)) {
-            log.warn("[BI][supplier] 结算事件缺少归属账号或金额, 跳过: supplierId={}, settleRecordId={}, settleAmount={}",
-                    supplierId, settleRecordId, settleAmount);
-            return;
-        }
-        if (settleAmount.getCent() == 0L) {
-            log.info("[BI][supplier] 结算金额为 0, 不落库: supplierId={}, settleRecordId={}", supplierId, settleRecordId);
-            return;
-        }
-        SupplierHomeDO entity = new SupplierHomeDO();
-        entity.setMonthSettleAmount(settleAmount);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, supplierId, settleRecordId,
-                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
-
-        // 供货结算趋势(按结算月): 同一事件再写一行趋势记录, 供按月曲线聚合
-        SupplierSettleTrendDO trend = new SupplierSettleTrendDO();
-        trend.setMonth(settleMonth(occurredAt));
-        trend.setAmount(settleAmount);
-        eventWriteDomain.write(trend, AccountEnum.Client.SUPPLIER, supplierId, settleRecordId,
-                BiEventType.SUPPLIER_SETTLE_DONE, occurredAt, eventId);
-
-        log.info("[BI][supplier] 本月结算金额累加: supplierId={}, settleRecordId={}, settleAmount={}, settleMonth={}",
-                supplierId, settleRecordId, settleAmount, trend.getMonth());
+    private String rowKey(BiOrderGoodsSoldItem item) {
+        return item.getSkuOrderId() != null ? String.valueOf(item.getSkuOrderId())
+                : (item.getSkuId() != null ? "sku:" + item.getSkuId() : "spu:" + item.getSpuId());
     }
 
-    // ==================== 私有 ====================
-
-    /**
-     * SKU 进出在架集合的写入: 按带符号增量写入
-     *
-     * <p>生产端保证事件只在该 SPU 在架时投递(上下架整体进出、在架期间的 SKU 增删), 且已带上归属账号,
-     * 故这里既不判状态也不反查商品域</p>
-     *
-     * @param delta 带符号增量, 新增为正删除为负, 为 0 不写入
-     */
-    private void writeSkuChange(Long accountId, Long spuId, int delta, BiEventType eventType,
-                                LocalDateTime occurredAt, String eventId) {
-        if (delta == 0) {
-            log.info("[BI][supplier] SKU 事件增量为 0, 不落库: accountId={}, spuId={}", accountId, spuId);
-            return;
-        }
-        if (accountId == null || spuId == null) {
-            log.warn("[BI][supplier] SKU 事件缺少归属账号, 跳过: accountId={}, spuId={}, eventType={}",
-                    accountId, spuId, eventType);
-            return;
-        }
-        SupplierHomeDO entity = new SupplierHomeDO();
-        entity.setOnShelfSkuCount(delta);
-        eventWriteDomain.write(entity, AccountEnum.Client.SUPPLIER, accountId, spuId, eventType, occurredAt, eventId);
-        log.info("[BI][supplier] 在架供货SKU 变更: supplierId={}, spuId={}, eventType={}, delta={}",
-                accountId, spuId, eventType, delta);
+    private String rowKey(BiRefundPassEvent.BiRefundItem item) {
+        return item.getSkuOrderId() != null ? String.valueOf(item.getSkuOrderId())
+                : (item.getSkuId() != null ? "sku:" + item.getSkuId() : "spu:" + item.getSpuId());
     }
 
-    /**
-     * 结算月键(如 "2026-03")
-     *
-     * <p>用 {@code yyyy-MM} 而非中文"3月": 跨年同月不会合并成一行; 与写入层的 occurredAt 缺失
-     * 退化保持一致 —— 未携带业务时间时取当前时间</p>
-     */
-    private String settleMonth(LocalDateTime occurredAt) {
+    private String businessDate(LocalDateTime occurredAt) {
         LocalDateTime time = occurredAt != null ? occurredAt : LocalDateTime.now();
-        return time.format(MONTH_KEY_FORMATTER);
+        return time.toLocalDate().toString();
     }
 }

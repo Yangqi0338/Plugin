@@ -6,7 +6,6 @@ import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesEventDomain;
-import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
@@ -33,9 +32,6 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
 
-    /** 供货订单行的事件ID后缀: 同一订单按供应商去重后各占一行 */
-    private static final String SUPPLIER_EVENT_ID_SUFFIX = ":supplier:";
-
     /** 市场行的事件ID后缀: 同一明细行按归属市场各占一行 */
     private static final String MARKET_EVENT_ID_SUFFIX = ":market:";
 
@@ -43,7 +39,6 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
     private static final String STORE_EVENT_ID_SUFFIX = ":store:";
 
     private final BiEventWriteDomain eventWriteDomain;
-    private final SupplierEventDomain supplierEventDomain;
 
     @Override
     public void onOrderGoodsSold(BiOrderGoodsSoldEvent event, String eventId) {
@@ -52,7 +47,6 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
             return;
         }
         writeSkuRows(event, eventId);
-        writeSupplyOrderPaid(event, eventId);
     }
 
     /**
@@ -151,28 +145,6 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
             eventWriteDomain.write(entity, AccountEnum.Client.ADMIN, null, event.getOrderId(),
                     BiEventType.ADMIN_MARKET_GOODS_SOLD, occurredAt,
                     eventId + ":" + rowKey(item) + MARKET_EVENT_ID_SUFFIX + marketId);
-        }
-    }
-
-    /**
-     * 同一订单按供应商去重, 派生该供应商「本月供货订单 +1」与待办「等待发货 +1」
-     *
-     * <p>生产端已不再逐供应商投递, 去重由本消费组承担: 同一供应商多 SKU 行只派生一次,
-     * 幂等键带供应商后缀</p>
-     */
-    private void writeSupplyOrderPaid(BiOrderGoodsSoldEvent event, String eventId) {
-        if (event.getOrderItemList() == null || event.getOrderId() == null) {
-            return;
-        }
-        Set<Long> supplierIds = new LinkedHashSet<>();
-        for (BiOrderGoodsSoldItem item : event.getOrderItemList()) {
-            if (item != null && item.getSupplierId() != null) {
-                supplierIds.add(item.getSupplierId());
-            }
-        }
-        for (Long supplierId : supplierIds) {
-            supplierEventDomain.onSupplyOrderPaid(supplierId, event.getOrderId(), event.getOccurredAt(),
-                    eventId + SUPPLIER_EVENT_ID_SUFFIX + supplierId);
         }
     }
 

@@ -11,6 +11,7 @@ import com.newzkl.platform.base.biz.goods.model.goods.query.SpuQuery;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierGoodsApi;
+import com.newzkl.platform.plugin.bi.model.dto.SupplierSpuBrief;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -54,5 +55,27 @@ public class SupplierGoodsApiImpl implements SupplierGoodsApi {
             }
         }
         return nameMap;
+    }
+
+    @Override
+    public Map<Long, SupplierSpuBrief> spuBriefs(List<Long> spuIds) {
+        Map<Long, SupplierSpuBrief> result = new HashMap<>();
+        if (CollUtil.isEmpty(spuIds)) {
+            return result;
+        }
+        SpuRpcQuery query = new SpuRpcQuery();
+        query.setIdList(spuIds);
+        query.resetQueryList();
+        for (ApiSpuVO spu : spuFacade.spuPage(query).getRecords()) {
+            if (spu.getId() == null) {
+                continue;
+            }
+            SupplierSpuBrief brief = new SupplierSpuBrief();
+            brief.setSpuId(spu.getId());
+            brief.setSpuName(spu.getName());
+            brief.setSpuImg(spu.getImg());
+            result.put(spu.getId(), brief);
+        }
+        return result;
     }
 }
