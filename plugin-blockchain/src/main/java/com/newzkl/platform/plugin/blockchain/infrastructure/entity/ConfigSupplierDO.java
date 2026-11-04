@@ -22,14 +22,12 @@ public class ConfigSupplierDO extends BaseDO {
 
     /**
      * 供应商id
-     * @ext 唯一索引, 一行一供应商; 并发首插撞索引由领域层 catch DuplicateKeyException 幂等转 update
      */
     @Index(type = IndexTypeEnum.UNIQUE)
     private Long supplierId;
 
     /**
      * 区块链上链开关配置
-     * @ext JSON 形状同 BlockchainConfigVO 的开关三字段 (spuAudit/orderPay/logisticsDelivery), 不存价格
      */
     @JsonSerializable(typeHandler = RawJsonStringTypeHandler.class)
     private String blockchainConfig;

@@ -10,15 +10,11 @@ import java.time.LocalDateTime;
 
 /**
  * 存证核验历史记录 DO
- *
- * <p>核验页「历史记录」快捷入口数据源, 一条存证一行 (evidence_no 唯一),
- * 重复核验刷新 verify_time; 核验不通过不落记录</p>
  */
 @EqualsAndHashCode(callSuper = true)
 @Data
 @TableName("block_evidence_verify_log")
 public class BlockEvidenceVerifyLogDO extends BaseIdDO {
-
     /**
      * 存证记录id (block_evidence.id)
      */
