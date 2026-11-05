@@ -71,6 +71,10 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
         res.setPreviousTrade(tradeMetrics(supplierId, previousStart, previousEnd));
         res.setCurrentTraffic(trafficMetrics(supplierId, currentStart, today));
         res.setPreviousTraffic(trafficMetrics(supplierId, previousStart, previousEnd));
+        res.getCurrentTrade().setPayConversionRate(percentage(
+                res.getCurrentTrade().getBuyerCount(), res.getCurrentTraffic().getVisitorCount()));
+        res.getPreviousTrade().setPayConversionRate(percentage(
+                res.getPreviousTrade().getBuyerCount(), res.getPreviousTraffic().getVisitorCount()));
         return res;
     }
 
@@ -426,6 +430,11 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
 
     private BigDecimal ratio(long today, long yesterday) {
         return ratio(BigDecimal.valueOf(today), BigDecimal.valueOf(yesterday));
+    }
+
+    private BigDecimal percentage(Integer part, Integer total) {
+        return percentage(BigDecimal.valueOf(part == null ? 0 : part),
+                BigDecimal.valueOf(total == null ? 0 : total));
     }
 
     private BigDecimal percentage(BigDecimal part, BigDecimal total) {

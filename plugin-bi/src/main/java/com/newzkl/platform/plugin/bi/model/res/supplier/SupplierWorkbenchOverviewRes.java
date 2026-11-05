@@ -5,6 +5,7 @@ import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
 import lombok.Data;
 
 import java.io.Serializable;
+import java.math.BigDecimal;
 
 /**
  * 供应商工作台经营总览
@@ -71,6 +72,13 @@ public class SupplierWorkbenchOverviewRes implements Serializable {
          * 退款订单量
          */
         private Integer refundOrderCount = 0;
+
+        /**
+         * 支付转化率
+         *
+         * @ext 单位 %, 保留 2 位小数; 成交人数 / 商品访客数 × 100, 访客数为 0 时返回 0
+         */
+        private BigDecimal payConversionRate = BigDecimal.ZERO;
     }
 
     /**

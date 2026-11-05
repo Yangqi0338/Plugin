@@ -101,6 +101,26 @@ class SupplierWorkbenchStatDomainImplTest {
         assertEquals(1, res.getPreviousTrade().getRefundOrderCount());
         assertEquals(10, res.getCurrentTraffic().getVisitorCount());
         assertEquals(8, res.getPreviousTraffic().getVisitorCount());
+        assertEquals(new BigDecimal("30.00"), res.getCurrentTrade().getPayConversionRate());
+        assertEquals(new BigDecimal("25.00"), res.getPreviousTrade().getPayConversionRate());
+    }
+
+    @Test
+    @DisplayName("访客数为 0 时支付转化率为 0")
+    void shouldReturnZeroPayConversionRateWhenVisitorMissing() {
+        Map<String, Object> payFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_PAY");
+        Map<String, Object> refundFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_REFUND");
+        when(statSumDomain.sumAcrossTables(eq(TradeDO.class), eq(payFilter), any(), any(), any()))
+                .thenReturn(map(Map.of("pay_amount", Money.of(1000L), "pay_order_count", 1)),
+                        map(Map.of("pay_amount", Money.ZERO, "pay_order_count", 0)));
+        when(statSumDomain.sumAcrossTables(eq(TradeDO.class), eq(refundFilter), any(), any(), any()))
+                .thenReturn(new BizCountMap(), new BizCountMap());
+        stubUvCount("SUPPLIER_UV_PAY_BUYER", 1, 0);
+        stubUvCount("SUPPLIER_UV_VISIT", 0, 0);
+
+        SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID, SupplierOverviewPeriod.TODAY);
+
+        assertEquals(BigDecimal.ZERO, res.getCurrentTrade().getPayConversionRate());
     }
 
     @Test
