@@ -27,6 +27,7 @@
         <module>plugin-rule-template</module>
         <module>plugin-openapi</module>
         <module>plugin-blockchain</module>
+        <module>plugin-notification</module>
     </modules>
 
     <properties>
@@ -111,6 +112,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-blockchain</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-notification</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
 
