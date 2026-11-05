@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newzkl.platform.plugin.notification.infrastructure.dao.NotificationDAO">
+
+    <!--
+        接收方可见性（与 domain/service/NotificationVisibility 保持一致）:
+        已发布(status=1) 且未删除, 且满足其一:
+          scope=1 全站;
+          scope=2 筛选: 目标身份含当前身份, 或目标客户端含当前客户端(并集);
+          scope=3 指定账号: notification_target 存在 (notification_id, account_id, identity).
+    -->
+    <sql id="visibleCondition">
+        n.del_flag = 0
+        AND n.status = 1
+        AND (
+            n.scope = 1
+            OR (n.scope = 2 AND (
+                JSON_CONTAINS(n.target_identities, #{identityJson})
+                <if test="clientJson != null">
+                    OR JSON_CONTAINS(n.target_clients, #{clientJson})
+                </if>
+            ))
+            OR (n.scope = 3 AND EXISTS (
+                SELECT 1 FROM notification_target t
+                WHERE t.notification_id = n.id
+                  AND t.account_id = #{accountId}
+                  AND t.identity = #{identityCode}
+                  AND t.del_flag = 0
+            ))
+        )
+    </sql>
+
+    <sql id="readJoin">
+        LEFT JOIN notification_read r
+            ON r.notification_id = n.id
+           AND r.account_id = #{accountId}
+           AND r.identity = #{identityCode}
+           AND r.del_flag = 0
+    </sql>
+
+    <select id="pageInbox" resultType="com.newzkl.platform.plugin.notification.model.dto.NotificationInbox">
+        SELECT n.id, n.category, n.title, n.article_id, n.publish_time,
+               (r.id IS NOT NULL) AS `read`, r.read_time
+        FROM notification n
+        <include refid="readJoin"/>
+        WHERE <include refid="visibleCondition"/>
+        <if test="q.category != null">
+            AND n.category = #{q.category}
+        </if>
+        <if test="q.read != null and q.read">
+            AND r.id IS NOT NULL
+        </if>
+        <if test="q.read != null and !q.read">
+            AND r.id IS NULL
+        </if>
+        ORDER BY n.publish_time DESC, n.id DESC
+    </select>
+
+    <select id="countUnread" resultType="long">
+        SELECT COUNT(1)
+        FROM notification n
+        <include refid="readJoin"/>
+        WHERE <include refid="visibleCondition"/>
+          AND r.id IS NULL
+    </select>
+
+    <select id="getVisible" resultMap="mybatis-plus_NotificationDO">
+        SELECT n.*
+        FROM notification n
+        WHERE n.id = #{id}
+          AND <include refid="visibleCondition"/>
+    </select>
+
+    <select id="listUnreadIds" resultType="long">
+        SELECT n.id
+        FROM notification n
+        <include refid="readJoin"/>
+        WHERE <include refid="visibleCondition"/>
+          AND r.id IS NULL
+        <if test="categoryCode != null">
+            AND n.category = #{categoryCode}
+        </if>
+    </select>
+</mapper>
