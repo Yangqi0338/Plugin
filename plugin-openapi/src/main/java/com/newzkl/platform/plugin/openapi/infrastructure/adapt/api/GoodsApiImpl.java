@@ -14,7 +14,8 @@ import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.biz.goods.rpc.model.spu.SkuQuery;
 import com.newzkl.platform.base.biz.market.domain.market.MarketDomain;
 import com.newzkl.platform.base.biz.market.domain.relation.GoodsRelationDomain;
-import com.newzkl.platform.base.biz.market.model.query.relation.GoodsListQuery;
+import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
+import com.newzkl.platform.base.biz.store.facade.model.ChannelSelectedSpuRpcQuery;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.*;
@@ -45,23 +46,28 @@ public class GoodsApiImpl implements GoodsApi {
     private final SpuCategoryService spuCategoryService;
     private final GoodsRelationDomain goodsRelationDomain;
     private final MarketDomain marketDomain;
+    private final StoreGoodsFacade storeGoodsFacade;
 
     @Override
     public Page<ApiChannelSpuRelationVO> selectList(Long accountId, SelectListApiReq req) {
-        GoodsListQuery query = new GoodsListQuery();
-        query.setUserId(accountId);
-        query.setGoodsIdList(req.getSpuIdList());
-        query.setGoodsName(req.getSpuName());
-        query.setSpuState(req.getSpuState());
+        ChannelSelectedSpuRpcQuery query = new ChannelSelectedSpuRpcQuery();
+        query.setChannelId(accountId);
+        // 实际上是门店商品id
+        query.setIdList(req.getSpuIdList());
+        query.setName(req.getSpuName());
+        query.setState(req.getSpuState());
         query.setCategoryId(req.getCategoryId());
         query.setMarketId(req.getMarketId());
-        query.setPageNo(req.getPageNo());
-        query.setPageSize(req.getPageSize());
-        // sortField(0 销量/1 金额) 白名单映射列名; sortMode(0 升/1 降) 按下标一一对应
-        // TODO
-        List<Integer> sortField = req.getSortField();
-        List<Integer> sortMode = req.getSortMode();
-        return goodsRelationDomain.channelSpuRelationList(query);
+        query.reset(req);
+        req.setSortField(req.getSortField().stream().map(sortField ->
+                switch (sortField) {
+                    case "0" -> "2";
+                    case "1" -> "3";
+                    default -> sortField;
+                }
+        ).toList());
+        Page<StoreGoodsDetailRpcVO> page = storeGoodsFacade.pageChannelSelectedSpu(query);
+        return TransferUtils.transferPage(page, this::toApiChannelSpuRelationVO);
     }
 
     @Override
@@ -120,7 +126,7 @@ public class GoodsApiImpl implements GoodsApi {
     public List<MarketRpcVO> queryAccountBindMarket(Long accountId) {
         return marketDomain.queryAccountBindMarket(accountId);
     }
-    
+
     /**
      * SPU 状态映射为对外售卖状态
      *
@@ -132,7 +138,7 @@ public class GoodsApiImpl implements GoodsApi {
                 ? CommonEnum.YesOrNo.YES
                 : CommonEnum.YesOrNo.NO;
     }
-    
+
     /**
      * SPU 视图对象转对外 API 视图对象
      *
@@ -149,7 +155,7 @@ public class GoodsApiImpl implements GoodsApi {
         apiSpuVO.setSaleState(toSaleState(spuVO.getState()));
         return apiSpuVO;
     }
-    
+
     /**
      * SKU 视图对象转对外 API 视图对象
      *
@@ -157,14 +163,24 @@ public class GoodsApiImpl implements GoodsApi {
      * @return 对外 SKU 视图对象
      */
     private ApiSkuVO toApiSkuVO(SkuVO skuVO) {
-        // 对外 RPC 契约保持分 Integer, Money 字段显式降为分 (Hutool 不做 Money↔Integer 转换)
-        ApiSkuVO apiSkuVO = TransferUtils.transfer(skuVO, ApiSkuVO::new, (s, v) -> {
-            v.setMarketPrice(s.getMarketPrice());
-            v.setSalePrice(s.getSalePrice());
-            v.setSupplyPrice(s.getSupplyPrice());
-            v.setUnitPrice(s.getUnitPrice());
-        });
+        ApiSkuVO apiSkuVO = TransferUtils.transfer(skuVO, ApiSkuVO::new);
         apiSkuVO.setSaleAttribute(TransferUtils.transfers(skuVO.getSaleAttribute(), ApiSkuSaleAttributeVO.class));
         return apiSkuVO;
+    }
+
+    /**
+     * 铺货 SPU 行转开放平台选品出参
+     *
+     * @param row 铺货 SPU 行
+     * @return 对外选品视图
+     */
+    private ApiChannelSpuRelationVO toApiChannelSpuRelationVO(StoreGoodsDetailRpcVO row) {
+        ApiChannelSpuRelationVO vo = new ApiChannelSpuRelationVO();
+        vo.setSpuId(row.getSpuId());
+        vo.setName(row.getSpuName());
+        vo.setImg(row.getSpuImg());
+        vo.setSpuState(row.getSpuState());
+        vo.setUnitPrice(row.getUnitPrice());
+        return vo;
     }
 }

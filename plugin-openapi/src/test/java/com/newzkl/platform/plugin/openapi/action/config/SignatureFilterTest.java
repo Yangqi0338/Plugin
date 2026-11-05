@@ -1,7 +1,9 @@
 package com.newzkl.platform.plugin.openapi.action.config;
 
 import com.alibaba.fastjson.JSON;
+import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.openapi.domain.DeveloperApi;
 import com.newzkl.platform.plugin.openapi.model.constants.Constants;
 import com.newzkl.platform.plugin.openapi.model.util.DeveloperContextUtil;
@@ -20,15 +22,19 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 开放平台签名过滤器测试
  *
  * <p>锁定：关闭 10 秒时间窗后，过期时间戳在签名正确时放行；
- * appId/sign 必填与签名比对保持不变。</p>
+ * appId/sign 必填与签名比对保持不变；认证上下文 accountId 以 String 写入，
+ * 开发者上下文保留 Long。</p>
  *
  * @author KC
  */
@@ -69,6 +75,43 @@ class SignatureFilterTest {
 
         assertTrue(invoked.get(), "过期时间戳不应被拦截");
         assertFalse(body(response).contains("已超时"));
+    }
+
+    @Test
+    @DisplayName("签名通过后 accountId 以 String 写入上下文")
+    void accountIdContextIsString() throws Exception {
+        MockHttpServletRequest request = request(System.currentTimeMillis(), null);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean invoked = new AtomicBoolean(false);
+        AtomicReference<Long> developerAccountId = new AtomicReference<>();
+        FilterChain chain = (req, res) -> {
+            invoked.set(true);
+            developerAccountId.set(DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class));
+        };
+
+        filter.doFilter(request, response, chain);
+
+        assertTrue(invoked.get());
+        assertEquals(ACCOUNT_ID, SecurityUtils.getAccountId());
+        assertEquals(ACCOUNT_ID, developerAccountId.get());
+    }
+
+    @Test
+    @DisplayName("accountId 为空：上下文保持空值语义")
+    void nullAccountIdContext() throws Exception {
+        SignatureFilter nullAccountFilter = new SignatureFilter();
+        ReflectionTestUtils.setField(nullAccountFilter, "developerApi",
+                (DeveloperApi) appId -> new DeveloperAuthVO(APP_ID, null, SECRET));
+        MockHttpServletRequest request = request(System.currentTimeMillis(), null);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean invoked = new AtomicBoolean(false);
+        FilterChain chain = (req, res) -> invoked.set(true);
+
+        nullAccountFilter.doFilter(request, response, chain);
+
+        assertTrue(invoked.get());
+        assertNull(SecurityUtils.getAccountId());
+        assertEquals("", SecurityContextHolder.get(TokenConstants.DETAILS_ACCOUNT_ID, String.class));
     }
 
     @Test

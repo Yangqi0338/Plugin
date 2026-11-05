@@ -56,9 +56,14 @@ public class StyleDomainImpl implements StyleDomain {
      */
     @Override
     public Page<StyleRes> page(StyleQuery query) {
+        // 检查模板编码非空
         ThrowsException.isTrue(StrUtil.isBlank(query.getTemplateCode()), BaseErrorCode.PARAM, "模板编码不能为空");
+
+        // 检查模板存在
         StoreStyleTemplateDTO template = templateRepository.detail(query.getTemplateCode());
         ThrowsException.isTrue(template == null, BaseErrorCode.PARAM, "模板不存在");
+
+        // 分页查模板下样式，并标记哪个是模板绑定的首页
         return TransferUtils.transferPage(styleRepository.page(query), StyleRes::new,
                 (style, result) -> result.setIsHome(CommonEnum.YesOrNo.getByBool(
                         Objects.equals(style.getCode(), template.getStyleCode()))));
@@ -70,9 +75,11 @@ public class StyleDomainImpl implements StyleDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public StyleDTO create(StyleReq req) {
+        // 检查模板可编辑、页面类型非空
         StoreStyleTemplateDTO template = templateDetail(req.getTemplateCode());
         ThrowsException.isTrue(req.getPageType() == null, BaseErrorCode.PARAM, "页面类型不能为空");
 
+        // 新建独立样式：清主键、绑定模板、置启用态，并把铺货记录解析为SPU集合
         StyleDTO style = TransferUtils.transfer(req, StyleDTO::new);
         style.clear();
         style.setCode(null);
@@ -81,6 +88,7 @@ public class StyleDomainImpl implements StyleDomain {
         style.setSpuIdList(resolveSpuIds(style.getGoodsIdList()));
         style = styleRepository.create(style);
 
+        // 新样式code追加进模板样式清单并保存
         List<String> codes = template.getStyleCodeList() == null
                 ? new ArrayList<>()
                 : new ArrayList<>(template.getStyleCodeList());
@@ -95,6 +103,7 @@ public class StyleDomainImpl implements StyleDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public StyleDTO copy(StyleDTO source, String templateCode) {
+        // 复制样式到目标模板：清主键、换模板编码、置启用态
         StyleDTO copy = TransferUtils.transfer(source, StyleDTO::new);
         copy.clear();
         copy.setTemplateCode(templateCode);
@@ -110,17 +119,23 @@ public class StyleDomainImpl implements StyleDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void updateByCode(StyleUpdateReq req) {
+        // 检查样式存在
         StyleDTO old = styleRepository.detail(req.getCode());
         ThrowsException.isTrue(old == null, BaseErrorCode.PARAM, "样式不存在");
+
+        // 在用状态只由模板发布流程置位，请求里带过来的ACTIVE忽略
         if (req.getState() == StoreStyleEnum.State.ACTIVE) {
             req.setState(null);
         }
 
+        // 按请求组装更新对象
         StyleDTO update = TransferUtils.transfer(req, StyleDTO::new);
         // 未携带商品清单的更新不改动既有 SPU 集合
         if (req.getGoodsIdList() != null) {
             update.setSpuIdList(resolveSpuIds(req.getGoodsIdList()));
         }
+
+        // 更新样式落库
         styleRepository.update(update);
     }
 
@@ -147,16 +162,21 @@ public class StyleDomainImpl implements StyleDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(String styleCode) {
+        // 检查样式存在
         StyleDTO style = styleRepository.detail(styleCode);
         ThrowsException.isTrue(style == null, BaseErrorCode.PARAM, "样式不存在");
+
+        // 检查样式所属模板可编辑，且该样式不是模板绑定的默认首页
         StoreStyleTemplateDTO template = templateDetail(style.getTemplateCode());
         ThrowsException.isTrue(Objects.equals(template.getStyleCode(), styleCode), BaseErrorCode.PARAM, "默认首页不能删除");
 
+        // 按样式编码加模板编码删除，检查是否真删到记录
         StyleQuery query = new StyleQuery();
         query.setCode(styleCode);
         query.setTemplateCode(template.getCode());
         ThrowsException.isTrue(styleRepository.delete(query) <= 0, BaseErrorCode.PARAM, "样式不存在");
 
+        // 从模板样式清单移除该样式并保存
         List<String> codes = template.getStyleCodeList() == null
                 ? new ArrayList<>()
                 : new ArrayList<>(template.getStyleCodeList());
@@ -194,13 +214,17 @@ public class StyleDomainImpl implements StyleDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void setHomeStyle(String styleCode) {
+        // 检查样式存在且为首页样式
         StyleDTO style = styleRepository.detail(styleCode);
         ThrowsException.isTrue(style == null, BaseErrorCode.PARAM, "样式不存在");
         ThrowsException.isTrue(style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE, BaseErrorCode.PARAM, "仅首页样式可设为默认");
+
+        // 检查样式确实在该模板的样式清单内
         StoreStyleTemplateDTO template = templateRepository.detail(style.getTemplateCode());
         ThrowsException.isTrue(template.getStyleCodeList() == null
                 || !template.getStyleCodeList().contains(styleCode), BaseErrorCode.PARAM, "样式不在模板列表中");
 
+        // 首页有变化才切换，原首页若在用则降为启用态
         if (!Objects.equals(template.getStyleCode(), styleCode)) {
             StyleDTO old = styleRepository.detail(template.getStyleCode());
             if (old != null && old.getState() == StoreStyleEnum.State.ACTIVE) {
@@ -208,6 +232,7 @@ public class StyleDomainImpl implements StyleDomain {
                 styleRepository.update(old);
             }
 
+            // 模板改绑新首页并保存
             template.setStyleCode(styleCode);
             templateRepository.save(template);
         }

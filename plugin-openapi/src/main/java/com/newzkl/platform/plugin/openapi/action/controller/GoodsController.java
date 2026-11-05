@@ -1,21 +1,11 @@
 package com.newzkl.platform.plugin.openapi.action.controller;
 
-import cn.hutool.core.date.DateUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.GoldVO;
-
+import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.core.redis.RedisEnum;
 import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
-import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSpuStateVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
-import com.newzkl.platform.base.common.ddd.facade.MarketRpcVO;
-import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
+import com.newzkl.platform.base.common.ddd.facade.*;
 import com.newzkl.platform.base.common.ddd.model.enums.market.MarketEnum;
-import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.openapi.application.service.IGoodsService;
 import com.newzkl.platform.plugin.openapi.model.constants.Constants;
@@ -49,13 +39,11 @@ public class GoodsController {
      */
     @PostMapping("/selectList")
     public PlatformResult<Page<ApiChannelSpuRelationVO>> selectList(@RequestBody SelectListApiReq selectListApiReq) {
-        Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
-        Page<ApiChannelSpuRelationVO> page = goodsService.selectList(accountId, selectListApiReq);
-
+        Page<ApiChannelSpuRelationVO> page = goodsService.selectList(selectListApiReq);
         // 黄金专区填充金价更新时间
         Object goldPriceUpdateTime = RedisUtil.get(RedisEnum.Key.GOLD_UPDATE_TIME.getCode());
         page.getRecords().forEach(x -> {
-            if(MarketEnum.MarketTypeEnum.GOLD_ZONE.getValue().equals(x.getMarketType())){
+            if(MarketEnum.MarketTypeEnum.GOLD_ZONE == x.getMarketType()){
                 x.setGoldPriceUpdateTime(Objects.toString(goldPriceUpdateTime, null));
             }
         });

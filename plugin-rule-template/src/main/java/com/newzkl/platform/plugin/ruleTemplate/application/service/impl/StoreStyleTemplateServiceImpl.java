@@ -95,11 +95,16 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
      */
     @Override
     public List<StoreStyleTemplateAppRes> list(StoreStyleTemplateQuery query) {
+        // 检查当前登录账号
         Long accountId = SecurityUtils.getAccountId();
         ThrowsException.isTrue(accountId == null, BaseErrorCode.PARAM, "当前账号不存在");
+
+        // 排除样板店，只查个人模板与引用模板
         query.resetQueryList();
         query.setIsModelShop(CommonEnum.YesOrNo.NO);
         query.setTypeList(CollUtil.newArrayList(StoreStyleTemplateEnum.Type.NORMAL, StoreStyleTemplateEnum.Type.REFERENCE));
+
+        // 逐条按绑定首页补样式内容、预览图与是否在用
         return TransferUtils.transfers(templateRepository.page(query).getRecords(), StoreStyleTemplateAppRes::new,
                 (template, result) -> {
                     StyleDTO home = styleRepository.detail(template.getStyleCode());
@@ -117,13 +122,19 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void use(String code) {
+        // 检查模板类型，样板店模板不允许直接发布
         StoreStyleTemplateDTO template = detail(code);
         ThrowsException.isTrue(template.getType() == StoreStyleTemplateEnum.Type.MODEL_SHOP, BaseErrorCode.PARAM, "样板店模板不允许发布");
+
+        // 检查模板绑定的首页与模板自身的启用状态
         StyleDTO style = styleDomain.detail(template.getStyleCode());
         ThrowsException.isTrue(style.getPageType() != StoreStyleEnum.PageType.HOME_PAGE, BaseErrorCode.PARAM, "模板未关联首页");
         ThrowsException.isTrue(template.getState() != StoreStyleTemplateEnum.State.ENABLE, BaseErrorCode.PARAM, "错误的模板或首页状态");
 
+        // 发布模板：激活首页并绑定到当前渠道门店
         publish(template);
+
+        // 发MQ累加该模板的使用门店数
         localMessageApi.publishTemplateUsed(new TemplateUsedEvent(template.getId()));
     }
 
@@ -138,10 +149,13 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
     private void publish(StoreStyleTemplateDTO template) {
         String styleCode = template.getStyleCode();
 
+        // 定位当前账号下已在用的模板
         Long channelId = SecurityUtils.getAccountId();
         StoreStyleTemplateQuery activeQuery = new StoreStyleTemplateQuery();
         activeQuery.setState(StoreStyleTemplateEnum.State.ACTIVE);
         activeQuery.resetQueryList();
+
+        // 原在用模板连同其首页一起降为启用态
         for (StoreStyleTemplateDTO active : templateRepository.page(activeQuery).getRecords()) {
             active.setState(StoreStyleTemplateEnum.State.ENABLE);
             templateRepository.save(active);
@@ -153,13 +167,21 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
                 styleRepository.update(activeStyle);
             }
         }
+
+        // 目标首页置为在用
         StyleDTO home = styleRepository.detail(styleCode);
         home.setState(StoreStyleEnum.State.ACTIVE);
         styleRepository.update(home);
+
+        // 检查当前渠道的门店
         StoreInfoRpcVO store = storeApi.storeByChannelId(channelId);
         ThrowsException.isTrue(store == null, BaseErrorCode.PARAM, "当前账号没有门店");
+
+        // 上架模板商品，并把首页编码写到门店
         storeApi.shelfGoods(channelId, resolveSpuIds(template));
         storeApi.updateStyleCode(store.getId(), styleCode);
+
+        // 模板置为在用
         template.setState(StoreStyleTemplateEnum.State.ACTIVE);
         templateRepository.save(template);
     }
