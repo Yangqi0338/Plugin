@@ -10,7 +10,7 @@ import com.newzkl.platform.plugin.bi.domain.service.SupplierBlockchainStatDomain
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceTypeEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceTrendItemRes;
@@ -122,7 +122,7 @@ public class SupplierBlockchainStatDomainImpl implements SupplierBlockchainStatD
         for (TypeCount row : rows) {
             SupplierEvidenceTypeItemRes item = new SupplierEvidenceTypeItemRes();
             item.setType(row.type());
-            EvidenceTypeEnum typeEnum = EvidenceTypeEnum.of(row.type());
+            BizType typeEnum = BizType.of(row.type());
             item.setTypeName(typeEnum == null ? null : typeEnum.getDesc());
             item.setCount(row.count());
             item.setRatio(ratio(row.count(), total));

@@ -11,7 +11,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverv
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
-import com.newzkl.platform.plugin.bi.model.enums.EvidenceTypeEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
@@ -115,7 +115,7 @@ public class BlockchainStatDomainImpl implements BlockchainStatDomain {
         for (TypeCount row : rows) {
             EvidenceTypeItemRes item = new EvidenceTypeItemRes();
             item.setType(row.type());
-            EvidenceTypeEnum typeEnum = EvidenceTypeEnum.of(row.type());
+            BizType typeEnum = BizType.of(row.type());
             item.setTypeName(typeEnum == null ? null : typeEnum.getDesc());
             item.setCount(row.count());
             item.setRatio(ratio(row.count(), total));

@@ -71,7 +71,7 @@ class SupplierBlockchainStatDomainImplEvidenceTest {
         assertEquals(2, res.getTypeDistribution().size());
         SupplierEvidenceTypeItemRes first = res.getTypeDistribution().get(0);
         assertEquals(1, first.getType());
-        assertNull(first.getTypeName());
+        assertEquals("商品审核通过", first.getTypeName());
         assertEquals(60L, first.getCount());
         assertEquals(new BigDecimal("60.00"), first.getRatio());
         assertEquals(2, res.getTypeDistribution().get(1).getType());

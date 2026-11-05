@@ -19,7 +19,7 @@ public class SupplierEvidenceTypeItemRes implements Serializable {
     /**
      * 存证类型名称
      *
-     * @ext 枚举未配置时为空
+     * @ext 未知类型码为空
      */
     private String typeName;
 

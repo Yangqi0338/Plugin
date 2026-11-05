@@ -14,7 +14,7 @@ public class EvidenceTypeItemRes implements Serializable {
     /** 存证类型码 */
     private Integer type;
 
-    /** 存证类型名称(枚举未配置时为空) */
+    /** 存证类型名称(未知类型码为空) */
     private String typeName;
 
     /** 存证数(条) */
