@@ -9,7 +9,6 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
@@ -66,7 +65,9 @@ class SupplierEventDomainImplTest {
         domain.onOrderPaySuccess(event, "evt-1");
 
         ArgumentCaptor<BIBaseDO> captor = ArgumentCaptor.forClass(BIBaseDO.class);
-        verify(eventWriteDomain, atLeastOnce()).write(captor.capture(), any(), any(), any(), any(), any(), any());
+        ArgumentCaptor<BiEventType> eventTypeCaptor = ArgumentCaptor.forClass(BiEventType.class);
+        verify(eventWriteDomain, atLeastOnce()).write(captor.capture(), any(), any(), any(),
+                eventTypeCaptor.capture(), any(), any());
         List<BIBaseDO> rows = captor.getAllValues();
         List<TradeDO> trades = rows.stream().filter(TradeDO.class::isInstance).map(TradeDO.class::cast).toList();
         List<GoodsSalesDO> goods = rows.stream().filter(GoodsSalesDO.class::isInstance)
@@ -79,7 +80,7 @@ class SupplierEventDomainImplTest {
         assertEquals("2025-03-01", trades.getFirst().getStatDate());
         assertEquals(2, goods.size());
         assertEquals(1, uvs.size());
-        assertEquals(SupplierUvMetricType.PAY_BUYER, uvs.getFirst().getMetricType());
+        assertTrue(eventTypeCaptor.getAllValues().contains(BiEventType.SUPPLIER_UV_PAY_BUYER));
         assertEquals(String.valueOf(MEMBER_ID), uvs.getFirst().getObjectId());
     }
 

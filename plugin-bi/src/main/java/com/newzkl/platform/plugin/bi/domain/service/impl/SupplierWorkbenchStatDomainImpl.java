@@ -17,7 +17,6 @@ import com.newzkl.platform.plugin.bi.model.dto.SupplierCurrentValueInfo;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierSpuBrief;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
-import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
 import com.newzkl.platform.plugin.bi.model.res.supplier.*;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes.SupplierDailySalesItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TradeMetrics;
@@ -295,20 +294,20 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
             metrics.setRefundAmount(toMoney(row.get("refund_amount")));
             metrics.setRefundOrderCount(toInt(row.get("refund_order_count")));
         }
-        metrics.setBuyerCount(distinctUvCount(supplierId, SupplierUvMetricType.PAY_BUYER, start, end));
+        metrics.setBuyerCount(buyerUvCount(supplierId, start, end));
         return metrics;
     }
 
     /**
-     * 周期内按对象全局去重
+     * 周期内买家全局去重
      *
      * <p>实时表与日表合并成单一集合后 COUNT(DISTINCT object_id), 不能两张表各自去重后相加</p>
      */
-    private int distinctUvCount(Long supplierId, SupplierUvMetricType metricType, LocalDate start, LocalDate end) {
+    private int buyerUvCount(Long supplierId, LocalDate start, LocalDate end) {
         QuerySupport query = new QuerySupport();
         query.addField("COUNT(DISTINCT object_id) AS uv_count");
         BizCountMap map = statSumDomain.sumAcrossTables(UvDO.class,
-                dimFiltersMetric(supplierId, metricType),
+                dimFilters(supplierId, BiEventType.SUPPLIER_UV_PAY_BUYER),
                 toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), query);
         if (CollUtil.isEmpty(map)) {
             return 0;
@@ -393,13 +392,6 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
         Map<String, Object> filters = new HashMap<>();
         filters.put("user_id", supplierId);
         filters.put("event_type", eventType.name());
-        return filters;
-    }
-
-    private Map<String, Object> dimFiltersMetric(Long supplierId, SupplierUvMetricType metricType) {
-        Map<String, Object> filters = new HashMap<>();
-        filters.put("user_id", supplierId);
-        filters.put("metric_type", metricType.getCodeStr());
         return filters;
     }
 

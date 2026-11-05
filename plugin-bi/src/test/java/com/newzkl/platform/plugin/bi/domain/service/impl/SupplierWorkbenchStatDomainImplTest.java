@@ -83,7 +83,7 @@ class SupplierWorkbenchStatDomainImplTest {
         when(statSumDomain.sumAcrossTables(eq(TradeDO.class), eq(refundFilter), any(), any(), any()))
                 .thenReturn(map(Map.of("refund_amount", Money.of(1000L), "refund_order_count", 1)),
                         map(Map.of("refund_amount", Money.of(500L), "refund_order_count", 1)));
-        stubUvCount("PAY_BUYER", 3, 2);
+        stubUvCount("SUPPLIER_UV_PAY_BUYER", 3, 2);
 
         SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID, SupplierOverviewPeriod.LAST_3_DAYS);
 
@@ -190,9 +190,9 @@ class SupplierWorkbenchStatDomainImplTest {
         assertEquals(20L, trend.getSupplyOrder().getCurrentCount());
     }
 
-    private void stubUvCount(String metricType, int current, int previous) {
+    private void stubUvCount(String eventType, int current, int previous) {
         when(statSumDomain.sumAcrossTables(eq(UvDO.class),
-                eq(Map.of("user_id", SUPPLIER_ID, "metric_type", metricType)), any(), any(), any()))
+                eq(Map.of("user_id", SUPPLIER_ID, "event_type", eventType)), any(), any(), any()))
                 .thenReturn(map(Map.of("uv_count", current)), map(Map.of("uv_count", previous)));
     }
 

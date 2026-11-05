@@ -33,7 +33,7 @@ public interface StatUnionRepository {
      * 跨表聚合并按业务维度过滤
      *
      * @param entityClass 宽表实体
-     * @param dimFilters  维度列过滤(如 user_id/metric_type)
+     * @param dimFilters  维度列过滤(如 user_id/event_type)
      * @param from        开始日(含), null 表示该端不限
      * @param to          结束日(含), null 表示该端不限
      * @param query       字段/分组/排序声明

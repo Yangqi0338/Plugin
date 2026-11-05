@@ -13,9 +13,9 @@ import org.dromara.autotable.annotation.enums.IndexTypeEnum;
 @TableName("dws_realtime_supplier_uv")
 @TableIndexes({
         @TableIndex(name = "event_time_id", fields = {"eventTime", "id"}),
-        @TableIndex(name = "user_stat_metric_object", type = IndexTypeEnum.UNIQUE,
-                fields = {"userId", "statDate", "metricType", "objectId"}),
-        @TableIndex(name = "user_stat_metric", fields = {"userId", "statDate", "metricType"})
+        @TableIndex(name = "user_stat_event_object", type = IndexTypeEnum.UNIQUE,
+                fields = {"userId", "statDate", "eventType", "objectId"}),
+        @TableIndex(name = "user_stat_event", fields = {"userId", "statDate", "eventType"})
 })
 public class DwsRealtimeUvDO extends UvFieldsDO {
 }

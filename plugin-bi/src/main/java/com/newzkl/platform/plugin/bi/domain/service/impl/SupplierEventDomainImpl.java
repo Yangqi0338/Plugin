@@ -11,7 +11,6 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
@@ -92,12 +91,11 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
                 continue;
             }
             UvDO uv = new UvDO();
-            uv.setMetricType(SupplierUvMetricType.PAY_BUYER);
             uv.setObjectId(String.valueOf(event.getMemberId()));
             uv.setStatDate(statDate);
             eventWriteDomain.write(uv, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
                     BiEventType.SUPPLIER_UV_PAY_BUYER, occurredAt,
-                    eventId + ":uv:" + SupplierUvMetricType.PAY_BUYER.getCodeStr() + ":" + supplierId);
+                    eventId + ":uv:" + supplierId);
         }
     }
 
