@@ -17,10 +17,6 @@ public enum SupplierUvMetricType implements IEnum<String> {
 
     /** 买家去重口径 */
     PAY_BUYER("PAY_BUYER", "买家"),
-    /** 商品访客去重口径 */
-    GOODS_VISIT("GOODS_VISIT", "访客"),
-    /** 商品点击人去重口径 */
-    GOODS_CLICK("GOODS_CLICK", "点击人"),
     ;
 
     /**

@@ -72,7 +72,7 @@ public class SupplierController {
     /**
      * 供应商工作台商品销量 TOP5
      *
-     * @param req 天数(7/30)
+     * @param req 统计周期
      * @return TOP5 商品销量与占比
      */
     @PostMapping("/workbench/goodsSalesTop")

@@ -1,11 +1,20 @@
 package com.newzkl.platform.plugin.bi.model.req.supplier;
 
+import com.newzkl.platform.plugin.bi.model.enums.SupplierGoodsSalesTopPeriod;
 import lombok.Data;
 
-/** 商品销量 TOP5 请求 */
-@Data
-public class SupplierGoodsSalesTopReq {
+import java.io.Serializable;
 
-    /** 天数: 7 或 30, 缺省 7 */
-    private Integer days;
+/**
+ * 商品销量 TOP5 请求
+ */
+@Data
+public class SupplierGoodsSalesTopReq implements Serializable {
+
+    /**
+     * 统计周期
+     *
+     * @ext 缺省近 7 天
+     */
+    private SupplierGoodsSalesTopPeriod period = SupplierGoodsSalesTopPeriod.LAST_7_DAYS;
 }

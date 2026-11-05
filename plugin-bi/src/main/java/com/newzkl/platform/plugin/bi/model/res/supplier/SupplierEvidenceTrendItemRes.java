@@ -10,9 +10,17 @@ import java.io.Serializable;
 @Data
 public class SupplierEvidenceTrendItemRes implements Serializable {
 
-    /** 日期(MM-dd) */
+    /**
+     * 日期
+     *
+     * @ext 格式 MM-dd
+     */
     private String date;
 
-    /** 当日存证数(条) */
+    /**
+     * 当日存证数
+     *
+     * @ext 单位条
+     */
     private Long count;
 }

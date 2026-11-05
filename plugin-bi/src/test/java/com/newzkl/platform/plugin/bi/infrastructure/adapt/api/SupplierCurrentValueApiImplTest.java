@@ -72,7 +72,8 @@ class SupplierCurrentValueApiImplTest {
         SupplierTodoCountInfo todo = api.todo(11L);
 
         assertEquals(3, todo.getWaitDeliveryCount());
-        assertEquals(3, todo.getWaitPayCount());
+        assertEquals(0, todo.getOperationTodoCount());
+        assertEquals(0, todo.getNearTimeoutCount());
         assertEquals(5, todo.getPendingAfterSaleCount());
     }
 

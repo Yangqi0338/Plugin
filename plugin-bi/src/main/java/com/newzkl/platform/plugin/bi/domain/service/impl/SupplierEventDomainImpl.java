@@ -9,12 +9,9 @@ import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TrafficDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.plugin.bi.model.enums.SupplierGoodsBehaviorType;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
-import com.newzkl.platform.plugin.bi.model.event.BiGoodsBehaviorEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
@@ -182,45 +179,6 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         row.setStatDate(businessDate(event.getOccurredAt()));
         eventWriteDomain.write(row, AccountEnum.Client.SUPPLIER, event.getSupplierId(),
                 event.getSettleRecordId(), BiEventType.SUPPLIER_SETTLEMENT, event.getOccurredAt(), eventId);
-    }
-
-    @Override
-    public void onGoodsBehavior(BiGoodsBehaviorEvent event, String eventId) {
-        if (event == null || StrUtil.isBlank(eventId) || event.getSupplierId() == null) {
-            log.warn("[BI][supplier] 商品行为事件缺少供应商或事件ID, 跳过");
-            return;
-        }
-        SupplierGoodsBehaviorType behaviorType = SupplierGoodsBehaviorType.getByCode(event.getBehaviorType());
-        if (behaviorType == null) {
-            log.warn("[BI][supplier] 未知商品行为类型, 跳过: behaviorType={}", event.getBehaviorType());
-            return;
-        }
-        boolean visit = SupplierGoodsBehaviorType.VISIT == behaviorType;
-        LocalDateTime occurredAt = event.getOccurredAt();
-        String statDate = businessDate(occurredAt);
-        Long supplierId = event.getSupplierId();
-
-        TrafficDO traffic = new TrafficDO();
-        traffic.setSpuId(event.getSpuId());
-        traffic.setSkuId(event.getSkuId());
-        traffic.setBehaviorType(behaviorType);
-        traffic.setStatDate(statDate);
-        eventWriteDomain.write(traffic, AccountEnum.Client.SUPPLIER, supplierId, event.getSpuId(),
-                visit ? BiEventType.SUPPLIER_GOODS_VISIT : BiEventType.SUPPLIER_GOODS_CLICK,
-                occurredAt, eventId + ":traffic");
-
-        if (StrUtil.isBlank(event.getVisitorId())) {
-            log.warn("[BI][supplier] 商品行为事件缺少访客标识, UV 不写: supplierId={}, spuId={}, behaviorType={}",
-                    supplierId, event.getSpuId(), event.getBehaviorType());
-            return;
-        }
-        UvDO uv = new UvDO();
-        uv.setMetricType(behaviorType.getMetricType());
-        uv.setObjectId(event.getVisitorId());
-        uv.setStatDate(statDate);
-        eventWriteDomain.write(uv, AccountEnum.Client.SUPPLIER, supplierId, event.getSpuId(),
-                visit ? BiEventType.SUPPLIER_UV_VISIT : BiEventType.SUPPLIER_UV_CLICK,
-                occurredAt, eventId + ":uv:" + behaviorType.getMetricType().getCodeStr());
     }
 
     private void writeSaleRow(Long supplierId, BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item,

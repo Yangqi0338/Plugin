@@ -6,44 +6,84 @@ import lombok.Data;
 
 import java.io.Serializable;
 
-/** 供应商工作台经营总览 */
+/**
+ * 供应商工作台经营总览
+ */
 @Data
 public class SupplierWorkbenchOverviewRes implements Serializable {
 
-    /** 统计周期 */
+    /**
+     * 统计周期
+     */
     private SupplierOverviewPeriod period = SupplierOverviewPeriod.TODAY;
 
-    /** 本周期交易指标 */
+    /**
+     * 本周期交易指标
+     */
     private TradeMetrics currentTrade = new TradeMetrics();
 
-    /** 上周期交易指标 */
+    /**
+     * 上周期交易指标
+     */
     private TradeMetrics previousTrade = new TradeMetrics();
 
-    /** 本周期流量指标 */
+    /**
+     * 本周期流量指标
+     */
     private TrafficMetrics currentTraffic = new TrafficMetrics();
 
-    /** 上周期流量指标 */
+    /**
+     * 上周期流量指标
+     */
     private TrafficMetrics previousTraffic = new TrafficMetrics();
 
+    /**
+     * 交易指标
+     */
     @Data
     public static class TradeMetrics implements Serializable {
-        /** 成交金额 */
+
+        /**
+         * 成交金额
+         *
+         * @ext 单位分
+         */
         private Money payAmount = Money.ZERO;
-        /** 成交订单数 */
+
+        /**
+         * 成交订单数
+         */
         private Integer payOrderCount = 0;
-        /** 成交人数 */
+
+        /**
+         * 成交人数
+         */
         private Integer buyerCount = 0;
-        /** 退款金额 */
+
+        /**
+         * 退款金额
+         *
+         * @ext 单位分
+         */
         private Money refundAmount = Money.ZERO;
-        /** 退款订单量 */
+
+        /**
+         * 退款订单量
+         */
         private Integer refundOrderCount = 0;
     }
 
+    /**
+     * 流量指标
+     */
     @Data
     public static class TrafficMetrics implements Serializable {
-        /** 商品总访客数 */
+
+        /**
+         * 商品总访客数
+         *
+         * @ext 事实源未接入, 当前返回 0
+         */
         private Integer visitorCount = 0;
-        /** 商品点击人数 */
-        private Integer clickCount = 0;
     }
 }

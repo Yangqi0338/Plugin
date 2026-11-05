@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierCurrentValueApi;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierWorkbenchStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierTodoCountInfo;
+import com.newzkl.platform.plugin.bi.model.enums.SupplierGoodsSalesTopPeriod;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
@@ -79,7 +80,9 @@ public class SupplierWorkbenchServiceImpl implements SupplierWorkbenchService {
             log.warn("[BI][supplier] TOP5 缺少登录账号, fail-closed");
             return new ArrayList<>();
         }
-        int days = req == null || req.getDays() == null ? 7 : req.getDays();
+        SupplierGoodsSalesTopPeriod period = req == null || req.getPeriod() == null
+                ? SupplierGoodsSalesTopPeriod.LAST_7_DAYS : req.getPeriod();
+        int days = period.getDays();
         String key = "bi:supplier:workbench:top:" + accountId + ":" + days;
         return BiCache.getOrSet(key, BiProperties.supplierCacheTtl,
                 () -> workbenchStatDomain.goodsSalesTop(accountId, days));
@@ -113,10 +116,10 @@ public class SupplierWorkbenchServiceImpl implements SupplierWorkbenchService {
 
     private SupplierWorkbenchTodoRes assembleTodo(SupplierTodoCountInfo info) {
         SupplierWorkbenchTodoRes res = new SupplierWorkbenchTodoRes();
-        res.getMerchant().setStoreWarningCount(info.getStoreWarningCount());
+        res.getMerchant().setOperationTodoCount(info.getOperationTodoCount());
         res.getMerchant().setPendingViolationCount(info.getPendingViolationCount());
         res.getOrder().setWaitDeliveryCount(info.getWaitDeliveryCount());
-        res.getOrder().setWaitPayCount(info.getWaitPayCount());
+        res.getOrder().setNearTimeoutCount(info.getNearTimeoutCount());
         res.getAfterSale().setPendingAfterSaleCount(info.getPendingAfterSaleCount());
         res.getGoods().setLowStockCount(info.getLowStockCount());
         res.getGoods().setSoldOutCount(info.getSoldOutCount());

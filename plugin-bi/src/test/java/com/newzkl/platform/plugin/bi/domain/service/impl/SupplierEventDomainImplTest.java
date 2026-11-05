@@ -7,12 +7,9 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TrafficDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
-import com.newzkl.platform.plugin.bi.model.enums.SupplierGoodsBehaviorType;
 import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
-import com.newzkl.platform.plugin.bi.model.event.BiGoodsBehaviorEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldItem;
@@ -115,22 +112,6 @@ class SupplierEventDomainImplTest {
         TradeDO trade = (TradeDO) rows.stream().filter(TradeDO.class::isInstance).findFirst().orElseThrow();
         assertEquals(Money.of(500L), trade.getRefundAmount());
         assertTrue(factIdCaptor.getAllValues().stream().allMatch(id -> Long.valueOf(200L).equals(id)));
-    }
-
-    @Test
-    @DisplayName("商品访问按行为枚举写流量与访客 UV")
-    void shouldWriteVisitTrafficAndUv() {
-        BiGoodsBehaviorEvent event = new BiGoodsBehaviorEvent(SUPPLIER_ID, 1L, 10L, "visitor-1", "VISIT", OCCURRED_AT);
-
-        domain.onGoodsBehavior(event, "evt-4");
-
-        ArgumentCaptor<BIBaseDO> captor = ArgumentCaptor.forClass(BIBaseDO.class);
-        verify(eventWriteDomain, times(2)).write(captor.capture(), any(), any(), any(), any(), any(), any());
-        List<BIBaseDO> rows = captor.getAllValues();
-        TrafficDO traffic = (TrafficDO) rows.stream().filter(TrafficDO.class::isInstance).findFirst().orElseThrow();
-        UvDO uv = (UvDO) rows.stream().filter(UvDO.class::isInstance).findFirst().orElseThrow();
-        assertEquals(SupplierGoodsBehaviorType.VISIT, traffic.getBehaviorType());
-        assertEquals(SupplierUvMetricType.GOODS_VISIT, uv.getMetricType());
     }
 
     @Test

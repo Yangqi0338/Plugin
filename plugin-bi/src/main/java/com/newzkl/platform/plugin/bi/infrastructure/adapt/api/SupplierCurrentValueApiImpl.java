@@ -69,11 +69,10 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
         }
         info.setWaitDeliveryCount(countOrders(supplierId,
                 List.of(OrderEnum.State.WAIT_DELIVER)));
-        info.setWaitPayCount(countOrders(supplierId,
-                List.of(OrderEnum.State.MEMBER_WAIT_PAY, OrderEnum.State.CHANNEL_WAIT_PAY)));
         info.setPendingAfterSaleCount(countRefunds(supplierId));
-        // 预警/违规/库存事实源未接入, 按产品确认项返回 0
-        log.warn("[BI][supplier] 店铺预警/违规/库存紧张/售罄事实源未接入, 当前值返回 0: supplierId={}", supplierId);
+        // 经营待办/即将超时/违规/库存事实源未接入, 按产品确认项返回 0
+        log.warn("[BI][supplier] 经营待办/即将超时/违规/库存紧张/售罄事实源未接入, 当前值返回 0: supplierId={}",
+                supplierId);
         return info;
     }
 

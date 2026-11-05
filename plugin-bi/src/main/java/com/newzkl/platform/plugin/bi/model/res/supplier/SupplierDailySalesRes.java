@@ -8,31 +8,67 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 每日销售数据分页 */
+/**
+ * 每日销售数据分页
+ */
 @Data
 public class SupplierDailySalesRes implements Serializable {
 
-    /** 总条数 */
+    /**
+     * 总条数
+     */
     private Long total = 0L;
 
-    /** 当前页 */
+    /**
+     * 当前页数据
+     */
     private List<SupplierDailySalesItemRes> list = new ArrayList<>();
 
+    /**
+     * 每日销售数据项
+     */
     @Data
     public static class SupplierDailySalesItemRes implements Serializable {
-        /** 日期 yyyy-MM-dd */
+
+        /**
+         * 日期
+         *
+         * @ext 格式 yyyy-MM-dd
+         */
         private String date;
-        /** 销量 */
+
+        /**
+         * 销量
+         */
         private BigDecimal salesQty = BigDecimal.ZERO;
-        /** 销售额 */
+
+        /**
+         * 销售额
+         *
+         * @ext 单位分
+         */
         private Money salesAmount = Money.ZERO;
-        /** 客单价 */
+
+        /**
+         * 客单价
+         *
+         * @ext 单位分
+         */
         private Money avgOrderAmount;
-        /** 订单数 */
+
+        /**
+         * 订单数
+         */
         private Integer orderCount = 0;
-        /** 商品数 */
+
+        /**
+         * 商品数
+         */
         private Integer spuCount = 0;
-        /** 品牌数 */
+
+        /**
+         * 品牌数
+         */
         private Integer brandCount = 0;
     }
 }

@@ -6,8 +6,8 @@ import lombok.Data;
 @Data
 public class SupplierTodoCountInfo {
 
-    /** 店铺预警 */
-    private Integer storeWarningCount = 0;
+    /** 经营待办 */
+    private Integer operationTodoCount = 0;
 
     /** 待处理违规 */
     private Integer pendingViolationCount = 0;
@@ -15,8 +15,8 @@ public class SupplierTodoCountInfo {
     /** 待发货 */
     private Integer waitDeliveryCount = 0;
 
-    /** 待支付 */
-    private Integer waitPayCount = 0;
+    /** 即将超时 */
+    private Integer nearTimeoutCount = 0;
 
     /** 待处理售后 */
     private Integer pendingAfterSaleCount = 0;

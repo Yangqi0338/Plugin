@@ -17,7 +17,6 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSale
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TrafficDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
@@ -64,7 +63,6 @@ public class DwsDayArchiveTask {
             com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO.class,
             com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.GoodsSalesDO.class,
             SettlementDO.class,
-            TrafficDO.class,
             UvDO.class,
             GoodsSalesDO.class,
             MarketGoodsSalesDO.class,

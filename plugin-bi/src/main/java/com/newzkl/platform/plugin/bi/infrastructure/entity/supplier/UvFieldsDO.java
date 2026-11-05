@@ -16,7 +16,7 @@ public abstract class UvFieldsDO extends BIBaseDO {
     @ColumnType(value = MysqlTypeConstant.VARCHAR, length = 255)
     protected SupplierUvMetricType metricType;
 
-    /** 访客标识 / 买家账号(不含明文个人信息) */
+    /** 买家账号(不含明文个人信息) */
     protected String objectId;
 
     /** 业务日 yyyy-MM-dd */

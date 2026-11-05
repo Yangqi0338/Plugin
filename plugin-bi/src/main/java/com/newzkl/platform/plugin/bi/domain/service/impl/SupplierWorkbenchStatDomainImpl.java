@@ -21,7 +21,6 @@ import com.newzkl.platform.plugin.bi.model.enums.SupplierUvMetricType;
 import com.newzkl.platform.plugin.bi.model.res.supplier.*;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes.SupplierDailySalesItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TradeMetrics;
-import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TrafficMetrics;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes.TrendPoint;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -70,8 +69,7 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
         LocalDate previousStart = previousEnd.minusDays(days - 1L);
         res.setCurrentTrade(tradeMetrics(supplierId, currentStart, today));
         res.setPreviousTrade(tradeMetrics(supplierId, previousStart, previousEnd));
-        res.setCurrentTraffic(trafficMetrics(supplierId, currentStart, today));
-        res.setPreviousTraffic(trafficMetrics(supplierId, previousStart, previousEnd));
+        // 商品访客事实源未接入, 流量指标保持默认 0
         return res;
     }
 
@@ -298,13 +296,6 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
             metrics.setRefundOrderCount(toInt(row.get("refund_order_count")));
         }
         metrics.setBuyerCount(distinctUvCount(supplierId, SupplierUvMetricType.PAY_BUYER, start, end));
-        return metrics;
-    }
-
-    private TrafficMetrics trafficMetrics(Long supplierId, LocalDate start, LocalDate end) {
-        TrafficMetrics metrics = new TrafficMetrics();
-        metrics.setVisitorCount(distinctUvCount(supplierId, SupplierUvMetricType.GOODS_VISIT, start, end));
-        metrics.setClickCount(distinctUvCount(supplierId, SupplierUvMetricType.GOODS_CLICK, start, end));
         return metrics;
     }
 

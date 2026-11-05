@@ -99,7 +99,7 @@ public enum BiEventType {
     /** 订单支付成功: 按门店 × SKU 行投递(店铺销量 +) */
     ADMIN_STORE_GOODS_SOLD,
 
-    // ==================== 供应商工作台交易/商品销售/结算/流量/UV ====================
+    // ==================== 供应商工作台交易/商品销售/结算/UV ====================
 
     /** 支付成功: 供应商交易成交增量 */
     SUPPLIER_TRADE_PAY,
@@ -113,16 +113,8 @@ public enum BiEventType {
     SUPPLIER_GOODS_REFUND,
     /** 结算完成: 供应商结算明细增量 */
     SUPPLIER_SETTLEMENT,
-    /** 商品访问行为 */
-    SUPPLIER_GOODS_VISIT,
-    /** 商品点击行为 */
-    SUPPLIER_GOODS_CLICK,
     /** 买家去重 UV */
     SUPPLIER_UV_PAY_BUYER,
-    /** 访客去重 UV */
-    SUPPLIER_UV_VISIT,
-    /** 点击人去重 UV */
-    SUPPLIER_UV_CLICK,
 
     // ==================== 渠道商 ====================
 
