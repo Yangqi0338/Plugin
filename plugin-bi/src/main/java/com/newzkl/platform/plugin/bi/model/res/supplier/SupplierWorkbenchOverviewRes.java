@@ -82,7 +82,7 @@ public class SupplierWorkbenchOverviewRes implements Serializable {
         /**
          * 商品总访客数
          *
-         * @ext 事实源未接入, 当前返回 0
+         * @ext 由客户端商品详情访问上报写入
          */
         private Integer visitorCount = 0;
     }

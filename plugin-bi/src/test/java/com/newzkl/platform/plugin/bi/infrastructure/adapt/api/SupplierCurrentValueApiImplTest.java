@@ -1,9 +1,8 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 
-import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
-import com.newzkl.platform.base.biz.finance.facade.model.PurseBalanceRpcVO;
+import com.newzkl.platform.base.biz.finance.domain.purse.service.AccountPurseDomain;
+import com.newzkl.platform.base.biz.finance.model.purse.vo.AccountPurseVO;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
-import com.newzkl.platform.base.biz.goods.facade.ISpuFacade;
 import com.newzkl.platform.base.biz.market.domain.adapt.repository.GoodsRelationRepository;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.RefundRepository;
@@ -17,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -40,18 +38,14 @@ class SupplierCurrentValueApiImplTest {
     @Mock
     private StoreGoodsRepository storeGoodsRepository;
     @Mock
-    private ISpuFacade spuFacade;
-    @Mock
-    private PurseFacade purseFacade;
+    private AccountPurseDomain accountPurseDomain;
 
     private SupplierCurrentValueApiImpl api;
 
     @BeforeEach
     void setUp() {
         api = new SupplierCurrentValueApiImpl(orderRepository, refundRepository, spuRepository,
-                goodsRelationRepository, storeGoodsRepository);
-        ReflectionTestUtils.setField(api, "spuFacade", spuFacade);
-        ReflectionTestUtils.setField(api, "purseFacade", purseFacade);
+                goodsRelationRepository, storeGoodsRepository, accountPurseDomain);
     }
 
     @Test
@@ -81,15 +75,15 @@ class SupplierCurrentValueApiImplTest {
     @DisplayName("保证金与席位取钱包当前值")
     void shouldQueryPurseCurrentValues() {
         when(spuRepository.countOnShelfSku(11L)).thenReturn(2L);
-        when(spuFacade.countSpu(any())).thenReturn(1L);
+        when(spuRepository.countSpu(any())).thenReturn(1L);
         when(spuRepository.listSelect(any())).thenReturn(List.of());
-        PurseBalanceRpcVO promise = new PurseBalanceRpcVO();
+        AccountPurseVO promise = new AccountPurseVO();
         promise.setAmount(Money.of(100000L));
-        PurseBalanceRpcVO seat = new PurseBalanceRpcVO();
+        AccountPurseVO seat = new AccountPurseVO();
         // amount = 剩余席位, totalAmount = 总席位; 已用 = 50 - 40
         seat.setAmount(Money.of(40));
         seat.setTotalAmount(Money.of(50));
-        when(purseFacade.queryAccountPurse(any())).thenReturn(List.of(promise), List.of(seat));
+        when(accountPurseDomain.queryAccountPurse(any())).thenReturn(List.of(promise), List.of(seat));
 
         SupplierCurrentValueInfo current = api.current(11L);
 

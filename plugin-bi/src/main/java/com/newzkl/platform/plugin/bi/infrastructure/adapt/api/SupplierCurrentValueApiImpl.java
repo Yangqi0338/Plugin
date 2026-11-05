@@ -1,8 +1,9 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 
+import com.newzkl.platform.base.biz.finance.domain.purse.service.AccountPurseDomain;
+import com.newzkl.platform.base.biz.finance.model.purse.req.AccountPurseQuery;
+import com.newzkl.platform.base.biz.finance.model.purse.vo.AccountPurseVO;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
-import com.newzkl.platform.base.biz.goods.facade.ISpuFacade;
-import com.newzkl.platform.base.biz.goods.facade.model.SpuRpcQuery;
 import com.newzkl.platform.base.biz.goods.model.goods.query.SpuQuery;
 import com.newzkl.platform.base.biz.market.domain.adapt.repository.GoodsRelationRepository;
 import com.newzkl.platform.base.biz.market.model.dto.relation.GoodsRelationQuery;
@@ -14,16 +15,11 @@ import com.newzkl.platform.base.biz.order.model.req.query.RefundQuery;
 import com.newzkl.platform.base.biz.store.domain.adapt.repository.StoreGoodsRepository;
 import com.newzkl.platform.base.biz.store.model.query.StoreGoodsQuery;
 import com.newzkl.platform.base.common.core.model.money.Money;
-import com.newzkl.platform.base.common.ddd.facade.AccountPurseRpcQuery;
-import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.GoodsRelationEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.RefundEnum;
-import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
-import com.newzkl.platform.base.biz.finance.facade.model.PurseBalanceRpcVO;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierCurrentValueApi;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierCurrentValueInfo;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierTodoCountInfo;
@@ -55,11 +51,7 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
 
     private final StoreGoodsRepository storeGoodsRepository;
 
-    @RpcReference
-    private ISpuFacade spuFacade;
-
-    @RpcReference
-    private PurseFacade purseFacade;
+    private final AccountPurseDomain accountPurseDomain;
 
     @Override
     public SupplierTodoCountInfo todo(Long supplierId) {
@@ -83,10 +75,10 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
             return info;
         }
         info.setOnShelfSkuCount(Math.toIntExact(spuRepository.countOnShelfSku(supplierId)));
-        SpuRpcQuery auditQuery = new SpuRpcQuery();
+        SpuQuery auditQuery = new SpuQuery();
         auditQuery.setAccountId(supplierId);
         auditQuery.setAuditState(AuditEnum.State.AUDITING);
-        info.setPendingAuditSkuCount(Math.toIntExact(spuFacade.countSpu(auditQuery)));
+        info.setPendingAuditSkuCount(Math.toIntExact(spuRepository.countSpu(auditQuery)));
 
         List<Long> spuIds = supplierSpuIds(supplierId);
         if (!spuIds.isEmpty()) {
@@ -94,9 +86,9 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
             info.setCoveredChannelCount(countCoveredChannels(spuIds));
         }
 
-        PurseBalanceRpcVO promise = queryPurse(supplierId, PurseEnum.Type.PROMISE);
+        AccountPurseVO promise = queryPurse(supplierId, PurseEnum.Type.PROMISE);
         info.setDepositAmount(promise == null || promise.getAmount() == null ? Money.ZERO : promise.getAmount());
-        PurseBalanceRpcVO seat = queryPurse(supplierId, PurseEnum.Type.GOODS_SEAT);
+        AccountPurseVO seat = queryPurse(supplierId, PurseEnum.Type.GOODS_SEAT);
         int total = seat == null || seat.getTotalAmount() == null ? 0
                 : Math.toIntExact(seat.getTotalAmount().getCent());
         int left = seat == null || seat.getAmount() == null ? 0
@@ -165,12 +157,13 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
         return channelIds.size();
     }
 
-    private PurseBalanceRpcVO queryPurse(Long supplierId, PurseEnum.Type type) {
-        AccountPurseRpcQuery query = new AccountPurseRpcQuery();
+    private AccountPurseVO queryPurse(Long supplierId, PurseEnum.Type type) {
+        AccountPurseQuery query = new AccountPurseQuery();
         query.setAccountId(supplierId);
-        query.setIdentity(AccountEnum.Identity.SUPPLIER);
+        query.setAccountType(PurseEnum.User.SUPPLIER);
         query.setPurseType(type);
-        List<PurseBalanceRpcVO> list = purseFacade.queryAccountPurse(query);
+        query.resetQueryList();
+        List<AccountPurseVO> list = accountPurseDomain.queryAccountPurse(query);
         return list == null || list.isEmpty() ? null : list.getFirst();
     }
 }

@@ -20,6 +20,7 @@ import com.newzkl.platform.plugin.bi.model.enums.SupplierOverviewPeriod;
 import com.newzkl.platform.plugin.bi.model.res.supplier.*;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes.SupplierDailySalesItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TradeMetrics;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes.TrafficMetrics;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes.TrendPoint;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -68,7 +69,8 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
         LocalDate previousStart = previousEnd.minusDays(days - 1L);
         res.setCurrentTrade(tradeMetrics(supplierId, currentStart, today));
         res.setPreviousTrade(tradeMetrics(supplierId, previousStart, previousEnd));
-        // 商品访客事实源未接入, 流量指标保持默认 0
+        res.setCurrentTraffic(trafficMetrics(supplierId, currentStart, today));
+        res.setPreviousTraffic(trafficMetrics(supplierId, previousStart, previousEnd));
         return res;
     }
 
@@ -294,20 +296,26 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
             metrics.setRefundAmount(toMoney(row.get("refund_amount")));
             metrics.setRefundOrderCount(toInt(row.get("refund_order_count")));
         }
-        metrics.setBuyerCount(buyerUvCount(supplierId, start, end));
+        metrics.setBuyerCount(uvCount(supplierId, BiEventType.SUPPLIER_UV_PAY_BUYER, start, end));
+        return metrics;
+    }
+
+    private TrafficMetrics trafficMetrics(Long supplierId, LocalDate start, LocalDate end) {
+        TrafficMetrics metrics = new TrafficMetrics();
+        metrics.setVisitorCount(uvCount(supplierId, BiEventType.SUPPLIER_UV_VISIT, start, end));
         return metrics;
     }
 
     /**
-     * 周期内买家全局去重
+     * 周期内按对象全局去重
      *
      * <p>实时表与日表合并成单一集合后 COUNT(DISTINCT object_id), 不能两张表各自去重后相加</p>
      */
-    private int buyerUvCount(Long supplierId, LocalDate start, LocalDate end) {
+    private int uvCount(Long supplierId, BiEventType eventType, LocalDate start, LocalDate end) {
         QuerySupport query = new QuerySupport();
         query.addField("COUNT(DISTINCT object_id) AS uv_count");
         BizCountMap map = statSumDomain.sumAcrossTables(UvDO.class,
-                dimFilters(supplierId, BiEventType.SUPPLIER_UV_PAY_BUYER),
+                dimFilters(supplierId, eventType),
                 toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), query);
         if (CollUtil.isEmpty(map)) {
             return 0;

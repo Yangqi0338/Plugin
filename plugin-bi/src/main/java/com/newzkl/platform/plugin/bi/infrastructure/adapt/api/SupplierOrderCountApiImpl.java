@@ -15,7 +15,7 @@ import java.util.List;
 /**
  * 供应商订单/售后计数出站端口实现
  *
- * <p>Plugin 例外: 经 POM 依赖直接调用 Base 订单域仓储(不经 facade), 按供应商账号对订单/售后事实表计数</p>
+ * <p>直查 Base 订单域仓储, 按供应商账号对订单/售后事实表计数</p>
  */
 @Component
 @RequiredArgsConstructor

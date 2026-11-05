@@ -84,6 +84,7 @@ class SupplierWorkbenchStatDomainImplTest {
                 .thenReturn(map(Map.of("refund_amount", Money.of(1000L), "refund_order_count", 1)),
                         map(Map.of("refund_amount", Money.of(500L), "refund_order_count", 1)));
         stubUvCount("SUPPLIER_UV_PAY_BUYER", 3, 2);
+        stubUvCount("SUPPLIER_UV_VISIT", 10, 8);
 
         SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID, SupplierOverviewPeriod.LAST_3_DAYS);
 
@@ -98,8 +99,8 @@ class SupplierWorkbenchStatDomainImplTest {
         assertEquals(2, res.getPreviousTrade().getBuyerCount());
         assertEquals(Money.of(500L), res.getPreviousTrade().getRefundAmount());
         assertEquals(1, res.getPreviousTrade().getRefundOrderCount());
-        assertEquals(0, res.getCurrentTraffic().getVisitorCount());
-        assertEquals(0, res.getPreviousTraffic().getVisitorCount());
+        assertEquals(10, res.getCurrentTraffic().getVisitorCount());
+        assertEquals(8, res.getPreviousTraffic().getVisitorCount());
     }
 
     @Test

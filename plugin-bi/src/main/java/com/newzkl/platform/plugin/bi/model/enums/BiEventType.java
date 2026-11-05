@@ -115,6 +115,8 @@ public enum BiEventType {
     SUPPLIER_SETTLEMENT,
     /** 买家去重 UV */
     SUPPLIER_UV_PAY_BUYER,
+    /** 商品详情访问去重 UV */
+    SUPPLIER_UV_VISIT,
 
     // ==================== 渠道商 ====================
 

@@ -1,25 +1,23 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 
-import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
-import com.newzkl.platform.plugin.audit.facade.SpuWorkTableFacade;
-import com.newzkl.platform.plugin.audit.facade.model.SpuWorkTableRpcQuery;
+import com.newzkl.platform.plugin.audit.domain.adapt.repository.SpuWorkTableRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierWorkTableCountApi;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
  * 供应商待审核工单计数出站端口实现
  *
- * <p>经 plugin-audit 工单 facade(其基础设施层实现) 统计该供应商待审核(AUDITING)工单数,
- * 不触碰其 domain</p>
+ * <p>直查 plugin-audit 工单域仓储, 统计该供应商待审核(AUDITING)工单数</p>
  */
 @Component
+@RequiredArgsConstructor
 public class SupplierWorkTableCountApiImpl implements SupplierWorkTableCountApi {
 
-    @RpcReference
-    private SpuWorkTableFacade spuWorkTableFacade;
+    private final SpuWorkTableRepository spuWorkTableRepository;
 
     @Override
     public int countPendingWorkOrder(Long accountId) {
-        return Math.toIntExact(spuWorkTableFacade.countAuditing(SpuWorkTableRpcQuery.of(accountId)));
+        return Math.toIntExact(spuWorkTableRepository.countAuditing(accountId));
     }
 }
