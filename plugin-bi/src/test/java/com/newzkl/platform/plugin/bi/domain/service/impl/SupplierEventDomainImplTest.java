@@ -40,6 +40,7 @@ class SupplierEventDomainImplTest {
     private static final Long SUPPLIER_ID = 11L;
     private static final Long ORDER_ID = 100L;
     private static final Long MEMBER_ID = 9L;
+    private static final Long CHANNEL_ID = 88L;
     private static final LocalDateTime OCCURRED_AT = LocalDateTime.of(2025, 3, 1, 10, 30);
 
     @Mock
@@ -57,6 +58,7 @@ class SupplierEventDomainImplTest {
     void shouldWriteTradeOnceAndGoodsRowsPerItem() {
         BiOrderGoodsSoldEvent event = new BiOrderGoodsSoldEvent();
         event.setOrderId(ORDER_ID);
+        event.setChannelId(CHANNEL_ID);
         event.setMemberId(MEMBER_ID);
         event.setOccurredAt(OCCURRED_AT);
         event.setOrderItemList(List.of(item(1001L, 1L, 10L, Money.of(1000L)),
@@ -77,6 +79,7 @@ class SupplierEventDomainImplTest {
         assertEquals(1, trades.size(), "同一供应商同一订单只写一条支付交易行");
         assertEquals(1, trades.getFirst().getPayOrderCount());
         assertEquals(Money.of(3000L), trades.getFirst().getPayAmount());
+        assertEquals(CHANNEL_ID, trades.getFirst().getChannelId());
         assertEquals("2025-03-01", trades.getFirst().getStatDate());
         assertEquals(2, goods.size());
         assertEquals(1, uvs.size());

@@ -62,6 +62,25 @@ public class SupplierDailySalesRes implements Serializable {
         private Integer orderCount = 0;
 
         /**
+         * 退款金额
+         *
+         * @ext 单位分
+         */
+        private Money refundAmount = Money.ZERO;
+
+        /**
+         * 退款单数
+         */
+        private Integer refundOrderCount = 0;
+
+        /**
+         * 渠道商数
+         *
+         * @ext 支付成功订单按渠道商ID去重
+         */
+        private Integer channelCount = 0;
+
+        /**
          * 商品数
          */
         private Integer spuCount = 0;

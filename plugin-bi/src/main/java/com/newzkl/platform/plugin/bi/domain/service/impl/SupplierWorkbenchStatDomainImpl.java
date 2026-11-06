@@ -231,6 +231,7 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
         QuerySupport tradeQuery = new QuerySupport();
         tradeQuery.addField("stat_date");
         tradeQuery.addSumField("pay_order_count");
+        tradeQuery.addField("COUNT(DISTINCT channel_id) AS channel_count");
         tradeQuery.addGroupField("stat_date");
         BizCountMap tradeMap = statSumDomain.sum(TradeDO.class,
                 dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_PAY),
@@ -247,6 +248,31 @@ public class SupplierWorkbenchStatDomainImpl implements SupplierWorkbenchStatDom
                     return created;
                 });
                 item.setOrderCount(toInt(row.get("pay_order_count")));
+                item.setChannelCount(toInt(row.get("channel_count")));
+            }
+        }
+
+        QuerySupport refundQuery = new QuerySupport();
+        refundQuery.addField("stat_date");
+        refundQuery.addSumField("refund_amount");
+        refundQuery.addField("COUNT(DISTINCT supplier_order_id) AS refund_order_count");
+        refundQuery.addGroupField("stat_date");
+        BizCountMap refundMap = statSumDomain.sum(TradeDO.class,
+                dimFilters(supplierId, BiEventType.SUPPLIER_TRADE_REFUND),
+                toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), refundQuery);
+        if (CollUtil.isNotEmpty(refundMap)) {
+            for (Map<String, Object> row : refundMap) {
+                String date = toStr(row.get("stat_date"));
+                if (date == null) {
+                    continue;
+                }
+                SupplierDailySalesItemRes item = byDate.computeIfAbsent(date, key -> {
+                    SupplierDailySalesItemRes created = new SupplierDailySalesItemRes();
+                    created.setDate(key);
+                    return created;
+                });
+                item.setRefundAmount(toMoney(row.get("refund_amount")));
+                item.setRefundOrderCount(toInt(row.get("refund_order_count")));
             }
         }
 

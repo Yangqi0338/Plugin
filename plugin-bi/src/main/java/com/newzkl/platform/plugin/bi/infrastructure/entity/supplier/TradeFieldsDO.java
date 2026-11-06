@@ -13,6 +13,9 @@ public abstract class TradeFieldsDO extends BIBaseDO {
     /** 供应商订单标识(当前模型取平台订单主键) */
     protected Long supplierOrderId;
 
+    /** 渠道商ID(支付成功订单的分销来源) */
+    protected Long channelId;
+
     /** 本次成交金额增量(供应商归属分摊金额) */
     protected Money payAmount;
 
