@@ -10,6 +10,8 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
@@ -89,21 +91,13 @@ class BlockchainEventDomainImplTest {
     }
 
     @Test
-    @DisplayName("存证一次调用写平台与供应商各两张表")
+    @DisplayName("存证一次调用写平台四张表(存证看板2 + 首页2)与供应商两张表")
     void shouldDualWriteEvidence() {
         blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
 
-        List<BIBaseDO> rows = captureRows(4);
-        BlockchainOverviewDO adminOverview = row(rows, BlockchainOverviewDO.class);
-        assertEquals(1, adminOverview.getEvidenceCount());
-        verifyWrite(adminOverview, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
-                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
-
-        EvidenceTypeDO adminType = row(rows, EvidenceTypeDO.class);
-        assertEquals(BIZ_TYPE.getCode(), adminType.getBizType());
-        assertEquals(1, adminType.getEvidenceCount());
-        verifyWrite(adminType, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
-                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+        List<BIBaseDO> rows = captureRows(6);
+        assertAdminOverviewRow(rows);
+        assertAdminHomeRows(rows);
 
         SupplierEvidenceOverviewDO supplierOverview = row(rows, SupplierEvidenceOverviewDO.class);
         assertEquals(1, supplierOverview.getEvidenceCount());
@@ -114,6 +108,33 @@ class BlockchainEventDomainImplTest {
         assertEquals(BIZ_TYPE.getCode(), supplierType.getBizType());
         assertEquals(1, supplierType.getEvidenceCount());
         verifyWrite(supplierType, AccountEnum.Client.SUPPLIER, SUPPLIER_ID, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+    }
+
+    /** 平台存证看板: 总览 + 类型分布 */
+    private void assertAdminOverviewRow(List<BIBaseDO> rows) {
+        BlockchainOverviewDO adminOverview = row(rows, BlockchainOverviewDO.class);
+        assertEquals(1, adminOverview.getEvidenceCount());
+        verifyWrite(adminOverview, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+
+        EvidenceTypeDO adminType = row(rows, EvidenceTypeDO.class);
+        assertEquals(BIZ_TYPE.getCode(), adminType.getBizType());
+        assertEquals(1, adminType.getEvidenceCount());
+        verifyWrite(adminType, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+    }
+
+    /** 平台首页: 实时概况存证数 + 近7日趋势上链量 */
+    private void assertAdminHomeRows(List<BIBaseDO> rows) {
+        OverviewDO overview = row(rows, OverviewDO.class);
+        assertEquals(1, overview.getEvidenceCount());
+        verifyWrite(overview, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
+                BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
+
+        TradeDO trade = row(rows, TradeDO.class);
+        assertEquals(1, trade.getOnChainCount());
+        verifyWrite(trade, AccountEnum.Client.ADMIN, null, EVIDENCE_ID,
                 BiEventType.EVIDENCE_ON_CHAIN, EVENT_ID);
     }
 
@@ -150,13 +171,13 @@ class BlockchainEventDomainImplTest {
     }
 
     @Test
-    @DisplayName("渠道商归属记录只写平台端两张表, 端侧宽表未建跳过")
+    @DisplayName("渠道商归属记录只写平台端四张表, 端侧宽表未建跳过")
     void shouldPlatformOnlyWriteWhenRoleChannel() {
         blockchainEventDomain.onEvidenceOnChain(ROLE_CHANNEL, CHANNEL_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
 
-        List<BIBaseDO> rows = captureRows(2);
-        row(rows, BlockchainOverviewDO.class);
-        row(rows, EvidenceTypeDO.class);
+        List<BIBaseDO> rows = captureRows(4);
+        assertAdminOverviewRow(rows);
+        assertAdminHomeRows(rows);
     }
 
     @Test
@@ -288,7 +309,7 @@ class BlockchainEventDomainImplTest {
         blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, null, EVENT_ID);
 
         ArgumentCaptor<LocalDateTime> timeCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
-        verify(eventWriteDomain, times(4)).write(any(), any(), any(), any(), any(), timeCaptor.capture(), any());
+        verify(eventWriteDomain, times(6)).write(any(), any(), any(), any(), any(), timeCaptor.capture(), any());
         assertSameTime(timeCaptor.getAllValues());
     }
 

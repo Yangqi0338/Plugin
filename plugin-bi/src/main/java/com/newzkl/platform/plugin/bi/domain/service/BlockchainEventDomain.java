@@ -16,7 +16,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 public interface BlockchainEventDomain {
 
     /**
-     * 存证上链: 平台端每条必写, 端侧按归属角色路由 (供应商写供应商宽表, 其余角色宽表未建前仅平台端)
+     * 存证上链: 平台端每条必写(存证总览/类型分布 + 首页概况/趋势), 端侧按归属角色路由 (供应商写供应商宽表, 其余角色宽表未建前仅平台端)
      *
      * @param accountType 归属角色码 (PurseEnum.User, 必填)
      * @param accountId   归属账号(必填, 数据归属)

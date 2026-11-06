@@ -8,6 +8,8 @@ import com.newzkl.platform.plugin.bi.domain.service.BlockchainEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
@@ -23,7 +25,7 @@ import java.time.LocalDateTime;
 /**
  * 存证链事件写入领域服务实现
  *
- * <p>事实级写入: 平台端每条必写, 端侧按归属角色路由 (供应商写供应商宽表, 其余角色宽表未建前跳过);
+ * <p>事实级写入: 平台端每条必写(存证看板 + 首页概况/趋势), 端侧按归属角色路由 (供应商写供应商宽表, 其余角色宽表未建前跳过);
  * 归属账号缺失视为上游契约缺陷, 整次跳过。同一事件的所有行复用同一 eventId 与 occurredAt。</p>
  */
 @Slf4j
@@ -60,6 +62,17 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
         adminType.setBizType(bizType.getCode());
         adminType.setEvidenceCount(1);
         eventWriteDomain.write(adminType, AccountEnum.Client.ADMIN, null, evidenceId,
+                BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
+
+        // 平台首页: 实时概况存证数(今日/昨日对比) + 近7日趋势上链量
+        OverviewDO adminHomeOverview = new OverviewDO();
+        adminHomeOverview.setEvidenceCount(1);
+        eventWriteDomain.write(adminHomeOverview, AccountEnum.Client.ADMIN, null, evidenceId,
+                BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
+
+        TradeDO adminHomeTrade = new TradeDO();
+        adminHomeTrade.setOnChainCount(1);
+        eventWriteDomain.write(adminHomeTrade, AccountEnum.Client.ADMIN, null, evidenceId,
                 BiEventType.EVIDENCE_ON_CHAIN, effectiveOccurredAt, eventId);
 
         // 端侧: 按归属角色路由, 宽表未建的角色跳过 (渠道商/客户后续建表后在此扩展)
