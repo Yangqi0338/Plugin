@@ -2,8 +2,10 @@ package com.newzkl.platform.plugin.bi.model.query;
 
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.model.req.goods.GoodsSalesReq;
+import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
 
 import java.util.Map;
 
@@ -21,9 +23,6 @@ public class GoodsSalesQuery extends QuerySupport {
      */
     private Map<String, Object> dimFilters;
 
-    /** 排序指标: {@code count} 销量 / {@code payAmount} C 端付款金额 / 其余含空值 = 货款金额 */
-    private String sortBy;
-
     /** 是否按 SKU 粒度分组; 非真值按 SPU 粒度(SPU 销量 = 其 SKU 行聚合) */
     private Boolean groupBySku;
 
@@ -39,10 +38,47 @@ public class GoodsSalesQuery extends QuerySupport {
         GoodsSalesQuery query = new GoodsSalesQuery();
         query.setDimFilters(dimFilters);
         if (req != null) {
-            query.setSortBy(req.getSortBy());
+            query.reset(req);
             query.setGroupBySku(req.getGroupBySku());
             query.setLimit(req.getLimit());
         }
         return query;
+    }
+
+    /**
+     * 商品销售排序方案
+     *
+     * <p>指标是分组聚合后的结果别名, 只能按别名排序, 不能落到单表列</p>
+     */
+    @AllArgsConstructor
+    @Getter
+    public enum SortField implements QuerySupport.SortField {
+        /**
+         * 默认排序, 货款金额倒序
+         */
+        DEFAULT(-1, "supply_amount", "DESC"),
+        /**
+         * 销量
+         */
+        SALES_COUNT(1, "sales_count", "DESC"),
+        /**
+         * C 端付款金额
+         */
+        PAY_AMOUNT(2, "pay_amount", "DESC");
+
+        /**
+         * 排序编码
+         */
+        private final Integer code;
+
+        /**
+         * 排序字段, 多字段逗号分隔
+         */
+        private final String field;
+
+        /**
+         * 排序方向, 多字段逗号分隔
+         */
+        private final String mode;
     }
 }

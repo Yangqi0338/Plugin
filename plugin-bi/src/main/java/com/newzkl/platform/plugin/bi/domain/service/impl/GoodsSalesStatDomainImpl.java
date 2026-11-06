@@ -1,7 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.facade.GoodsSalesSummary;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
@@ -39,12 +38,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
 
-    /** 排序指标: 销量 */
-    private static final String SORT_BY_COUNT = "count";
-
-    /** 排序指标: C 端用户付款金额 */
-    private static final String SORT_BY_PAY_AMOUNT = "payAmount";
-
     /** 返回条数上限(防大量数据返回) */
     private static final int MAX_LIMIT = 200;
 
@@ -56,12 +49,13 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
     @Override
     public List<GoodsSalesItemRes> goodsSales(GoodsSalesQuery query) {
         String groupColumn = Boolean.TRUE.equals(query.getGroupBySku()) ? "sku_id" : "spu_id";
-        String sortColumn = sortColumn(query.getSortBy());
+        QuerySupport.SortItem sortItem = sortItem(query);
+        String sortColumn = sortItem.field();
+        boolean desc = !"ASC".equalsIgnoreCase(sortItem.mode());
         int limit = limit(query.getLimit());
         query.addField(groupColumn);
         query.addSumField("sales_count", "supply_amount", "pay_amount");
         query.addGroupField(groupColumn);
-        query.initSortField(sortColumn, true);
         query.setLimit(limit);
 
         BizCountMap countMap = statSumDomain.sum(GoodsSalesDO.class, query.getDimFilters(),
@@ -71,7 +65,9 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
         }
         List<GoodsSalesDO> rows = new ArrayList<>(countMap.toList(GoodsSalesDO.class));
         // 实时表与日表合并后顺序不可靠: 按排序指标重排后再截断
-        rows.sort(Comparator.comparing((GoodsSalesDO row) -> metric(row, sortColumn), Comparator.reverseOrder()));
+        Comparator<GoodsSalesDO> comparator =
+                Comparator.comparing((GoodsSalesDO row) -> metric(row, sortColumn));
+        rows.sort(desc ? comparator.reversed() : comparator);
         List<GoodsSalesItemRes> list = new ArrayList<>(Math.min(rows.size(), limit));
         for (GoodsSalesDO row : rows.subList(0, Math.min(rows.size(), limit))) {
             if (row.getSpuId() == null && row.getSkuId() == null) {
@@ -151,28 +147,35 @@ public class GoodsSalesStatDomainImpl implements GoodsSalesStatDomain {
     }
 
     /**
-     * 排序指标名 → 宽表列名
+     * 解析排序项: 分组聚合查询不套枚举默认项, 无显式排序时补默认指标
      *
-     * @param sortBy 排序指标编码, 空或非法值按货款金额
+     * @param query 查询条件
+     * @return 排序项, 恒非 null
      */
-    private String sortColumn(String sortBy) {
-        if (SORT_BY_COUNT.equalsIgnoreCase(StrUtil.trim(sortBy))) {
-            return "sales_count";
+    private QuerySupport.SortItem sortItem(GoodsSalesQuery query) {
+        QuerySupport.SortItem sortItem = CollUtil.getFirst(query.getSortItems());
+        if (sortItem != null) {
+            return sortItem;
         }
-        if (SORT_BY_PAY_AMOUNT.equalsIgnoreCase(StrUtil.trim(sortBy))) {
-            return "pay_amount";
+        // 分组聚合查询不套枚举默认项, 未知编码也会被跳过: 显式落默认指标, 保证 SQL 侧取批有序
+        if (CollUtil.isNotEmpty(query.getSortField())) {
+            query.getSortField().clear();
         }
-        return "supply_amount";
+        if (CollUtil.isNotEmpty(query.getSortMode())) {
+            query.getSortMode().clear();
+        }
+        query.initSortField(GoodsSalesQuery.SortField.DEFAULT.getField(), true);
+        return CollUtil.getFirst(query.getSortItems());
     }
 
     /**
      * 取排序指标的数值(统一转 BigDecimal 以便比较, 缺值按 0)
      */
     private BigDecimal metric(GoodsSalesDO row, String sortColumn) {
-        if ("sales_count".equals(sortColumn)) {
+        if (GoodsSalesQuery.SortField.SALES_COUNT.getField().equals(sortColumn)) {
             return row.getSalesCount() == null ? BigDecimal.ZERO : BigDecimal.valueOf(row.getSalesCount());
         }
-        if ("pay_amount".equals(sortColumn)) {
+        if (GoodsSalesQuery.SortField.PAY_AMOUNT.getField().equals(sortColumn)) {
             return row.getPayAmount() == null ? BigDecimal.ZERO : row.getPayAmount().getAmount();
         }
         return row.getSupplyAmount() == null ? BigDecimal.ZERO : row.getSupplyAmount().getAmount();
