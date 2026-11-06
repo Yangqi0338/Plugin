@@ -44,7 +44,7 @@ public class OrderServiceImpl implements IOrderService {
     public ApiOrderRes submit(Long accountId, ApiOrderSubmitReq orderReq) {
         // 查询真实账户信息并设置到 SecurityContextHolder（OrderDomainImpl.fillOrderContext 需要）
         AccountRpcQuery query = new AccountRpcQuery();
-        query.setAccountId(accountId);
+        query.setId(accountId);
         query.setClient(AccountEnum.Client.CHANNEL);
         AccountRpcVO account = accountFacade.accountInfo(query);
 
