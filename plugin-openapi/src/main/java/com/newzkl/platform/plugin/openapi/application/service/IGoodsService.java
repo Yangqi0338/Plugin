@@ -66,10 +66,6 @@ public interface IGoodsService {
      */
     List<ApiCategoryVO> categoryList(Long accountId, Long pid);
 
-    /**
-     * 修改选品商品标签
-     */
-    void updateMarketGoodsLabel(Long accountId, Long goodsId, String productLabel);
 
     /**
      * 查询客户绑定市场

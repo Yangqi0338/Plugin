@@ -59,10 +59,6 @@ public class GoodsServiceImpl implements IGoodsService {
         return goodsApi.categoryList(accountId, pid);
     }
 
-    @Override
-    public void updateMarketGoodsLabel(Long accountId, Long goodsId, String productLabel) {
-        goodsApi.updateMarketGoodsLabel(accountId, goodsId, productLabel);
-    }
 
     @Override
     public List<MarketRpcVO> queryAccountBindMarket(Long accountId) {

@@ -14,9 +14,9 @@ import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuStateVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.biz.goods.rpc.model.spu.SkuQuery;
 import com.newzkl.platform.base.biz.market.domain.market.MarketDomain;
-import com.newzkl.platform.base.biz.market.domain.relation.GoodsRelationDomain;
 import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
 import com.newzkl.platform.base.biz.store.facade.model.ChannelSelectedSpuRpcQuery;
+import com.newzkl.platform.base.biz.store.facade.model.StoreGoodsIdsRpcQuery;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.*;
@@ -26,6 +26,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 商品跨域出站端口实现
@@ -45,7 +48,6 @@ public class GoodsApiImpl implements GoodsApi {
     private final SpuDomain spuDomain;
     private final SpuRepository spuRepository;
     private final SpuCategoryService spuCategoryService;
-    private final GoodsRelationDomain goodsRelationDomain;
     private final MarketDomain marketDomain;
     private final StoreGoodsFacade storeGoodsFacade;
 
@@ -72,41 +74,137 @@ public class GoodsApiImpl implements GoodsApi {
     }
 
     @Override
-    public List<ApiSpuVO> spuList(Long accountId, List<Long> spuIdList) {
-        SpuQuery spuQuery = new SpuQuery();
-        spuQuery.setIdList(spuIdList);
-        List<SpuVO> spuVOList = spuDomain.listSelect(spuQuery);
-        return TransferUtils.transfers(spuVOList, this::toApiSpuVO);
+    public List<ApiSpuVO> spuList(Long accountId, List<Long> selectedGoodsIdList) {
+        // selectedGoodsIdList 实际是选品id（store_goods.id），先查选品数据
+        StoreGoodsIdsRpcQuery storeQuery = new StoreGoodsIdsRpcQuery();
+        storeQuery.setIdList(selectedGoodsIdList);
+        List<StoreGoodsDetailRpcVO> selectedList = storeGoodsFacade.listByIdList(storeQuery);
+
+        if (CollUtil.isEmpty(selectedList)) {
+            return List.of();
+        }
+
+        // 提取真实 spuId 列表
+        List<Long> realSpuIds = selectedList.stream()
+                .map(StoreGoodsDetailRpcVO::getSpuId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        // 查询 SPU 数据作为补充
+        Map<Long, SpuVO> spuMap = Map.of();
+        if (CollUtil.isNotEmpty(realSpuIds)) {
+            SpuQuery spuQuery = new SpuQuery();
+            spuQuery.setIdList(realSpuIds);
+            List<SpuVO> spuVOList = spuDomain.listSelect(spuQuery);
+            spuMap = spuVOList.stream().collect(Collectors.toMap(SpuVO::getId, v -> v));
+        }
+
+        // 优先使用选品数据，缺失字段从 SPU 补充
+        Map<Long, SpuVO> finalSpuMap = spuMap;
+        return selectedList.stream()
+                .map(selected -> toApiSpuVOFromSelected(selected, finalSpuMap.get(selected.getSpuId())))
+                .toList();
     }
 
     @Override
-    public List<ApiSkuVO> skuList(Long accountId, List<Long> spuIdList) {
-        SkuQuery skuQuery = new SkuQuery();
-        skuQuery.setSpuIdList(spuIdList);
-        List<SkuVO> skuVOList = spuDomain.skuVOList(skuQuery);
-        return TransferUtils.transfers(skuVOList, this::toApiSkuVO);
+    public List<ApiSkuVO> skuList(Long accountId, List<Long> selectedGoodsIdList) {
+        // selectedGoodsIdList 实际是选品id（store_goods.id），先查选品数据
+        StoreGoodsIdsRpcQuery storeQuery = new StoreGoodsIdsRpcQuery();
+        storeQuery.setIdList(selectedGoodsIdList);
+        List<StoreGoodsDetailRpcVO> selectedList = storeGoodsFacade.listByIdList(storeQuery);
+
+        if (CollUtil.isEmpty(selectedList)) {
+            return List.of();
+        }
+
+        // 提取真实 spuId 列表
+        List<Long> realSpuIds = selectedList.stream()
+                .map(StoreGoodsDetailRpcVO::getSpuId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        // 查询 SKU 数据作为补充
+        Map<Long, List<SkuVO>> skuMapBySpuId = Map.of();
+        if (CollUtil.isNotEmpty(realSpuIds)) {
+            SkuQuery skuQuery = new SkuQuery();
+            skuQuery.setSpuIdList(realSpuIds);
+            List<SkuVO> skuVOList = spuDomain.skuVOList(skuQuery);
+            skuMapBySpuId = skuVOList.stream().collect(Collectors.groupingBy(SkuVO::getSpuId));
+        }
+
+        // 按 SPU 返回其下所有 SKU（优先使用选品数据，缺失字段从 SKU 补充）
+        Map<Long, List<SkuVO>> finalSkuMap = skuMapBySpuId;
+        return selectedList.stream()
+                .flatMap(selected -> {
+                    List<SkuVO> skus = finalSkuMap.getOrDefault(selected.getSpuId(), List.of());
+                    return skus.stream().map(sku -> toApiSkuVOFromSelected(selected, sku));
+                })
+                .toList();
     }
 
     @Override
-    public ApiSpuDetailVO spuDetail(Long accountId, Long spuId) {
-        SpuVO spuVO = spuService.spuVO(spuId, false);
+    public ApiSpuDetailVO spuDetail(Long accountId, Long selectedGoodsId) {
+        // selectedGoodsId 实际是选品id（store_goods.id），先查选品数据
+        StoreGoodsIdsRpcQuery storeQuery = new StoreGoodsIdsRpcQuery();
+        storeQuery.setIdList(List.of(selectedGoodsId));
+        List<StoreGoodsDetailRpcVO> selectedList = storeGoodsFacade.listByIdList(storeQuery);
+
+        if (CollUtil.isEmpty(selectedList)) {
+            return new ApiSpuDetailVO();
+        }
+
+        StoreGoodsDetailRpcVO selected = selectedList.get(0);
+        Long realSpuId = selected.getSpuId();
+
+        // 查询 SPU 详情作为补充
+        SpuVO spuVO = spuService.spuVO(realSpuId, false);
+
         ApiSpuDetailVO apiSpuDetailVO = new ApiSpuDetailVO();
-        apiSpuDetailVO.setSpu(toApiSpuVO(spuVO));
-        apiSpuDetailVO.setSkuList(TransferUtils.transfers(spuVO.getSkuList(), this::toApiSkuVO));
+        apiSpuDetailVO.setSpu(toApiSpuVOFromSelected(selected, spuVO));
+
+        // SKU 列表也要结合选品数据
+        List<ApiSkuVO> skuList = spuVO.getSkuList().stream()
+                .map(sku -> toApiSkuVOFromSelected(selected, sku))
+                .toList();
+        apiSpuDetailVO.setSkuList(skuList);
+
         return apiSpuDetailVO;
     }
 
     @Override
-    public List<ApiSpuStateVO> spuSaleState(Long accountId, List<Long> spuIdList) {
-        SpuQuery spuQuery = new SpuQuery();
-        spuQuery.setIdList(spuIdList);
-        List<SpuStateVO> spuStateVOList = spuRepository.spuList(spuQuery, SpuStateVO.class);
-        return TransferUtils.transfers(spuStateVOList, (SpuStateVO spuStateVO) -> {
-            ApiSpuStateVO apiSpuStateVO = new ApiSpuStateVO();
-            apiSpuStateVO.setSpuId(spuStateVO.getId());
-            apiSpuStateVO.setSaleState(toSaleState(spuStateVO.getState()));
-            return apiSpuStateVO;
-        });
+    public List<ApiSpuStateVO> spuSaleState(Long accountId, List<Long> selectedGoodsIdList) {
+        // selectedGoodsIdList 实际是选品id（store_goods.id），先查选品数据
+        StoreGoodsIdsRpcQuery storeQuery = new StoreGoodsIdsRpcQuery();
+        storeQuery.setIdList(selectedGoodsIdList);
+        List<StoreGoodsDetailRpcVO> selectedList = storeGoodsFacade.listByIdList(storeQuery);
+
+        if (CollUtil.isEmpty(selectedList)) {
+            return List.of();
+        }
+
+        // 优先使用选品的 spuState，如果选品没有状态则查 SPU 补充
+        return selectedList.stream()
+                .map(selected -> {
+                    ApiSpuStateVO apiSpuStateVO = new ApiSpuStateVO();
+                    apiSpuStateVO.setSpuId(selected.getSpuId());
+
+                    // 优先用选品的 spuState
+                    if (selected.getSpuState() != null) {
+                        apiSpuStateVO.setSaleState(toSaleState(selected.getSpuState()));
+                    } else {
+                        // 降级查 SPU 状态
+                        SpuQuery spuQuery = new SpuQuery();
+                        spuQuery.setIdList(List.of(selected.getSpuId()));
+                        List<SpuStateVO> spuStateVOList = spuRepository.spuList(spuQuery, SpuStateVO.class);
+                        if (CollUtil.isNotEmpty(spuStateVOList)) {
+                            apiSpuStateVO.setSaleState(toSaleState(spuStateVOList.get(0).getState()));
+                        }
+                    }
+                    return apiSpuStateVO;
+                })
+                .toList();
     }
 
     @Override
@@ -118,10 +216,6 @@ public class GoodsApiImpl implements GoodsApi {
         return TransferUtils.transfers(list, ApiCategoryVO.class);
     }
 
-    @Override
-    public void updateMarketGoodsLabel(Long accountId, Long goodsId, String productLabel) {
-        goodsRelationDomain.updateMarketGoodsLabel(accountId, goodsId, productLabel);
-    }
 
     @Override
     public List<MarketRpcVO> queryAccountBindMarket(Long accountId) {
@@ -141,31 +235,109 @@ public class GoodsApiImpl implements GoodsApi {
     }
 
     /**
-     * SPU 视图对象转对外 API 视图对象
+     * SPU 视图对象转对外 API 视图对象（从选品数据优先）
      *
-     * @param spuVO SPU 视图对象
+     * @param selected 选品数据（优先）
+     * @param spuVO    SPU 视图对象（补充）
      * @return 对外 SPU 视图对象
      */
-    private ApiSpuVO toApiSpuVO(SpuVO spuVO) {
-        ApiSpuVO apiSpuVO = TransferUtils.transfer(spuVO, ApiSpuVO::new, (s, v) -> {
-            v.setUnitPrice(s.getUnitPrice());
-            v.setSupplierPriceBegan(s.getExpand().getSupplierPriceBegan());
-        });
-        apiSpuVO.setSaleAttributeList(TransferUtils.transfers(spuVO.getSpuSaleAttributeList(), ApiSpuAttributeVO.class));
-        apiSpuVO.setParamAttributeList(TransferUtils.transfers(spuVO.getSpuParamAttributeList(), ApiSpuAttributeVO.class));
-        apiSpuVO.setSaleState(toSaleState(spuVO.getState()));
+    private ApiSpuVO toApiSpuVOFromSelected(StoreGoodsDetailRpcVO selected, SpuVO spuVO) {
+        ApiSpuVO apiSpuVO = new ApiSpuVO();
+
+        // 优先使用选品数据
+        if (selected != null) {
+            apiSpuVO.setId(selected.getSpuId());
+            apiSpuVO.setCode(selected.getSpuCode());
+            apiSpuVO.setName(selected.getSpuName());
+            apiSpuVO.setImg(selected.getSpuImg());
+            apiSpuVO.setAccountId(selected.getSupplierId());
+            apiSpuVO.setFreightTemplateId(selected.getFreightTemplateId());
+            apiSpuVO.setChannelType(selected.getChannelType());
+
+            // 价格字段优先用选品的
+            if (selected.getUnitPrice() != null) {
+                apiSpuVO.setUnitPrice(selected.getUnitPrice());
+            }
+            if (selected.getSupplierPrice() != null) {
+                apiSpuVO.setSupplierPriceBegan(selected.getSupplierPrice());
+            }
+            if (selected.getSpuSupplyPrice() != null && apiSpuVO.getSupplierPriceBegan() == null) {
+                apiSpuVO.setSupplierPriceBegan(selected.getSpuSupplyPrice());
+            }
+
+            // 状态优先用选品的 spuState
+            if (selected.getSpuState() != null) {
+                apiSpuVO.setSaleState(toSaleState(selected.getSpuState()));
+            }
+        }
+
+        // 缺失字段从 SPU 补充
+        if (spuVO != null) {
+            if (apiSpuVO.getId() == null) apiSpuVO.setId(spuVO.getId());
+            if (apiSpuVO.getCode() == null) apiSpuVO.setCode(spuVO.getCode());
+            if (apiSpuVO.getName() == null) apiSpuVO.setName(spuVO.getName());
+            if (apiSpuVO.getImg() == null) apiSpuVO.setImg(spuVO.getImg());
+            if (apiSpuVO.getAccountId() == null) apiSpuVO.setAccountId(spuVO.getAccountId());
+            if (apiSpuVO.getFreightTemplateId() == null) apiSpuVO.setFreightTemplateId(spuVO.getFreightTemplateId());
+            if (apiSpuVO.getChannelType() == null) apiSpuVO.setChannelType(spuVO.getChannelType());
+            if (apiSpuVO.getUnitPrice() == null) apiSpuVO.setUnitPrice(spuVO.getUnitPrice());
+            if (apiSpuVO.getSupplierPriceBegan() == null && spuVO.getExpand() != null) {
+                apiSpuVO.setSupplierPriceBegan(spuVO.getExpand().getSupplierPriceBegan());
+            }
+            if (apiSpuVO.getSaleState() == null) {
+                apiSpuVO.setSaleState(toSaleState(spuVO.getState()));
+            }
+
+            // 属性列表只能从 SPU 取
+            apiSpuVO.setSaleAttributeList(TransferUtils.transfers(spuVO.getSpuSaleAttributeList(), ApiSpuAttributeVO.class));
+            apiSpuVO.setParamAttributeList(TransferUtils.transfers(spuVO.getSpuParamAttributeList(), ApiSpuAttributeVO.class));
+        }
+
         return apiSpuVO;
     }
 
     /**
-     * SKU 视图对象转对外 API 视图对象
+     * SKU 视图对象转对外 API 视图对象（从选品数据优先）
      *
-     * @param skuVO SKU 视图对象
+     * @param selected 选品数据（优先）
+     * @param skuVO    SKU 视图对象（补充）
      * @return 对外 SKU 视图对象
      */
-    private ApiSkuVO toApiSkuVO(SkuVO skuVO) {
-        ApiSkuVO apiSkuVO = TransferUtils.transfer(skuVO, ApiSkuVO::new);
-        apiSkuVO.setSaleAttribute(TransferUtils.transfers(skuVO.getSaleAttribute(), ApiSkuSaleAttributeVO.class));
+    private ApiSkuVO toApiSkuVOFromSelected(StoreGoodsDetailRpcVO selected, SkuVO skuVO) {
+        ApiSkuVO apiSkuVO = new ApiSkuVO();
+
+        // 优先使用选品数据（选品是 SPU 级，部分 SKU 字段仍需从 skuVO 取）
+        if (selected != null) {
+            // 价格优先用选品的
+            if (selected.getSellPrice() != null) {
+                apiSkuVO.setSalePrice(selected.getSellPrice());
+            }
+            if (selected.getSupplierPrice() != null) {
+                apiSkuVO.setSupplyPrice(selected.getSupplierPrice());
+            }
+            if (selected.getUnitPrice() != null) {
+                apiSkuVO.setUnitPrice(selected.getUnitPrice());
+            }
+        }
+
+        // SKU 基本信息从 skuVO 取
+        if (skuVO != null) {
+            apiSkuVO.setId(skuVO.getId());
+            apiSkuVO.setSpuId(skuVO.getSpuId());
+            apiSkuVO.setName(skuVO.getName());
+            apiSkuVO.setImg(skuVO.getImg());
+            apiSkuVO.setOutSkuId(skuVO.getOutSkuId());
+            apiSkuVO.setBuyStartQty(skuVO.getBuyStartQty());
+
+            // 价格字段：选品没有则用 SKU 的
+            if (apiSkuVO.getSalePrice() == null) apiSkuVO.setSalePrice(skuVO.getSalePrice());
+            if (apiSkuVO.getSupplyPrice() == null) apiSkuVO.setSupplyPrice(skuVO.getSupplyPrice());
+            if (apiSkuVO.getUnitPrice() == null) apiSkuVO.setUnitPrice(skuVO.getUnitPrice());
+
+            // 销售属性只能从 SKU 取
+            apiSkuVO.setSaleAttribute(TransferUtils.transfers(skuVO.getSaleAttribute(), ApiSkuSaleAttributeVO.class));
+        }
+
         return apiSkuVO;
     }
 

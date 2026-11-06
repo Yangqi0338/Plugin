@@ -103,12 +103,11 @@ public class GoodsController {
     }
 
     /**
-     * 修改选品商品标签
+     * 修改选品商品标签（已废弃，永远返回成功）
      */
     @PostMapping("/updateMarketGoodsLabel")
     public PlatformResult<Void> updateMarketGoodsLabel(@RequestBody GoodsCmd.MarketGoodsInfoReq marketGoodsInfoReq) {
-        Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
-        goodsService.updateMarketGoodsLabel(accountId, marketGoodsInfoReq.getGoodsId(), marketGoodsInfoReq.getLabel());
+        // 逻辑已废弃，直接返回成功
         return PlatformResult.success();
     }
 

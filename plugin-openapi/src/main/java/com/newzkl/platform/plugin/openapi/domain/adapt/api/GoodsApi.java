@@ -76,14 +76,6 @@ public interface GoodsApi {
      */
     List<ApiCategoryVO> categoryList(Long accountId, Long pid);
 
-    /**
-     * 修改选品商品标签
-     *
-     * @param accountId    账号主键
-     * @param goodsId      商品主键
-     * @param productLabel 商品标签
-     */
-    void updateMarketGoodsLabel(Long accountId, Long goodsId, String productLabel);
 
     /**
      * 查询客户绑定市场
