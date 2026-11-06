@@ -75,6 +75,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
 
             TradeDO trade = new TradeDO();
             trade.setSupplierOrderId(event.getOrderId());
+            trade.setChannelId(event.getChannelId());
             trade.setPayAmount(payAmount);
             trade.setPayOrderCount(1);
             trade.setStatDate(statDate);

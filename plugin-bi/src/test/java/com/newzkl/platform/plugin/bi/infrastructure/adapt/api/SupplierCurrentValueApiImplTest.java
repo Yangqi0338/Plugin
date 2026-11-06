@@ -1,13 +1,18 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.api;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.finance.domain.purse.service.AccountPurseDomain;
 import com.newzkl.platform.base.biz.finance.model.purse.vo.AccountPurseVO;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
+import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.newzkl.platform.base.biz.market.domain.adapt.repository.GoodsRelationRepository;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.RefundRepository;
+import com.newzkl.platform.base.biz.order.model.dto.OrderDTO;
+import com.newzkl.platform.base.biz.order.model.dto.SkuOrderDTO;
 import com.newzkl.platform.base.biz.store.domain.adapt.repository.StoreGoodsRepository;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierCurrentValueInfo;
 import com.newzkl.platform.plugin.bi.model.dto.SupplierTodoCountInfo;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,10 +22,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -62,6 +69,7 @@ class SupplierCurrentValueApiImplTest {
     void shouldQueryTodoCounts() {
         when(orderRepository.orderCount(any())).thenReturn(3);
         when(refundRepository.countRefund(any())).thenReturn(5);
+        when(orderRepository.orderList(any())).thenReturn(new Page<>());
 
         SupplierTodoCountInfo todo = api.todo(11L);
 
@@ -69,6 +77,30 @@ class SupplierCurrentValueApiImplTest {
         assertEquals(0, todo.getOperationTodoCount());
         assertEquals(0, todo.getNearTimeoutCount());
         assertEquals(5, todo.getPendingAfterSaleCount());
+    }
+
+    @Test
+    @DisplayName("即将超时: 24 小时内到发货期限且未全部发货的订单数")
+    void shouldCountNearTimeoutOrders() {
+        LocalDateTime now = LocalDateTime.now();
+        Page<OrderDTO> orderPage = new Page<>();
+        orderPage.setRecords(List.of(
+                order("ORDER-NEAR", now.minusDays(2).minusHours(2)),
+                order("ORDER-LATER", now.minusDays(1)),
+                order("ORDER-OVERDUE", now.minusDays(5))));
+        lenient().when(orderRepository.orderList(any())).thenReturn(orderPage);
+        List<SkuOrderDTO> skuOrders = List.of(
+                skuOrder("ORDER-NEAR", 10L, 1, 1),
+                skuOrder("ORDER-NEAR", 11L, 2, 0),
+                skuOrder("ORDER-LATER", 12L, 1, 0),
+                skuOrder("ORDER-OVERDUE", 13L, 1, 0));
+        lenient().when(orderRepository.skuOrderListByOrderNos(any())).thenReturn(skuOrders);
+        List<SpuDTO> spus = List.of(spu(10L, 3), spu(11L, 3), spu(12L, 3), spu(13L, 3));
+        lenient().when(spuRepository.listSelect(any())).thenReturn(spus);
+
+        SupplierTodoCountInfo todo = api.todo(11L);
+
+        assertEquals(2, todo.getNearTimeoutCount());
     }
 
     @Test
@@ -92,5 +124,29 @@ class SupplierCurrentValueApiImplTest {
         assertEquals(Money.of(100000L), current.getDepositAmount());
         assertEquals(10, current.getSeatUsed());
         assertEquals(50, current.getSeatTotal());
+    }
+
+    private OrderDTO order(String orderNo, LocalDateTime payTime) {
+        OrderDTO order = new OrderDTO();
+        order.setOrderNo(orderNo);
+        order.setPayTime(payTime);
+        return order;
+    }
+
+    private SkuOrderDTO skuOrder(String orderNo, Long spuId, Integer count, Integer deliverCount) {
+        SkuOrderDTO skuOrder = new SkuOrderDTO();
+        skuOrder.setOrderNo(orderNo);
+        skuOrder.setSpuId(spuId);
+        skuOrder.setCount(count);
+        skuOrder.setDeliverCount(deliverCount);
+        skuOrder.setOrderState(OrderEnum.State.WAIT_DELIVER);
+        return skuOrder;
+    }
+
+    private SpuDTO spu(Long spuId, Integer maxDeliverDay) {
+        SpuDTO spu = new SpuDTO();
+        spu.setId(spuId);
+        spu.setMaxDeliverDay(maxDeliverDay);
+        return spu;
     }
 }

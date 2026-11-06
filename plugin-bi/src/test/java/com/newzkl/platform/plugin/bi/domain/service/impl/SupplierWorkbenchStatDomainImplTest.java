@@ -101,6 +101,26 @@ class SupplierWorkbenchStatDomainImplTest {
         assertEquals(1, res.getPreviousTrade().getRefundOrderCount());
         assertEquals(10, res.getCurrentTraffic().getVisitorCount());
         assertEquals(8, res.getPreviousTraffic().getVisitorCount());
+        assertEquals(new BigDecimal("30.00"), res.getCurrentTrade().getPayConversionRate());
+        assertEquals(new BigDecimal("25.00"), res.getPreviousTrade().getPayConversionRate());
+    }
+
+    @Test
+    @DisplayName("访客数为 0 时支付转化率为 0")
+    void shouldReturnZeroPayConversionRateWhenVisitorMissing() {
+        Map<String, Object> payFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_PAY");
+        Map<String, Object> refundFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_REFUND");
+        when(statSumDomain.sumAcrossTables(eq(TradeDO.class), eq(payFilter), any(), any(), any()))
+                .thenReturn(map(Map.of("pay_amount", Money.of(1000L), "pay_order_count", 1)),
+                        map(Map.of("pay_amount", Money.ZERO, "pay_order_count", 0)));
+        when(statSumDomain.sumAcrossTables(eq(TradeDO.class), eq(refundFilter), any(), any(), any()))
+                .thenReturn(new BizCountMap(), new BizCountMap());
+        stubUvCount("SUPPLIER_UV_PAY_BUYER", 1, 0);
+        stubUvCount("SUPPLIER_UV_VISIT", 0, 0);
+
+        SupplierWorkbenchOverviewRes res = domain.overview(SUPPLIER_ID, SupplierOverviewPeriod.TODAY);
+
+        assertEquals(BigDecimal.ZERO, res.getCurrentTrade().getPayConversionRate());
     }
 
     @Test
@@ -128,10 +148,14 @@ class SupplierWorkbenchStatDomainImplTest {
     }
 
     @Test
-    @DisplayName("每日销售按日合并商品与交易并补 0 分页")
+    @DisplayName("每日销售按日合并商品、交易与退款并补 0 分页")
     void shouldAssembleDailySales() {
         String date = LocalDate.now().minusDays(1).toString();
-        when(statSumDomain.sum(eq(GoodsSalesDO.class), anyMap(), any(), any(), any()))
+        String refundOnlyDate = LocalDate.now().minusDays(2).toString();
+        Map<String, Object> goodsFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_GOODS_SALE");
+        Map<String, Object> payFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_PAY");
+        Map<String, Object> refundFilter = Map.of("user_id", SUPPLIER_ID, "event_type", "SUPPLIER_TRADE_REFUND");
+        when(statSumDomain.sum(eq(GoodsSalesDO.class), eq(goodsFilter), any(), any(), any()))
                 .thenReturn(map(Map.of(
                         "stat_date", date,
                         "sale_qty", new BigDecimal("2"),
@@ -139,8 +163,13 @@ class SupplierWorkbenchStatDomainImplTest {
                         "spu_count", 1,
                         "brand_count", 1
                 )));
-        when(statSumDomain.sum(eq(TradeDO.class), anyMap(), any(), any(), any()))
-                .thenReturn(map(Map.of("stat_date", date, "pay_order_count", 1)));
+        when(statSumDomain.sum(eq(TradeDO.class), eq(payFilter), any(), any(), any()))
+                .thenReturn(map(Map.of("stat_date", date, "pay_order_count", 1, "channel_count", 2)));
+        BizCountMap refundMap = new BizCountMap();
+        refundMap.add(Map.of("stat_date", date, "refund_amount", 5000L, "refund_order_count", 2));
+        refundMap.add(Map.of("stat_date", refundOnlyDate, "refund_amount", 3000L, "refund_order_count", 1));
+        when(statSumDomain.sum(eq(TradeDO.class), eq(refundFilter), any(), any(), any()))
+                .thenReturn(refundMap);
 
         SupplierDailySalesRes res = domain.dailySales(SUPPLIER_ID, 7, 1, 10);
 
@@ -151,7 +180,17 @@ class SupplierWorkbenchStatDomainImplTest {
                 .findFirst().orElseThrow();
         assertEquals(Money.of(10000L), first.getSalesAmount());
         assertEquals(1, first.getOrderCount());
+        assertEquals(2, first.getChannelCount());
         assertEquals(Money.of(10000L), first.getAvgOrderAmount());
+        assertEquals(Money.of(5000L), first.getRefundAmount());
+        assertEquals(2, first.getRefundOrderCount());
+        SupplierDailySalesRes.SupplierDailySalesItemRes refundOnly = res.getList().stream()
+                .filter(item -> refundOnlyDate.equals(item.getDate()))
+                .findFirst().orElseThrow();
+        assertEquals(Money.of(3000L), refundOnly.getRefundAmount());
+        assertEquals(1, refundOnly.getRefundOrderCount());
+        assertEquals(0, refundOnly.getOrderCount());
+        assertEquals(0, refundOnly.getChannelCount());
     }
 
     @Test

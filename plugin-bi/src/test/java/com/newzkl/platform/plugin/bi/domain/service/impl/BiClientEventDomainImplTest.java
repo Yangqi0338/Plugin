@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
+import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierGoodsApi;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
@@ -42,6 +44,7 @@ class BiClientEventDomainImplTest {
 
     @BeforeEach
     void setUp() {
+        SecurityContextHolder.set(TokenConstants.DETAILS_CLIENT, AccountEnum.Client.USER.getCode());
         domain = new BiClientEventDomainImpl(supplierGoodsApi, eventWriteDomain);
     }
 

@@ -4,12 +4,15 @@ import com.newzkl.platform.base.biz.finance.domain.purse.service.AccountPurseDom
 import com.newzkl.platform.base.biz.finance.model.purse.req.AccountPurseQuery;
 import com.newzkl.platform.base.biz.finance.model.purse.vo.AccountPurseVO;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
+import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.query.SpuQuery;
 import com.newzkl.platform.base.biz.market.domain.adapt.repository.GoodsRelationRepository;
 import com.newzkl.platform.base.biz.market.model.dto.relation.GoodsRelationQuery;
 import com.newzkl.platform.base.biz.market.model.dto.relation.MarketGoodsRelationDTO;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.RefundRepository;
+import com.newzkl.platform.base.biz.order.model.dto.OrderDTO;
+import com.newzkl.platform.base.biz.order.model.dto.SkuOrderDTO;
 import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
 import com.newzkl.platform.base.biz.order.model.req.query.RefundQuery;
 import com.newzkl.platform.base.biz.store.domain.adapt.repository.StoreGoodsRepository;
@@ -27,8 +30,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -61,9 +68,10 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
         }
         info.setWaitDeliveryCount(countOrders(supplierId,
                 List.of(OrderEnum.State.WAIT_DELIVER)));
+        info.setNearTimeoutCount(countNearTimeoutOrders(supplierId));
         info.setPendingAfterSaleCount(countRefunds(supplierId));
-        // 经营待办/即将超时/违规/库存事实源未接入, 按产品确认项返回 0
-        log.warn("[BI][supplier] 经营待办/即将超时/违规/库存紧张/售罄事实源未接入, 当前值返回 0: supplierId={}",
+        // 经营待办/违规/库存事实源未接入, 按产品确认项返回 0
+        log.warn("[BI][supplier] 经营待办/违规/库存紧张/售罄事实源未接入, 当前值返回 0: supplierId={}",
                 supplierId);
         return info;
     }
@@ -112,6 +120,75 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
         query.setRefundStateList(List.copyOf(RefundEnum.State.getRefundingStates()));
         Integer count = refundRepository.countRefund(query);
         return count == null ? 0 : count;
+    }
+
+    /**
+     * 统计即将超时订单数
+     *
+     * <p>按 SKU 订单的 SPU 最大发货天数计算最晚发货时间(支付时间 + maxDeliverDay),
+     * 尚未全部发货且距最晚发货时间不足 24 小时的订单计 1; 已超时订单同样计入</p>
+     */
+    private int countNearTimeoutOrders(Long supplierId) {
+        OrderQuery orderQuery = new OrderQuery();
+        orderQuery.setSupplierId(supplierId);
+        orderQuery.setOrderStateList(List.of(OrderEnum.State.WAIT_DELIVER));
+        List<OrderDTO> orders = orderRepository.orderList(orderQuery).getRecords();
+        if (orders == null || orders.isEmpty()) {
+            return 0;
+        }
+        Map<String, LocalDateTime> payTimeByOrder = new HashMap<>();
+        for (OrderDTO order : orders) {
+            if (order.getOrderNo() != null && order.getPayTime() != null) {
+                payTimeByOrder.put(order.getOrderNo(), order.getPayTime());
+            }
+        }
+        if (payTimeByOrder.isEmpty()) {
+            return 0;
+        }
+
+        List<SkuOrderDTO> skuOrders = orderRepository.skuOrderListByOrderNos(
+                new ArrayList<>(payTimeByOrder.keySet()));
+        if (skuOrders == null || skuOrders.isEmpty()) {
+            return 0;
+        }
+        List<Long> spuIds = new ArrayList<>();
+        for (SkuOrderDTO skuOrder : skuOrders) {
+            if (skuOrder.getSpuId() != null) {
+                spuIds.add(skuOrder.getSpuId());
+            }
+        }
+        if (spuIds.isEmpty()) {
+            return 0;
+        }
+        SpuQuery spuQuery = new SpuQuery();
+        spuQuery.setIdList(spuIds.stream().distinct().toList());
+        spuQuery.resetQueryList();
+        Map<Long, Integer> maxDeliverDayBySpu = new HashMap<>();
+        for (SpuDTO spu : spuRepository.listSelect(spuQuery)) {
+            if (spu.getId() != null && spu.getMaxDeliverDay() != null) {
+                maxDeliverDayBySpu.put(spu.getId(), spu.getMaxDeliverDay());
+            }
+        }
+
+        LocalDateTime nearTimeoutLine = LocalDateTime.now().plusHours(24);
+        Set<String> nearTimeoutOrders = new HashSet<>();
+        for (SkuOrderDTO skuOrder : skuOrders) {
+            LocalDateTime payTime = payTimeByOrder.get(skuOrder.getOrderNo());
+            Integer maxDeliverDay = maxDeliverDayBySpu.get(skuOrder.getSpuId());
+            if (payTime == null || maxDeliverDay == null || fullyDelivered(skuOrder)
+                    || OrderEnum.State.CLOSE == skuOrder.getOrderState()) {
+                continue;
+            }
+            if (payTime.plusDays(maxDeliverDay).isBefore(nearTimeoutLine)) {
+                nearTimeoutOrders.add(skuOrder.getOrderNo());
+            }
+        }
+        return nearTimeoutOrders.size();
+    }
+
+    private boolean fullyDelivered(SkuOrderDTO skuOrder) {
+        return skuOrder.getCount() != null && skuOrder.getDeliverCount() != null
+                && skuOrder.getDeliverCount() >= skuOrder.getCount();
     }
 
     private List<Long> supplierSpuIds(Long supplierId) {
