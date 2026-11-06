@@ -352,7 +352,7 @@ public class GoodsApiImpl implements GoodsApi {
         vo.setSpuId(row.getId());
         vo.setName(row.getSpuName());
         vo.setImg(row.getSpuImg());
-        vo.setSpuState(row.getSpuState());
+        vo.setSpuState(row.getState());
         vo.setUnitPrice(row.getUnitPrice());
         return vo;
     }

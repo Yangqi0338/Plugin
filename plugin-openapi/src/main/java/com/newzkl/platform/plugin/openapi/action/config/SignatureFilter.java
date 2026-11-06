@@ -100,9 +100,11 @@ public class SignatureFilter implements Filter {
                     log.error("签名验证失败-appId:{},sign:{},参数：{}", appId, sign, bodyInfo);
                     return;
                 } else {
+                    DeveloperAuthVO developer = loadingCache.get(appId);
+                    Long accountId = developer.accountId();
                     //存储账号ID
-                    DeveloperContextUtil.set(Constants.ACCOUNT_ID, loadingCache.get(appId).accountId());
-                    SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, loadingCache.get(appId).accountId());
+                    DeveloperContextUtil.set(Constants.ACCOUNT_ID, accountId);
+                    SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, accountId);
                     SecurityContextHolder.set(TokenConstants.DETAILS_COMPANY_ROLE, AccountEnum.Identity.CHANNEL.getCode());
                 }
             } catch (Exception e) {
