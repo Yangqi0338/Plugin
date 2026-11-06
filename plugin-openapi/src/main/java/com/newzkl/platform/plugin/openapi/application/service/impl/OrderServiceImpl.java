@@ -17,6 +17,7 @@ import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.facade.AccountRpcVO;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.vo.AccountInfo;
 import com.newzkl.platform.plugin.openapi.application.service.IOrderService;
 import com.newzkl.platform.plugin.openapi.domain.adapt.api.OrderApi;
@@ -44,6 +45,7 @@ public class OrderServiceImpl implements IOrderService {
         // 查询真实账户信息并设置到 SecurityContextHolder（OrderDomainImpl.fillOrderContext 需要）
         AccountRpcQuery query = new AccountRpcQuery();
         query.setAccountId(accountId);
+        query.setClient(AccountEnum.Client.CHANNEL);
         AccountRpcVO account = accountFacade.accountInfo(query);
 
         if (account != null) {
