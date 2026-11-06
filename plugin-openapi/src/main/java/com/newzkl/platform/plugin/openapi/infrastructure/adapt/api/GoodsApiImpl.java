@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.openapi.infrastructure.adapt.api;
 
+import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.application.goods.service.spu.SpuCategoryService;
 import com.newzkl.platform.base.biz.goods.application.goods.service.spu.SpuService;
@@ -58,14 +59,14 @@ public class GoodsApiImpl implements GoodsApi {
         query.setState(req.getSpuState());
         query.setCategoryId(req.getCategoryId());
         query.setMarketId(req.getMarketId());
-        query.reset(req);
-        req.setSortField(req.getSortField().stream().map(sortField ->
+        req.setSortField(CollUtil.map(req.getSortField(), (sortField) ->
                 switch (sortField) {
                     case "0" -> "2";
                     case "1" -> "3";
                     default -> sortField;
                 }
-        ).toList());
+                , true));
+        query.reset(req);
         Page<StoreGoodsDetailRpcVO> page = storeGoodsFacade.pageChannelSelectedSpu(query);
         return TransferUtils.transferPage(page, this::toApiChannelSpuRelationVO);
     }
