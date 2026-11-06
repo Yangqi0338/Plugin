@@ -108,20 +108,6 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 商户入驻: accountId={}", accountId);
     }
 
-    /** 上链存证: OverviewDO.evidenceCount+1 + TradeDO.onChainCount+1 */
-    @Override
-    public void onEvidenceOnChain(AccountEnum.Client client, Long evidenceId, Long userId,
-                                  LocalDateTime occurredAt, String eventId) {
-        OverviewDO overview = new OverviewDO();
-        overview.setEvidenceCount(1);
-        eventWriteDomain.write(overview, client, userId, evidenceId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
-
-        TradeDO trade = new TradeDO();
-        trade.setOnChainCount(1);
-        eventWriteDomain.write(trade, client, userId, evidenceId, BiEventType.EVIDENCE_ON_CHAIN, occurredAt, eventId);
-        log.info("[BI] 上链存证: evidenceId={}, userId={}", evidenceId, userId);
-    }
-
     /** AI 生成任务创建: AiOverviewDO.callCount+1 + contentCount+1, 任务号作幂等键 */
     @Override
     public void onAiGenerate(Long accountId, String taskNo, LocalDateTime occurredAt) {
