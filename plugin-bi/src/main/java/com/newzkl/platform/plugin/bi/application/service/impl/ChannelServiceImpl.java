@@ -29,7 +29,7 @@ import java.util.List;
  * 按身份端路由: 平台/供应商/渠道商等。</p>
  */
 @Slf4j
-@Service
+@Service("BIChannelService")
 @RequiredArgsConstructor
 public class ChannelServiceImpl implements ChannelService {
 

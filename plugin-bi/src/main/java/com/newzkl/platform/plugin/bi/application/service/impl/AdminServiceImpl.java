@@ -30,7 +30,7 @@ import java.util.List;
  * <p>组合 Domain 层 + 缓存 + 配置, 平台仅保留首页三接口的编排。</p>
  */
 @Slf4j
-@Service
+@Service("BIAdminService")
 @RequiredArgsConstructor
 public class AdminServiceImpl implements AdminService {
 
