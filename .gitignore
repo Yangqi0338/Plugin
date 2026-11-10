@@ -72,6 +72,7 @@ app-test/
 .claude/worktrees/
 .codegraph/
 .codebase-memory/
+.apifox/
 
 **/**/**/src/main/resources/rebel.xml
 **/**/src/main/resources/rebel.xml
