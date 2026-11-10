@@ -12,19 +12,23 @@ import com.newzkl.platform.plugin.hdh.model.res.*;
 import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsSnapshotConverter;
 import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsUtils;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 /**
  * 会订货商品 API 实现
+ *
+ * <p>使用 @ConditionalOnMissingBean 确保与 plugin-scm 的实现互斥。
+ * 优先使用会订货实现（通过 bean name 排序，hdh 字母序在 platform 前）。</p>
  *
  * @author KC
  */
 @Slf4j
 @Component
+@ConditionalOnMissingBean(name = "platformGoodsApiImpl")
 public class HuiDingHuoGoodsApiImpl implements GoodsPalletApi {
 
     @Override

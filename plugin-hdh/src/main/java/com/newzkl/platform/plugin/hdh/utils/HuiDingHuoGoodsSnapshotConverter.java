@@ -7,7 +7,9 @@ import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyG
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartySkuChannelSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartySkuSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuSaleAttributeVO;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.enums.goods.PalletGoodsEnum;
 import com.newzkl.platform.plugin.hdh.model.Item;
 
 import java.math.BigDecimal;
@@ -38,8 +40,8 @@ public final class HuiDingHuoGoodsSnapshotConverter {
         }
         ThirdPartyGoodsSnapshotDTO snapshot = new ThirdPartyGoodsSnapshotDTO();
         snapshot.setOutSpuId(item.getId());
-        snapshot.setOutState(toOutState(item.getShelfStatus()));
-        snapshot.setIsDelete(item.getIsDelete());
+        snapshot.setOutState(PalletGoodsEnum.OutState.getByCode(item.getShelfStatus()));
+        snapshot.setIsDelete(CommonEnum.YesOrNo.getByCode(item.getIsDelete()));
         snapshot.setName(item.getName());
         snapshot.setOriginalName(item.getOriginalName());
         snapshot.setImageList(cleanUrls(item.getImageList()));
@@ -111,7 +113,7 @@ public final class HuiDingHuoGoodsSnapshotConverter {
             channel.setChannelType(skuChannel.getChannelType());
             channel.setSupplyPrice(toMoney(skuChannel.getPrice()));
             channel.setMarketPrice(toMoney(skuChannel.getOriginalPrice()));
-            channel.setSalesStatus(skuChannel.getSalesStatus());
+            channel.setSalesStatus(PalletGoodsEnum.OutState.getByCode(skuChannel.getSalesStatus()));
             channel.setItemCode(skuChannel.getItemCode());
             channel.setMinBuyNum(skuChannel.getMinBuyNum());
             channels.add(channel);
@@ -142,16 +144,6 @@ public final class HuiDingHuoGoodsSnapshotConverter {
             return null;
         }
         return (sku.getUnitQuantity() == null ? "" : sku.getUnitQuantity()) + sku.getUnit();
-    }
-
-    /**
-     * 会订货上下架状态转外部商品状态: 0 已上架 1 已下架
-     */
-    private static Integer toOutState(Integer shelfStatus) {
-        if (shelfStatus == null) {
-            return null;
-        }
-        return shelfStatus == 0 ? 1 : 0;
     }
 
     /**

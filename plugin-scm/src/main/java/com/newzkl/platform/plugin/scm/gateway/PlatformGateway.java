@@ -1,0 +1,274 @@
+package com.newzkl.platform.plugin.scm.gateway;
+
+import cn.hutool.http.HttpRequest;
+import cn.hutool.http.HttpUtil;
+import cn.hutool.json.JSONUtil;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderFreightReq;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitReq;
+import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
+import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
+import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
+import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
+import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
+import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+/**
+ * Platform API 网关
+ *
+ * <p>专门负责与 platform 的 openapi 通信，封装所有 HTTP 调用细节。
+ * 统一处理 URL 拼接、鉴权 Header、响应解析和异常日志。
+ * 公开方法入参直接使用 openapi 的 Req/Cmd 类，compile-time 类型安全。</p>
+ *
+ * @author KC
+ */
+@Slf4j
+@Component
+public class PlatformGateway {
+
+    @Autowired
+    private PlatformApiConfig apiConfig;
+
+    // ===== 商品接口 =====
+
+    /**
+     * 获取商品详情
+     */
+    public ApiSpuDetailVO getSpuDetail(GoodsCmd.SpuIdReq req) {
+        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SPU_DETAIL, req, data ->
+                JSONUtil.toBean(JSONUtil.toJsonStr(data), ApiSpuDetailVO.class));
+    }
+
+    /**
+     * 获取分类列表
+     */
+    public List<ApiCategoryVO> getCategoryList(GoodsCmd.CategoryListReq req) {
+        return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.CATEGORY_LIST, req, m ->
+                JSONUtil.toBean(JSONUtil.toJsonStr(m), ApiCategoryVO.class));
+    }
+
+    /**
+     * 品牌分页列表
+     */
+    public List<PalletBrand> getBrandList(GoodsCmd.BrandListReq req) {
+        return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.BRAND_LIST, req, m -> {
+            PalletBrand b = new PalletBrand();
+            b.setBrandId(String.valueOf(m.get("brandId")));
+            b.setBrandName((String) m.get("brandName"));
+            b.setLogo((String) m.get("logo"));
+            return b;
+        });
+    }
+
+    /**
+     * 批量获取品牌
+     */
+    public List<PalletBrand> getBrands(GoodsCmd.BrandIdsReq req) {
+        return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.BRANDS, req, m -> {
+            PalletBrand b = new PalletBrand();
+            b.setBrandId(String.valueOf(m.get("brandId")));
+            b.setBrandName((String) m.get("brandName"));
+            b.setLogo((String) m.get("logo"));
+            return b;
+        });
+    }
+
+    /**
+     * 渠道类型列表（无入参）
+     */
+    public List<PalletChannelType> getChannelTypeList() {
+        return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.CHANNEL_TYPE_LIST, null, m -> {
+            PalletChannelType ct = new PalletChannelType();
+            ct.setChannelType((String) m.get("channelType"));
+            ct.setChannelName((String) m.get("channelName"));
+            return ct;
+        });
+    }
+
+    /**
+     * 省市区地址列表（无入参）
+     */
+    public List<PalletAreaAddress> getAreaAddressList() {
+        return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.AREA_LIST, null, m -> {
+            PalletAreaAddress a = new PalletAreaAddress();
+            a.setAreaCode((String) m.get("areaCode"));
+            a.setAreaName((String) m.get("areaName"));
+            a.setParentCode((String) m.get("parentCode"));
+            a.setLevel(m.get("level") != null ? ((Number) m.get("level")).intValue() : null);
+            return a;
+        });
+    }
+
+    // ===== 订单接口 =====
+
+    /**
+     * 计算运费，返回运费金额（分）
+     */
+    public Long calculateFreight(ApiOrderFreightReq req) {
+        return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.FREIGHT, req, data ->
+                data instanceof Number ? ((Number) data).longValue() : null);
+    }
+
+    /**
+     * 创建订单
+     */
+    public Map<String, Object> createOrder(ApiOrderSubmitReq req) {
+        return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.SUBMIT, req, data ->
+                (Map<String, Object>) data);
+    }
+
+    /**
+     * 获取订单详情
+     */
+    public Map<String, Object> getOrderDetail(OrderCmd.OrderId req) {
+        return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.DETAIL, req, data ->
+                (Map<String, Object>) data);
+    }
+
+    /**
+     * 查询物流轨迹
+     */
+    public List<Map<String, Object>> queryTrackList(OrderCmd.OrderId req) {
+        return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.TRACK, req, data ->
+                (List<Map<String, Object>>) data);
+    }
+
+    /**
+     * 获取账户信息（无入参）
+     */
+    public Map<String, Object> getAccountInfo() {
+        return execute(OpenApiPaths.Account.BASE + OpenApiPaths.Account.INFO, null, data ->
+                (Map<String, Object>) data);
+    }
+
+    // ===== 核心执行方法 =====
+
+    /**
+     * 执行单对象请求
+     *
+     * <p>统一处理：URL 拼接 + 鉴权 Header + JSON 序列化 + 响应解析（data 字段）+ 异常日志</p>
+     *
+     * @param uri    接口路径（如 /api/goods/spuDetail）
+     * @param req    请求对象（任意可序列化对象），null 时发送空 JSON
+     * @param mapper 将响应 data 映射为目标类型的函数
+     * @param <T>    目标类型
+     * @return 目标对象，请求失败或 data 为空返回 null
+     */
+    private <T> T execute(String uri, Object req, Function<Object, T> mapper) {
+        try {
+            String body = send(uri, req);
+            Map<String, Object> result = JSONUtil.toBean(body, Map.class);
+
+            if (!isSuccess(result)) {
+                log.warn("[platform] {} 返回失败: {}", uri, body);
+                return null;
+            }
+
+            Object data = result.get("data");
+            if (data == null) {
+                return null;
+            }
+
+            return mapper.apply(data);
+        } catch (Exception e) {
+            log.error("[platform] {} 请求异常，req={}", uri, req, e);
+            return null;
+        }
+    }
+
+    /**
+     * 执行列表请求
+     *
+     * <p>统一处理：URL 拼接 + 鉴权 Header + JSON 序列化 + 响应解析（data 列表）+ 异常日志。
+     * data 字段必须为列表，每个元素经 mapper 转换。</p>
+     *
+     * @param uri    接口路径
+     * @param req    请求对象，null 时发送空 JSON
+     * @param mapper 将列表元素（Map）映射为目标类型的函数
+     * @param <T>    目标类型
+     * @return 目标列表，请求失败或 data 为空返回空列表
+     */
+    private <T> List<T> executeList(String uri, Object req, Function<Map<String, Object>, T> mapper) {
+        try {
+            String body = send(uri, req);
+            Map<String, Object> result = JSONUtil.toBean(body, Map.class);
+
+            if (!isSuccess(result)) {
+                log.warn("[platform] {} 返回失败: {}", uri, body);
+                return new ArrayList<>();
+            }
+
+            Object data = result.get("data");
+            if (!(data instanceof List)) {
+                return new ArrayList<>();
+            }
+
+            List<Map<String, Object>> dataList = (List<Map<String, Object>>) data;
+            List<T> list = new ArrayList<>(dataList.size());
+            for (Map<String, Object> item : dataList) {
+                T mapped = mapper.apply(item);
+                if (mapped != null) {
+                    list.add(mapped);
+                }
+            }
+            return list;
+        } catch (Exception e) {
+            log.error("[platform] {} 请求异常，req={}", uri, req, e);
+            return new ArrayList<>();
+        }
+    }
+
+    /**
+     * 发起 HTTP 请求并返回响应体
+     *
+     * <p>拼接 baseUrl + uri，注入鉴权 Header，将 req 对象序列化为 JSON body。</p>
+     */
+    private String send(String uri, Object req) {
+        String body = req == null ? "{}" : JSONUtil.toJsonStr(req);
+        return buildRequest(apiConfig.getBaseUrl() + uri)
+                .body(body)
+                .execute()
+                .body();
+    }
+
+    /**
+     * 构建带鉴权 Header 的 POST 请求
+     */
+    private HttpRequest buildRequest(String url) {
+        return HttpUtil.createPost(url)
+                .header("Content-Type", "application/json")
+                .header("appId", apiConfig.getAppId())
+                .header("appSecret", apiConfig.getAppSecret());
+        // TODO: 根据实际 platform openapi 鉴权方式调整（如签名、JWT 等）
+    }
+
+    /**
+     * 判断 platform openapi 返回是否成功
+     */
+    private boolean isSuccess(Map<String, Object> result) {
+        if (result == null) {
+            return false;
+        }
+        // TODO: 根据实际返回格式调整（如 code/msg 字段）
+        Object success = result.get("success");
+        if (success instanceof Boolean) {
+            return (Boolean) success;
+        }
+        // 也支持 code = 0 / "0" / "200" 等
+        Object code = result.get("code");
+        if (code != null) {
+            return "0".equals(code.toString()) || "200".equals(code.toString());
+        }
+        return false;
+    }
+}
