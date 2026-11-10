@@ -1,9 +1,9 @@
 package com.newzkl.platform.plugin.openapi.application.mq;
 
-import com.newzkl.platform.base.biz.goods.model.goods.event.SkuEditEvent;
 import com.newzkl.platform.base.biz.market.domain.relation.GoodsRelationDomain;
 import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsumer;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
+import com.newzkl.platform.base.common.ddd.facade.SkuEditEvent;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.List;
