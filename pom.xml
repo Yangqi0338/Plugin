@@ -19,8 +19,6 @@
 
     <modules>
         <module>plugin-audit</module>
-        <module>plugin-channel</module>
-        <module>plugin-supplier</module>
         <module>plugin-hdh</module>
         <module>plugin-bi</module>
         <module>plugin-mmt</module>
@@ -63,16 +61,6 @@
                 <scope>import</scope>
             </dependency>
 
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-channel</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-supplier</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-operator</artifactId>
