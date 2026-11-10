@@ -61,12 +61,6 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-operator</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-openapi-model</artifactId>

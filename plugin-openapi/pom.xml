@@ -18,19 +18,4 @@
         <module>plugin-openapi-model</module>
         <module>plugin-openapi-core</module>
     </modules>
-
-    <dependencyManagement>
-        <dependencies>
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-openapi-model</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-openapi-core</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
-        </dependencies>
-    </dependencyManagement>
 </project>
