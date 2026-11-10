@@ -24,6 +24,7 @@
         <module>plugin-hdh</module>
         <module>plugin-bi</module>
         <module>plugin-mmt</module>
+        <module>plugin-scm</module>
         <module>plugin-rule-template</module>
         <module>plugin-openapi</module>
         <module>plugin-blockchain</module>
@@ -80,7 +81,12 @@
             </dependency>
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-openapi</artifactId>
+                <artifactId>plugin-openapi-model</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-openapi-core</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
             <dependency>
@@ -106,6 +112,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-mmt</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-scm</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
             <dependency>

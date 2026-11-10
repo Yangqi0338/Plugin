@@ -6,6 +6,7 @@ import com.newzkl.platform.base.biz.goods.domain.spi.ThirdPartyGoodsStrategy;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyGoodsSnapshotDTO;
 import com.newzkl.platform.base.common.ddd.facade.ThirdPartyGoodsResult;
+import com.newzkl.platform.base.common.ddd.model.enums.goods.PalletGoodsEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum;
 import com.newzkl.platform.plugin.hdh.model.Item;
 import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsSnapshotConverter;
@@ -49,7 +50,7 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
                 item.getId(), item.getName(), item.getShelfStatus());
 
         // 状态映射: shelfStatus 0下架→outState 1已下架; 其余→0已上架
-        Integer outState = item.getShelfStatus() != null && item.getShelfStatus() == 0 ? 1 : 0;
+        PalletGoodsEnum.OutState outState = PalletGoodsEnum.OutState.getByCode(item.getShelfStatus());
         Long spuId = thirdPartyGoodsDomain.syncSpuOutState(item.getId(), outState);
         if (spuId == null) {
             // 查无 SPU: 落同步记录 + 返回失败原因, 不抛异常栈
@@ -89,7 +90,7 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
      * @param reason   失败原因 可空
      * @return 响应 JSON 文本
      */
-    private String goodsRes(boolean synced, Long spuId, Integer outState, String reason,
+    private String goodsRes(boolean synced, Long spuId, PalletGoodsEnum.OutState outState, String reason,
                             boolean dataSynced, String dataReason) {
         Map<String, Object> res = new LinkedHashMap<>();
         res.put("synced", synced);
@@ -99,7 +100,7 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
             res.put("state", "PLATFORM_DOWN");
         }
         if (outState != null) {
-            res.put("outState", outState);
+            res.put("outState", outState.getCode());
         }
         if (reason != null) {
             res.put("reason", reason);
