@@ -26,6 +26,11 @@
                 <artifactId>plugin-openapi-model</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-openapi-core</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 </project>
