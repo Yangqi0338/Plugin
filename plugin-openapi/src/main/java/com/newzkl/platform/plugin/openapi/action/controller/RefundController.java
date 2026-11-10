@@ -66,9 +66,9 @@ public class RefundController {
      */
     @PostMapping("/submitFreight")
     public PlatformResult<Void> submitFreight(@RequestBody ApiRefundFreightReq refundFreightReq) {
-        ExpressEnum.ExpressType expressType = ExpressEnum.ExpressType.getByValue(refundFreightReq.getFreightCompanyName().trim());
+        ExpressEnum.Type expressType = ExpressEnum.Type.getByValue(refundFreightReq.getFreightCompanyName().trim());
         if(expressType == null){
-            expressType = ExpressEnum.ExpressType.getByCodeLike(refundFreightReq.getFreightCompanyName());
+            expressType = ExpressEnum.Type.getByCodeLike(refundFreightReq.getFreightCompanyName());
             ThrowsException.isTrue(expressType == null, BaseErrorCode.PARAM, "请填写指定的物流公司名称简称, 如 顺丰、韵达、申通、中通、汇通、圆通、极兔、邮政");
         }
         refundFreightReq.setFreightCompanyName(expressType.getCode());
