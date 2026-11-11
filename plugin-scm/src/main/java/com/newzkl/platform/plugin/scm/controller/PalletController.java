@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.scm.model.PalletCategoryQuery;
@@ -37,11 +36,11 @@ public class PalletController {
      * 货盘 SPU 分页查询 (仅平台角色)
      *
      * @param spuQuery 查询条件
-     * @return SPU 分页
+     * @return SPU 分页（含完整 SPU + SKU 信息）
      */
     @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
     @PostMapping("/spu/palletSpuPage")
-    public PlatformResult<Page<ApiChannelSpuRelationVO>> palletSpuPage(@RequestBody @Validated PalletSpuQuery spuQuery) {
+    public PlatformResult<Page<ApiSpuDetailVO>> palletSpuPage(@RequestBody @Validated PalletSpuQuery spuQuery) {
         return PlatformResult.success(palletGoodsService.palletSpuPage(spuQuery));
     }
 

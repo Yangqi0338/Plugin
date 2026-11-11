@@ -58,6 +58,14 @@ public class PlatformGateway {
     }
 
     /**
+     * store_goods 列表查询（返回完整商品信息）
+     */
+    public Map<String, Object> getStoreGoodsList(Object req) {
+        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.STORE_GOODS_LIST, req, data ->
+                (Map<String, Object>) data);
+    }
+
+    /**
      * 获取分类列表
      */
     public List<ApiCategoryVO> getCategoryList(GoodsCmd.CategoryListReq req) {

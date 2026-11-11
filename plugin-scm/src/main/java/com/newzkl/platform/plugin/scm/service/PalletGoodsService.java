@@ -44,23 +44,37 @@ public class PalletGoodsService {
      * @param spuQuery 查询条件
      * @return SPU 分页（platform openapi 结构）
      */
-    public Page<ApiChannelSpuRelationVO> palletSpuPage(PalletSpuQuery spuQuery) {
-        // 调用 platform openapi selectList
-        Map<String, Object> result = platformGateway.getSelectList(spuQuery);
+    public Page<ApiSpuDetailVO> palletSpuPage(PalletSpuQuery spuQuery) {
+        // 构建请求参数（对应 GoodsCmd.StoreGoodsListReq）
+        Map<String, Object> req = new java.util.HashMap<>();
+        req.put("pageNo", spuQuery.getPageNo());
+        req.put("pageSize", spuQuery.getPageSize());
+        if (CollUtil.isNotEmpty(spuQuery.getSpuIdList())) {
+            req.put("spuIdList", spuQuery.getSpuIdList());
+        }
+        if (cn.hutool.core.util.StrUtil.isNotBlank(spuQuery.getSpuName())) {
+            req.put("spuName", spuQuery.getSpuName());
+        }
+        if (spuQuery.getSpuState() != null) {
+            req.put("spuState", spuQuery.getSpuState());
+        }
+
+        // 调用 platform openapi storeGoodsList
+        Map<String, Object> result = platformGateway.getStoreGoodsList(req);
 
         if (result == null) {
-            log.warn("[platform] selectList 返回 null");
+            log.warn("[platform] storeGoodsList 返回 null");
             return new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
         }
 
-        // 解析分页数据（参考 MyBatis-Plus Page 结构）
+        // 解析分页数据
         Object records = result.get("records");
         if (!(records instanceof List)) {
-            log.warn("[platform] selectList records 不是列表: {}", result);
+            log.warn("[platform] storeGoodsList records 不是列表: {}", result);
             return new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
         }
 
-        Page<ApiChannelSpuRelationVO> page = new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
+        Page<ApiSpuDetailVO> page = new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
 
         // 解析总数
         Object total = result.get("total");
@@ -68,16 +82,16 @@ public class PalletGoodsService {
             page.setTotal(((Number) total).longValue());
         }
 
-        // 转换 records 列表为 ApiChannelSpuRelationVO
+        // 转换 records 列表为 ApiSpuDetailVO
         List<Map<String, Object>> recordList = (List<Map<String, Object>>) records;
-        List<ApiChannelSpuRelationVO> voList = new ArrayList<>(recordList.size());
+        List<ApiSpuDetailVO> detailList = new ArrayList<>(recordList.size());
         for (Map<String, Object> record : recordList) {
-            ApiChannelSpuRelationVO vo = JSONUtil.toBean(JSONUtil.toJsonStr(record), ApiChannelSpuRelationVO.class);
-            if (vo != null) {
-                voList.add(vo);
+            ApiSpuDetailVO detail = JSONUtil.toBean(JSONUtil.toJsonStr(record), ApiSpuDetailVO.class);
+            if (detail != null) {
+                detailList.add(detail);
             }
         }
-        page.setRecords(voList);
+        page.setRecords(detailList);
 
         return page;
     }
