@@ -38,7 +38,6 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-@ConditionalOnMissingBean(GoodsPalletSpi.class)
 public class PlatformGoodsSpiImpl implements GoodsPalletSpi {
 
     @Autowired

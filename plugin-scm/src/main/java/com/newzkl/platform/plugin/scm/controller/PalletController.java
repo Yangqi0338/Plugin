@@ -27,7 +27,7 @@ import java.util.List;
  * @author KC
  */
 @RestController("platformPalletController")
-@RequestMapping("/api/platform/pallet")
+@RequestMapping("/platform/pallet")
 @RequiredArgsConstructor
 public class PalletController {
 
