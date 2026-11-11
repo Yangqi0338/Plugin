@@ -243,7 +243,28 @@ public class PlatformGateway {
      */
     private String send(String uri, Object req) {
         String body = req == null ? "{}" : JSONUtil.toJsonStr(req);
-        return buildRequest(apiConfig.getBaseUrl() + uri)
+
+        // 生成签名参数
+        long timeStamp = System.currentTimeMillis();
+        String randomNumber = cn.hutool.core.util.IdUtil.fastSimpleUUID();
+        String appId = apiConfig.getAppId();
+        String appSecret = apiConfig.getAppSecret();
+
+        // 构建待签名参数（body 参数 + header 参数）
+        Map<String, Object> signParams = new java.util.HashMap<>();
+        if (req != null) {
+            // 将 req 对象转为 Map 参与签名
+            Map<String, Object> reqMap = JSONUtil.toBean(body, Map.class);
+            signParams.putAll(reqMap);
+        }
+        signParams.put("appId", appId);
+        signParams.put("timeStamp", String.valueOf(timeStamp));
+        signParams.put("randomNumber", randomNumber);
+
+        // 生成签名（参数名升序拼接，跳过 sign 字段和空值，尾部拼 appSecret，取 MD5）
+        String sign = generateSign(signParams, appSecret);
+
+        return buildRequest(apiConfig.getBaseUrl() + uri, appId, String.valueOf(timeStamp), randomNumber, sign)
                 .body(body)
                 .execute()
                 .body();
@@ -252,12 +273,39 @@ public class PlatformGateway {
     /**
      * 构建带鉴权 Header 的 POST 请求
      */
-    private HttpRequest buildRequest(String url) {
+    private HttpRequest buildRequest(String url, String appId, String timeStamp, String randomNumber, String sign) {
         return HttpUtil.createPost(url)
                 .header("Content-Type", "application/json")
-                .header("appId", apiConfig.getAppId())
-                .header("appSecret", apiConfig.getAppSecret());
-        // TODO: 根据实际 platform openapi 鉴权方式调整（如签名、JWT 等）
+                .header("appId", appId)
+                .header("timeStamp", timeStamp)
+                .header("randomNumber", randomNumber)
+                .header("sign", sign);
+    }
+
+    /**
+     * 生成签名（与 SignatureUtil.sign 逻辑一致）
+     *
+     * <p>参数名升序拼接 k=v&，跳过 sign 字段和空值，尾部拼 appSecret，取小写 MD5</p>
+     */
+    private String generateSign(Map<String, Object> params, String appSecret) {
+        java.util.Set<String> keySet = params.keySet();
+        String[] keyArray = keySet.toArray(new String[0]);
+        java.util.Arrays.sort(keyArray);
+
+        StringBuilder sb = new StringBuilder();
+        for (String k : keyArray) {
+            if ("sign".equals(k)) {
+                continue;
+            }
+            String value = String.valueOf(params.get(k)).trim();
+            if (value.length() > 0 && !"null".equals(value)) {
+                sb.append(k).append("=").append(value).append("&");
+            }
+        }
+        sb.append(appSecret);
+
+        // MD5 小写
+        return cn.hutool.crypto.digest.DigestUtil.md5Hex(sb.toString());
     }
 
     /**
