@@ -293,7 +293,7 @@ public class PalletGoodsService {
                                 new java.math.BigDecimal(100)).intValue()));
                         skuVO.setBuyStartQty(skuChannel.getMinBuyNum());
                         skuExpandVO.setChannelType(skuChannel.getChannelType());
-                        skuExpandVO.setItemCode(skuChannel.getItemCode());
+                        skuVO.setItemCode(skuChannel.getItemCode());
                     });
 
             skuVO.setSaleAttribute(saleAttributeList);

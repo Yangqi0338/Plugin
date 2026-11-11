@@ -42,9 +42,10 @@ public interface IGoodsService {
      *
      * @param accountId
      * @param spuIdList
+     * @param itemCode 外部商品编码
      * @return
      */
-    List<ApiSkuVO> skuList(Long accountId, List<Long> spuIdList);
+    List<ApiSkuVO> skuList(Long accountId, List<Long> spuIdList, String itemCode);
     /**
      * SPU详情
      *

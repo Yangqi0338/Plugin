@@ -118,7 +118,7 @@ public class GoodsApiImpl implements GoodsApi {
     }
 
     @Override
-    public List<ApiSkuVO> skuList(Long accountId, List<Long> selectedGoodsIdList) {
+    public List<ApiSkuVO> skuList(Long accountId, List<Long> selectedGoodsIdList, String itemCode) {
         // selectedGoodsIdList 实际是选品id（store_goods.id），先查选品数据
         StoreGoodsIdsRpcQuery storeQuery = new StoreGoodsIdsRpcQuery();
         storeQuery.setIdList(selectedGoodsIdList);
@@ -140,6 +140,7 @@ public class GoodsApiImpl implements GoodsApi {
         if (CollUtil.isNotEmpty(realSpuIds)) {
             SkuQuery skuQuery = new SkuQuery();
             skuQuery.setSpuIdList(realSpuIds);
+            skuQuery.setItemCode(itemCode);
             List<SkuVO> skuVOList = spuDomain.skuVOList(skuQuery);
             skuMapBySpuId = skuVOList.stream().collect(Collectors.groupingBy(SkuVO::getSpuId));
         }
@@ -469,6 +470,7 @@ public class GoodsApiImpl implements GoodsApi {
             apiSkuVO.setName(skuVO.getName());
             apiSkuVO.setImg(skuVO.getImg());
             apiSkuVO.setOutSkuId(skuVO.getOutSkuId());
+            apiSkuVO.setItemCode(skuVO.getItemCode());
             apiSkuVO.setBuyStartQty(skuVO.getBuyStartQty());
 
             // 价格字段：选品没有则用 SKU 的

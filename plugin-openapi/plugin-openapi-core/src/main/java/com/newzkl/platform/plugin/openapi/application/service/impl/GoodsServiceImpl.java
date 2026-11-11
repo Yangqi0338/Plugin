@@ -43,8 +43,8 @@ public class GoodsServiceImpl implements IGoodsService {
     }
 
     @Override
-    public List<ApiSkuVO> skuList(Long accountId, List<Long> spuIdList) {
-        return goodsApi.skuList(accountId, spuIdList);
+    public List<ApiSkuVO> skuList(Long accountId, List<Long> spuIdList, String itemCode) {
+        return goodsApi.skuList(accountId, spuIdList, itemCode);
     }
 
     @Override

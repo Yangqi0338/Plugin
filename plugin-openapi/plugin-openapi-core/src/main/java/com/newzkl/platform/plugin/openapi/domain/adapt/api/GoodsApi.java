@@ -48,9 +48,10 @@ public interface GoodsApi {
      *
      * @param accountId 账号主键
      * @param spuIdList SPU 主键列表
+     * @param itemCode  外部商品编码
      * @return SKU 列表
      */
-    List<ApiSkuVO> skuList(Long accountId, List<Long> spuIdList);
+    List<ApiSkuVO> skuList(Long accountId, List<Long> spuIdList, String itemCode);
 
     /**
      * SPU 详情
