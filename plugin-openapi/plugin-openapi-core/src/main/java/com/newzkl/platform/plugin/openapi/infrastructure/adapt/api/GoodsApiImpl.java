@@ -318,7 +318,7 @@ public class GoodsApiImpl implements GoodsApi {
         if (CollUtil.isNotEmpty(realSpuIds)) {
             SpuQuery spuQuery = new SpuQuery();
             spuQuery.setIdList(realSpuIds);
-            List<SpuVO> spuVOList = spuService.spuVOList(spuQuery);
+            List<SpuVO> spuVOList = spuDomain.listSelect(spuQuery);
             spuMap = spuVOList.stream().collect(Collectors.toMap(SpuVO::getId, v -> v));
         }
 
