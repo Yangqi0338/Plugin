@@ -50,6 +50,14 @@ public class PlatformGateway {
     }
 
     /**
+     * 选品列表分页查询
+     */
+    public Map<String, Object> getSelectList(Object req) {
+        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data ->
+                (Map<String, Object>) data);
+    }
+
+    /**
      * 获取分类列表
      */
     public List<ApiCategoryVO> getCategoryList(GoodsCmd.CategoryListReq req) {

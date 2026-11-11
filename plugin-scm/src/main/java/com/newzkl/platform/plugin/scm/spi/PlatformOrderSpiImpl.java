@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.scm.spi;
 
 import cn.hutool.core.collection.CollUtil;
-import com.newzkl.platform.base.biz.order.domain.spi.OrderPalletApi;
+import com.newzkl.platform.base.biz.order.domain.spi.OrderPalletSpi;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderFreightReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitItemReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitReq;
@@ -21,17 +21,17 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 /**
- * 平台订单 API 实现
+ * 平台订单 SPI 实现
  *
  * <p>通过 PlatformGateway 调用 platform 的 openapi，负责 Pallet SPI 数据与 openapi Req 的适配转换。
- * 使用 @ConditionalOnMissingBean 确保在没有其他 OrderPalletApi 实现（如 plugin-hdh）时才生效。</p>
+ * 使用 @ConditionalOnMissingBean 确保在没有其他 OrderPalletSpi 实现（如 plugin-hdh）时才生效。</p>
  *
  * @author KC
  */
 @Slf4j
 @Component
-@ConditionalOnMissingBean(OrderPalletApi.class)
-public class PlatformOrderApiImpl implements OrderPalletApi {
+@ConditionalOnMissingBean(OrderPalletSpi.class)
+public class PlatformOrderSpiImpl implements OrderPalletSpi {
 
     @Autowired
     private PlatformGateway platformGateway;

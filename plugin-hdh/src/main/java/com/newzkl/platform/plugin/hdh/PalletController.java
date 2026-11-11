@@ -22,7 +22,6 @@ import java.util.List;
  *
  * @author KC
  */
-// TODO[auth-defer]: 源 @Limit(FuncCons.goods...) 待入口 starter 鉴权切面接入 (#178)
 @RestController("hdhPalletController")
 @RequestMapping("/goods")
 @RequiredArgsConstructor

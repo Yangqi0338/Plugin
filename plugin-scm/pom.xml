@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>plugin-scm</artifactId>
-    <description>SCM 平台选品插件 (实现 GoodsPalletApi，查询平台固定地址)</description>
+    <description>SCM 平台选品插件 (实现 GoodsPalletSpi，查询平台固定地址)</description>
 
     <dependencies>
         <!-- ===== openapi 契约层（Cmd 入参 + 路径常量）===== -->

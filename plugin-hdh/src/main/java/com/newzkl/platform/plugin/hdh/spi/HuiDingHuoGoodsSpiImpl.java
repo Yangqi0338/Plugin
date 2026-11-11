@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.hdh.spi;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.json.JSONUtil;
-import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletApi;
+import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletSpi;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyGoodsSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.pallet.*;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 会订货商品 API 实现
+ * 会订货商品 SPI 实现
  *
  * <p>使用 @ConditionalOnMissingBean 确保与 plugin-scm 的实现互斥。
  * 优先使用会订货实现（通过 bean name 排序，hdh 字母序在 platform 前）。</p>
@@ -28,8 +28,8 @@ import java.util.List;
  */
 @Slf4j
 @Component
-@ConditionalOnMissingBean(name = "platformGoodsApiImpl")
-public class HuiDingHuoGoodsApiImpl implements GoodsPalletApi {
+@ConditionalOnMissingBean(name = "platformGoodsSpiImpl")
+public class HuiDingHuoGoodsSpiImpl implements GoodsPalletSpi {
 
     @Override
     public ThirdPartyGoodsSnapshotDTO getProductById(String productId) {

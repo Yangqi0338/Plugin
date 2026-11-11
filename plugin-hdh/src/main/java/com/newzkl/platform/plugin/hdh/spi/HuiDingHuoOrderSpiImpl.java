@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.hdh.spi;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
-import com.newzkl.platform.base.biz.order.domain.spi.OrderPalletApi;
+import com.newzkl.platform.base.biz.order.domain.spi.OrderPalletSpi;
 import com.newzkl.platform.base.biz.order.model.pallet.*;
 import com.newzkl.platform.plugin.hdh.model.req.*;
 import com.newzkl.platform.plugin.hdh.model.res.*;
@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 会订货订单 API 实现
+ * 会订货订单 SPI 实现
  *
  * <p>使用 @ConditionalOnMissingBean 确保与 plugin-scm 的实现互斥。
  * 优先使用会订货实现（通过 bean name 排序，hdh 字母序在 platform 前）。</p>
@@ -25,8 +25,8 @@ import java.util.stream.Collectors;
  */
 @Slf4j
 @Component
-@ConditionalOnMissingBean(name = "platformOrderApiImpl")
-public class HuiDingHuoOrderApiImpl implements OrderPalletApi {
+@ConditionalOnMissingBean(name = "platformOrderSpiImpl")
+public class HuiDingHuoOrderSpiImpl implements OrderPalletSpi {
 
     /**
      * 元转分

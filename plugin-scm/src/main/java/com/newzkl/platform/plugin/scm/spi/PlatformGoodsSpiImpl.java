@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.scm.spi;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletApi;
+import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletSpi;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyGoodsSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartySkuChannelSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartySkuSnapshotDTO;
@@ -29,17 +29,17 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 平台选品 API 实现
+ * 平台选品 SPI 实现
  *
  * <p>通过 PlatformGateway 调用 platform 的 openapi，负责数据转换和补充。
- * 使用 @ConditionalOnMissingBean 确保在没有其他 GoodsPalletApi 实现（如 plugin-hdh）时才生效。</p>
+ * 使用 @ConditionalOnMissingBean 确保在没有其他 GoodsPalletSpi 实现（如 plugin-hdh）时才生效。</p>
  *
  * @author KC
  */
 @Slf4j
 @Component
-@ConditionalOnMissingBean(GoodsPalletApi.class)
-public class PlatformGoodsApiImpl implements GoodsPalletApi {
+@ConditionalOnMissingBean(GoodsPalletSpi.class)
+public class PlatformGoodsSpiImpl implements GoodsPalletSpi {
 
     @Autowired
     private PlatformGateway platformGateway;
