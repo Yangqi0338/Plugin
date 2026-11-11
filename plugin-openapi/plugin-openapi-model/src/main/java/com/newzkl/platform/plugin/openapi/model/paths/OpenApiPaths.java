@@ -29,6 +29,7 @@ public final class OpenApiPaths {
         public static final String AREA_LIST         = "/areaList";
         public static final String UPDATE_MARKET_GOODS_LABEL = "/updateMarketGoodsLabel";
         public static final String QUERY_ACCOUNT_BIND_MARKET = "/queryAccountBindMarket";
+        public static final String STORE_GOODS_LIST = "/storeGoodsList";
 
         private Goods() {
         }

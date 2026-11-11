@@ -287,6 +287,74 @@ public class GoodsApiImpl implements GoodsApi {
                 .collect(java.util.stream.Collectors.toList());
     }
 
+    @Override
+    public Page<ApiSpuDetailVO> storeGoodsList(Long accountId, SelectListApiReq req) {
+        // 1. 查询 store_goods 分页
+        ChannelSelectedSpuRpcQuery storeQuery = new ChannelSelectedSpuRpcQuery();
+        storeQuery.setChannelId(accountId);
+        storeQuery.setSpuIdList(req.getSpuIdList());
+        storeQuery.setName(req.getSpuName());
+        if (req.getSpuState() != null) {
+            storeQuery.setState(req.getSpuState());
+        }
+        storeQuery.setPageNo(req.getPageNo());
+        storeQuery.setPageSize(req.getPageSize());
+
+        Page<StoreGoodsDetailRpcVO> storeGoodsPage = storeGoodsFacade.pageChannelSelectedSpu(storeQuery);
+
+        if (CollUtil.isEmpty(storeGoodsPage.getRecords())) {
+            return new Page<>(req.getPageNo(), req.getPageSize());
+        }
+
+        // 2. 提取真实 spuId 列表
+        List<Long> realSpuIds = storeGoodsPage.getRecords().stream()
+                .map(StoreGoodsDetailRpcVO::getSpuId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        // 3. 批量查询 SPU 详情
+        Map<Long, SpuVO> spuMap = Map.of();
+        if (CollUtil.isNotEmpty(realSpuIds)) {
+            SpuQuery spuQuery = new SpuQuery();
+            spuQuery.setIdList(realSpuIds);
+            List<SpuVO> spuVOList = spuService.spuVOList(spuQuery);
+            spuMap = spuVOList.stream().collect(Collectors.toMap(SpuVO::getId, v -> v));
+        }
+
+        // 4. 组装 ApiSpuDetailVO（每个 store_goods 对应一个完整商品）
+        Map<Long, SpuVO> finalSpuMap = spuMap;
+        List<ApiSpuDetailVO> detailList = storeGoodsPage.getRecords().stream()
+                .map(selected -> {
+                    ApiSpuDetailVO detail = new ApiSpuDetailVO();
+
+                    SpuVO spuVO = finalSpuMap.get(selected.getSpuId());
+                    if (spuVO == null) {
+                        return null;
+                    }
+
+                    // 组装 SPU
+                    detail.setSpu(toApiSpuVOFromSelected(selected, spuVO));
+
+                    // 组装 SKU 列表
+                    List<ApiSkuVO> skuList = spuVO.getSkuList().stream()
+                            .map(sku -> toApiSkuVOFromSelected(selected, sku))
+                            .toList();
+                    detail.setSkuList(skuList);
+
+                    return detail;
+                })
+                .filter(Objects::nonNull)
+                .toList();
+
+        // 5. 构建分页结果
+        Page<ApiSpuDetailVO> result = new Page<>(req.getPageNo(), req.getPageSize());
+        result.setRecords(detailList);
+        result.setTotal(storeGoodsPage.getTotal());
+
+        return result;
+    }
+
     /**
      * SPU 状态映射为对外售卖状态
      */

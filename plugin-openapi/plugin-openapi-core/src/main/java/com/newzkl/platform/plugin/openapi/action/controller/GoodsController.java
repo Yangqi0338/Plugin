@@ -158,5 +158,22 @@ public class GoodsController {
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
         return PlatformResult.success(goodsService.areaList(accountId));
     }
+
+    /**
+     * store_goods 列表查询（返回完整商品信息）
+     */
+    @PostMapping(OpenApiPaths.Goods.STORE_GOODS_LIST)
+    public PlatformResult<Page<ApiSpuDetailVO>> storeGoodsList(@RequestBody @Validated GoodsCmd.StoreGoodsListReq req) {
+        Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
+
+        SelectListApiReq apiReq = new SelectListApiReq();
+        apiReq.setPageNo(req.getPageNo());
+        apiReq.setPageSize(req.getPageSize());
+        apiReq.setSpuIdList(req.getSpuIdList());
+        apiReq.setSpuName(req.getSpuName());
+        apiReq.setSpuState(req.getSpuState());
+
+        return PlatformResult.success(goodsService.storeGoodsList(accountId, apiReq));
+    }
 }
 
