@@ -71,4 +71,25 @@ public class GoodsCmd {
         String timeStamp= "timeStamp";
         String randomNumber= "randomNumber";
     }
+
+    /**
+     * store_goods 列表查询入参（返回完整商品信息）
+     */
+    @Data
+    public static class StoreGoodsListReq {
+        /** 页码 */
+        private Integer pageNo = 1;
+
+        /** 每页条数 */
+        private Integer pageSize = 10;
+
+        /** SPU_ID 集合 */
+        private List<Long> spuIdList;
+
+        /** SPU 名称（模糊） */
+        private String spuName;
+
+        /** 商品上下架状态 (0 上架 / 1 下架) */
+        private Integer spuState;
+    }
 }

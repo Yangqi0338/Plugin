@@ -122,4 +122,13 @@ public interface GoodsApi {
      * @return 地区地址列表
      */
     List<PalletAreaAddress> areaList(Long accountId);
+
+    /**
+     * store_goods 列表查询（返回完整商品信息）
+     *
+     * @param accountId 账号主键
+     * @param req       查询条件
+     * @return 商品分页（含完整 SPU + SKU 信息）
+     */
+    Page<ApiSpuDetailVO> storeGoodsList(Long accountId, SelectListApiReq req);
 }

@@ -94,4 +94,9 @@ public interface IGoodsService {
      * 省市区地址列表
      */
     List<PalletAreaAddress> areaList(Long accountId);
+
+    /**
+     * store_goods 列表查询（返回完整商品信息）
+     */
+    Page<ApiSpuDetailVO> storeGoodsList(Long accountId, SelectListApiReq req);
 }

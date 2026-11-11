@@ -87,4 +87,9 @@ public class GoodsServiceImpl implements IGoodsService {
     public List<PalletAreaAddress> areaList(Long accountId) {
         return goodsApi.areaList(accountId);
     }
+
+    @Override
+    public Page<ApiSpuDetailVO> storeGoodsList(Long accountId, SelectListApiReq req) {
+        return goodsApi.storeGoodsList(accountId, req);
+    }
 }
