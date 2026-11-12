@@ -15,9 +15,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class BlockchainConfigDomainImpl implements BlockchainConfigDomain {
 
-    /**
-     * 上链价格上限 (9999999 分 = 99999.99 元)
-     */
     private static final long MAX_CHAIN_PRICE = 9999999L;
 
     private final BlockchainConfigApi blockchainConfigApi;
@@ -27,18 +24,10 @@ public class BlockchainConfigDomainImpl implements BlockchainConfigDomain {
         return blockchainConfigApi.queryConfig();
     }
 
+
     @Override
     public void saveConfig(BlockchainConfigVO configVO) {
-        // 开关缺省落 false, 保证 dict JSON 字段完整、无 null 歧义
-        if (configVO.getSpuAudit() == null) {
-            configVO.setSpuAudit(false);
-        }
-        if (configVO.getOrderPay() == null) {
-            configVO.setOrderPay(false);
-        }
-        if (configVO.getLogisticsDelivery() == null) {
-            configVO.setLogisticsDelivery(false);
-        }
+        configVO.defaultNullSwitches();
         Long chainPrice = configVO.getChainPrice();
         ThrowsException.isTrue(chainPrice == null || chainPrice < 0 || chainPrice > MAX_CHAIN_PRICE, BaseErrorCode.PARAM, "上链价格超出范围");
         blockchainConfigApi.saveConfig(configVO);

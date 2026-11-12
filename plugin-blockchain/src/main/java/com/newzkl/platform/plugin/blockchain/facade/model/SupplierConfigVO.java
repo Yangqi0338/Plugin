@@ -27,6 +27,21 @@ public class SupplierConfigVO {
     private Boolean logisticsDelivery;
 
     /**
+     * 物流签收上链开关 (配置缺键视为关)
+     */
+    private Boolean logisticsSigned;
+
+    /**
+     * 订单确认收货上链开关 (配置缺键视为关)
+     */
+    private Boolean orderReceive;
+
+    /**
+     * 结算打款完成上链开关 (配置缺键视为关)
+     */
+    private Boolean orderSettle;
+
+    /**
      * 上链价格(元/次)
      */
     private Long chainPrice;

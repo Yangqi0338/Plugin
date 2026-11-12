@@ -49,7 +49,7 @@ class AbstractEvidenceNodeHandlerTest {
         }
 
         @Override
-        protected List<BlockEvidenceDTO> assemble(String bizNo) {
+        protected List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload) {
             receivedBizNos.add(bizNo);
             if (queryExplodes) {
                 throw new IllegalStateException("db down");

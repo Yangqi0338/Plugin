@@ -10,8 +10,6 @@ import java.time.LocalDateTime;
 /**
  * 知链存证记录 DTO
  *
- * <p>domain 与 infra 之间的存证记录收发载体, 字段与 block_evidence 表镜像</p>
- *
  * @author noah
  */
 @Data

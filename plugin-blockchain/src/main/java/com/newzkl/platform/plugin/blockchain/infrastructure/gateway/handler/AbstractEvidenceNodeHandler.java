@@ -52,6 +52,9 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
      */
     @Override
     public final List<BlockEvidenceDTO> build(JSONObject payload) {
+        if (skip(payload)) {
+            return List.of();
+        }
         String bizNo = payload.getStr(bizNoField);
         if (StrUtil.isEmpty(bizNo)) {
             log.warn("节点命中但负载缺业务编号字段, event : {}, bizNoField : {}", event(), bizNoField);
@@ -59,7 +62,7 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
         }
         List<BlockEvidenceDTO> records;
         try {
-            records = assemble(bizNo);
+            records = assemble(bizNo, payload);
         } catch (Exception e) {
             log.warn("业务单据查询失败, 跳过本次存证不阻断发送, event : {}, {} : {}", event(), bizNoField, bizNo, e);
             return List.of();
@@ -73,8 +76,18 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
 
     /**
      * 组装待上链记录
+     *
+     * @param bizNo   业务编号 (负载按 {@code bizNoField} 提取, build 模板兜底回填)
+     * @param payload 事件负载, 事件自包含字段(归属/金额/状态)优先取负载免回查
      */
-    protected abstract List<BlockEvidenceDTO> assemble(String bizNo);
+    protected abstract List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload);
+
+    /**
+     * 负载前置过滤 (默认不过滤; 多业务事件共用一个事件键时, 子类按负载字段短路可省业务查询)
+     */
+    protected boolean skip(JSONObject payload) {
+        return false;
+    }
 
     /**
      * 统一记录骨架: 业务类型/归属角色账户/摘要一次成型 (bizNo 由 build 模板兜底回填)

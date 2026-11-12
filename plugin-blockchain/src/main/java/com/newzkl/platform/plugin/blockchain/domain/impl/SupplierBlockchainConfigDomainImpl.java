@@ -28,12 +28,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainConfigDomain {
 
-    /**
-     * 受配置管控的上链场景
-     */
-    private static final List<BizType> CONTROLLED_SCENES = List.of(
-            BizType.GOODS_AUDIT, BizType.ORDER_PAY, BizType.LOGISTICS_DELIVERY);
-
     private final BlockchainConfigApi blockchainConfigApi;
     private final ConfigSupplierRepository configSupplierRepository;
 
@@ -42,9 +36,10 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
         BlockchainConfigVO platformConfig = blockchainConfigApi.queryConfig();
         BlockchainConfigVO supplierConfig = configSupplierRepository.querySupplierConfig(supplierId);
 
+        // 受控场景集合以 BlockchainConfigVO.sceneField 穷举为单一权威, 此处遍历全量枚举 + controlled 过滤
         List<SupplierConfigItemVO> resultList = new ArrayList<>();
-        for (BizType scene : CONTROLLED_SCENES) {
-            if (!platformConfig.sceneOn(scene)) {
+        for (BizType scene : BizType.values()) {
+            if (!platformConfig.controlled(scene) || !platformConfig.sceneOn(scene)) {
                 continue;
             }
             SupplierConfigItemVO itemVO = new SupplierConfigItemVO();
@@ -64,12 +59,18 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
         configVO.setSpuAudit(normalizeSwitch(platformConfig.getSpuAudit(), configVO.getSpuAudit(), "商品审核"));
         configVO.setOrderPay(normalizeSwitch(platformConfig.getOrderPay(), configVO.getOrderPay(), "订单支付凭证"));
         configVO.setLogisticsDelivery(normalizeSwitch(platformConfig.getLogisticsDelivery(), configVO.getLogisticsDelivery(), "物流发货"));
+        configVO.setLogisticsSigned(normalizeSwitch(platformConfig.getLogisticsSigned(), configVO.getLogisticsSigned(), "物流签收"));
+        configVO.setOrderReceive(normalizeSwitch(platformConfig.getOrderReceive(), configVO.getOrderReceive(), "订单确认收货"));
+        configVO.setOrderSettle(normalizeSwitch(platformConfig.getOrderSettle(), configVO.getOrderSettle(), "结算打款完成"));
 
-        // 价格归平台管, 供应商行只存开关三字段
+        // 价格归平台管, 供应商行只存开关六字段
         BlockchainConfigVO storageVO = new BlockchainConfigVO();
         storageVO.setSpuAudit(configVO.getSpuAudit());
         storageVO.setOrderPay(configVO.getOrderPay());
         storageVO.setLogisticsDelivery(configVO.getLogisticsDelivery());
+        storageVO.setLogisticsSigned(configVO.getLogisticsSigned());
+        storageVO.setOrderReceive(configVO.getOrderReceive());
+        storageVO.setOrderSettle(configVO.getOrderSettle());
         ConfigSupplierDTO dto = ConfigSupplierDTO.builder()
                 .supplierId(supplierId)
                 .blockchainConfig(JSONUtil.toJsonStr(storageVO))

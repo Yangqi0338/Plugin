@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
@@ -34,7 +35,7 @@ public class OrderPayNodeHandler extends AbstractEvidenceNodeHandler {
     }
 
     @Override
-    protected List<BlockEvidenceDTO> assemble(String bizNo) {
+    protected List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload) {
         OrderQuery query = new OrderQuery();
         query.setOrderIdList(List.of(Long.parseLong(bizNo)));
         Page<OrderRes> page = orderQueryService.orderAggVOList(query);

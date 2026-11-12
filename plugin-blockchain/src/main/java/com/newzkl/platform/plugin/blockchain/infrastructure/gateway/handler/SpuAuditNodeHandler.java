@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
 import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONObject;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
@@ -31,7 +32,7 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
     }
 
     @Override
-    protected List<BlockEvidenceDTO> assemble(String bizNo) {
+    protected List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload) {
         SpuVO spu = goodsQueryService.spuVO(Long.parseLong(bizNo));
         if (spu == null) {
             log.warn("业务单据查询为空, 不产生存证记录, event : {}, spuId : {}", event(), bizNo);
