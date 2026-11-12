@@ -27,6 +27,10 @@ public class GoodsCmd {
          * spuId集合
          */
         private List<Long> spuIdList;
+        /**
+         * 外部商品编码 (精确查询)
+         */
+        private String itemCode;
     }
     @Data
     public static class CategoryListReq {

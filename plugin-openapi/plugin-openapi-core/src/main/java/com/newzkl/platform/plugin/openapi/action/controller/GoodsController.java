@@ -79,7 +79,7 @@ public class GoodsController {
     @PostMapping(OpenApiPaths.Goods.SKU_LIST)
     public PlatformResult<List<ApiSkuVO>> skuList(@RequestBody GoodsCmd.SpuIdListReq spuIdsReq) {
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
-        return PlatformResult.success(goodsService.skuList(accountId, spuIdsReq.getSpuIdList()));
+        return PlatformResult.success(goodsService.skuList(accountId, spuIdsReq.getSpuIdList(), spuIdsReq.getItemCode()));
     }
     /**
      * 查询SPU详情
