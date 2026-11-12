@@ -24,7 +24,8 @@ public interface EvidenceDomain {
 
     /**
      * 批量查存证展示记录 (bizType+accountType+bizNo 精确圈定, 同单多条取 id 最大一条,
-     * 编号→记录映射; 编号集合空时返回空 Map 不触发 IO)
+     * 编号→记录映射; 编号集合空时返回空 Map 不触发 IO; 上链成功记录走 hash 缓存有效期
+     * 10 分钟, 未上链记录实时查库读最新值)
      *
      * @param bizType     存证业务类型
      * @param bizNos      存证业务编号集合

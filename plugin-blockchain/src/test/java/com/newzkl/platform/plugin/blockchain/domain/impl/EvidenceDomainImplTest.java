@@ -1,8 +1,10 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
+import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
+import com.newzkl.platform.base.common.ddd.model.vo.ChainVO;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import org.junit.jupiter.api.DisplayName;
@@ -10,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -23,7 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -61,39 +66,77 @@ class EvidenceDomainImplTest {
     @Test
     @DisplayName("viewByBizNos: 按业务类型/编号集合/账户口径一次性反查")
     void viewByBizNos_singleRepoCall() {
-        when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1)))
-                .thenReturn(List.of());
+        try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+            when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1)))
+                    .thenReturn(List.of());
 
-        evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("1", "2"), 1);
+            evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("1", "2"), 1);
 
-        verify(evidenceRepository).listByBizNos(BizType.GOODS_AUDIT, List.of("1", "2"), 1);
+            verify(evidenceRepository).listByBizNos(BizType.GOODS_AUDIT, List.of("1", "2"), 1);
+        }
     }
 
     @Test
     @DisplayName("viewByBizNos: 同单多条存证取 id 最大 (最新) 一条")
     void viewByBizNos_multipleRows_takesLatest() {
-        when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1))).thenReturn(List.of(
-                record(1L, "10", State.SUCCESS, "0xold", "CKC-old"),
-                record(2L, "10", State.VERIFIED, "0xnew", "CKC-new")));
+        try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+            when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1))).thenReturn(List.of(
+                    record(1L, "10", State.SUCCESS, "0xold", "CKC-old"),
+                    record(2L, "10", State.VERIFIED, "0xnew", "CKC-new")));
 
-        Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("10"), 1);
+            Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("10"), 1);
 
-        assertEquals("CKC-new", views.get("10").getEvidenceNo());
-        assertEquals(State.VERIFIED, views.get("10").getEvidenceState());
-        assertEquals("0xnew", views.get("10").getChainTxHash());
+            assertEquals("CKC-new", views.get("10").getEvidenceNo());
+            assertEquals(State.VERIFIED, views.get("10").getEvidenceState());
+            assertEquals("0xnew", views.get("10").getChainTxHash());
+        }
     }
 
     @Test
     @DisplayName("viewByBizNos: 命中记录直出仓储 DTO 同一实例, 无中间转换")
     void viewByBizNos_returnsRepositoryRecordInstance() {
-        BlockEvidenceDTO dto = record(3L, "20", State.SUCCESS, "0xabc", "CKC-20");
-        when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1)))
-                .thenReturn(List.of(dto));
+        try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+            BlockEvidenceDTO dto = record(3L, "20", State.SUCCESS, "0xabc", "CKC-20");
+            when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1)))
+                    .thenReturn(List.of(dto));
 
-        Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("20"), 1);
+            Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("20"), 1);
 
-        assertSame(dto, views.get("20"));
-        assertEquals(LocalDateTime.of(2026, 11, 11, 10, 0), views.get("20").getEvidenceTime());
+            assertSame(dto, views.get("20"));
+            assertEquals(LocalDateTime.of(2026, 11, 11, 10, 0), views.get("20").getEvidenceTime());
+        }
+    }
+
+    @Test
+    @DisplayName("viewByBizNos: 缓存命中 (展示 4 字段) 重建 DTO 直出, 不查仓储")
+    void viewByBizNos_cacheHit_noRepoCall() {
+        try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+            ChainVO cached = new ChainVO("ckc", "0x40", "CKC-40", State.SUCCESS);
+            redis.when(() -> RedisUtil.hGet(anyString(), eq("40"))).thenReturn(cached);
+
+            Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("40"), 1);
+
+            assertEquals("ckc", views.get("40").getClientId());
+            assertEquals("0x40", views.get("40").getChainTxHash());
+            assertEquals("CKC-40", views.get("40").getEvidenceNo());
+            assertEquals(State.SUCCESS, views.get("40").getEvidenceState());
+            verify(evidenceRepository, never()).listByBizNos(any(), anyCollection(), anyInt());
+        }
+    }
+
+    @Test
+    @DisplayName("viewByBizNos: 未上链记录不写缓存, 上链成功记录写缓存")
+    void viewByBizNos_onlyOnChainCached() {
+        try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+            when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1))).thenReturn(List.of(
+                    record(5L, "50", State.SUCCESS, null, "CKC-50"),
+                    record(6L, "60", State.SUCCESS, "0x60", "CKC-60")));
+
+            evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("50", "60"), 1);
+
+            redis.verify(() -> RedisUtil.hSet(anyString(), eq("50"), any()), never());
+            redis.verify(() -> RedisUtil.hSet(anyString(), eq("60"), any()));
+        }
     }
 
     @Test
@@ -108,12 +151,14 @@ class EvidenceDomainImplTest {
     @Test
     @DisplayName("viewByBizNos: 仓储无命中返回空 Map, 取值安全为 null")
     void viewByBizNos_noHit_returnsEmptyMap() {
-        when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1)))
-                .thenReturn(List.of());
+        try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
+            when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1)))
+                    .thenReturn(List.of());
 
-        Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("30"), 1);
+            Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("30"), 1);
 
-        assertTrue(views.isEmpty());
-        assertNull(views.get("30"));
+            assertTrue(views.isEmpty());
+            assertNull(views.get("30"));
+        }
     }
 }

@@ -31,6 +31,8 @@ import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
+import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
+import com.newzkl.platform.base.common.ddd.model.vo.ChainVO;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
@@ -45,10 +47,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 知链存证领域实现
@@ -69,6 +74,16 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 扣费失败落库文案
      */
     private static final String FAIL_REASON_DEDUCT_UNKNOWN = "扣费动账结果未知, 待对账确认后人工处理";
+
+    /**
+     * 存证展示 hash 缓存 key 前缀 (hash 结构, field=bizNo, 只缓存上链成功记录)
+     */
+    private static final String VIEW_CACHE_KEY = "blockchain:evidence:view:";
+
+    /**
+     * 存证展示缓存有效期 (分钟)
+     */
+    private static final long VIEW_CACHE_TTL_MINUTES = 10;
 
     private final EvidenceRepository evidenceRepository;
 
@@ -226,8 +241,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 if (!LOCK_HELD_MSG.equals(e.getMessage())) {
                     throw e;
                 }
-                log.info("存证记录已被其它实例加锁, 本轮跳过上链, bizType : {}, bizNo : {}",
-                        record.getBizType(), record.getBizNo());
+                log.info("存证记录已被其它实例加锁, 本轮跳过上链, bizType : {}, bizNo : {}", record.getBizType(), record.getBizNo());
             } catch (Exception e) {
                 log.error("上链存证失败, id : {}, bizType : {}, bizNo : {}", record.getId(), record.getBizType(), record.getBizNo(), e);
                 boolean reachLimit = record.getRetryCount() != null && record.getRetryCount() + 1 >= BlockchainEvidenceProperties.maxRetry;
@@ -528,11 +542,40 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         if (bizNos == null || bizNos.isEmpty()) {
             return Map.of();
         }
-        List<BlockEvidenceDTO> records = evidenceRepository.listByBizNos(bizType, bizNos, accountType);
-        Map<String, BlockEvidenceDTO> latest = new HashMap<>(records.size());
-        for (BlockEvidenceDTO record : records) {
-            latest.merge(record.getBizNo(), record,
-                    (current, candidate) -> current.getId() >= candidate.getId() ? current : candidate);
+        String cacheKey = VIEW_CACHE_KEY + bizType.name() + ":" + accountType;
+        Map<String, BlockEvidenceDTO> latest = new HashMap<>(bizNos.size());
+        List<String> misses = new ArrayList<>();
+        for (String bizNo : new LinkedHashSet<>(bizNos)) {
+            Object cached = RedisUtil.hGet(cacheKey, bizNo);
+            if (cached instanceof ChainVO vo) {
+                BlockEvidenceDTO record = new BlockEvidenceDTO();
+                record.setBizNo(bizNo);
+                record.setClientId(vo.clientId());
+                record.setChainTxHash(vo.chainTxHash());
+                record.setEvidenceNo(vo.evidenceNo());
+                record.setEvidenceState(vo.evidenceState());
+                latest.put(bizNo, record);
+            } else {
+                misses.add(bizNo);
+            }
+        }
+        if (!misses.isEmpty()) {
+            List<BlockEvidenceDTO> records = evidenceRepository.listByBizNos(bizType, misses, accountType);
+            Map<String, BlockEvidenceDTO> fetched = new HashMap<>(records.size());
+            for (BlockEvidenceDTO record : records) {
+                fetched.merge(record.getBizNo(), record,
+                        (current, candidate) -> current.getId() >= candidate.getId() ? current : candidate);
+            }
+            latest.putAll(fetched);
+            // 只缓存上链成功记录 (状态不可变), 且只存展示 4 字段省 Redis 内存; 上链前不缓存保证实时读最新值
+            for (Map.Entry<String, BlockEvidenceDTO> entry : fetched.entrySet()) {
+                BlockEvidenceDTO record = entry.getValue();
+                if (record.getChainTxHash() != null) {
+                    RedisUtil.hSet(cacheKey, entry.getKey(), new ChainVO(record.getClientId(),
+                            record.getChainTxHash(), record.getEvidenceNo(), record.getEvidenceState()));
+                    RedisUtil.expire(cacheKey, VIEW_CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+                }
+            }
         }
         return latest;
     }

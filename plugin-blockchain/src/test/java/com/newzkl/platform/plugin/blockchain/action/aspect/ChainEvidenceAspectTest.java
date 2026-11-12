@@ -118,6 +118,7 @@ class ChainEvidenceAspectTest {
         record.setId(id);
         record.setBizNo(bizNo);
         record.setEvidenceState(State.SUCCESS);
+        record.setClientId("ckc");
         record.setChainTxHash("0x" + evidenceNo);
         record.setEvidenceNo(evidenceNo);
         record.setEvidenceTime(LocalDateTime.of(2026, 11, 11, 10, 15, 30));
@@ -131,7 +132,7 @@ class ChainEvidenceAspectTest {
     }
 
     @Test
-    @DisplayName("fill: 字段级注解取号, 存证字段注入到标注字段同级, 未命中项不注入")
+    @DisplayName("fill: 字段级注解取号, 存证信息以 chain 对象注入到标注字段同级, 未命中项不注入")
     void fill_fieldAnnotated_injectsSiblings() {
         FieldRes hit = new FieldRes();
         hit.setOutSpuId(7L);
@@ -146,9 +147,9 @@ class ChainEvidenceAspectTest {
         JsonNode data = (JsonNode) ((PlatformResult<?>) out).getData();
         assertEquals(2, data.withArray("records").size());
         JsonNode hitNode = data.at("/records/0");
-        assertEquals("0xCKC-7", hitNode.get("chainTxHash").asText());
-        assertEquals("CKC-7", hitNode.get("evidenceNo").asText());
-        assertFalse(data.at("/records/1").has("evidenceNo"));
+        assertEquals("0xCKC-7", hitNode.at("/chain/chainTxHash").asText());
+        assertEquals("CKC-7", hitNode.at("/chain/evidenceNo").asText());
+        assertFalse(data.at("/records/1").has("chain"));
     }
 
     @Test
@@ -162,7 +163,7 @@ class ChainEvidenceAspectTest {
         Object out = aspect.fill(PlatformResult.success(pageOf(hit)));
 
         JsonNode data = (JsonNode) ((PlatformResult<?>) out).getData();
-        assertEquals("CKC-9", data.at("/records/0/evidenceNo").asText());
+        assertEquals("CKC-9", data.at("/records/0/chain/evidenceNo").asText());
     }
 
     @Test
@@ -176,7 +177,10 @@ class ChainEvidenceAspectTest {
         Object out = aspect.fill(hit);
 
         assertTrue(out instanceof JsonNode);
-        assertEquals("CKC-10", ((JsonNode) out).get("evidenceNo").asText());
+        assertEquals("ckc", ((JsonNode) out).at("/chain/clientId").asText());
+        assertEquals("0xCKC-10", ((JsonNode) out).at("/chain/chainTxHash").asText());
+        assertEquals("CKC-10", ((JsonNode) out).at("/chain/evidenceNo").asText());
+        assertEquals(State.SUCCESS.getCode(), ((JsonNode) out).at("/chain/evidenceState").asInt());
     }
 
     @Test
@@ -194,8 +198,8 @@ class ChainEvidenceAspectTest {
         Object out = aspect.fill(PlatformResult.success(List.of(spu, order)));
 
         JsonNode data = (JsonNode) ((PlatformResult<?>) out).getData();
-        assertEquals("CKC-7", data.get(0).get("evidenceNo").asText());
-        assertEquals("CKC-A", data.get(1).get("evidenceNo").asText());
+        assertEquals("CKC-7", data.get(0).at("/chain/evidenceNo").asText());
+        assertEquals("CKC-A", data.get(1).at("/chain/evidenceNo").asText());
     }
 
     @Test
