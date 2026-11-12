@@ -1,12 +1,15 @@
 package com.newzkl.platform.plugin.blockchain.domain;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyLogDTO;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 知链存证领域端口
@@ -18,6 +21,17 @@ public interface EvidenceDomain {
      * 分页查存证记录 (控制台列表, 其余筛选条件不生效)
      */
     IPage<BlockEvidenceDTO> pageByQuery(EvidenceQuery query);
+
+    /**
+     * 批量查存证展示记录 (bizType+accountType+bizNo 精确圈定, 同单多条取 id 最大一条,
+     * 编号→记录映射; 编号集合空时返回空 Map 不触发 IO)
+     *
+     * @param bizType     存证业务类型
+     * @param bizNos      存证业务编号集合
+     * @param accountType 存证归属链账户口径 (block_evidence.account_type 编码)
+     * @return 业务编号 → 存证记录
+     */
+    Map<String, BlockEvidenceDTO> viewByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType);
 
     /**
      * 发送前幂等创建一条待上链记录 (按 bizType+bizNo+accountType 判重, 已存在返回 false)

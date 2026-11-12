@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -65,6 +66,18 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
                                 State.SUCCESS, State.VERIFIED)
                         .orderByDesc(BlockEvidenceDO::getEvidenceTime)
                         .last("limit " + limit));
+        return TransferUtils.transfers(records, BlockEvidenceDTO.class);
+    }
+
+    @Override
+    public List<BlockEvidenceDTO> listByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType) {
+        if (bizNos == null || bizNos.isEmpty()) {
+            return List.of();
+        }
+        List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                .notEmptyEq(BlockEvidenceDO::getBizType, bizType)
+                .notNullEq(BlockEvidenceDO::getAccountType, accountType)
+                .in(BlockEvidenceDO::getBizNo, bizNos));
         return TransferUtils.transfers(records, BlockEvidenceDTO.class);
     }
 

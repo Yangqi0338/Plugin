@@ -45,7 +45,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 知链存证领域实现
@@ -518,5 +521,19 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         result.setEvidenceTime(record.getEvidenceTime());
         result.setChainName(evidenceSubmitApi.chainName(record.getClientId()));
         return result;
+    }
+
+    @Override
+    public Map<String, BlockEvidenceDTO> viewByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType) {
+        if (bizNos == null || bizNos.isEmpty()) {
+            return Map.of();
+        }
+        List<BlockEvidenceDTO> records = evidenceRepository.listByBizNos(bizType, bizNos, accountType);
+        Map<String, BlockEvidenceDTO> latest = new HashMap<>(records.size());
+        for (BlockEvidenceDTO record : records) {
+            latest.merge(record.getBizNo(), record,
+                    (current, candidate) -> current.getId() >= candidate.getId() ? current : candidate);
+        }
+        return latest;
     }
 }

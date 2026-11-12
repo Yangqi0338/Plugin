@@ -8,6 +8,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -29,6 +30,12 @@ public interface EvidenceRepository {
      * 最近上链成功记录 (含已核验, 倒序取前 N 条; 圈定参数 null 不圈定)
      */
     List<BlockEvidenceDTO> listRecentChained(int limit, Long accountId, Integer accountType);
+
+    /**
+     * 按业务类型/编号集合/账户口径批量反查存证记录 (三元组精确圈定, 同单按归属角色分条时
+     * 命中唯一键; 一次 IN 查询, 编号集合空时不触发 IO)
+     */
+    List<BlockEvidenceDTO> listByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType);
 
     /**
      * 记录一次核验 (按存证编号 upsert: 首核插入, 重复核验刷新核验时间)

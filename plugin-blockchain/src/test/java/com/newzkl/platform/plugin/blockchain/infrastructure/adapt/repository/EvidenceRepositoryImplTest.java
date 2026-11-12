@@ -104,6 +104,34 @@ class EvidenceRepositoryImplTest {
     }
 
     @Test
+    @DisplayName("listByBizNos: bizType+bizNo+accountType 三元组一次 IN 查询转 DTO")
+    void listByBizNos_byUniqueKey_singleQuery() {
+        when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
+
+        List<BlockEvidenceDTO> records = evidenceRepository.listByBizNos(BizType.GOODS_AUDIT, List.of("9527"), 1);
+
+        assertEquals(1, records.size());
+        assertEquals("9527", records.get(0).getBizNo());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<BaseLambdaQueryWrapper<BlockEvidenceDO>> captor =
+                ArgumentCaptor.forClass((Class<BaseLambdaQueryWrapper<BlockEvidenceDO>>) (Class<?>) BaseLambdaQueryWrapper.class);
+        verify(blockEvidenceDAO).selectList(captor.capture());
+        // MP 参数惰性渲染: 先触发 SQL 片段生成, 参数才落 paramNameValuePairs
+        captor.getValue().getSqlSegment();
+        assertTrue(captor.getValue().getParamNameValuePairs().containsValue(BizType.GOODS_AUDIT));
+        assertTrue(captor.getValue().getParamNameValuePairs().containsValue("9527"));
+        assertTrue(captor.getValue().getParamNameValuePairs().containsValue(1));
+    }
+
+    @Test
+    @DisplayName("listByBizNos: 空编号集合零 IO, 返回空集合")
+    void listByBizNos_emptyBizNos_noIo() {
+        assertTrue(evidenceRepository.listByBizNos(BizType.GOODS_AUDIT, List.of(), 1).isEmpty());
+
+        verify(blockEvidenceDAO, never()).selectList(any());
+    }
+
+    @Test
     @DisplayName("find: 幂等键命中转 DTO, 字段镜像")
     void find_byBizKey_hit_transfersToDTO() {
         // getOne 底层走 selectList 取 first
