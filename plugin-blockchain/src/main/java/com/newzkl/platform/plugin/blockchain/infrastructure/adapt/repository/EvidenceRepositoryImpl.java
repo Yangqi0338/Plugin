@@ -145,6 +145,9 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         if (update.getChainTxHash() != null) {
             lw.set(BlockEvidenceDO::getChainTxHash, update.getChainTxHash());
         }
+        if (update.getBlockHeight() != null) {
+            lw.set(BlockEvidenceDO::getBlockHeight, update.getBlockHeight());
+        }
         if (update.isCountRetry()) {
             lw.setIncrBy(BlockEvidenceDO::getRetryCount, 1);
         }

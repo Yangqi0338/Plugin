@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitResult;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +24,7 @@ public class EvidenceSubmitApiImpl implements EvidenceSubmitApi {
     private final EvidenceClient evidenceClient;
 
     @Override
-    public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
+    public EvidenceSubmitResult submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
         return evidenceClient.submit(bizType, evidenceNo, contentHash, meta);
     }
 

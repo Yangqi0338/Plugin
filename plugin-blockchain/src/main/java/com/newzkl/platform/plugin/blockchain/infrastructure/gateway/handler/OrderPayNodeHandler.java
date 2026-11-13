@@ -13,6 +13,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -45,6 +46,9 @@ public class OrderPayNodeHandler extends AbstractEvidenceNodeHandler {
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 支付成功，支付金额 {} 元", order.getOrderNo(), order.getAmount().getPayAmount());
+        // 业务发生时间: 负载 occurredAt 优先, 缺失回查单据支付时间
+        LocalDateTime bizTime = payload.getLocalDateTime("occurredAt", null) != null
+                ? payload.getLocalDateTime("occurredAt", null) : order.getPayTime();
         List<BlockEvidenceDTO> records = new ArrayList<>();
         for (PurseEnum.User role : bizType().getChainRoles()) {
             Long accountId = accountIdOf(order, role);
@@ -52,7 +56,9 @@ public class OrderPayNodeHandler extends AbstractEvidenceNodeHandler {
                 log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, orderId : {}", event(), role, bizNo);
                 continue;
             }
-            records.add(newRecord(role, accountId, summary));
+            BlockEvidenceDTO record = newRecord(role, accountId, summary);
+            record.setBizTime(bizTime);
+            records.add(record);
         }
         return records;
     }

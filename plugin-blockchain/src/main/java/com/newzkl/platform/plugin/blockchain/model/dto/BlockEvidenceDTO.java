@@ -41,9 +41,14 @@ public class BlockEvidenceDTO implements Serializable {
     /**
      * 存证状态码
      *
-     * @ext 取值见 {@code State} (1 待上链/2 已上链/3 上链失败/4 上链中)
+     * @ext 取值见 {@code State} (1 待上链/2 上链中/3 已上链/4 存证失败/5 已核验)
      */
     private State evidenceState;
+
+    /**
+     * 业务发生时间 (业务单据发生时点, 存证写入时落值)
+     */
+    private LocalDateTime bizTime;
 
     /**
      * 上链费用 (分, 扣费段落库; null=免费上链, 终态退款金额以此为准)
@@ -89,6 +94,11 @@ public class BlockEvidenceDTO implements Serializable {
      * 链上交易 hash (伪存证阶段为 null)
      */
     private String chainTxHash;
+
+    /**
+     * 区块高度 (上链成功链上返回, 伪存证为 null)
+     */
+    private Long blockHeight;
 
     /**
      * 存证时间

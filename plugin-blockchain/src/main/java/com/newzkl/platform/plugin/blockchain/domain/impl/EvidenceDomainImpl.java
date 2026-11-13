@@ -12,6 +12,7 @@ import com.newzkl.platform.plugin.blockchain.domain.EvidenceNoGenerator;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.ChainAccountApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitResult;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.BlockchainConfigApi;
 import com.newzkl.platform.plugin.blockchain.config.BlockchainEvidenceProperties;
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
@@ -79,11 +80,6 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      * 存证展示 hash 缓存 key 前缀 (hash 结构, field=bizNo, 只缓存上链成功记录)
      */
     private static final String VIEW_CACHE_KEY = "blockchain:evidence:view:";
-
-    /**
-     * 存证展示缓存有效期 (分钟)
-     */
-    private static final long VIEW_CACHE_TTL_MINUTES = 10;
 
     private final EvidenceRepository evidenceRepository;
 
@@ -271,31 +267,30 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         String contentHash = StrUtil.isNotBlank(record.getContentHash())
                 ? record.getContentHash()
                 : SecureUtil.sha256(record.getSummary());
-        // 链上预查: 上次提交成功但本地未回填的中断窗口, 直接取回交易 hash 不重复上链
+        // 链上预查: 上次提交成功但本地未回填的中断窗口, 直接取回交易 hash 不重复上链 (预查路径无区块高度)
         String chainTxHash = evidenceSubmitApi.queryChainTxHash(record.getBizType(), record.getEvidenceNo()).orElse(null);
+        Long blockHeight = null;
         if (chainTxHash == null) {
-            chainTxHash = evidenceSubmitApi.submit(record.getBizType(), record.getEvidenceNo(), contentHash, buildMeta(record));
+            EvidenceSubmitResult submitted = evidenceSubmitApi.submit(record.getBizType(), record.getEvidenceNo(), contentHash, buildMeta(record));
+            chainTxHash = submitted.getChainTxHash();
+            blockHeight = submitted.getBlockHeight();
         }
 
-        onChainSuccess(record, contentHash, chainTxHash);
+        onChainSuccess(record, contentHash, chainTxHash, blockHeight);
     }
 
     /**
      * 事务提交上链结果: 回填 SUCCESS 与节点后置(业务表冗余)原子生效
      */
-    private void onChainSuccess(BlockEvidenceDTO record, String contentHash, String chainTxHash) {
+    private void onChainSuccess(BlockEvidenceDTO record, String contentHash, String chainTxHash, Long blockHeight) {
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         transactionTemplate.execute(status -> {
-            evidenceRepository.update(EvidenceUpdate.success(record.getId(), contentHash, chainTxHash));
+            evidenceRepository.update(EvidenceUpdate.success(record.getId(), contentHash, chainTxHash, blockHeight));
             // 回填内存对象使 record 与库内行一致, 节点 onChainSuccess 可读取链上结果
             record.setContentHash(contentHash);
             record.setChainTxHash(chainTxHash);
+            record.setBlockHeight(blockHeight);
             record.setEvidenceState(State.SUCCESS);
-            // 节点后置处理 (业务表冗余上链信息)
-            BizType bizType = record.getBizType();
-            evidenceNodeDispatcher.route(bizType.getEvent()).ifPresentOrElse(
-                    handler -> handler.onChainSuccess(record),
-                    () -> log.warn("节点后置处理无对应 handler(实现类已下线?), event : {}, id : {}", bizType.getEvent(), record.getId()));
             // 事件投递须在事务体内经 MQUtil.send 登记, 框架统一在事务提交后投递;
             sendOnChainEvent(record);
             return true;
@@ -572,7 +567,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 BlockEvidenceDTO record = entry.getValue();
                 RedisUtil.hSet(cacheKey, entry.getKey(), new ChainVO(record.getClientId(),
                         record.getChainTxHash(), record.getEvidenceNo(), record.getEvidenceState()));
-                RedisUtil.expire(cacheKey, VIEW_CACHE_TTL_MINUTES, TimeUnit.MINUTES);
+                RedisUtil.expire(cacheKey, 5, TimeUnit.MINUTES);
             }
         }
         return latest;

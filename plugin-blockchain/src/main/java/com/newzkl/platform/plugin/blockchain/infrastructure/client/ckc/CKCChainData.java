@@ -21,4 +21,12 @@ public class CKCChainData {
      */
     @JsonProperty("chain_id")
     private String chainId;
+
+    /**
+     * 区块高度 (落 block_evidence.block_height)
+     *
+     * @ext 字段名待联调核实, 公开文档未展开响应字段, 当前按 snake_case 惯例占位映射
+     */
+    @JsonProperty("block_height")
+    private Long blockHeight;
 }

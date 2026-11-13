@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
 import cn.hutool.crypto.SecureUtil;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitResult;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -39,11 +40,11 @@ public class MysqlEvidenceClient implements EvidenceClient {
     }
 
     /**
-     * 伪存证提交: 不出链, 返回按存证编号确定性派生的伪造交易 hash (同一编号恒同值, 幂等与核验比对自洽)
+     * 伪存证提交: 不出链, 返回按存证编号确定性派生的伪造交易 hash (同一编号恒同值, 幂等与核验比对自洽), 无区块高度
      */
     @Override
-    public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
-        return mockChainTxHash(evidenceNo);
+    public EvidenceSubmitResult submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
+        return EvidenceSubmitResult.of(mockChainTxHash(evidenceNo), null);
     }
 
     /**

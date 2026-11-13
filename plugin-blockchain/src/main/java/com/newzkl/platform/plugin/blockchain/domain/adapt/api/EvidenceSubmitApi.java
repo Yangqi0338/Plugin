@@ -11,9 +11,11 @@ import java.util.Optional;
 public interface EvidenceSubmitApi {
 
     /**
-     * 提交内容摘要至存证介质 (meta 可空, 不放原文; 伪存证阶段返回 null)
+     * 提交内容摘要至存证介质 (meta 可空, 不放原文; 伪存证阶段返回确定性伪造 hash 无高度)
+     *
+     * @return 提交结果 (链上交易 hash + 区块高度, 高度介质未返回时为 null)
      */
-    String submit(BizType bizType, String evidenceNo, String contentHash, String meta);
+    EvidenceSubmitResult submit(BizType bizType, String evidenceNo, String contentHash, String meta);
 
     /**
      * 按存证编号查询链上交易 hash (提交前预查防重复上链; empty 表示链上不存在, 伪存证恒 empty)

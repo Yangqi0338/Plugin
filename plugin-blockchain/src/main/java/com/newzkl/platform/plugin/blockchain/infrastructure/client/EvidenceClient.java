@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client;
 
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitResult;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 
 /**
@@ -25,8 +26,10 @@ public interface EvidenceClient {
 
     /**
      * 提交内容 hash 到存证介质 (伪存证返回确定性伪造交易 hash; 真链按业务类型路由介质侧接口)
+     *
+     * @return 提交结果 (链上交易 hash + 区块高度, 高度介质未返回时为 null)
      */
-    String submit(BizType bizType, String evidenceNo, String contentHash, String meta);
+    EvidenceSubmitResult submit(BizType bizType, String evidenceNo, String contentHash, String meta);
 
     /**
      * 按存证编号查询链上交易 hash (提交前预查防中断后重复上链; empty=链上不存在)

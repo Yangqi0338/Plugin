@@ -14,6 +14,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -56,6 +57,8 @@ public class OrderReceiveNodeHandler extends AbstractEvidenceNodeHandler {
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 已确认收货", order.getOrderNo());
+        // 业务发生时间: 状态迁移事件无时点, 回查单据确认收货时间
+        LocalDateTime bizTime = order.getReceiveTime();
         List<BlockEvidenceDTO> records = new ArrayList<>();
         for (PurseEnum.User role : bizType().getChainRoles()) {
             Long accountId = accountIdOf(order, role);
@@ -63,7 +66,9 @@ public class OrderReceiveNodeHandler extends AbstractEvidenceNodeHandler {
                 log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, outOrderNo : {}", event(), role, bizNo);
                 continue;
             }
-            records.add(newRecord(role, accountId, summary));
+            BlockEvidenceDTO record = newRecord(role, accountId, summary);
+            record.setBizTime(bizTime);
+            records.add(record);
         }
         return records;
     }

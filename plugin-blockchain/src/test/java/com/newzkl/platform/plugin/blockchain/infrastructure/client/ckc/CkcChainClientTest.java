@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client.ckc;
 
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitResult;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
@@ -49,18 +50,20 @@ class CkcChainClientTest {
     }
 
     @Test
-    @DisplayName("非证书类走 order_hash/create, code=200 返回链上记录编号")
+    @DisplayName("非证书类走 order_hash/create, code=200 返回链上记录编号与区块高度")
     void submit_orderHash_success_returnsChainId() {
         CKCChainData data = new CKCChainData();
         data.setChainId("chain-xyz");
+        data.setBlockHeight(2135353L);
         CKCResponse<CKCChainData> resp = new CKCResponse<>();
         resp.setCode(200);
         resp.setData(data);
         when(ckcChainApi.createOrderHash(anyMap())).thenReturn(resp);
 
-        String chainTxHash = client.submit(BizType.ORDER_PAY, "9527", "hash-abc", "{\"tag\":\"t\",\"bizType\":\"B\"}");
+        EvidenceSubmitResult result = client.submit(BizType.ORDER_PAY, "9527", "hash-abc", "{\"tag\":\"t\",\"bizType\":\"B\"}");
 
-        assertEquals("chain-xyz", chainTxHash);
+        assertEquals("chain-xyz", result.getChainTxHash());
+        assertEquals(2135353L, result.getBlockHeight());
         verify(ckcChainApi).createOrderHash(bizCaptor.capture());
         Map<String, String> biz = bizCaptor.getValue();
         assertEquals("9527", biz.get("order_no"));
@@ -94,7 +97,9 @@ class CkcChainClientTest {
         resp.setCode(200);
         when(ckcChainApi.createOrderHash(anyMap())).thenReturn(resp);
 
-        assertNull(client.submit(BizType.ORDER_PAY, "9527", "hash-abc", null));
+        EvidenceSubmitResult result = client.submit(BizType.ORDER_PAY, "9527", "hash-abc", null);
+        assertNull(result.getChainTxHash());
+        assertNull(result.getBlockHeight());
 
         verify(ckcChainApi).createOrderHash(bizCaptor.capture());
         assertNull(bizCaptor.getValue().get("meta"));

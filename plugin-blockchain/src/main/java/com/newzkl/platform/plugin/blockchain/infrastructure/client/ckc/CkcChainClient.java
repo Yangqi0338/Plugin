@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.client.ckc;
 
 import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitResult;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import lombok.RequiredArgsConstructor;
@@ -51,7 +52,7 @@ public class CkcChainClient implements EvidenceClient {
      * 提交内容摘要至 CKC 平台上链 (order_hash 通道, snake_case 与平台 API 对齐; meta 只放追溯定位字段)
      */
     @Override
-    public String submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
+    public EvidenceSubmitResult submit(BizType bizType, String evidenceNo, String contentHash, String meta) {
         return submitOrderHash(evidenceNo, contentHash, meta);
     }
 
@@ -74,7 +75,7 @@ public class CkcChainClient implements EvidenceClient {
     /**
      * 通用摘要上链 (/api/order_hash/create)
      */
-    private String submitOrderHash(String evidenceNo, String contentHash, String meta) {
+    private EvidenceSubmitResult submitOrderHash(String evidenceNo, String contentHash, String meta) {
         Map<String, String> bizParams = new LinkedHashMap<>();
         bizParams.put("order_no", evidenceNo);
         bizParams.put("hash", contentHash);
@@ -85,14 +86,16 @@ public class CkcChainClient implements EvidenceClient {
         return checkSubmit(response, evidenceNo);
     }
 
-    private String checkSubmit(CKCResponse<CKCChainData> response, String evidenceNo) {
+    private EvidenceSubmitResult checkSubmit(CKCResponse<CKCChainData> response, String evidenceNo) {
         if (response == null || response.getCode() == null || response.getCode() != 200) {
             String msg = response == null ? "null response" : "code=" + response.getCode() + ", msg=" + response.getMsg();
             log.error("CKC 上链失败, evidenceNo : {}, {}", evidenceNo, msg);
             throw new IllegalStateException("CKC 上链失败: " + msg);
         }
-        String chainId = response.getData() == null ? null : response.getData().getChainId();
-        log.info("CKC 上链成功, evidenceNo : {}, chainId : {}", evidenceNo, chainId);
-        return chainId;
+        CKCChainData data = response.getData();
+        String chainId = data == null ? null : data.getChainId();
+        Long blockHeight = data == null ? null : data.getBlockHeight();
+        log.info("CKC 上链成功, evidenceNo : {}, chainId : {}, blockHeight : {}", evidenceNo, chainId, blockHeight);
+        return EvidenceSubmitResult.of(chainId, blockHeight);
     }
 }

@@ -90,7 +90,7 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
     }
 
     /**
-     * 统一记录骨架: 业务类型/归属角色账户/摘要一次成型 (bizNo 由 build 模板兜底回填)
+     * 统一记录骨架: 业务类型/归属角色账户/摘要一次成型 (bizNo 由 build 模板兜底回填, 业务发生时间 bizTime 由子类 assemble 落)
      */
     protected final BlockEvidenceDTO newRecord(PurseEnum.User role, Long accountId, String summary) {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
@@ -99,14 +99,5 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
         record.setAccountId(accountId);
         record.setSummary(summary);
         return record;
-    }
-
-
-    /**
-     * 上链成功后置处理默认空实现 (无业务表冗余回写的节点不重写)
-     */
-    @Override
-    public void onChainSuccess(BlockEvidenceDTO record) {
-        // 默认无业务表回写
     }
 }

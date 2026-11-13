@@ -49,17 +49,29 @@ public class EvidenceUpdate {
     private String chainTxHash;
 
     /**
+     * 区块高度 (上链成功链上返回, null 不回填)
+     */
+    private Long blockHeight;
+
+    /**
      * 重试计数自增 (失败推进传 true)
      */
     private boolean countRetry;
 
     /**
      * 成功回填参数 (target=SUCCESS)
+     *
+     * @param id          记录 id
+     * @param contentHash 内容摘要 hash
+     * @param chainTxHash 链上交易 hash
+     * @param blockHeight 区块高度, 介质未返回传 null
+     * @return 成功回填参数
      */
-    public static EvidenceUpdate success(Long id, String contentHash, String chainTxHash) {
+    public static EvidenceUpdate success(Long id, String contentHash, String chainTxHash, Long blockHeight) {
         return new EvidenceUpdate().setId(id)
                 .setTarget(State.SUCCESS)
                 .setContentHash(contentHash)
-                .setChainTxHash(chainTxHash);
+                .setChainTxHash(chainTxHash)
+                .setBlockHeight(blockHeight);
     }
 }

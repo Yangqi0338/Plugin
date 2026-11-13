@@ -43,6 +43,11 @@ public class BlockEvidenceDO extends BaseIdDO {
     private State evidenceState;
 
     /**
+     * 业务发生时间 (业务单据发生时点, 存证写入时落值)
+     */
+    private LocalDateTime bizTime;
+
+    /**
      * 上链费用 (分, 扣费段落库; null=免费上链, 终态退款金额以此为准)
      */
     private Long feeCent;
@@ -86,6 +91,11 @@ public class BlockEvidenceDO extends BaseIdDO {
      * 链上交易 hash (伪存证阶段为 null)
      */
     private String chainTxHash;
+
+    /**
+     * 区块高度 (上链成功链上返回, 伪存证为 null)
+     */
+    private Long blockHeight;
 
     /**
      * 存证时间

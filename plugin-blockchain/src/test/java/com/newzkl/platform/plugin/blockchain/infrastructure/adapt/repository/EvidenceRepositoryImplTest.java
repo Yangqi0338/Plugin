@@ -179,7 +179,7 @@ class EvidenceRepositoryImplTest {
     void update_successBackfill_fillsFieldsAndMarksSuccess() {
         when(blockEvidenceDAO.update(any(Wrapper.class))).thenReturn(1);
 
-        boolean updated = evidenceRepository.update(EvidenceUpdate.success(100L, "hash-abc", "tx-abc"));
+        boolean updated = evidenceRepository.update(EvidenceUpdate.success(100L, "hash-abc", "tx-abc", 2135353L));
 
         assertTrue(updated);
         @SuppressWarnings("unchecked")
@@ -189,6 +189,7 @@ class EvidenceRepositoryImplTest {
         String sqlSet = captor.getValue().getSqlSet();
         assertTrue(sqlSet.contains("content_hash"));
         assertTrue(sqlSet.contains("chain_tx_hash"));
+        assertTrue(sqlSet.contains("block_height"));
         assertTrue(sqlSet.contains("evidence_state"));
         assertTrue(sqlSet.contains("retry_count"));
         assertTrue(sqlSet.contains("fail_reason"));

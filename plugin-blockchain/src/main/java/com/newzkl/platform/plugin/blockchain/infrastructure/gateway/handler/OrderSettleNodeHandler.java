@@ -8,6 +8,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -34,6 +35,8 @@ public class OrderSettleNodeHandler extends AbstractEvidenceNodeHandler {
         // 事件金额为分, hutool 序列化输出元字符串; 缺金额取未知占位
         String settleAmount = StrUtil.blankToDefault(payload.getStr("settleAmount"), "未知");
         String summary = StrUtil.format("结算单 {} 打款完成, 结算金额 {} 元", bizNo, settleAmount);
+        // 业务发生时间: 负载 occurredAt (结算打款完成时点)
+        LocalDateTime bizTime = payload.getLocalDateTime("occurredAt", null);
         List<BlockEvidenceDTO> records = new ArrayList<>();
         for (PurseEnum.User role : bizType().getChainRoles()) {
             // 结算单据仅供应商归属, 其余角色 (枚举扩展新增时) 无归属跳过
@@ -42,7 +45,9 @@ public class OrderSettleNodeHandler extends AbstractEvidenceNodeHandler {
                 log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, settleRecordId : {}", event(), role, bizNo);
                 continue;
             }
-            records.add(newRecord(role, accountId, summary));
+            BlockEvidenceDTO record = newRecord(role, accountId, summary);
+            record.setBizTime(bizTime);
+            records.add(record);
         }
         return records;
     }

@@ -21,9 +21,4 @@ public interface EvidenceNodeHandler {
      * 组装待上链记录
      */
     List<BlockEvidenceDTO> build(JSONObject payload);
-
-    /**
-     * 上链成功后置处理
-     */
-    void onChainSuccess(BlockEvidenceDTO record);
 }

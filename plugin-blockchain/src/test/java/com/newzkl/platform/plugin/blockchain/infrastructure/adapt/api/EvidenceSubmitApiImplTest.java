@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitResult;
 import com.newzkl.platform.plugin.blockchain.infrastructure.client.EvidenceClient;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import org.junit.jupiter.api.DisplayName;
@@ -33,14 +34,15 @@ class EvidenceSubmitApiImplTest {
     private EvidenceSubmitApiImpl evidenceSubmitApi;
 
     @Test
-    @DisplayName("submit: 透传 bizType+evidenceNo+摘要+meta 至存证介质并返回链上 hash")
+    @DisplayName("submit: 透传 bizType+evidenceNo+摘要+meta 至存证介质并返回提交结果")
     void submit_delegatesToClient() {
         when(evidenceClient.submit(BizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta"))
-                .thenReturn("tx-xyz");
+                .thenReturn(EvidenceSubmitResult.of("tx-xyz", 2135353L));
 
-        String chainTxHash = evidenceSubmitApi.submit(BizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta");
+        EvidenceSubmitResult result = evidenceSubmitApi.submit(BizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta");
 
-        assertEquals("tx-xyz", chainTxHash);
+        assertEquals("tx-xyz", result.getChainTxHash());
+        assertEquals(2135353L, result.getBlockHeight());
         verify(evidenceClient).submit(BizType.ORDER_PAY, "CKC-20261006-1a2b3c", "hash-abc", "meta");
     }
 
