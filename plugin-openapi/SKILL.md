@@ -152,3 +152,7 @@ CodeGraph 查询：
 ## 相关单元
 
 涉及 biz-*、plugin-* 或 core-* 时，读取对方对应 SKILL.md 与 rules/docs；涉及 common/ddd 下任一分层目录时，统一读取 common/ddd/SKILL.md 与 common/ddd/rules/docs。跨单元调用必须通过公开契约。Java 改动加载 ddd-architecture、java-architecture。
+
+## SPU 标签展示
+
+已实现能力、已核实入口和验证边界见 [SPU 标签能力卡片](rules/docs/spu-display-tags.md)

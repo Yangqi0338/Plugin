@@ -494,6 +494,7 @@ public class GoodsApiImpl implements GoodsApi {
     private ApiChannelSpuRelationVO toApiChannelSpuRelationVO(StoreGoodsDetailRpcVO row) {
         ApiChannelSpuRelationVO vo = new ApiChannelSpuRelationVO();
         vo.setSpuId(row.getId());
+        vo.setPlatformSpuId(row.getSpuId());
         vo.setName(row.getSpuName());
         vo.setImg(row.getSpuImg());
         vo.setSpuState(row.getState());

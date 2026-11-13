@@ -16,6 +16,14 @@
 
     <dependencies>
         <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-goods-facade</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-account-facade</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.newzkl.platform</groupId>
             <artifactId>plugin-openapi-model</artifactId>
         </dependency>

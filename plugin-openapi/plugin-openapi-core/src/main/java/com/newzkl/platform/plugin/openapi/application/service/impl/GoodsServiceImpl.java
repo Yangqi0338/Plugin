@@ -15,6 +15,8 @@ import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.facade.MarketRpcVO;
 import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.newzkl.platform.plugin.openapi.application.service.IGoodsService;
+import com.newzkl.platform.plugin.openapi.application.service.OpenApiGoodsTagService;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.newzkl.platform.plugin.openapi.domain.adapt.api.GoodsApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,14 +34,21 @@ public class GoodsServiceImpl implements IGoodsService {
 
     private final GoodsApi goodsApi;
 
+    @Autowired
+    private OpenApiGoodsTagService tagService;
+
     @Override
     public Page<ApiChannelSpuRelationVO> selectList(Long accountId, SelectListApiReq selectListApiReq) {
-        return goodsApi.selectList(accountId, selectListApiReq);
+        Page<ApiChannelSpuRelationVO> page = goodsApi.selectList(accountId, selectListApiReq);
+        tagService.fill(page.getRecords(), accountId,
+                ApiChannelSpuRelationVO::getPlatformSpuId, ApiChannelSpuRelationVO::setTags);
+        return page;
     }
 
     @Override
     public List<ApiSpuVO> spuList(Long accountId, List<Long> spuIdList) {
-        return goodsApi.spuList(accountId, spuIdList);
+        return tagService.fill(goodsApi.spuList(accountId, spuIdList), accountId,
+                ApiSpuVO::getId, ApiSpuVO::setTags);
     }
 
     @Override
@@ -49,7 +58,12 @@ public class GoodsServiceImpl implements IGoodsService {
 
     @Override
     public ApiSpuDetailVO spuDetail(Long accountId, Long spuId) {
-        return goodsApi.spuDetail(accountId, spuId);
+        ApiSpuDetailVO detail = goodsApi.spuDetail(accountId, spuId);
+        if (detail != null && detail.getSpu() != null) {
+            tagService.fill(List.of(detail.getSpu()), accountId,
+                    ApiSpuVO::getId, ApiSpuVO::setTags);
+        }
+        return detail;
     }
 
     @Override
@@ -90,6 +104,9 @@ public class GoodsServiceImpl implements IGoodsService {
 
     @Override
     public Page<ApiSpuDetailVO> storeGoodsList(Long accountId, SelectListApiReq req) {
-        return goodsApi.storeGoodsList(accountId, req);
+        Page<ApiSpuDetailVO> page = goodsApi.storeGoodsList(accountId, req);
+        tagService.fill(page.getRecords().stream().map(ApiSpuDetailVO::getSpu).toList(),
+                accountId, ApiSpuVO::getId, ApiSpuVO::setTags);
+        return page;
     }
 }
