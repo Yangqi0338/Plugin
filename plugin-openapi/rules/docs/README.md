@@ -22,3 +22,7 @@
 | endpoint-catalog.md | 维护 Controller、消息、任务、RPC/Facade | 已证实的入口和下游链路 |
 
 业务资料以本目录中新增的领域文档为准；没有证据的能力不填入 SKILL.md，不用类名或 Mermaid 猜测。
+
+## SPU 标签展示
+
+已实现能力、已核实入口和验证边界见 [SPU 标签能力卡片](spu-display-tags.md)

@@ -19,9 +19,12 @@ import com.newzkl.platform.base.biz.order.facade.model.order.OrderStateVO;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum;
 import com.newzkl.platform.base.common.ddd.model.vo.ShipVO;
 import com.newzkl.platform.plugin.openapi.domain.adapt.api.OrderApi;
+import com.newzkl.platform.plugin.openapi.domain.adapt.api.GoodsTagApi;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -40,6 +43,9 @@ public class OrderApiImpl implements OrderApi {
     @RpcReference
     private OrderFacade orderFacade;
 
+    @Autowired
+    private GoodsTagApi goodsTagApi;
+
     @Override
     public ApiOrderRes submit(Long accountId, ApiOrderSubmitReq orderReq) {
         return orderFacade.apiSubmitOrder(ApiOrderSubmitRpcReq.of(accountId, orderReq));
@@ -47,12 +53,18 @@ public class OrderApiImpl implements OrderApi {
 
     @Override
     public Page<ApiOrderVO> list(Long accountId, ApiOrderReq apiOrderReq) {
-        return orderFacade.apiList(ApiOrderListRpcQuery.of(accountId, apiOrderReq));
+        ApiOrderListRpcQuery query = ApiOrderListRpcQuery.of(accountId, apiOrderReq);
+        AccountEnum.Identity identity = goodsTagApi.viewerIdentity(accountId);
+        query.setViewerIdentityCode(identity == null ? null : identity.getCode());
+        return orderFacade.apiList(query);
     }
 
     @Override
     public ApiOrderAggVO detail(Long accountId, String outOrderNo) {
-        return orderFacade.apiDetail(ApiOrderDetailRpcQuery.of(accountId, outOrderNo));
+        ApiOrderDetailRpcQuery query = ApiOrderDetailRpcQuery.of(accountId, outOrderNo);
+        AccountEnum.Identity identity = goodsTagApi.viewerIdentity(accountId);
+        query.setViewerIdentityCode(identity == null ? null : identity.getCode());
+        return orderFacade.apiDetail(query);
     }
 
     @Override
