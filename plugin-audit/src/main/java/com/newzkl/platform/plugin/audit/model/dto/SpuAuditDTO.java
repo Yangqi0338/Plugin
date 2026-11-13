@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.audit.model.dto;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import jakarta.validation.constraints.NotEmpty;
@@ -50,9 +51,10 @@ public class SpuAuditDTO {
     @NotEmpty
     private String img;
     /**
-     * 视频
+     * 视频路径列表
      */
-    private String video;
+    @JsonFormat(with = JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+    private List<String> video;
     /**
      * 详情
      */
