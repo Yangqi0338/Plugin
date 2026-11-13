@@ -39,6 +39,9 @@ public class ConfigSupplierRepositoryImpl extends RepositorySupport implements C
                 configVO.setSpuAudit(Boolean.TRUE.equals(parsed.getSpuAudit()));
                 configVO.setOrderPay(Boolean.TRUE.equals(parsed.getOrderPay()));
                 configVO.setLogisticsDelivery(Boolean.TRUE.equals(parsed.getLogisticsDelivery()));
+                configVO.setLogisticsSigned(Boolean.TRUE.equals(parsed.getLogisticsSigned()));
+                configVO.setOrderReceive(Boolean.TRUE.equals(parsed.getOrderReceive()));
+                configVO.setOrderSettle(Boolean.TRUE.equals(parsed.getOrderSettle()));
             }
         } catch (Exception e) {
             // 供应商行 JSON 损坏按默认关继续, 不把读入口打挂
@@ -81,6 +84,9 @@ public class ConfigSupplierRepositoryImpl extends RepositorySupport implements C
         configVO.setSpuAudit(false);
         configVO.setOrderPay(false);
         configVO.setLogisticsDelivery(false);
+        configVO.setLogisticsSigned(false);
+        configVO.setOrderReceive(false);
+        configVO.setOrderSettle(false);
         return configVO;
     }
 
