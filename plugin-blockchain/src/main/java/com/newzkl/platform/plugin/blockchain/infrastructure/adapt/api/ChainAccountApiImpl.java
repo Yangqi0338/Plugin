@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.finance.facade.PurseFacade;
 import com.newzkl.platform.base.biz.finance.facade.model.PurseAlterRpcReq;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
@@ -40,8 +41,8 @@ public class ChainAccountApiImpl implements ChainAccountApi {
         try {
             purseFacade.purseDeduct(req);
             return DeductResult.SUCCESS;
-        } catch (PlatformException e) {
-            // 财务域条件更新命中 0 行 = 科目缺失或次数余额不足, 明确未扣到
+        } catch (BusinessException | PlatformException e) {
+            // 余额不足走通用 BusinessException (条件更新命中 0 行), 显式拒绝走 PlatformException: 均明确未扣到
             log.info("链账户预扣次数失败, accountId : {}, accountType : {}, count : {}, bizNo : {}",
                     accountId, accountType, count, bizNo);
             return DeductResult.INSUFFICIENT;
