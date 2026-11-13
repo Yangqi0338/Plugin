@@ -32,7 +32,7 @@ public interface EvidenceRepository {
     List<BlockEvidenceDTO> listRecentChained(int limit, Long accountId, Integer accountType);
 
     /**
-     * 按业务类型/编号集合/账户口径批量反查存证记录 (三元组精确圈定, 同单按归属角色分条时
+     * 按业务类型/编号集合/账户口径批量反查存证记录, 只取已上链或已核验 (三元组精确圈定, 同单按归属角色分条时
      * 命中唯一键; 一次 IN 查询, 编号集合空时不触发 IO)
      */
     List<BlockEvidenceDTO> listByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType);

@@ -125,16 +125,16 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("viewByBizNos: 未上链记录不写缓存, 上链成功记录写缓存")
+    @DisplayName("viewByBizNos: 仓储只回已上链/已核验记录, 命中记录全部写缓存")
     void viewByBizNos_onlyOnChainCached() {
         try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
             when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1))).thenReturn(List.of(
-                    record(5L, "50", State.SUCCESS, null, "CKC-50"),
-                    record(6L, "60", State.SUCCESS, "0x60", "CKC-60")));
+                    record(5L, "50", State.SUCCESS, "0x50", "CKC-50"),
+                    record(6L, "60", State.VERIFIED, "0x60", "CKC-60")));
 
             evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("50", "60"), 1);
 
-            redis.verify(() -> RedisUtil.hSet(anyString(), eq("50"), any()), never());
+            redis.verify(() -> RedisUtil.hSet(anyString(), eq("50"), any()));
             redis.verify(() -> RedisUtil.hSet(anyString(), eq("60"), any()));
         }
     }

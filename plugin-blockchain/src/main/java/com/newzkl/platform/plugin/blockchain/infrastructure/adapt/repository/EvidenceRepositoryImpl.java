@@ -77,7 +77,8 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(new BaseLambdaQueryWrapper<BlockEvidenceDO>()
                 .notEmptyEq(BlockEvidenceDO::getBizType, bizType)
                 .notNullEq(BlockEvidenceDO::getAccountType, accountType)
-                .in(BlockEvidenceDO::getBizNo, bizNos));
+                .in(BlockEvidenceDO::getBizNo, bizNos)
+                .in(BlockEvidenceDO::getEvidenceState, State.SUCCESS, State.VERIFIED));
         return TransferUtils.transfers(records, BlockEvidenceDTO.class);
     }
 

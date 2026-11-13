@@ -570,11 +570,9 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             // 只缓存上链成功记录 (状态不可变), 且只存展示 4 字段省 Redis 内存; 上链前不缓存保证实时读最新值
             for (Map.Entry<String, BlockEvidenceDTO> entry : fetched.entrySet()) {
                 BlockEvidenceDTO record = entry.getValue();
-                if (record.getChainTxHash() != null) {
-                    RedisUtil.hSet(cacheKey, entry.getKey(), new ChainVO(record.getClientId(),
-                            record.getChainTxHash(), record.getEvidenceNo(), record.getEvidenceState()));
-                    RedisUtil.expire(cacheKey, VIEW_CACHE_TTL_MINUTES, TimeUnit.MINUTES);
-                }
+                RedisUtil.hSet(cacheKey, entry.getKey(), new ChainVO(record.getClientId(),
+                        record.getChainTxHash(), record.getEvidenceNo(), record.getEvidenceState()));
+                RedisUtil.expire(cacheKey, VIEW_CACHE_TTL_MINUTES, TimeUnit.MINUTES);
             }
         }
         return latest;

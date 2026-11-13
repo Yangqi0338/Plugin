@@ -104,7 +104,7 @@ class EvidenceRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("listByBizNos: bizType+bizNo+accountType 三元组一次 IN 查询转 DTO")
+    @DisplayName("listByBizNos: 三元组+状态圈定一次 IN 查询转 DTO, 只取已上链/已核验")
     void listByBizNos_byUniqueKey_singleQuery() {
         when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
 
@@ -121,6 +121,8 @@ class EvidenceRepositoryImplTest {
         assertTrue(captor.getValue().getParamNameValuePairs().containsValue(BizType.GOODS_AUDIT));
         assertTrue(captor.getValue().getParamNameValuePairs().containsValue("9527"));
         assertTrue(captor.getValue().getParamNameValuePairs().containsValue(1));
+        assertTrue(captor.getValue().getParamNameValuePairs().containsValue(State.SUCCESS));
+        assertTrue(captor.getValue().getParamNameValuePairs().containsValue(State.VERIFIED));
     }
 
     @Test
