@@ -10,8 +10,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-
 /**
  * 客户端 BI 事件上报应用服务实现: 登录会员注入
  */
@@ -26,6 +24,6 @@ public class BiEventReportServiceImpl implements BiEventReportService {
     public void report(BiEventReportReq req) {
         Long visitorId = SecurityUtils.getAccountId();
         ThrowsException.isNull(visitorId, BaseErrorCode.PARAM, "上报缺少登录会员");
-        clientEventDomain.report(req.getEventType(), req.getSpuId(), visitorId, LocalDateTime.now());
+        clientEventDomain.report(req);
     }
 }

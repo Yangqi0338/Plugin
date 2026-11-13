@@ -9,6 +9,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiClientEventType;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
+import com.newzkl.platform.plugin.bi.model.req.BiEventReportReq;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,7 @@ class BiClientEventDomainImplTest {
     @BeforeEach
     void setUp() {
         SecurityContextHolder.set(TokenConstants.DETAILS_CLIENT, AccountEnum.Client.USER.getCode());
+        SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, String.valueOf(VISITOR_ID));
         domain = new BiClientEventDomainImpl(supplierGoodsApi, eventWriteDomain);
     }
 
@@ -53,7 +55,11 @@ class BiClientEventDomainImplTest {
     void shouldWriteVisitUv() {
         when(supplierGoodsApi.supplierId(SPU_ID)).thenReturn(SUPPLIER_ID);
 
-        domain.report(BiClientEventType.GOODS_VISIT, SPU_ID, VISITOR_ID, OCCURRED_AT);
+        BiEventReportReq req = new BiEventReportReq();
+        req.setEventType(BiClientEventType.GOODS_VISIT);
+        req.setSpuId(SPU_ID);
+        req.setEventTime(OCCURRED_AT);
+        domain.report(req);
 
         ArgumentCaptor<BIBaseDO> entityCaptor = ArgumentCaptor.forClass(BIBaseDO.class);
         ArgumentCaptor<Long> factIdCaptor = ArgumentCaptor.forClass(Long.class);
@@ -74,7 +80,11 @@ class BiClientEventDomainImplTest {
     void shouldSkipWhenSupplierMissing() {
         when(supplierGoodsApi.supplierId(SPU_ID)).thenReturn(null);
 
-        domain.report(BiClientEventType.GOODS_VISIT, SPU_ID, VISITOR_ID, OCCURRED_AT);
+        BiEventReportReq req = new BiEventReportReq();
+        req.setEventType(BiClientEventType.GOODS_VISIT);
+        req.setSpuId(SPU_ID);
+        req.setEventTime(OCCURRED_AT);
+        domain.report(req);
 
         verifyNoInteractions(eventWriteDomain);
     }
