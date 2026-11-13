@@ -62,7 +62,7 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-sys-facade</artifactId>
         </dependency>
-        <!-- 上链预扣费/失败返还经 PurseFacade 调 biz-finance 钱包能力 -->
+        <!-- 上链预扣次数/失败返还经 PurseFacade 调 biz-finance 钱包能力 -->
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-finance-facade</artifactId>

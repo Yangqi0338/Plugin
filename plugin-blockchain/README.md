@@ -69,7 +69,7 @@ blockchain:
       app-secret: ""      # 平台分配，无默认
 ```
 
-- 换链 = 改 `provider`，业务代码（Producer/Job/Domain）零改动
+- 换链 = 改 `provider`，业务代码（Producer/Job/Domain）零改动；伪存证落库的 `client_id`/存证编号前缀/链名均仿真 CKC，切真链后历史联调数据追溯与展示不断
 - 新接别家链 = 在 `infrastructure/client/<链名>/` 平替一个 Forest 接口 + 签名拦截器 + 一个 `EvidenceClient` 实现类（对照 `ckc/` 包）
 - CKC 对接（提交与预查均按业务类型路由）：通用摘要走 `/api/order_hash/create` + 预查 `/api/order_hash/query`（order_no=存证编号 evidenceNo 全局唯一作链侧幂等键、hash=摘要、meta=bizType/bizNode/event 三件套）；证书类 CERTIFICATE_ISSUE 走 `/api/cert/create` + 预查 `/api/cert/query`（cert_id 暂取 evidenceNo，title 暂取业务类型描述；user_id/scene 等归属字段待证书业务契约定稿与联调后补充），返回 `chain_id` 落 chain_tx_hash；证书接口字段名为公开文档参考值，以联调文档为准
 

@@ -39,6 +39,14 @@ public class BlockEvidenceDTO implements Serializable {
     private String bizNo;
 
     /**
+     * 存证业务聚合编号
+     *
+     * @ext 同一业务主体下全部存证节点的公共归属编号 (订单=平台交易单号, 商品=SPU主键),
+     * 语义见 {@code BlockEvidenceDO#bizGroupNo}; 存量记录为 null
+     */
+    private String bizGroupNo;
+
+    /**
      * 存证状态码
      *
      * @ext 取值见 {@code State} (1 待上链/2 上链中/3 已上链/4 存证失败/5 已核验)
@@ -51,11 +59,6 @@ public class BlockEvidenceDTO implements Serializable {
     private LocalDateTime bizTime;
 
     /**
-     * 上链费用 (分, 扣费段落库; null=免费上链, 终态退款金额以此为准)
-     */
-    private Long feeCent;
-
-    /**
      * 失败重试次数
      */
     private Integer retryCount;
@@ -66,7 +69,7 @@ public class BlockEvidenceDTO implements Serializable {
     private String failReason;
 
     /**
-     * 客户id (链账户表 account_id, 扣链账户费用时定位账户用)
+     * 客户id (链账户表 account_id, 扣链账户次数时定位账户用)
      */
     private Long accountId;
 

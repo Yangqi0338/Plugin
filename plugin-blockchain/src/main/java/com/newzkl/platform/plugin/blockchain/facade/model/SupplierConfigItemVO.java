@@ -19,9 +19,4 @@ public class SupplierConfigItemVO {
      * 供应商开关
      */
     private Boolean switchOn;
-
-    /**
-     * 上链价格(元/次)
-     */
-    private Long chainPrice;
 }

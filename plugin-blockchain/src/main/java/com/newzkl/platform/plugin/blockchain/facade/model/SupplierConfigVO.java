@@ -40,9 +40,4 @@ public class SupplierConfigVO {
      * 结算打款完成上链开关 (配置缺键视为关)
      */
     private Boolean orderSettle;
-
-    /**
-     * 上链价格(元/次)
-     */
-    private Long chainPrice;
 }

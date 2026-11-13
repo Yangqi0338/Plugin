@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.blockchain.action.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
@@ -37,7 +38,7 @@ public class EvidenceController {
     }
 
     /**
-     * 手动重新上链 (上链失败 → 上链成功, 同步; 扣费与回填同事务, 失败整体回滚留 FAIL)
+     * 手动重新上链 (上链失败 → 上链成功, 同步; 扣次与回填同事务, 失败整体回滚留 FAIL)
      */
     @PostMapping("/retry")
     public PlatformResult<Void> retry(@RequestParam Long id) {
@@ -67,5 +68,16 @@ public class EvidenceController {
     @PostMapping("/verifyHistory")
     public PlatformResult<List<EvidenceVerifyLogDTO>> verifyHistory() {
         return PlatformResult.success(evidenceDomain.listRecentVerifyLogs());
+    }
+
+    /**
+     * 按聚合编号查存证节点 (全状态含待上链, 业务发生时间正序; 聚合详情页节点时间线,
+     * 节点名前端按 bizType 字典映射, 核验走 /verify)
+     *
+     * <p>归属先固定供应商口径, 放开其他链账户角色时再补 accountType 入参</p>
+     */
+    @PostMapping("/groupEvidence")
+    public PlatformResult<List<BlockEvidenceDTO>> groupEvidence(@RequestParam String bizGroupNo) {
+        return PlatformResult.success(evidenceDomain.listByGroupNo(bizGroupNo, PurseEnum.User.SUPPLIER.getCode()));
     }
 }

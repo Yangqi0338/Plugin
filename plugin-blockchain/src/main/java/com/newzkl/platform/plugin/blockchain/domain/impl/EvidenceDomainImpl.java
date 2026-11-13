@@ -55,6 +55,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * 知链存证领域实现
@@ -67,14 +68,19 @@ import java.util.concurrent.TimeUnit;
 public class EvidenceDomainImpl implements EvidenceDomain {
     private static final String LOCK_HELD_MSG = "存证记录处理中";
     /**
-     * 扣费失败落库文案
+     * 扣次数失败落库文案
      */
-    private static final String FAIL_REASON_INSUFFICIENT = "上链失败: 费用不足, 请充值后重试";
+    private static final String FAIL_REASON_INSUFFICIENT = "上链失败: 上链次数不足, 请购买套餐后重试";
 
     /**
-     * 扣费失败落库文案
+     * 扣次失败落库文案
      */
-    private static final String FAIL_REASON_DEDUCT_UNKNOWN = "扣费动账结果未知, 待对账确认后人工处理";
+    private static final String FAIL_REASON_DEDUCT_UNKNOWN = "扣次动账结果未知, 待对账确认后人工处理";
+
+    /**
+     * 每条存证扣减次数 (固定一次一条, 不落库不配置)
+     */
+    private static final int DEDUCT_TIMES_PER_EVIDENCE = 1;
 
     /**
      * 存证展示 hash 缓存 key 前缀 (hash 结构, field=bizNo, 只缓存上链成功记录)
@@ -154,7 +160,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 扣费段: 扫描待上链记录逐条加锁推进
+     * 扣次段: 扫描待上链记录逐条加锁推进
      *
      * @return 本轮扫到并处理的记录条数
      */
@@ -171,7 +177,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 if (!LOCK_HELD_MSG.equals(e.getMessage())) {
                     throw e;
                 }
-                log.info("存证记录已被其它实例加锁, 本轮跳过扣费, bizType : {}, bizNo : {}",
+                log.info("存证记录已被其它实例加锁, 本轮跳过扣次, bizType : {}, bizNo : {}",
                         record.getBizType(), record.getBizNo());
             }
         }
@@ -179,33 +185,21 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 单条扣费 (锁内)
+     * 单条扣次数 (锁内)
      */
     @DistributedLock(key = "'blockchain:evidence:' + #record.id", waitTime = 0, leaseTime = 60, errorMsg = LOCK_HELD_MSG)
     public void chargeOne(BlockEvidenceDTO record) {
-        // 解析本条记录的上链费用 (金额落 fee_cent 供终态退款), 免费上链为 null
-        Long feeCent = null;
-        BlockchainConfigVO platformConfig = blockchainConfigApi.queryConfig();
-        if (platformConfig.controlled(record.getBizType())) {
-            Long chainPrice = platformConfig.getChainPrice();
-            if (chainPrice != null && chainPrice > 0) {
-                if (record.getAccountId() == null) {
-                    log.warn("记录缺扣费账户, 按免费上链放行, id : {}, bizType : {}, bizNo : {}",
-                            record.getId(), record.getBizType(), record.getBizNo());
-                } else {
-                    feeCent = chainPrice;
-                }
-            }
-        }
+        // 判定本条是否扣上链次数 (受控场景且记录有扣次账户), 不落库不持久化扣减标记
+        boolean charge = shouldCharge(record);
         if (!evidenceRepository.update(new EvidenceUpdate().setId(record.getId())
-                .setExpect(State.WAIT).setTarget(State.CHAINING).setFeeCent(feeCent))) {
+                .setExpect(State.WAIT).setTarget(State.CHAINING))) {
             return;
         }
-        if (feeCent == null) {
+        if (!charge) {
             return;
         }
-        DeductResult deducted = chainAccountApi.deductFee(record.getAccountId(), record.getAccountType(),
-                feeCent, record.getEvidenceNo(), purseRemark(record));
+        DeductResult deducted = chainAccountApi.deductTimes(record.getAccountId(), record.getAccountType(),
+                DEDUCT_TIMES_PER_EVIDENCE, record.getEvidenceNo(), purseRemark(record));
         if (deducted == DeductResult.SUCCESS) {
             return;
         }
@@ -214,8 +208,30 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 .setTarget(State.FAIL)
                 .setFailReason(unknown ? FAIL_REASON_DEDUCT_UNKNOWN : FAIL_REASON_INSUFFICIENT)
                 .setCountRetry(!unknown));
-        log.info("扣链账户费用失败, 记录置上链失败, id : {}, evidenceNo : {}, accountId : {}, result : {}",
+        log.info("扣链账户次数失败, 记录置上链失败, id : {}, evidenceNo : {}, accountId : {}, result : {}",
                 record.getId(), record.getEvidenceNo(), record.getAccountId(), deducted);
+    }
+
+    /**
+     * 判定记录是否走扣次链路: 受控场景且记录有扣次账户, 每条固定扣 {@link #DEDUCT_TIMES_PER_EVIDENCE} 次
+     *
+     * <p>扣减量恒定不落库, 扣次/返还/手动重试三处均按本判定实时推断是否扣过;
+     * 平台配置在扣次与返还之间切换开关时存在个别口径漂移, 场景开关低频操作可接受</p>
+     *
+     * @param record 存证记录
+     * @return true 走扣次链路
+     */
+    private boolean shouldCharge(BlockEvidenceDTO record) {
+        BlockchainConfigVO platformConfig = blockchainConfigApi.queryConfig();
+        if (!platformConfig.controlled(record.getBizType())) {
+            return false;
+        }
+        if (record.getAccountId() == null) {
+            log.warn("记录缺扣次账户, 按免费上链放行, id : {}, bizType : {}, bizNo : {}",
+                    record.getId(), record.getBizType(), record.getBizNo());
+            return false;
+        }
+        return true;
     }
 
     /**
@@ -233,7 +249,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             try {
                 self.getObject().onChainOne(record);
             } catch (PlatformException e) {
-                // 锁切面抛的占用异常按跳过处理, 不得落入 markFail (会误置失败且终态下有重复退款风险)
+                // 锁切面抛的占用异常按跳过处理, 不得落入 markFail (会误置失败且终态下有重复返还风险)
                 if (!LOCK_HELD_MSG.equals(e.getMessage())) {
                     throw e;
                 }
@@ -244,11 +260,12 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 State nextState = reachLimit ? State.FAIL : State.CHAINING;
                 boolean updated = evidenceRepository.update(new EvidenceUpdate().setId(record.getId())
                         .setTarget(nextState).setFailReason(e.getMessage()).setCountRetry(true));
-                // 终态迁移成功才退款: 守卫重复退款(并发/重入下 update 条件更新只有一方命中)
-                if (reachLimit && updated && record.getFeeCent() != null) {
-                    chainAccountApi.refundFee(record.getAccountId(),
+                // 终态迁移成功才返还次数: 守卫重复返还(并发/重入下 update 条件更新只有一方命中);
+                // 是否扣过按 shouldCharge 实时推断, 返还量恒为每条扣减量
+                if (reachLimit && updated && shouldCharge(record)) {
+                    chainAccountApi.refundTimes(record.getAccountId(),
                             record.getAccountType(),
-                            record.getFeeCent(),
+                            DEDUCT_TIMES_PER_EVIDENCE,
                             record.getEvidenceNo(),
                             purseRemark(record));
                 }
@@ -343,7 +360,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 手动重新上链单条编排 (调用方已持分布式锁): 锁内复核 → 扣费 → 上链 → 回填
+     * 手动重新上链单条编排 (调用方已持分布式锁): 锁内复核 → 扣次数 → 上链 → 回填
      */
     private void doManualRetry(BlockEvidenceDTO record) {
         BlockEvidenceDTO current = evidenceRepository.find(record.getId(), null, null, null);
@@ -351,25 +368,24 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             throw new BusinessException(BaseErrorCode.PARAM, "仅上链失败记录可重新上链");
         }
         if (FAIL_REASON_DEDUCT_UNKNOWN.equals(current.getFailReason())) {
-            // 动账结果未知时是否已扣款无法确定, -MR 换号再扣会绕开财务域按 bizNo 查重有双扣风险, 只能对账后人工处理
-            throw new BusinessException(BaseErrorCode.EXECUTE, "扣费动账结果未知, 请先对账确认, 勿重复上链");
+            // 动账结果未知时是否已扣次数无法确定, -MR 换号再扣会绕开财务域按 bizNo 查重有重复扣减风险, 只能对账后人工处理
+            throw new BusinessException(BaseErrorCode.EXECUTE, "扣次动账结果未知, 请先对账确认, 勿重复上链");
         }
-        Long feeCent = current.getFeeCent();
-        if (feeCent != null && chainAccountApi.deductFee(current.getAccountId(), current.getAccountType(),
-                feeCent, retryBizNo(current.getEvidenceNo()), purseRemark(current)) != DeductResult.SUCCESS) {
+        if (shouldCharge(current) && chainAccountApi.deductTimes(current.getAccountId(), current.getAccountType(),
+                DEDUCT_TIMES_PER_EVIDENCE, retryBizNo(current.getEvidenceNo()), purseRemark(current)) != DeductResult.SUCCESS) {
             throw new BusinessException(BaseErrorCode.EXECUTE, FAIL_REASON_INSUFFICIENT);
         }
         try {
             self.getObject().onChainOne(record);
         } catch (Exception e) {
-            // 扣款随外层事务回滚冲销, 不返还; 记录保持 FAIL, 原因仅回传前端不落库
+            // 扣次随外层事务回滚冲销, 不返还; 记录保持 FAIL, 原因仅回传前端不落库
             log.error("手动重新上链失败, 事务回滚, id : {}, evidenceNo : {}", current.getId(), current.getEvidenceNo(), e);
             throw new BusinessException(BaseErrorCode.EXECUTE, "重新上链失败: " + e.getMessage());
         }
     }
 
     /**
-     * 手动重试扣费业务单号: 存证编号加 -MR 后缀 (原编号已被自动扣费段占用, 同号再扣被财务域查重拦截)
+     * 手动重试扣次业务单号: 存证编号加 -MR 后缀 (原编号已被自动扣次段占用, 同号再扣被财务域查重拦截)
      */
     private String retryBizNo(String evidenceNo) {
         return evidenceNo + "-MR";
@@ -498,7 +514,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 当前登录人是否平台侧 (identity 为 null 按非平台处理, 涉扣费宁可拒不可放)
+     * 当前登录人是否平台侧 (identity 为 null 按非平台处理, 涉扣次宁可拒不可放)
      */
     private boolean isPlatform() {
         AccountEnum.Identity identity = SecurityUtils.getIdentity();
@@ -571,5 +587,13 @@ public class EvidenceDomainImpl implements EvidenceDomain {
             }
         }
         return latest;
+    }
+
+    @Override
+    public List<BlockEvidenceDTO> listByGroupNo(String bizGroupNo, Integer accountType) {
+        if (StrUtil.isBlank(bizGroupNo)) {
+            return List.of();
+        }
+        return evidenceRepository.listAllByGroupNo(bizGroupNo, accountType);
     }
 }

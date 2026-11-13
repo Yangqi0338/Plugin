@@ -51,11 +51,6 @@ class EvidenceNodeDispatcherTest {
             lastPayload = payload;
             return result;
         }
-
-        @Override
-        public void onChainSuccess(BlockEvidenceDTO record) {
-            // 后置路径不触达
-        }
     }
 
     /**

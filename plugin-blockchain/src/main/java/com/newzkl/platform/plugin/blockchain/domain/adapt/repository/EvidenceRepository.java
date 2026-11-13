@@ -38,6 +38,12 @@ public interface EvidenceRepository {
     List<BlockEvidenceDTO> listByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType);
 
     /**
+     * 按聚合编号/账户口径反查存证记录, 不过滤状态 (跨业务类型聚合, 按业务发生时间正序,
+     * 同刻按主键升序稳定排序; 编号空白时不触发 IO)
+     */
+    List<BlockEvidenceDTO> listAllByGroupNo(String bizGroupNo, Integer accountType);
+
+    /**
      * 记录一次核验 (按存证编号 upsert: 首核插入, 重复核验刷新核验时间)
      */
     void saveVerifyLog(BlockEvidenceDTO record);

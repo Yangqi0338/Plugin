@@ -11,7 +11,7 @@ import java.util.Optional;
 public interface EvidenceSubmitApi {
 
     /**
-     * 提交内容摘要至存证介质 (meta 可空, 不放原文; 伪存证阶段返回确定性伪造 hash 无高度)
+     * 提交内容摘要至存证介质 (meta 可空, 不放原文; 伪存证阶段返回确定性伪造 hash 与伪区块高度)
      *
      * @return 提交结果 (链上交易 hash + 区块高度, 高度介质未返回时为 null)
      */
@@ -28,7 +28,7 @@ public interface EvidenceSubmitApi {
     String clientId();
 
     /**
-     * 按存证介质标识查链展示名 (核验卡片展示用; 未收录/伪存证返回 null)
+     * 按存证介质标识查链展示名 (核验卡片展示用; 未收录返回 null, 伪存证仿真真链返回同值)
      */
     String chainName(String clientId);
 }

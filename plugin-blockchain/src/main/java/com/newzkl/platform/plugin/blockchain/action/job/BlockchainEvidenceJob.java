@@ -20,14 +20,14 @@ public class BlockchainEvidenceJob {
     private final EvidenceDomain evidenceDomain;
 
     /**
-     * 上链存证任务: 先扣费段扫待处理记录推进上链中, 再上链段扫上链中记录逐条提交
+     * 上链存证任务: 先扣次段扫待处理记录推进上链中, 再上链段扫上链中记录逐条提交
      */
     @XxlJob("blockchainEvidence")
     public void blockchainEvidence() {
         long start = System.currentTimeMillis();
         int charged = evidenceDomain.processCharge();
         int chained = evidenceDomain.processOnChain();
-        log.info("上链存证任务完成, 扣费段 {} 条, 上链段 {} 条, 耗时 {} ms",
+        log.info("上链存证任务完成, 扣次段 {} 条, 上链段 {} 条, 耗时 {} ms",
                 charged, chained, System.currentTimeMillis() - start);
     }
 }
