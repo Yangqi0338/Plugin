@@ -89,6 +89,11 @@
             <groupId>com.newzkl.platform</groupId>
             <artifactId>plugin-audit</artifactId>
         </dependency>
+        <!-- 视频观看时长刷库: 直查课程章节观看记录仓储 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-course-domain</artifactId>
+        </dependency>
         <!-- 单测: junit5 + mockito（spring-boot-dependencies 管控版本） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
