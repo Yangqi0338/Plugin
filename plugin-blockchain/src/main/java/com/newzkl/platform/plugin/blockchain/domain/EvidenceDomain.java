@@ -35,6 +35,16 @@ public interface EvidenceDomain {
     Map<String, BlockEvidenceDTO> viewByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType);
 
     /**
+     * 按聚合编号查存证展示记录 (全状态含待上链, 业务发生时间正序同刻按主键升序; 实时查库不走缓存,
+     * 待上链/上链中状态实时变化不能读旧值)
+     *
+     * @param bizGroupNo  存证业务聚合编号 (订单=平台交易单号, 商品=SPU主键)
+     * @param accountType 存证归属链账户口径 (block_evidence.account_type 编码)
+     * @return 存证记录列表 (业务发生时间正序; 编号空白返回空列表)
+     */
+    List<BlockEvidenceDTO> listByGroupNo(String bizGroupNo, Integer accountType);
+
+    /**
      * 发送前幂等创建一条待上链记录 (按 bizType+bizNo+accountType 判重, 已存在返回 false)
      */
     boolean preEvidence(BlockEvidenceDTO record);
@@ -46,7 +56,7 @@ public interface EvidenceDomain {
 
 
     /**
-     * 扣费段: 扫描待上链记录逐条加锁推进
+     * 扣次段: 扫描待上链记录逐条加锁推进
      *
      * @return 本轮扫到并处理的记录条数
      */
@@ -60,7 +70,7 @@ public interface EvidenceDomain {
     int processOnChain();
 
     /**
-     * 手动重新上链 (上链失败 → 上链成功, 同步; 扣费+上链+回填同一事务, 失败整体回滚留 FAIL)
+     * 手动重新上链 (上链失败 → 上链成功, 同步; 扣次+上链+回填同一事务, 失败整体回滚留 FAIL)
      */
     void manualRetry(Long id);
 

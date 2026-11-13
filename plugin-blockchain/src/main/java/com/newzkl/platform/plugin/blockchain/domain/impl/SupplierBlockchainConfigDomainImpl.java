@@ -45,7 +45,6 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
             SupplierConfigItemVO itemVO = new SupplierConfigItemVO();
             itemVO.setKey(platformConfig.sceneField(scene));
             itemVO.setSwitchOn(supplierConfig.sceneOn(scene));
-            itemVO.setChainPrice(platformConfig.getChainPrice());
             resultList.add(itemVO);
         }
         return resultList;
@@ -63,7 +62,7 @@ public class SupplierBlockchainConfigDomainImpl implements SupplierBlockchainCon
         configVO.setOrderReceive(normalizeSwitch(platformConfig.getOrderReceive(), configVO.getOrderReceive(), "订单确认收货"));
         configVO.setOrderSettle(normalizeSwitch(platformConfig.getOrderSettle(), configVO.getOrderSettle(), "结算打款完成"));
 
-        // 价格归平台管, 供应商行只存开关六字段
+        // 上链次数扣减归平台侧按场景开关执行, 供应商行只存开关六字段
         BlockchainConfigVO storageVO = new BlockchainConfigVO();
         storageVO.setSpuAudit(configVO.getSpuAudit());
         storageVO.setOrderPay(configVO.getOrderPay());

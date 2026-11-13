@@ -34,11 +34,6 @@ public class EvidenceUpdate {
     private String failReason;
 
     /**
-     * 上链费用 (分)
-     */
-    private Long feeCent;
-
-    /**
      * 内容摘要 hash
      */
     private String contentHash;

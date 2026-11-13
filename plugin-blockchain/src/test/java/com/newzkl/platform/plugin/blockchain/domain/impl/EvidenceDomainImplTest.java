@@ -161,4 +161,25 @@ class EvidenceDomainImplTest {
             assertNull(views.get("30"));
         }
     }
+
+    @Test
+    @DisplayName("listByGroupNo: 按聚合编号/账户口径透传仓储, 全状态直出")
+    void listByGroupNo_delegatesToRepo() {
+        BlockEvidenceDTO record = record(30L, "A1", State.WAIT, null, "CKC-9");
+        record.setBizGroupNo("DD2026001");
+        when(evidenceRepository.listAllByGroupNo("DD2026001", 1)).thenReturn(List.of(record));
+
+        List<BlockEvidenceDTO> records = evidenceDomain.listByGroupNo("DD2026001", 1);
+
+        assertEquals(List.of(30L), records.stream().map(BlockEvidenceDTO::getId).toList());
+        assertEquals(State.WAIT, records.get(0).getEvidenceState());
+    }
+
+    @Test
+    @DisplayName("listByGroupNo: 聚合编号空白零仓储交互, 返回空列表")
+    void listByGroupNo_blank_noRepoCall() {
+        assertTrue(evidenceDomain.listByGroupNo(" ", 1).isEmpty());
+
+        verify(evidenceRepository, never()).listAllByGroupNo(anyString(), anyInt());
+    }
 }

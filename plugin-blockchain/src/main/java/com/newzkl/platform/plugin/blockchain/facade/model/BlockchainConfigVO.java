@@ -43,11 +43,6 @@ public class BlockchainConfigVO {
     private Boolean orderSettle;
 
     /**
-     * 上链价格(元/次)
-     */
-    private Long chainPrice;
-
-    /**
      * 查询上链场景开关 (配置缺键视为关)
      */
     public boolean sceneOn(BizType type) {

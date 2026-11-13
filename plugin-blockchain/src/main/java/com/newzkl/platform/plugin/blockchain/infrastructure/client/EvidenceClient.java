@@ -20,7 +20,7 @@ public interface EvidenceClient {
     String clientId();
 
     /**
-     * 链展示名 (核验结果卡片展示用; 伪存证不出链返回 null)
+     * 链展示名 (核验结果卡片展示用; 伪存证仿真真链返回同值)
      */
     String chainName();
 

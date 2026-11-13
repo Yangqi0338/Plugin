@@ -28,7 +28,7 @@ public class BlockchainConfigApiImpl implements BlockchainConfigApi {
     @Override
     public BlockchainConfigVO queryConfig() {
         BlockchainConfigVO configVO = new BlockchainConfigVO();
-        // 兜底: 未配置 = 场景全关 + 价 0, 读侧永不报错
+        // 兜底: 未配置 = 场景全关, 读侧永不报错
         defaultFallback(configVO);
         try {
             String value = dictFacade.get(DictRpcQuery.of(DictEnum.Key.BLOCKCHAIN_CONFIG.getCode()));
@@ -65,6 +65,5 @@ public class BlockchainConfigApiImpl implements BlockchainConfigApi {
         configVO.setSpuAudit(false);
         configVO.setOrderPay(false);
         configVO.setLogisticsDelivery(false);
-        configVO.setChainPrice(0L);
     }
 }

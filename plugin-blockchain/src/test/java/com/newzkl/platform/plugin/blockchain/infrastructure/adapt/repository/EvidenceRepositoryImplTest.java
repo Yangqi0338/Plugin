@@ -271,4 +271,33 @@ class EvidenceRepositoryImplTest {
         assertFalse(sql.contains("account_type"));
         assertFalse(sql.contains("evidence_state"));
     }
+
+    @Test
+    @DisplayName("listAllByGroupNo: 聚合编号+账户口径一次查询, 不过滤状态")
+    void listAllByGroupNo_noStateFilter_singleQuery() {
+        when(blockEvidenceDAO.selectList(any())).thenReturn(List.of(sampleDO()));
+
+        List<BlockEvidenceDTO> records = evidenceRepository.listAllByGroupNo("DD2026001", 1);
+
+        assertEquals(1, records.size());
+        assertEquals("9527", records.get(0).getBizNo());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<BaseLambdaQueryWrapper<BlockEvidenceDO>> captor =
+                ArgumentCaptor.forClass((Class<BaseLambdaQueryWrapper<BlockEvidenceDO>>) (Class<?>) BaseLambdaQueryWrapper.class);
+        verify(blockEvidenceDAO).selectList(captor.capture());
+        // MP 参数惰性渲染: 先触发 SQL 片段生成, 参数才落 paramNameValuePairs
+        String sql = captor.getValue().getSqlSegment();
+        assertTrue(captor.getValue().getParamNameValuePairs().containsValue("DD2026001"));
+        assertTrue(captor.getValue().getParamNameValuePairs().containsValue(1));
+        // 全状态口径: 不拼 evidence_state 条件
+        assertFalse(sql.contains("evidence_state"));
+    }
+
+    @Test
+    @DisplayName("listAllByGroupNo: 聚合编号空白零 IO, 返回空集合")
+    void listAllByGroupNo_blank_noIo() {
+        assertTrue(evidenceRepository.listAllByGroupNo(" ", 1).isEmpty());
+
+        verify(blockEvidenceDAO, never()).selectList(any());
+    }
 }

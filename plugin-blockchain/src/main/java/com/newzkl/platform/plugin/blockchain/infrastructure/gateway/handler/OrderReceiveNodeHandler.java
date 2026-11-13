@@ -67,6 +67,7 @@ public class OrderReceiveNodeHandler extends AbstractEvidenceNodeHandler {
                 continue;
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);
+            record.setBizGroupNo(order.getOrderNo());
             record.setBizTime(bizTime);
             records.add(record);
         }

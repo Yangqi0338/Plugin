@@ -83,6 +83,19 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
+    public List<BlockEvidenceDTO> listAllByGroupNo(String bizGroupNo, Integer accountType) {
+        if (StrUtil.isBlank(bizGroupNo)) {
+            return List.of();
+        }
+        List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                .notNullEq(BlockEvidenceDO::getAccountType, accountType)
+                .eq(BlockEvidenceDO::getBizGroupNo, bizGroupNo)
+                .orderByAsc(BlockEvidenceDO::getBizTime)
+                .orderByAsc(BlockEvidenceDO::getId));
+        return TransferUtils.transfers(records, BlockEvidenceDTO.class);
+    }
+
+    @Override
     public void saveVerifyLog(BlockEvidenceDTO record) {
         BlockEvidenceVerifyLogDO log = new BlockEvidenceVerifyLogDO();
         log.setId(SnowflakeGenerator.getSnowflakeId());
@@ -135,9 +148,6 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
         lw.set(BlockEvidenceDO::getEvidenceState, update.getTarget());
         if (update.getFailReason() != null) {
             lw.set(BlockEvidenceDO::getFailReason, update.getFailReason());
-        }
-        if (update.getFeeCent() != null) {
-            lw.set(BlockEvidenceDO::getFeeCent, update.getFeeCent());
         }
         if (update.getContentHash() != null) {
             lw.set(BlockEvidenceDO::getContentHash, update.getContentHash());

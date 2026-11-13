@@ -6,6 +6,9 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.dromara.autotable.annotation.TableIndex;
+import org.dromara.autotable.annotation.TableIndexes;
+import org.dromara.autotable.annotation.enums.IndexTypeEnum;
 
 import java.time.LocalDateTime;
 
@@ -20,6 +23,9 @@ import java.time.LocalDateTime;
 @EqualsAndHashCode(callSuper = true)
 @Data
 @TableName("block_evidence")
+@TableIndexes({
+        @TableIndex(name = "idx_group_account", type = IndexTypeEnum.NORMAL, fields = {"bizGroupNo", "accountType"}),
+})
 public class BlockEvidenceDO extends BaseIdDO {
 
     /**
@@ -38,6 +44,15 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String bizNo;
 
     /**
+     * 存证业务聚合编号
+     *
+     * @ext 同一业务主体下全部存证节点的公共归属编号, 由各节点处理器按业务落值 (订单=平台交易单号,
+     * 商品=SPU主键); 与 bizNo 的区别: bizNo=触发存证的单据编号每节点不同, 本列=聚合主体编号跨节点统一;
+     * 存量记录为 null 不回填
+     */
+    private String bizGroupNo;
+
+    /**
      * 存证状态码
      */
     private State evidenceState;
@@ -46,11 +61,6 @@ public class BlockEvidenceDO extends BaseIdDO {
      * 业务发生时间 (业务单据发生时点, 存证写入时落值)
      */
     private LocalDateTime bizTime;
-
-    /**
-     * 上链费用 (分, 扣费段落库; null=免费上链, 终态退款金额以此为准)
-     */
-    private Long feeCent;
 
     /**
      * 失败重试次数
@@ -63,7 +73,7 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String failReason;
 
     /**
-     * 客户id (链账户表 account_id, 扣链账户费用时定位账户用)
+     * 客户id (链账户表 account_id, 扣链账户次数时定位账户用)
      */
     private Long accountId;
 
