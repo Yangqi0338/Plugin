@@ -94,6 +94,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-course-domain</artifactId>
         </dependency>
+        <!-- 学习访问 UV 热度回写: 经课程域 facade 契约 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-course-facade</artifactId>
+        </dependency>
         <!-- 单测: junit5 + mockito（spring-boot-dependencies 管控版本） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

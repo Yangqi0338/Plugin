@@ -34,7 +34,8 @@ public interface BiEventWriteDomain {
      * @param eventType  事件类型
      * @param occurredAt 业务真实发生时间, 为 null 时退化为消费时间并告警
      * @param eventId    事件ID, 空则告警跳过
+     * @return 是否真正写入(首次插入); false = 幂等命中(同 eventId 已入库)或缺 eventId 拒写
      */
-    void write(BIBaseDO entity, AccountEnum.Client client, Long userId, Long factId, BiEventType eventType,
-               LocalDateTime occurredAt, String eventId);
+    boolean write(BIBaseDO entity, AccountEnum.Client client, Long userId, Long factId, BiEventType eventType,
+                  LocalDateTime occurredAt, String eventId);
 }

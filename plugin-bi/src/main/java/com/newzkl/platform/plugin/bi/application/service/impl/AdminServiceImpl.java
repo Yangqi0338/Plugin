@@ -13,15 +13,19 @@ import com.newzkl.platform.plugin.bi.model.query.AdminHomeOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminHomeTradeQuery;
 import com.newzkl.platform.plugin.bi.model.query.AdminMonthSummaryQuery;
 import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
+import com.newzkl.platform.plugin.bi.model.req.learning.LearningVisitTrendReq;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.List;
 
 /**
@@ -35,6 +39,9 @@ import java.util.List;
 public class AdminServiceImpl implements AdminService {
 
     private final AdminStatDomain adminStatDomain;
+
+    /** 趋势区间上限(天, 含首尾共 91 个自然日) */
+    private static final long TREND_MAX_SPAN_DAYS = 90;
 
     /** 首页·实时概况(带缓存) */
     @Override
@@ -90,5 +97,35 @@ public class AdminServiceImpl implements AdminService {
     public AiTodayCallCountRes todayCallCount() {
         return BiCache.getOrSet(RedisEnum.Key.BI_ADMIN_AI_TODAY_CALL_COUNT.getCode(), BiProperties.overviewCacheTtl,
                 () -> adminStatDomain.todayCallCount(new AiOverviewQuery()));
+    }
+
+    /** 学习中心·今日访问概况(带缓存) */
+    @Override
+    public LearningVisitOverviewRes learningVisitOverview() {
+        return BiCache.getOrSet(RedisEnum.Key.BI_ADMIN_LEARNING_OVERVIEW.getCode(), BiProperties.overviewCacheTtl,
+                () -> adminStatDomain.learningVisitOverview());
+    }
+
+    /**
+     * 学习中心·访问趋势(带缓存, 缓存键含区间)
+     *
+     * <p>缺省区间 = 近 7 日(今天往前 6 天); 结束日晚于今天按今天钳制;
+     * 区间上限 90 天(防大区间逐日查询); 起始日晚于结束日直接拒绝</p>
+     */
+    @Override
+    public List<LearningVisitTrendItemRes> learningVisitTrend(LearningVisitTrendReq req) {
+        LocalDate today = LocalDate.now();
+        LocalDate rawEnd = req == null || req.getEndDate() == null ? today : req.getEndDate();
+        LocalDate rawStart = req == null || req.getStartDate() == null ? rawEnd.minusDays(6) : req.getStartDate();
+        if (rawStart.isAfter(rawEnd)) {
+            throw new IllegalArgumentException("学习访问趋势开始日期不能晚于结束日期");
+        }
+        // 结束日钳到今天(宽表没有未来数据), 区间上限 90 天(防大区间逐日查询)
+        final LocalDate end = rawEnd.isAfter(today) ? today : rawEnd;
+        final LocalDate start = rawStart.isBefore(end.minusDays(TREND_MAX_SPAN_DAYS))
+                ? end.minusDays(TREND_MAX_SPAN_DAYS) : rawStart;
+        String cacheKey = String.format(RedisEnum.Key.BI_ADMIN_LEARNING_TREND.getCode(), start, end);
+        return BiCache.getOrSet(cacheKey, BiProperties.overviewCacheTtl,
+                () -> adminStatDomain.learningVisitTrend(start, end));
     }
 }

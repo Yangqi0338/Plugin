@@ -15,6 +15,8 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.partner.PartnerHomeDO
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.LearningVisitPvDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.LearningVisitUvDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
@@ -75,7 +77,9 @@ public class DwsDayArchiveTask {
             EvidenceTypeDO.class,
             EvidenceVerifyDO.class,
             SupplierEvidenceOverviewDO.class,
-            SupplierEvidenceTypeDO.class
+            SupplierEvidenceTypeDO.class,
+            LearningVisitPvDO.class,
+            LearningVisitUvDO.class
     );
 
     /** 返回归档实体清单 */

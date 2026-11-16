@@ -10,10 +10,13 @@ import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseQueryWrapper;
 import com.newzkl.platform.base.biz.ai.domain.adapt.api.AiModelConfigApi;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
+import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeRepository;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.LearningVisitPvDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.LearningVisitUvDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.AiOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
@@ -27,10 +30,14 @@ import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -192,5 +199,89 @@ public class AdminStatDomainImpl implements AdminStatDomain {
         AiTodayCallCountRes res = new AiTodayCallCountRes();
         res.setCallCount(aiOverview == null || aiOverview.getCallCount() == null ? 0 : aiOverview.getCallCount());
         return res;
+    }
+
+    // ==================== 学习中心访问统计 ====================
+
+    /**
+     * 学习中心今日访问概况: PV = 实时表 SUM(pv_count), UV = 实时表按账号去重
+     *
+     * <p>UV 为 distinct 口径(COUNT(DISTINCT account_id)), 不以 UV 行数近似; 今日数据只在实时表
+     * (UV 行业务键含统计日, 归档后由日表承载历史)</p>
+     */
+    @Override
+    public LearningVisitOverviewRes learningVisitOverview() {
+        QuerySupport pvQuery = new QuerySupport();
+        pvQuery.addSumField("pv_count");
+        BizCountMap pvMap = biStatSumDomain.sum(LearningVisitPvDO.class, (Long) null, BiStatRange.TODAY, pvQuery);
+
+        QuerySupport uvQuery = new QuerySupport();
+        uvQuery.addField("COUNT(DISTINCT account_id) AS uv_count");
+        BizCountMap uvMap = biStatSumDomain.sum(LearningVisitUvDO.class, (Long) null, BiStatRange.TODAY, uvQuery);
+
+        LearningVisitOverviewRes res = new LearningVisitOverviewRes();
+        res.setPv(countValue(pvMap, "pv_count"));
+        res.setUv(countValue(uvMap, "uv_count"));
+        return res;
+    }
+
+    /**
+     * 学习内容访问趋势(按天): 历史日走日表(biz_date), 今天走实时表(event_time)
+     *
+     * <p>按天逐日查询, 顺序与补 0 由本方法保证(折线连续); UV 单日按账号去重,
+     * 跨天合计 ≠ 区间 UV, 区间 UV 需另行全局去重统计</p>
+     */
+    @Override
+    public List<LearningVisitTrendItemRes> learningVisitTrend(LocalDate start, LocalDate end) {
+        LocalDate today = LocalDate.now();
+        List<LearningVisitTrendItemRes> list = new ArrayList<>();
+        for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+            LearningVisitTrendItemRes item = new LearningVisitTrendItemRes();
+            item.setDate(day.toString());
+            item.setPv(dayPv(day, today));
+            item.setUv(dayUv(day, today));
+            list.add(item);
+        }
+        return list;
+    }
+
+    /** 单日 PV: 今天走实时表 SUM(pv_count), 历史日走日表(biz_date = 当日) */
+    private Long dayPv(LocalDate day, LocalDate today) {
+        QuerySupport query = new QuerySupport();
+        query.addSumField("pv_count");
+        if (day.isEqual(today)) {
+            return countValue(realtimeRepo.sum(LearningVisitPvDO.class, new LambdaQueryWrapper<>(), query),
+                    "pv_count");
+        }
+        QueryWrapper<LearningVisitPvDO> wrapper = new BaseQueryWrapper<LearningVisitPvDO>()
+                .between("biz_date", day, day);
+        return countValue(dayRepo.sum(LearningVisitPvDO.class, wrapper, query), "pv_count");
+    }
+
+    /** 单日 UV: 今天走实时表, 历史日走日表, 均按账号去重 */
+    private Long dayUv(LocalDate day, LocalDate today) {
+        QuerySupport query = new QuerySupport();
+        query.addField("COUNT(DISTINCT account_id) AS uv_count");
+        if (day.isEqual(today)) {
+            return countValue(realtimeRepo.sum(LearningVisitUvDO.class, new LambdaQueryWrapper<>(), query),
+                    "uv_count");
+        }
+        QueryWrapper<LearningVisitUvDO> wrapper = new BaseQueryWrapper<LearningVisitUvDO>()
+                .between("biz_date", day, day);
+        return countValue(dayRepo.sum(LearningVisitUvDO.class, wrapper, query), "uv_count");
+    }
+
+    /**
+     * 聚合结果行取数值(缺失/空行按 0 计)
+     *
+     * <p>聚合走 {@code resultType=map}, 数值列以 BigDecimal/Long 等数字类型返回,
+     * 统一转 Long; 无数据(空表聚合)时仓储返回 null, 按 0 计</p>
+     */
+    private Long countValue(BizCountMap map, String key) {
+        if (CollUtil.isEmpty(map)) {
+            return 0L;
+        }
+        Object value = map.getFirst().get(key);
+        return value == null ? 0L : new BigDecimal(value.toString()).longValue();
     }
 }

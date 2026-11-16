@@ -5,16 +5,20 @@ import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
 import com.newzkl.platform.plugin.bi.application.service.BlockchainStatService;
+import com.newzkl.platform.plugin.bi.model.req.learning.LearningVisitTrendReq;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.VerifyQueryStatRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -117,5 +121,29 @@ public class AdminController {
     @PostMapping("/ai/today-call-count")
     public PlatformResult<AiTodayCallCountRes> todayCallCount() {
         return PlatformResult.success(biAppService.todayCallCount());
+    }
+
+    // ==================== 学习中心 ====================
+
+    /**
+     * 学习中心今日访问概况
+     *
+     * @return 今日访问次数(PV) + 今日访问人数(UV, 按账号去重; 游客访问不计)
+     */
+    @PostMapping("/learning/overview")
+    public PlatformResult<LearningVisitOverviewRes> learningOverview() {
+        return PlatformResult.success(biAppService.learningVisitOverview());
+    }
+
+    /**
+     * 学习内容访问趋势
+     *
+     * @param req 查询区间(缺省近 7 日)
+     * @return 逐日访问趋势项列表(区间内无数据日期补 0)
+     */
+    @PostMapping("/learning/trend")
+    public PlatformResult<List<LearningVisitTrendItemRes>> learningTrend(
+            @RequestBody(required = false) LearningVisitTrendReq req) {
+        return PlatformResult.success(biAppService.learningVisitTrend(req));
     }
 }

@@ -28,13 +28,13 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
     private final StatDayRepository dayRepo;
 
     @Override
-    public void write(BIBaseDO entity, AccountEnum.Client client, Long userId, Long factId, BiEventType eventType,
-                      LocalDateTime occurredAt, String eventId) {
+    public boolean write(BIBaseDO entity, AccountEnum.Client client, Long userId, Long factId, BiEventType eventType,
+                         LocalDateTime occurredAt, String eventId) {
         // 事件ID 是数据库级幂等键: 缺失时不写(否则重投递必然重复累加 delta, 且事后无法补救)
         if (StrUtil.isBlank(eventId)) {
             log.warn("[BI] 事件缺少事件ID(eventId), 拒绝写入以避免无法幂等: table={}, client={}, userId={}, eventType={}",
                     entity.getClass().getSimpleName(), client, userId, eventType);
-            return;
+            return false;
         }
         fillBase(entity, client, userId, factId, eventType, occurredAt);
         entity.setEventId(eventId);
@@ -43,29 +43,36 @@ public class BiEventWriteDomainImpl implements BiEventWriteDomain {
         LocalDate today = LocalDate.now();
         if (businessDate.equals(today)) {
             // 当天业务: 写实时宽表(供看板实时口径)
-            insertRealtime(entity);
+            return insertRealtime(entity);
         } else if (businessDate.isBefore(today)) {
             // 迟到业务: 直接写对应业务日的日宽表, 不改写当天实时口径
             if (insertDay(entity, businessDate)) {
                 log.info("[BI] 历史事件写入日表: table={}, client={}, businessDate={}, userId={}",
                         entity.getClass().getSimpleName(), client, businessDate, userId);
+                return true;
             }
+            return false;
         } else {
             // 未来时间: 可能为服务器时钟不一致, 记录告警后仍写入实时宽表
-            insertRealtime(entity);
+            boolean inserted = insertRealtime(entity);
             log.warn("[BI] 事件 eventTime 为未来时间(可能时钟不一致), 仍写入实时宽表: table={}, client={}, "
                             + "eventTime={}, userId={}, eventType={}",
                     entity.getClass().getSimpleName(), client, entity.getEventTime(), userId, eventType);
+            return inserted;
         }
     }
 
     /**
      * 实时宽表写入; 影响行数为 0 表示唯一键命中(同一事件已入库)
+     *
+     * @return 是否真正写入
      */
-    private void insertRealtime(BIBaseDO entity) {
+    private boolean insertRealtime(BIBaseDO entity) {
         if (realtimeRepo.insert(entity) == 0) {
             logIdempotentSkip(entity);
+            return false;
         }
+        return true;
     }
 
     /**
