@@ -18,7 +18,7 @@ public interface EvidenceSubmitApi {
     EvidenceSubmitResult submit(BizType bizType, String evidenceNo, String contentHash, String meta);
 
     /**
-     * 按存证编号查询链上交易 hash (提交前预查防重复上链; empty 表示链上不存在, 伪存证恒 empty)
+     * 按存证编号查询链上交易 hash (提交前预查防重复上链; empty 表示链上不存在, 伪存证提交后按提交记录命中)
      */
     Optional<String> queryChainTxHash(BizType bizType, String evidenceNo);
 

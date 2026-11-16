@@ -22,6 +22,8 @@ import java.util.Objects;
 /**
  * 订单确认收货上链节点
  *
+ * <p>复用交易单状态变更事件 ({@code order:state:record:msg}, 负载为 OrderStateRecordRPC),
+ * 按目标态过滤确认收货迁移, 业务编号取交易单号 orderNo</p>
  *
  * @author noah
  */
@@ -34,36 +36,37 @@ public class OrderReceiveNodeHandler extends AbstractEvidenceNodeHandler {
     private final QueryService orderQueryService;
 
     public OrderReceiveNodeHandler(QueryService orderQueryService) {
-        super(BizType.ORDER_RECEIVE, "outOrderNo");
+        super(BizType.ORDER_RECEIVE, "orderNo");
         this.orderQueryService = orderQueryService;
     }
 
     /**
-     * 负载前置过滤: 仅确认收货迁移放行 (newState 以 code 数值序列化)
+     * 负载前置过滤: 仅确认收货迁移放行 (负载为交易单状态记录消息, 目标态枚举按名序列化为字符串)
      */
     @Override
     protected boolean skip(JSONObject payload) {
-        return !Objects.equals(payload.getInt("newState"), OrderEnum.State.DOWN_RECEIVE.getCode());
+        return !Objects.equals(payload.getStr("afterOrderState"), OrderEnum.State.DOWN_RECEIVE.name());
     }
 
     @Override
     protected List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload) {
         OrderQuery query = new OrderQuery();
-        query.setOutOrderNo(bizNo);
+        query.setOrderNo(bizNo);
         Page<OrderRes> page = orderQueryService.orderAggVOList(query);
         OrderRes order = page == null || CollUtil.isEmpty(page.getRecords()) ? null : page.getRecords().get(0);
         if (order == null) {
-            log.warn("业务单据查询为空, 不产生存证记录, event : {}, outOrderNo : {}", event(), bizNo);
+            log.warn("业务单据查询为空, 不产生存证记录, event : {}, orderNo : {}", event(), bizNo);
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 已确认收货", order.getOrderNo());
-        // 业务发生时间: 状态迁移事件无时点, 回查单据确认收货时间
-        LocalDateTime bizTime = order.getReceiveTime();
+        // 业务发生时间: 负载 operateTime 即确认收货迁移时点, 缺失回查单据确认收货时间
+        LocalDateTime bizTime = payload.getLocalDateTime("operateTime", null) != null
+                ? payload.getLocalDateTime("operateTime", null) : order.getReceiveTime();
         List<BlockEvidenceDTO> records = new ArrayList<>();
         for (PurseEnum.User role : bizType().getChainRoles()) {
             Long accountId = accountIdOf(order, role);
             if (accountId == null) {
-                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, outOrderNo : {}", event(), role, bizNo);
+                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, orderNo : {}", event(), role, bizNo);
                 continue;
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);

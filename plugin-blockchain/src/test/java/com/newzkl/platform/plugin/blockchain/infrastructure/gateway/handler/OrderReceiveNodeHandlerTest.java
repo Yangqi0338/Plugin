@@ -17,6 +17,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,7 +33,7 @@ import static org.mockito.Mockito.when;
  * @author noah
  */
 @ExtendWith(MockitoExtension.class)
-@DisplayName("订单确认收货节点: 复用 order:state 事件 + 按 newState=DOWN_RECEIVE 过滤 + 回查交易单组装")
+@DisplayName("订单确认收货节点: 复用 order:state:record:msg 事件 + 按 afterOrderState=DOWN_RECEIVE 过滤 + 回查交易单组装")
 class OrderReceiveNodeHandlerTest {
 
     @Mock
@@ -42,38 +43,53 @@ class OrderReceiveNodeHandlerTest {
     private OrderReceiveNodeHandler handler;
 
     @Test
-    @DisplayName("事件声明为 order:state")
-    void event_isOrderState() {
-        assertEquals("order:state", handler.event());
+    @DisplayName("事件声明为 order:state:record:msg")
+    void event_isOrderStateRecordMsg() {
+        assertEquals("order:state:record:msg", handler.event());
     }
 
     @Test
-    @DisplayName("组装: bizType=ORDER_RECEIVE, bizNo=outOrderNo, 归属=供应商, summary 含交易单号")
+    @DisplayName("组装: bizType=ORDER_RECEIVE, bizNo=orderNo, 归属=供应商, summary 含交易单号, 业务时间取负载 operateTime")
     void build_downReceive_assembles() {
         when(orderQueryService.orderAggVOList(any(OrderQuery.class)))
                 .thenReturn(orderPage(supplierOrder(88L, "DD2026001")));
-        int downReceive = OrderEnum.State.DOWN_RECEIVE.getCode();
-        String message = "{\"outOrderNo\":\"OUT2026001\",\"newState\":" + downReceive + "}";
+        String message = "{\"orderNo\":\"DD2026001\",\"beforeOrderState\":\"WAIT_RECEIVE\","
+                + "\"afterOrderState\":\"" + OrderEnum.State.DOWN_RECEIVE.name() + "\",\"operateTime\":1794709800000}";
 
         List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(message));
 
         ArgumentCaptor<OrderQuery> captor = ArgumentCaptor.forClass(OrderQuery.class);
         verify(orderQueryService).orderAggVOList(captor.capture());
-        assertEquals(List.of("OUT2026001"), captor.getValue().getOutOrderNoList());
+        assertEquals(List.of("DD2026001"), captor.getValue().getOrderNoList());
         assertEquals(1, records.size());
         BlockEvidenceDTO record = records.get(0);
         assertEquals(BizType.ORDER_RECEIVE, record.getBizType());
-        assertEquals("OUT2026001", record.getBizNo());
+        assertEquals("DD2026001", record.getBizNo());
         assertEquals(PurseEnum.User.SUPPLIER.getCode(), record.getAccountType());
         assertEquals(88L, record.getAccountId());
         assertEquals("交易单 DD2026001 已确认收货", record.getSummary());
+        assertEquals(LocalDateTime.of(2026, 11, 15, 10, 30), record.getBizTime());
+    }
+
+    @Test
+    @DisplayName("负载缺 operateTime: 业务时间回查单据确认收货时间")
+    void build_missingOperateTime_fallsBackReceiveTime() {
+        OrderRes order = supplierOrder(88L, "DD2026001");
+        LocalDateTime receiveTime = LocalDateTime.of(2026, 11, 14, 18, 0);
+        order.setReceiveTime(receiveTime);
+        when(orderQueryService.orderAggVOList(any(OrderQuery.class))).thenReturn(orderPage(order));
+        String message = "{\"orderNo\":\"DD2026001\",\"afterOrderState\":\"" + OrderEnum.State.DOWN_RECEIVE.name() + "\"}";
+
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(message));
+
+        assertEquals(1, records.size());
+        assertEquals(receiveTime, records.get(0).getBizTime());
     }
 
     @Test
     @DisplayName("非确认收货迁移 (如待收货前迁移): 前置短路不查库不产生记录")
     void build_otherStateTransition_skipsWithoutQuery() {
-        int otherState = OrderEnum.State.DOWN_RECEIVE.getCode() + 100;
-        String message = "{\"outOrderNo\":\"OUT2026001\",\"newState\":" + otherState + "}";
+        String message = "{\"orderNo\":\"DD2026001\",\"afterOrderState\":\"" + OrderEnum.State.WAIT_DELIVER.name() + "\"}";
 
         List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(message));
 
@@ -82,9 +98,9 @@ class OrderReceiveNodeHandlerTest {
     }
 
     @Test
-    @DisplayName("负载缺 newState: 同非确认收货处理")
-    void build_missingNewState_skips() {
-        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"outOrderNo\":\"OUT2026001\"}"));
+    @DisplayName("负载缺 afterOrderState: 同非确认收货处理")
+    void build_missingAfterOrderState_skips() {
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"orderNo\":\"DD2026001\"}"));
 
         assertTrue(records.isEmpty());
         verifyNoInteractions(orderQueryService);
@@ -94,9 +110,9 @@ class OrderReceiveNodeHandlerTest {
     @DisplayName("交易单查询为空: 不产生存证记录")
     void build_orderNotFound_returnsEmpty() {
         when(orderQueryService.orderAggVOList(any(OrderQuery.class))).thenReturn(new Page<>());
-        int downReceive = OrderEnum.State.DOWN_RECEIVE.getCode();
 
-        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"outOrderNo\":\"OUT-X\",\"newState\":" + downReceive + "}"));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(
+                "{\"orderNo\":\"DD-X\",\"afterOrderState\":\"" + OrderEnum.State.DOWN_RECEIVE.name() + "\"}"));
 
         assertTrue(records.isEmpty());
     }
@@ -106,9 +122,9 @@ class OrderReceiveNodeHandlerTest {
     void build_supplierMissing_returnsEmpty() {
         when(orderQueryService.orderAggVOList(any(OrderQuery.class)))
                 .thenReturn(orderPage(supplierOrder(null, "DD2026002")));
-        int downReceive = OrderEnum.State.DOWN_RECEIVE.getCode();
 
-        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"outOrderNo\":\"OUT2026002\",\"newState\":" + downReceive + "}"));
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(
+                "{\"orderNo\":\"DD2026002\",\"afterOrderState\":\"" + OrderEnum.State.DOWN_RECEIVE.name() + "\"}"));
 
         assertTrue(records.isEmpty());
     }
