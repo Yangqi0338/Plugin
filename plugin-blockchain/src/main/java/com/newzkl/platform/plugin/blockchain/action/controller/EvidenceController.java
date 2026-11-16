@@ -32,6 +32,9 @@ public class EvidenceController {
 
     private final EvidenceDomain evidenceDomain;
 
+    /**
+     *  区块连上链列表查询
+     */
     @PostMapping("/pageQuery")
     public PlatformResult<IPage<BlockEvidenceDTO>> pageQuery(@RequestBody EvidenceQuery query) {
         return PlatformResult.success(evidenceDomain.pageByQuery(query));
