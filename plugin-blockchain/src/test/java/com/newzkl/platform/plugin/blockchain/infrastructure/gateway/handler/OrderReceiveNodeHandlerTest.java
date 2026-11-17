@@ -43,9 +43,9 @@ class OrderReceiveNodeHandlerTest {
     private OrderReceiveNodeHandler handler;
 
     @Test
-    @DisplayName("事件声明为 order:state:record:msg")
-    void event_isOrderStateRecordMsg() {
-        assertEquals("order:state:record:msg", handler.event());
+    @DisplayName("存证业务类型声明为 ORDER_RECEIVE")
+    void bizType_isOrderReceive() {
+        assertEquals(BizType.ORDER_RECEIVE, handler.bizType());
     }
 
     @Test

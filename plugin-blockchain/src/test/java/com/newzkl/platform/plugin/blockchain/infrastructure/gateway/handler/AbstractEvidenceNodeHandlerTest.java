@@ -80,14 +80,6 @@ class AbstractEvidenceNodeHandlerTest {
     }
 
     @Test
-    @DisplayName("event 默认取 bizType 的事件键")
-    void event_defaultsToBizTypeEvent() {
-        TestHandler handler = new TestHandler();
-
-        assertEquals(BizType.GOODS_AUDIT.getEvent(), handler.event());
-    }
-
-    @Test
     @DisplayName("负载缺业务编号字段: 返回空列表且不委托组装")
     void build_missingBizNo_returnsEmptyWithoutAssemble() {
         TestHandler handler = new TestHandler();

@@ -40,9 +40,9 @@ class LogisticsSignedNodeHandlerTest {
     private LogisticsSignedNodeHandler handler;
 
     @Test
-    @DisplayName("事件声明为 order:logistics:signed")
-    void event_isOrderLogisticsSigned() {
-        assertEquals("order:logistics:signed", handler.event());
+    @DisplayName("存证业务类型声明为 LOGISTICS_SIGNED")
+    void bizType_isLogisticsSigned() {
+        assertEquals(BizType.LOGISTICS_SIGNED, handler.bizType());
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.blockchain.domain.adapt.handler;
 
 import cn.hutool.json.JSONObject;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 
 import java.util.List;
@@ -13,9 +14,9 @@ import java.util.List;
 public interface EvidenceNodeHandler {
 
     /**
-     * 声明处理的来源事件
+     * 声明处理的存证业务类型 (路由键取其事件键)
      */
-    String event();
+    BizType bizType();
 
     /**
      * 组装待上链记录

@@ -35,15 +35,13 @@ class EvidenceNodeDispatcherTest {
      */
     private static class StubHandler implements EvidenceNodeHandler {
 
-        private String event = "goods:spu:audit:pass";
-
         private List<BlockEvidenceDTO> result = List.of();
 
         private JSONObject lastPayload;
 
         @Override
-        public String event() {
-            return event;
+        public BizType bizType() {
+            return BizType.GOODS_AUDIT;
         }
 
         @Override

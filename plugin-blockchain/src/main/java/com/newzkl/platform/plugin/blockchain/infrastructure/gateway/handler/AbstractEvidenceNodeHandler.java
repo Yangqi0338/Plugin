@@ -34,17 +34,9 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
         this.bizNoField = bizNoField;
     }
 
-    /**
-     * 本节点存证业务类型 (子类按其 chainRoles 逐角色出记录)
-     */
-    protected final BizType bizType() {
-        return bizType;
-    }
-
-
     @Override
-    public String event() {
-        return bizType.getEvent();
+    public final BizType bizType() {
+        return bizType;
     }
 
     /**
@@ -57,14 +49,14 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
         }
         String bizNo = payload.getStr(bizNoField);
         if (StrUtil.isEmpty(bizNo)) {
-            log.warn("节点命中但负载缺业务编号字段, event : {}, bizNoField : {}", event(), bizNoField);
+            log.warn("节点命中但负载缺业务编号字段, event : {}, bizNoField : {}", bizType().getEvent(),bizNoField);
             return List.of();
         }
         List<BlockEvidenceDTO> records;
         try {
             records = assemble(bizNo, payload);
         } catch (Exception e) {
-            log.warn("业务单据查询失败, 跳过本次存证不阻断发送, event : {}, {} : {}", event(), bizNoField, bizNo, e);
+            log.warn("业务单据查询失败, 跳过本次存证不阻断发送, event : {}, {} : {}", bizType().getEvent(),bizNoField, bizNo, e);
             return List.of();
         }
         records.forEach(r -> {

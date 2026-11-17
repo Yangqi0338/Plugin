@@ -45,12 +45,12 @@ public class OrderSettleNodeHandler extends AbstractEvidenceNodeHandler {
     protected List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload) {
         List<SettleOrder> settleOrders = orderQueryService.settleOrderListByRecord(Long.parseLong(bizNo));
         if (CollUtil.isEmpty(settleOrders)) {
-            log.warn("结算单无订单维度明细, 不产生存证记录, event : {}, settleRecordId : {}", event(), bizNo);
+            log.warn("结算单无订单维度明细, 不产生存证记录, event : {}, settleRecordId : {}", bizType().getEvent(),bizNo);
             return List.of();
         }
         Long supplierId = resolveSupplierId(payload, settleOrders);
         if (supplierId == null) {
-            log.warn("负载与明细均缺供应商归属, 不产生存证记录, event : {}, settleRecordId : {}", event(), bizNo);
+            log.warn("负载与明细均缺供应商归属, 不产生存证记录, event : {}, settleRecordId : {}", bizType().getEvent(),bizNo);
             return List.of();
         }
         Map<String, Money> settleAmountByOrder = groupSettleAmountByOrder(settleOrders);
@@ -64,7 +64,7 @@ public class OrderSettleNodeHandler extends AbstractEvidenceNodeHandler {
                 // 结算单据仅供应商归属, 其余角色 (枚举扩展新增时) 无归属跳过
                 Long accountId = role == PurseEnum.User.SUPPLIER ? supplierId : null;
                 if (accountId == null) {
-                    log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, orderNo : {}", event(), role, orderNo);
+                    log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, orderNo : {}", bizType().getEvent(),role, orderNo);
                     continue;
                 }
                 BlockEvidenceDTO record = newRecord(role, accountId, summary);

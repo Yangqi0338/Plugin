@@ -54,9 +54,9 @@ public class EvidenceNodeDispatcher {
                                   ConfigSupplierRepository configSupplierRepository) {
         handlerMap = new HashMap<>();
         for (EvidenceNodeHandler handler : handlers) {
-            EvidenceNodeHandler previous = handlerMap.putIfAbsent(handler.event(), handler);
+            EvidenceNodeHandler previous = handlerMap.putIfAbsent(handler.bizType().getEvent(), handler);
             if (previous != null) {
-                throw new IllegalStateException("重复的上链节点路由键 : " + handler.event()
+                throw new IllegalStateException("重复的上链节点路由键 : " + handler.bizType().getEvent()
                         + ", " + previous.getClass().getName() + " 与 " + handler.getClass().getName());
             }
         }

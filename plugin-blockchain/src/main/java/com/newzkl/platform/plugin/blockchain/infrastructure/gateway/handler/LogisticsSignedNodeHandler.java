@@ -42,7 +42,7 @@ public class LogisticsSignedNodeHandler extends AbstractEvidenceNodeHandler {
     protected List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload) {
         String outOrderNo = payload.getStr("outOrderNo");
         if (StrUtil.isBlank(outOrderNo)) {
-            log.warn("负载缺 outOrderNo, 不产生存证记录, event : {}, expressNo : {}", event(), bizNo);
+            log.warn("负载缺 outOrderNo, 不产生存证记录, event : {}, expressNo : {}", bizType().getEvent(),bizNo);
             return List.of();
         }
         OrderQuery query = new OrderQuery();
@@ -50,7 +50,7 @@ public class LogisticsSignedNodeHandler extends AbstractEvidenceNodeHandler {
         Page<OrderRes> page = orderQueryService.orderAggVOList(query);
         OrderRes order = page == null || CollUtil.isEmpty(page.getRecords()) ? null : page.getRecords().get(0);
         if (order == null) {
-            log.warn("业务单据查询为空, 不产生存证记录, event : {}, outOrderNo : {}", event(), outOrderNo);
+            log.warn("业务单据查询为空, 不产生存证记录, event : {}, outOrderNo : {}", bizType().getEvent(),outOrderNo);
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 包裹 {} 已签收", order.getOrderNo(), bizNo);
@@ -60,7 +60,7 @@ public class LogisticsSignedNodeHandler extends AbstractEvidenceNodeHandler {
         for (PurseEnum.User role : bizType().getChainRoles()) {
             Long accountId = accountIdOf(order, role);
             if (accountId == null) {
-                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, expressNo : {}", event(), role, bizNo);
+                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, expressNo : {}", bizType().getEvent(),role, bizNo);
                 continue;
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);

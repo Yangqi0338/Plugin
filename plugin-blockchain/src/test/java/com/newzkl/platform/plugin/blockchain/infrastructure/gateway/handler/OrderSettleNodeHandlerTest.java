@@ -40,9 +40,9 @@ class OrderSettleNodeHandlerTest {
     private OrderSettleNodeHandler handler;
 
     @Test
-    @DisplayName("事件声明为 order:settle:done")
-    void event_isOrderSettleDone() {
-        assertEquals("order:settle:done", handler.event());
+    @DisplayName("存证业务类型声明为 ORDER_SETTLE")
+    void bizType_isOrderSettle() {
+        assertEquals(BizType.ORDER_SETTLE, handler.bizType());
     }
 
     @Test

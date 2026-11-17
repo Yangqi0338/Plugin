@@ -55,7 +55,7 @@ public class OrderReceiveNodeHandler extends AbstractEvidenceNodeHandler {
         Page<OrderRes> page = orderQueryService.orderAggVOList(query);
         OrderRes order = page == null || CollUtil.isEmpty(page.getRecords()) ? null : page.getRecords().get(0);
         if (order == null) {
-            log.warn("业务单据查询为空, 不产生存证记录, event : {}, orderNo : {}", event(), bizNo);
+            log.warn("业务单据查询为空, 不产生存证记录, event : {}, orderNo : {}", bizType().getEvent(),bizNo);
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 已确认收货", order.getOrderNo());
@@ -66,7 +66,7 @@ public class OrderReceiveNodeHandler extends AbstractEvidenceNodeHandler {
         for (PurseEnum.User role : bizType().getChainRoles()) {
             Long accountId = accountIdOf(order, role);
             if (accountId == null) {
-                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, orderNo : {}", event(), role, bizNo);
+                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, orderNo : {}", bizType().getEvent(),role, bizNo);
                 continue;
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);

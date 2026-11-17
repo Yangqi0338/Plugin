@@ -36,7 +36,7 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
     protected List<BlockEvidenceDTO> assemble(String bizNo, JSONObject payload) {
         SpuVO spu = goodsQueryService.spuVO(Long.parseLong(bizNo));
         if (spu == null) {
-            log.warn("业务单据查询为空, 不产生存证记录, event : {}, spuId : {}", event(), bizNo);
+            log.warn("业务单据查询为空, 不产生存证记录, event : {}, spuId : {}", bizType().getEvent(),bizNo);
             return List.of();
         }
         String summary = StrUtil.format("商品「{}」(编码 {}) 审核通过", spu.getName(), spu.getCode());
@@ -48,7 +48,7 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
             // 商品单据仅供应商归属, 其余角色 (枚举扩展新增时) 无归属跳过
             Long accountId = role == PurseEnum.User.SUPPLIER ? spu.getAccountId() : null;
             if (accountId == null) {
-                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, spuId : {}", event(), role, bizNo);
+                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, spuId : {}", bizType().getEvent(),role, bizNo);
                 continue;
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);

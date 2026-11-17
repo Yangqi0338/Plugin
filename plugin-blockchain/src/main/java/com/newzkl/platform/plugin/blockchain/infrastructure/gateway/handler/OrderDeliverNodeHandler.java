@@ -42,7 +42,7 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
         Page<OrderRes> page = orderQueryService.orderAggVOList(query);
         OrderRes order = page == null || CollUtil.isEmpty(page.getRecords()) ? null : page.getRecords().get(0);
         if (order == null) {
-            log.warn("业务单据查询为空, 不产生存证记录, event : {}, outOrderNo : {}", event(), bizNo);
+            log.warn("业务单据查询为空, 不产生存证记录, event : {}, outOrderNo : {}", bizType().getEvent(),bizNo);
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 已发货", order.getOrderNo());
@@ -53,7 +53,7 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
         for (PurseEnum.User role : bizType().getChainRoles()) {
             Long accountId = accountIdOf(order, role);
             if (accountId == null) {
-                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, outOrderNo : {}", event(), role, bizNo);
+                log.info("角色归属缺失, 跳过该角色存证, event : {}, role : {}, outOrderNo : {}", bizType().getEvent(),role, bizNo);
                 continue;
             }
 

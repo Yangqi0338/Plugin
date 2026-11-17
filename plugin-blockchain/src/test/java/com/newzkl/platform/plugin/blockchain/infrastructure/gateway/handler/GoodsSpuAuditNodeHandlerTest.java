@@ -35,9 +35,9 @@ class GoodsSpuAuditNodeHandlerTest {
     private SpuAuditNodeHandler handler;
 
     @Test
-    @DisplayName("事件声明为 goods:spu:audit:pass")
-    void event_isGoodsSpuAuditPass() {
-        assertEquals("goods:spu:audit:pass", handler.event());
+    @DisplayName("存证业务类型声明为 GOODS_AUDIT")
+    void bizType_isGoodsAudit() {
+        assertEquals(BizType.GOODS_AUDIT, handler.bizType());
     }
 
     @Test
