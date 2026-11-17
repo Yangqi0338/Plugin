@@ -527,7 +527,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
-     * 组装核验结果 (本地记录直出; 区块高度/存证主体名称数据源未接本期留空, 链名称取自介质客户端)
+     * 组装核验结果 (本地记录直出, 链名称取自介质客户端)
      */
     private EvidenceVerifyDTO assembleVerifyResult(BlockEvidenceDTO record) {
         EvidenceVerifyDTO result = new EvidenceVerifyDTO();
@@ -536,6 +536,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         result.setContentHash(record.getContentHash());
         result.setChainTxHash(record.getChainTxHash());
         result.setEvidenceTime(record.getEvidenceTime());
+        result.setBlockHeight(record.getBlockHeight());
+        result.setClientId(record.getClientId());
         result.setChainName(evidenceSubmitApi.chainName(record.getClientId()));
         return result;
     }

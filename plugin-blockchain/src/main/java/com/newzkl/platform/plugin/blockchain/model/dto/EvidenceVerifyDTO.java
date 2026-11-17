@@ -8,8 +8,7 @@ import java.time.LocalDateTime;
 /**
  * 存证核验结果 DTO
  *
- * <p>链上核验通过与已核验记录查询共用出参, 字段对齐核验结果卡片;
- * 区块高度待链侧查询响应解析后映射, 存证主体名称数据源未接, 两字段本期返回 null</p>
+ * <p>链上核验通过与已核验记录查询共用出参, 字段对齐核验结果卡片</p>
  *
  * @author noah
  */
@@ -42,14 +41,14 @@ public class EvidenceVerifyDTO implements Serializable {
     private LocalDateTime evidenceTime;
 
     /**
-     * 区块高度 (链侧查询响应未解析, 联调后补)
+     * 区块高度
      */
     private Long blockHeight;
 
     /**
-     * 存证主体名称 (数据源未接, 本期留空)
+     * 存证主体 clientId (存证介质客户端标识)
      */
-    private String subject;
+    private String clientId;
 
     /**
      * 链名称 (按存证介质静态映射)
