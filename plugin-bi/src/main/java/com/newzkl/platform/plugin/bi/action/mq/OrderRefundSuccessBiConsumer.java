@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.core.mq.infrastructure.consumer.AbstractM
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.AdminEventDomain;
+import com.newzkl.platform.plugin.bi.domain.service.SpuTagMetricEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.model.event.BiRefundPassEvent;
 import lombok.RequiredArgsConstructor;
@@ -26,11 +27,14 @@ public class OrderRefundSuccessBiConsumer extends AbstractMessageMQPushConsumer<
 
     private final SupplierEventDomain supplierEventDomain;
 
+    private final SpuTagMetricEventDomain spuTagMetricEventDomain;
+
     @Override
     public void remoteProcess(BiRefundPassEvent message, Map<String, Object> extMap) {
         String eventId = BiMessageExtUtils.eventId(extMap);
         adminEventDomain.onRefundPass(AccountEnum.Client.ADMIN, message.getId(), null,
                 message.getRefundAmount(), message.getOccurredAt(), eventId);
         supplierEventDomain.onOrderRefundSuccess(message, eventId);
+        spuTagMetricEventDomain.onRefundPass(message);
     }
 }
