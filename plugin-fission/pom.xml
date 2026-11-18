@@ -11,7 +11,7 @@
     </parent>
 
     <artifactId>plugin-fission</artifactId>
-    <description>泽舟共建插件 (品牌共建申请表单录入与平台审核)</description>
+    <description>泽舟共建插件 (品牌共建申请/供应链金融申请表单录入与平台审核)</description>
 
     <dependencies>
         <!-- ===== 基座 ===== -->
