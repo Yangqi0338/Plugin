@@ -26,6 +26,7 @@
         <module>plugin-rule-template</module>
         <module>plugin-openapi</module>
         <module>plugin-blockchain</module>
+        <module>plugin-fission</module>
     </modules>
 
     <properties>
@@ -104,6 +105,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-blockchain</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-fission</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
 
