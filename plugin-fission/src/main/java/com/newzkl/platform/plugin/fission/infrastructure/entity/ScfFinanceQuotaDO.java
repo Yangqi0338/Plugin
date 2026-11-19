@@ -24,12 +24,12 @@ public class ScfFinanceQuotaDO extends BaseDO {
     /**
      * 供应商账号ID (查询)
      */
-    @Index(name = "uk_account_type", type = IndexTypeEnum.UNIQUE)
+    @Index(type = IndexTypeEnum.UNIQUE)
     private Long accountId;
     /**
      * 金融产品类型 (查询)
      */
-    @Index(name = "uk_account_type", type = IndexTypeEnum.UNIQUE)
+    @Index(type = IndexTypeEnum.UNIQUE)
     private ScfFinanceTypeEnum financeType;
     /**
      * 授信额度 (万元, 整数)
