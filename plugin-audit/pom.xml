@@ -37,7 +37,11 @@
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-finance-facade</artifactId>
+            <artifactId>biz-finance-application</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-content-domain</artifactId>
         </dependency>
 
         <!-- ===== 基座 ===== -->
