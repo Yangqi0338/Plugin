@@ -1,13 +1,19 @@
 package com.newzkl.platform.plugin.bi.action.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.SupplierBlockchainStatService;
+import com.newzkl.platform.plugin.bi.application.service.SupplierVideoMaterialService;
 import com.newzkl.platform.plugin.bi.application.service.SupplierWorkbenchService;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierOverviewReq;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialOverviewReq;
+import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialPageReq;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialItemRes;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierEvidenceOverviewRes;
@@ -16,6 +22,7 @@ import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchCurrent
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierWorkbenchTrendRes;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,6 +43,8 @@ public class SupplierController {
     private final SupplierWorkbenchService supplierWorkbenchService;
 
     private final SupplierBlockchainStatService supplierBlockchainStatService;
+
+    private final SupplierVideoMaterialService supplierVideoMaterialService;
 
     /**
      * 供应商工作台经营总览
@@ -123,5 +132,29 @@ public class SupplierController {
     @PostMapping("/blockchain/evidence/statistics")
     public PlatformResult<SupplierEvidenceDataStatRes> blockchainEvidenceStatistics() {
         return PlatformResult.success(supplierBlockchainStatService.evidenceStatistics());
+    }
+
+    /**
+     * 供应商视频素材经营总览
+     *
+     * @param req 近 7 天或近 30 天
+     * @return 素材数量、关联引用、归因金额与曝光统计
+     */
+    @PostMapping("/videoMaterial/overview")
+    public PlatformResult<SupplierVideoMaterialOverviewRes> videoMaterialOverview(
+            @Valid @RequestBody(required = false) SupplierVideoMaterialOverviewReq req) {
+        return PlatformResult.success(supplierVideoMaterialService.overview(req));
+    }
+
+    /**
+     * 供应商视频素材业务分页及累计统计
+     *
+     * @param req 原素材业务分页条件
+     * @return 保持原分页顺序并叠加素材统计的记录
+     */
+    @PostMapping("/videoMaterial/page")
+    public PlatformResult<Page<SupplierVideoMaterialItemRes>> videoMaterialPage(
+            @Valid @RequestBody SupplierVideoMaterialPageReq req) {
+        return PlatformResult.success(supplierVideoMaterialService.page(req));
     }
 }

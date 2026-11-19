@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
+import com.newzkl.platform.base.biz.finance.application.purse.service.GoodsSeatService;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
@@ -7,7 +8,6 @@ import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.audit.application.SpuAuditService;
-import com.newzkl.platform.plugin.audit.domain.adapt.api.GoodsSeatApi;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +25,7 @@ public class SpuAuditServiceImpl implements SpuAuditService {
 
     private final SpuDomain spuDomain;
     private final GoodsQueryService goodsQueryService;
-    private final GoodsSeatApi goodsSeatApi;
+    private final GoodsSeatService goodsSeatService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -35,7 +35,7 @@ public class SpuAuditServiceImpl implements SpuAuditService {
         ThrowsException.isFalse(supplierId.equals(spuVO.getAccountId()), BaseErrorCode.PARAM, "只能提交本供应商的SPU");
         // CAS 守卫在 domain 内: 仅 未提交/已拒绝/已终止 可流转, 重复提交在此抛错, 不会触达扣位RPC
         spuDomain.spuSubmit(spuId);
-        goodsSeatApi.subGoodsSeatForSpuSubmit(supplierId, spuVO.getCode());
+        goodsSeatService.supplierSubmitSubGoodsSeat(supplierId, spuVO.getCode());
         return spuId;
     }
 
@@ -52,7 +52,7 @@ public class SpuAuditServiceImpl implements SpuAuditService {
         SpuVO spuVO = requireSpu(spuId, false);
         // CAS 守卫在 domain 内: 仅待审核可拒绝, 重复拒绝在此抛错, 不会触达返还RPC
         spuDomain.spuAuditFail(spuVO, reason);
-        goodsSeatApi.addGoodsSeatForAuditFail(spuVO.getAccountId(), spuVO.getCode());
+        goodsSeatService.goodsAuditFailAddGoodsSeat(spuVO.getAccountId(), spuVO.getCode());
     }
 
     @Override
@@ -61,7 +61,7 @@ public class SpuAuditServiceImpl implements SpuAuditService {
         SpuVO spuVO = requireSpu(spuId, false);
         // CAS 守卫在 domain 内: 仅待审核可终止, 重复终止在此抛错, 不会触达返还RPC
         spuDomain.spuAuditStop(spuVO);
-        goodsSeatApi.addGoodsSeatForAuditFail(spuVO.getAccountId(), spuVO.getCode());
+        goodsSeatService.goodsAuditFailAddGoodsSeat(spuVO.getAccountId(), spuVO.getCode());
     }
 
     /**

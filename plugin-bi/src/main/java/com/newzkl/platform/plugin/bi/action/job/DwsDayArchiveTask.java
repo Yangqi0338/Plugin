@@ -20,6 +20,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.LearningVisitUv
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.VideoMaterialDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.xxl.job.core.handler.annotation.XxlJob;
@@ -66,6 +67,7 @@ public class DwsDayArchiveTask {
             com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.GoodsSalesDO.class,
             SettlementDO.class,
             UvDO.class,
+            VideoMaterialDO.class,
             GoodsSalesDO.class,
             MarketGoodsSalesDO.class,
             StoreGoodsSalesDO.class,
