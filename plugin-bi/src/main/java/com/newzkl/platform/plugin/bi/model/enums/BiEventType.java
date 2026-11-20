@@ -137,6 +137,10 @@ public enum BiEventType {
     VIDEO_PAUSE,
     /** 播放退出，根据自然结束与播放位置判断完播 */
     VIDEO_EXIT,
+    /** 视频营销订单支付成功 */
+    VIDEO_ORDER_PAY,
+    /** 视频营销订单退款成功 */
+    VIDEO_ORDER_REFUND,
     /** 点赞 +1 */
     SPU_VIDEO_LIKE,
     /** 取消点赞 -1 */

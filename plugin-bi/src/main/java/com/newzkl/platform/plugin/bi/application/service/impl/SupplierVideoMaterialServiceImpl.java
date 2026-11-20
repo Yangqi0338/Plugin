@@ -52,6 +52,7 @@ public class SupplierVideoMaterialServiceImpl implements SupplierVideoMaterialSe
         MaterialQuery query = TransferUtils.transfer(req, MaterialQuery.class);
         query.setBizType(MaterialEnum.BizType.SPU_VIDEO);
         query.setMediaType(MaterialEnum.MediaType.VIDEO);
+        query.setMaterialNo(req.getMaterialNo());
         Page<MaterialBizRes> source = materialDomain.businessPage(accountId, query);
         List<Long> materialIds = source.getRecords().stream().map(MaterialBizRes::getId).toList();
         Map<Long, VideoMaterialStatInfo> stats = statDomain.materialStats(accountId, materialIds);
