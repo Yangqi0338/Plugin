@@ -15,6 +15,7 @@ import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.VideoMaterialDO;
 import com.newzkl.platform.plugin.bi.model.dto.VideoWatchEvent;
+import com.newzkl.platform.plugin.bi.model.enums.BiClientEventGroup;
 import com.newzkl.platform.plugin.bi.model.enums.BiClientEventType;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.req.BiEventReportReq;
@@ -63,7 +64,7 @@ public class BiClientEventDomainImpl implements BiClientEventDomain {
             onGoodsVisit(req);
             return;
         }
-        if (req.getEventType().name().startsWith("SPU_VIDEO_")) {
+        if (req.getEventType().getEventGroup() == BiClientEventGroup.SPU_VIDEO) {
             onSpuVideo(req);
             return;
         }

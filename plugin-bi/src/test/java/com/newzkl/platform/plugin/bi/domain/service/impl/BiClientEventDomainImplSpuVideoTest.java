@@ -8,6 +8,7 @@ import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierGoodsApi;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.VideoMaterialDO;
+import com.newzkl.platform.plugin.bi.model.enums.BiClientEventGroup;
 import com.newzkl.platform.plugin.bi.model.enums.BiClientEventType;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.req.BiEventReportReq;
@@ -24,6 +25,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -54,7 +56,7 @@ class BiClientEventDomainImplSpuVideoTest {
         completionRatio = BiProperties.videoMaterialCompletionRatio;
         BiProperties.videoMaterialEffectivePlayRatio = 0.5;
         BiProperties.videoMaterialCompletionRatio = 0.9;
-        when(supplierGoodsApi.supplierId(SPU_ID)).thenReturn(SUPPLIER_ID);
+        lenient().when(supplierGoodsApi.supplierId(SPU_ID)).thenReturn(SUPPLIER_ID);
     }
 
     @AfterEach
@@ -62,6 +64,12 @@ class BiClientEventDomainImplSpuVideoTest {
         BiProperties.videoMaterialEffectivePlayRatio = effectiveRatio;
         BiProperties.videoMaterialCompletionRatio = completionRatio;
         SecurityContextHolder.remove();
+    }
+
+    @Test
+    void spuVideoEventTypesDeclareTheirGroup() {
+        assertThat(BiClientEventType.SPU_VIDEO_PLAY.getEventGroup())
+                .isEqualTo(BiClientEventGroup.SPU_VIDEO);
     }
 
     @Test
