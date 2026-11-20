@@ -24,7 +24,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Primary
 @Component
-@ConditionalOnMissingClass("com.newzkl.platform.plugin.notification.dynamic.infrastructure.gateway.MarqueeDynamicProducer")
+@ConditionalOnMissingClass("com.newzkl.platform.plugin.notification.infrastructure.gateway.MarqueeDynamicProducer")
 public class BlockchainMQProducer extends AbstractMQProducer {
 
     private final EvidenceDomain evidenceDomain;
