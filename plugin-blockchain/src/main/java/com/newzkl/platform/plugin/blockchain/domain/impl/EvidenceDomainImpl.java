@@ -316,7 +316,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      */
     private void sendOnChainEvent(BlockEvidenceDTO record) {
         SendResult sendResult = MQUtil.send(MQ.Tag.BLOCKCHAIN_ON, new BlockchainOnChainEvent(
-                record.getAccountId(), record.getAccountType(), record.getId(), record.getBizType(), LocalDateTime.now()));
+                record.getAccountId(), record.getAccountType(), record.getId(), record.getBizType(), LocalDateTime.now(),
+                record.getBizNo(), record.getSubject(), record.getBlockHeight()));
         if (sendResult == null) {
             log.error("上链成功事件登记失败, BI 口径缺失, id : {}, evidenceNo : {}", record.getId(), record.getEvidenceNo());
             return;
@@ -456,7 +457,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     private void publishVerifyEvent(BlockEvidenceDTO record, VerifyResult result) {
         VerifyChannel channel = isPlatform() ? VerifyChannel.PLATFORM : VerifyChannel.SUPPLIER;
         MQUtil.send(MQ.Tag.BLOCKCHAIN_VERIFY, new BlockchainVerifyEvent(
-                record.getAccountId(), record.getId(), channel, result, LocalDateTime.now()));
+                record.getAccountId(), record.getId(), channel, result, LocalDateTime.now(),
+                record.getBizNo(), record.getEvidenceNo(), record.getBizType()));
         log.info("存证核验事件已投递, tag : {}, id : {}, accountId : {}, channel : {}, result : {}",
                 MQ.Tag.BLOCKCHAIN_VERIFY, record.getId(), record.getAccountId(), channel, result);
     }

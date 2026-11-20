@@ -53,6 +53,7 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);
             record.setBizGroupNo(bizNo);
+            record.setSubject(spu.getName());
             record.setBizTime(bizTime);
             records.add(record);
         }

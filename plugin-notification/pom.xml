@@ -32,6 +32,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>core-redis</artifactId>
         </dependency>
+        <!-- 智能可信动态: 单日汇总 XxlJob -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base.core</groupId>
+            <artifactId>core-job-infrastructure</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>ddd-action</artifactId>
@@ -44,6 +49,11 @@
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-content-facade</artifactId>
+        </dependency>
+        <!-- 智能可信动态: 装饰器继承 BlockchainMQProducer 保住发送前上链钩子链路, 两插件总是同装 -->
+        <dependency>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-blockchain</artifactId>
         </dependency>
         <!-- SSE: SseEmitter in spring-web -->
         <dependency>

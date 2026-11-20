@@ -53,6 +53,13 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String bizGroupNo;
 
     /**
+     * 展示主体名 (组装时点的业务主体名称快照, 如商品名)
+     *
+     * @ext 跑马灯动态等展示侧直接取用, 不再回查业务域; 存量记录为 null
+     */
+    private String subject;
+
+    /**
      * 存证状态码
      */
     private State evidenceState;

@@ -38,4 +38,16 @@ public class BlockchainOnChainEvent implements Serializable {
      * 业务真实发生时间(上链成功时刻)
      */
     private LocalDateTime occurredAt;
+    /**
+     * 业务单据编号(单据号/SPU 编码原文, 跑马灯动态消费用)
+     */
+    private String bizNo;
+    /**
+     * 展示主体名 (组装时点的业务主体名称快照, 如商品名, 跑马灯动态消费用)
+     */
+    private String subject;
+    /**
+     * 区块高度(链上预查命中中断窗口的补取路径为 null, 跑马灯动态消费用)
+     */
+    private Long blockHeight;
 }

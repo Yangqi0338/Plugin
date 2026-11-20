@@ -1,0 +1,22 @@
+CREATE TABLE `notification_dynamic` (
+  `id` bigint NOT NULL COMMENT '主键ID',
+  `event_type` int NULL COMMENT '动态类型(DynamicEnum.Type 1xx上链场景,2xx核验场景,3xx AI场景预留)',
+  `kind` int NULL COMMENT '行种类[1原始行,2汇总行]',
+  `visible` bit NULL COMMENT '是否可见(逐条行true,统计原始行false,汇总行true)',
+  `biz_no` varchar(64) NULL COMMENT '业务单据编号(单据号/SPU编码/存证号原文,汇总行固定SUMMARY)',
+  `display_no` varchar(64) NULL COMMENT '脱敏展示码(写入时按类型规则算好,查询侧直接渲染)',
+  `subject` varchar(255) NULL COMMENT '素材主体(供应商名等,可空)',
+  `account_type` int NULL COMMENT '主体类型[0会员,1供应商,2渠道商,3脉脉通渠道商]',
+  `metric_value` bigint NULL COMMENT '统计数值(汇总行为当日计数或最新区块高度,原始行记录区块高度)',
+  `biz_time` datetime NULL COMMENT '业务事件时间(汇总行为当日零点,展示排序依据)',
+  `event_date` varchar(10) NULL COMMENT '事件日期(yyyy-MM-dd,统计窗口与汇总去重用)',
+  `executor` json NULL COMMENT '操作人信息',
+  `creator_id` bigint NULL COMMENT '创建人id',
+  `create_time` datetime NULL COMMENT '创建时间',
+  `update_time` datetime NULL COMMENT '更新时间',
+  `del_flag` int NULL DEFAULT 0 COMMENT '逻辑删除标记(正常 0, 删除为 NULL(确保唯一索引生效))',
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `type_biz_no_biz_time`(`event_type`, `biz_no`, `biz_time`),
+  INDEX `visible_biz_time`(`visible`, `biz_time`),
+  INDEX `type_date_kind`(`event_type`, `event_date`, `kind`)
+) COMMENT = 'DynamicDO表';

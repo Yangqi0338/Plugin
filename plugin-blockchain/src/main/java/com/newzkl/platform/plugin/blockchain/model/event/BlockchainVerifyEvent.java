@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.model.event;
 
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import lombok.AllArgsConstructor;
@@ -39,4 +40,16 @@ public class BlockchainVerifyEvent implements Serializable {
      * 业务真实发生时间(核验发起时刻)
      */
     private LocalDateTime occurredAt;
+    /**
+     * 业务单据编号(单据号/SPU 编码原文, 跑马灯动态消费用)
+     */
+    private String bizNo;
+    /**
+     * 存证凭证编号(跑马灯动态消费用)
+     */
+    private String evidenceNo;
+    /**
+     * 存证业务类型(跑马灯动态消费用, 序列化为 code 数值)
+     */
+    private BizType bizType;
 }
