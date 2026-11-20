@@ -125,6 +125,21 @@ public enum BiEventType {
     /** 结算分润收益: 渠道商收益 +amount(今日/昨日收益) */
     CHANNEL_INCOME,
 
+    // ==================== 商品短视频素材 ====================
+
+    /** 商品窗曝光 +1 */
+    SPU_VIDEO_GOODS_EXPOSURE,
+    /** 播放 PV +1、有效播放/完播按进度阈值判断 */
+    SPU_VIDEO_PLAY,
+    /** 商品窗点击 +1 */
+    SPU_VIDEO_GOODS_CLICK,
+    /** 点赞 +1 */
+    SPU_VIDEO_LIKE,
+    /** 取消点赞 -1 */
+    SPU_VIDEO_UNLIKE,
+    /** 评论 +1 */
+    SPU_VIDEO_COMMENT,
+
     // ==================== AI 智能中心 ====================
 
     /** AI 生成任务创建: 调用次数 +1 / 生成内容数量 +1 */

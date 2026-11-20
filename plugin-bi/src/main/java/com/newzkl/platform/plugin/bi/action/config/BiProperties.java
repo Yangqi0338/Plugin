@@ -68,6 +68,18 @@ public class BiProperties {
     public static long supplierCacheTtl = 60;
 
     /**
+     * 商品短视频有效播放进度阈值
+     * @ext 播放位置/总时长达标后写有效播放增量，默认 50%
+     */
+    public static double videoMaterialEffectivePlayRatio = 0.5;
+
+    /**
+     * 商品短视频完播进度阈值
+     * @ext 播放位置/总时长达标后写完播增量，默认 90%
+     */
+    public static double videoMaterialCompletionRatio = 0.9;
+
+    /**
      * 支付中心缓存过期时间
      * @ext 秒
      */
@@ -99,6 +111,12 @@ public class BiProperties {
     }
     public void setSupplierCacheTtl(long supplierCacheTtl) {
         BiProperties.supplierCacheTtl = supplierCacheTtl;
+    }
+    public void setVideoMaterialEffectivePlayRatio(double videoMaterialEffectivePlayRatio) {
+        BiProperties.videoMaterialEffectivePlayRatio = videoMaterialEffectivePlayRatio;
+    }
+    public void setVideoMaterialCompletionRatio(double videoMaterialCompletionRatio) {
+        BiProperties.videoMaterialCompletionRatio = videoMaterialCompletionRatio;
     }
     public void setPaymentCacheTtl(long paymentCacheTtl) {
         BiProperties.paymentCacheTtl = paymentCacheTtl;
