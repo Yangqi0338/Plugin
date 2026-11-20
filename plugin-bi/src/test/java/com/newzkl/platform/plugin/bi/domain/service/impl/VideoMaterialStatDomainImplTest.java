@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.VideoMateria
 import com.newzkl.platform.plugin.bi.model.dto.VideoMaterialStatInfo;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialOverviewRes;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -18,6 +19,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class VideoMaterialStatDomainImplTest {
@@ -55,7 +58,7 @@ class VideoMaterialStatDomainImplTest {
     }
 
     @Test
-    void materialStatsKeepIdsAndCalculateRatesWithoutSummingUv() {
+    void materialStatsQueryEachIdAndMergeRows() {
         Map<String, Object> values = new HashMap<>();
         values.put("material_id", 11L);
         values.put("play_pv", 20L);
@@ -67,8 +70,20 @@ class VideoMaterialStatDomainImplTest {
         values.put("comment_count", 2L);
         values.put("deal_order_count", 1L);
         values.put("attributed_pay_amount", Money.of(8800));
+        Map<String, Object> otherValues = new HashMap<>();
+        otherValues.put("material_id", 12L);
+        otherValues.put("play_pv", 40L);
+        otherValues.put("play_uv", 9L);
+        otherValues.put("effective_play_count", 30L);
+        otherValues.put("finished_play_count", 20L);
+        otherValues.put("product_click_count", 10L);
+        otherValues.put("like_count", 8L);
+        otherValues.put("comment_count", 6L);
+        otherValues.put("deal_order_count", 2L);
+        otherValues.put("attributed_pay_amount", Money.of(9900));
         when(statSumDomain.sumAcrossTables(eq(VideoMaterialDO.class), anyMap(), any(), any(), any()))
-                .thenReturn(row(values));
+                .thenReturn(row(values))
+                .thenReturn(row(otherValues));
 
         Map<Long, VideoMaterialStatInfo> result = domain.materialStats(9L, List.of(11L, 12L));
 
@@ -79,7 +94,29 @@ class VideoMaterialStatDomainImplTest {
         assertThat(stat.getCompletionRate()).isEqualByComparingTo("25.00");
         assertThat(stat.getProductClickRate()).isEqualByComparingTo("20.00");
         assertThat(stat.getAttributedPayAmount()).isEqualTo(Money.of(8800));
-        assertThat(result.get(12L).getPlayPv()).isZero();
+        VideoMaterialStatInfo otherStat = result.get(12L);
+        assertThat(otherStat.getPlayPv()).isEqualTo(40L);
+        assertThat(otherStat.getPlayUv()).isEqualTo(9L);
+        assertThat(otherStat.getCompletionRate()).isEqualByComparingTo("50.00");
+        assertThat(otherStat.getProductClickRate()).isEqualByComparingTo("25.00");
+        assertThat(otherStat.getAttributedPayAmount()).isEqualTo(Money.of(9900));
+        ArgumentCaptor<Map<String, Object>> filtersCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(statSumDomain, times(2)).sumAcrossTables(eq(VideoMaterialDO.class), filtersCaptor.capture(),
+                any(), any(), any());
+        assertThat(filtersCaptor.getAllValues()).extracting(filters -> filters.get("material_id"))
+                .containsExactly(11L, 12L);
+        assertThat(filtersCaptor.getAllValues()).allSatisfy(filters -> {
+            assertThat(filters).containsEntry("user_id", 9L);
+            assertThat(filters.get("material_id")).isInstanceOf(Long.class);
+        });
+    }
+
+    @Test
+    void materialStatsKeepZeroValuesWhenQueryHasNoData() {
+        Map<Long, VideoMaterialStatInfo> result = domain.materialStats(9L, List.of(13L));
+
+        assertThat(result).containsOnlyKeys(13L);
+        assertThat(result.get(13L).getPlayPv()).isZero();
     }
 
     private BizCountMap row(Map<String, Object> values) {
