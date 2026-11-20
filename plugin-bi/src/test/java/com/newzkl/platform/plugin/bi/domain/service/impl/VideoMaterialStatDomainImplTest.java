@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
+import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.VideoMaterialDO;
 import com.newzkl.platform.plugin.bi.model.dto.VideoMaterialStatInfo;
@@ -101,8 +102,11 @@ class VideoMaterialStatDomainImplTest {
         assertThat(otherStat.getProductClickRate()).isEqualByComparingTo("25.00");
         assertThat(otherStat.getAttributedPayAmount()).isEqualTo(Money.of(9900));
         ArgumentCaptor<Map<String, Object>> filtersCaptor = ArgumentCaptor.forClass(Map.class);
+        ArgumentCaptor<QuerySupport> queryCaptor = ArgumentCaptor.forClass(QuerySupport.class);
         verify(statSumDomain, times(2)).sumAcrossTables(eq(VideoMaterialDO.class), filtersCaptor.capture(),
-                any(), any(), any());
+                any(), any(), queryCaptor.capture());
+        assertThat(queryCaptor.getValue().getField())
+                .contains("COUNT(DISTINCT CASE WHEN event_type = 'SPU_VIDEO_PLAY' THEN visitor_id END) AS play_uv");
         assertThat(filtersCaptor.getAllValues()).extracting(filters -> filters.get("material_id"))
                 .containsExactly(11L, 12L);
         assertThat(filtersCaptor.getAllValues()).allSatisfy(filters -> {

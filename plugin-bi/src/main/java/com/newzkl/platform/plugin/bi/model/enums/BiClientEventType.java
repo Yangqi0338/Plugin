@@ -12,6 +12,24 @@ public enum BiClientEventType {
     /** 商品详情访问: 直写 DWS 宽表 */
     GOODS_VISIT(CacheStrategy.DWS),
 
+    /** 商品短视频商品窗曝光 */
+    SPU_VIDEO_GOODS_EXPOSURE(CacheStrategy.DWS),
+
+    /** 商品短视频播放会话 */
+    SPU_VIDEO_PLAY(CacheStrategy.DWS),
+
+    /** 商品短视频商品窗点击 */
+    SPU_VIDEO_GOODS_CLICK(CacheStrategy.DWS),
+
+    /** 商品短视频点赞 */
+    SPU_VIDEO_LIKE(CacheStrategy.DWS),
+
+    /** 商品短视频取消点赞 */
+    SPU_VIDEO_UNLIKE(CacheStrategy.DWS),
+
+    /** 商品短视频评论 */
+    SPU_VIDEO_COMMENT(CacheStrategy.DWS),
+
     /** 视频章节开始播放: Redis 缓冲, 定时刷库 */
     VIDEO_PLAY(CacheStrategy.REDIS),
 

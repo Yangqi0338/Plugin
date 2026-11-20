@@ -6,6 +6,7 @@ import com.newzkl.platform.base.biz.content.model.query.MaterialQuery;
 import com.newzkl.platform.base.biz.content.model.res.MaterialBizRes;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.content.MaterialEnum;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierVideoMaterialService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
@@ -54,6 +55,9 @@ public class SupplierVideoMaterialServiceImpl implements SupplierVideoMaterialSe
             return new Page<>();
         }
         MaterialQuery query = TransferUtils.transfer(req, MaterialQuery.class);
+        query.setMediaType(MaterialEnum.MediaType.VIDEO);
+        query.setBizType(MaterialEnum.BizType.SPU_VIDEO);
+        query.setMaterialNo(req.getMaterialNo());
         Page<MaterialBizRes> source = materialDomain.businessPage(supplierId, query);
         List<Long> materialIds = source.getRecords().stream().map(MaterialBizRes::getId).toList();
         Map<Long, VideoMaterialStatInfo> stats = statDomain.materialStats(supplierId, materialIds);

@@ -15,6 +15,8 @@ import java.time.LocalDateTime;
  *   <li>{@code GOODS_VISIT}: {@code spuId} 必填</li>
  *   <li>{@code VIDEO_PLAY/PAUSE/EXIT}: {@code factId}(章节ID)、{@code sessionId} 必填;
  *       {@code VIDEO_EXIT} 时建议填 {@code watchDuration}、{@code playPosition}</li>
+ *   <li>{@code SPU_VIDEO_*}: {@code materialId}、{@code spuId}、{@code sessionId} 必填;
+ *       {@code SPU_VIDEO_PLAY} 可填 {@code playPosition}、{@code durationMs} 判断有效播放和完播</li>
  * </ul>
  * {@code eventTime} 为前端业务发生时间, 不填时退化为服务器当前时间。</p>
  */
@@ -38,6 +40,11 @@ public class BiEventReportReq implements Serializable {
     private Long factId;
 
     /**
+     * 素材主键, SPU_VIDEO 系列事件必填
+     */
+    private Long materialId;
+
+    /**
      * 前端业务事件发生时间; 为空时退化为服务器当前时间
      */
     private LocalDateTime eventTime;
@@ -57,4 +64,9 @@ public class BiEventReportReq implements Serializable {
      * 当前播放位置, 单位秒; VIDEO_EXIT 时填写, 用于断点续播
      */
     private Integer playPosition;
+
+    /**
+     * 视频总时长(毫秒), SPU_VIDEO_PLAY 判断有效播放和完播时使用
+     */
+    private Integer durationMs;
 }
