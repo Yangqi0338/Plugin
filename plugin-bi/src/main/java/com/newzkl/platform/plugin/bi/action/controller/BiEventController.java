@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController("biEventController")
 @RequestMapping("/bi/event")
 @RequiredArgsConstructor
-@RoleLimit(client = {AccountEnum.Client.USER})
 public class BiEventController {
 
     private final BiEventReportService biEventReportService;
