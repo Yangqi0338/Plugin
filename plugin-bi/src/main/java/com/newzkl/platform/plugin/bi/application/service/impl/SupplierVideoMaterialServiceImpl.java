@@ -48,19 +48,13 @@ public class SupplierVideoMaterialServiceImpl implements SupplierVideoMaterialSe
     }
 
     @Override
-    public Page<SupplierVideoMaterialItemRes> page(SupplierVideoMaterialQuery req) {
-        Long supplierId = SecurityUtils.getAccountId();
-        if (supplierId == null) {
-            log.warn("[BI][supplier] 视频素材分页缺少登录账号, fail-closed");
-            return new Page<>();
-        }
+    public Page<SupplierVideoMaterialItemRes> page(Long accountId, SupplierVideoMaterialQuery req) {
         MaterialQuery query = TransferUtils.transfer(req, MaterialQuery.class);
-        query.setMediaType(MaterialEnum.MediaType.VIDEO);
         query.setBizType(MaterialEnum.BizType.SPU_VIDEO);
-        query.setMaterialNo(req.getMaterialNo());
-        Page<MaterialBizRes> source = materialDomain.businessPage(supplierId, query);
+        query.setMediaType(MaterialEnum.MediaType.VIDEO);
+        Page<MaterialBizRes> source = materialDomain.businessPage(accountId, query);
         List<Long> materialIds = source.getRecords().stream().map(MaterialBizRes::getId).toList();
-        Map<Long, VideoMaterialStatInfo> stats = statDomain.materialStats(supplierId, materialIds);
+        Map<Long, VideoMaterialStatInfo> stats = statDomain.materialStats(accountId, materialIds);
         return TransferUtils.transferPage(source, item -> {
             SupplierVideoMaterialItemRes target = TransferUtils.transfer(item, SupplierVideoMaterialItemRes.class);
             target.setStatistics(stats.getOrDefault(item.getId(), new VideoMaterialStatInfo()));
