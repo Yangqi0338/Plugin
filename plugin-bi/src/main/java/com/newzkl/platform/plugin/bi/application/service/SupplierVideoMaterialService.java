@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.bi.application.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialOverviewReq;
-import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialPageReq;
+import com.newzkl.platform.plugin.bi.model.query.SupplierVideoMaterialQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialOverviewRes;
 
@@ -25,5 +25,5 @@ public interface SupplierVideoMaterialService {
      * @param req 素材业务分页条件
      * @return 素材统计分页
      */
-    Page<SupplierVideoMaterialItemRes> page(SupplierVideoMaterialPageReq req);
+    Page<SupplierVideoMaterialItemRes> page(SupplierVideoMaterialQuery req);
 }

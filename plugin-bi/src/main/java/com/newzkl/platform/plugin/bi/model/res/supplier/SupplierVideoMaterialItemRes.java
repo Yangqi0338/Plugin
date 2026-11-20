@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.bi.model.res.supplier;
 
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
-import com.newzkl.platform.base.biz.content.facade.model.MaterialBusinessItemRpcVO;
+import com.newzkl.platform.base.biz.content.model.res.MaterialBizRes;
 import com.newzkl.platform.plugin.bi.model.dto.VideoMaterialStatInfo;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -11,7 +11,7 @@ import lombok.EqualsAndHashCode;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class SupplierVideoMaterialItemRes extends MaterialBusinessItemRpcVO {
+public class SupplierVideoMaterialItemRes extends MaterialBizRes {
 
     /**
      * 素材累计统计

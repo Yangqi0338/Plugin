@@ -105,7 +105,7 @@
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-content-facade</artifactId>
+            <artifactId>biz-content-domain</artifactId>
             <version>${base.revision}</version>
         </dependency>
         <!-- 单测: junit5 + mockito（spring-boot-dependencies 管控版本） -->
