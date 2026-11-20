@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.model.req;
 
+import com.newzkl.platform.plugin.bi.model.enums.BiClientEventGroup;
 import com.newzkl.platform.plugin.bi.model.enums.BiClientEventType;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
@@ -10,15 +11,8 @@ import java.time.LocalDateTime;
 /**
  * 客户端 BI 事件上报请求
  *
- * <p>通用埋点上报入参, 不同 {@link BiClientEventType} 使用不同字段子集:
- * <ul>
- *   <li>{@code GOODS_VISIT}: {@code spuId} 必填</li>
- *   <li>{@code VIDEO_PLAY/PAUSE/EXIT}: {@code factId}(章节ID)、{@code sessionId} 必填;
- *       {@code VIDEO_EXIT} 时建议填 {@code watchDuration}、{@code playPosition}</li>
- *   <li>{@code SPU_VIDEO_*}: {@code materialId}、{@code spuId}、{@code sessionId} 必填;
- *       {@code SPU_VIDEO_PLAY} 可填 {@code playPosition}、{@code durationMs} 判断有效播放和完播</li>
- * </ul>
- * {@code eventTime} 为前端业务发生时间, 不填时退化为服务器当前时间。</p>
+ * <p>videoId 按 eventGroup 解释：SPU_VIDEO 为 content.video.id，COURSE_VIDEO 为课程侧素材/章节标识。
+ * SPU_VIDEO 的播放 PAUSE/EXIT 使用 session 内累计实际观看时长，EXIT 以 ended 区分自然结束。</p>
  */
 @Data
 public class BiEventReportReq implements Serializable {
@@ -30,19 +24,20 @@ public class BiEventReportReq implements Serializable {
     private BiClientEventType eventType;
 
     /**
-     * 商品主键, GOODS_VISIT 类型时必填
+     * 事件业务分组
+     */
+    @NotNull
+    private BiClientEventGroup eventGroup;
+
+    /**
+     * 视频或课程侧素材标识
+     */
+    private Long videoId;
+
+    /**
+     * 商品主键, GOODS + GOODS_VISIT 类型时必填
      */
     private Long spuId;
-
-    /**
-     * 通用事实主键, 视频事件时为章节ID(courseChapterId)
-     */
-    private Long factId;
-
-    /**
-     * 素材主键, SPU_VIDEO 系列事件必填
-     */
-    private Long materialId;
 
     /**
      * 前端业务事件发生时间; 为空时退化为服务器当前时间
@@ -50,23 +45,22 @@ public class BiEventReportReq implements Serializable {
     private LocalDateTime eventTime;
 
     /**
-     * 播放会话ID, 前端每次播放开始时生成 UUID;
-     * 用于构造幂等 eventId 防重放, 视频事件必填
+     * 播放会话ID, 前端每次播放开始时生成 UUID
      */
     private String sessionId;
 
     /**
-     * 本次观看时长, 单位秒; VIDEO_EXIT 时填写
+     * 课程为本次观看时长增量，SPU_VIDEO 为 session 内累计实际观看时长，单位秒
      */
     private Integer watchDuration;
 
     /**
-     * 当前播放位置, 单位秒; VIDEO_EXIT 时填写, 用于断点续播
+     * 当前或最大播放位置, 单位秒
      */
     private Integer playPosition;
 
     /**
-     * 视频总时长(毫秒), SPU_VIDEO_PLAY 判断有效播放和完播时使用
+     * 播放器是否自然结束; VIDEO_EXIT 时用于判断完播
      */
-    private Integer durationMs;
+    private Boolean ended;
 }

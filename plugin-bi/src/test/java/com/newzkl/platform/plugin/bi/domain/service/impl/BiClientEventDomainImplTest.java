@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import com.newzkl.platform.base.biz.content.domain.video.VideoDomain;
 import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
@@ -41,13 +42,16 @@ class BiClientEventDomainImplTest {
     @Mock
     private BiEventWriteDomain eventWriteDomain;
 
+    @Mock
+    private VideoDomain videoDomain;
+
     private BiClientEventDomainImpl domain;
 
     @BeforeEach
     void setUp() {
         SecurityContextHolder.set(TokenConstants.DETAILS_CLIENT, AccountEnum.Client.USER.getCode());
         SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, String.valueOf(VISITOR_ID));
-        domain = new BiClientEventDomainImpl(supplierGoodsApi, eventWriteDomain);
+        domain = new BiClientEventDomainImpl(supplierGoodsApi, eventWriteDomain, videoDomain);
     }
 
     @Test
@@ -57,6 +61,7 @@ class BiClientEventDomainImplTest {
 
         BiEventReportReq req = new BiEventReportReq();
         req.setEventType(BiClientEventType.GOODS_VISIT);
+        req.setEventGroup(com.newzkl.platform.plugin.bi.model.enums.BiClientEventGroup.GOODS);
         req.setSpuId(SPU_ID);
         req.setEventTime(OCCURRED_AT);
         domain.report(req);
@@ -82,6 +87,7 @@ class BiClientEventDomainImplTest {
 
         BiEventReportReq req = new BiEventReportReq();
         req.setEventType(BiClientEventType.GOODS_VISIT);
+        req.setEventGroup(com.newzkl.platform.plugin.bi.model.enums.BiClientEventGroup.GOODS);
         req.setSpuId(SPU_ID);
         req.setEventTime(OCCURRED_AT);
         domain.report(req);

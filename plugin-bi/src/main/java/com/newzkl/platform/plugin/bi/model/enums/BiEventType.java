@@ -129,10 +129,14 @@ public enum BiEventType {
 
     /** 商品窗曝光 +1 */
     SPU_VIDEO_GOODS_EXPOSURE,
-    /** 播放 PV +1、有效播放/完播按进度阈值判断 */
-    SPU_VIDEO_PLAY,
-    /** 商品窗点击 +1 */
-    SPU_VIDEO_GOODS_CLICK,
+    /** 商品窗访问/视频商品点击 +1 */
+    GOODS_VISIT,
+    /** 播放会话开始 */
+    VIDEO_PLAY,
+    /** 播放暂停，按累计观看时长判断有效播放 */
+    VIDEO_PAUSE,
+    /** 播放退出，根据自然结束与播放位置判断完播 */
+    VIDEO_EXIT,
     /** 点赞 +1 */
     SPU_VIDEO_LIKE,
     /** 取消点赞 -1 */

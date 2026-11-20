@@ -3,46 +3,25 @@ package com.newzkl.platform.plugin.bi.model.enums;
 /**
  * 客户端 BI 事件类型
  *
- * <p>仅接收客户端可上报的事件, 与内部 BiEventType 解耦。
- * 每种事件类型显式声明业务分组和中间层策略({@link CacheStrategy})。
+ * <p>事件组由前端请求传入；此处只声明中间层策略({@link CacheStrategy})。
  * REDIS 策略的刷库间隔由 XxlJob 调度平台统一控制, 不在枚举中硬编码。</p>
  */
 public enum BiClientEventType {
 
     /** 商品详情访问: 直写 DWS 宽表 */
-    GOODS_VISIT(BiClientEventGroup.GOODS, CacheStrategy.DWS),
+    GOODS_VISIT(CacheStrategy.DWS),
 
     /** 商品短视频商品窗曝光 */
-    SPU_VIDEO_GOODS_EXPOSURE(BiClientEventGroup.SPU_VIDEO, CacheStrategy.DWS),
+    SPU_VIDEO_GOODS_EXPOSURE(CacheStrategy.DWS),
 
-    /** 商品短视频播放会话 */
-    SPU_VIDEO_PLAY(BiClientEventGroup.SPU_VIDEO, CacheStrategy.DWS),
+    /** 视频开始播放: Redis 缓冲 */
+    VIDEO_PLAY(CacheStrategy.REDIS),
 
-    /** 商品短视频商品窗点击 */
-    SPU_VIDEO_GOODS_CLICK(BiClientEventGroup.SPU_VIDEO, CacheStrategy.DWS),
+    /** 视频暂停: Redis 缓冲 */
+    VIDEO_PAUSE(CacheStrategy.REDIS),
 
-    /** 商品短视频点赞 */
-    SPU_VIDEO_LIKE(BiClientEventGroup.SPU_VIDEO, CacheStrategy.DWS),
-
-    /** 商品短视频取消点赞 */
-    SPU_VIDEO_UNLIKE(BiClientEventGroup.SPU_VIDEO, CacheStrategy.DWS),
-
-    /** 商品短视频评论 */
-    SPU_VIDEO_COMMENT(BiClientEventGroup.SPU_VIDEO, CacheStrategy.DWS),
-
-    /** 视频章节开始播放: Redis 缓冲, 定时刷库 */
-    VIDEO_PLAY(BiClientEventGroup.COURSE_VIDEO, CacheStrategy.REDIS),
-
-    /** 视频章节暂停: Redis 缓冲, 定时刷库 */
-    VIDEO_PAUSE(BiClientEventGroup.COURSE_VIDEO, CacheStrategy.REDIS),
-
-    /** 视频章节退出/结束: Redis 缓冲, 定时刷库 */
-    VIDEO_EXIT(BiClientEventGroup.COURSE_VIDEO, CacheStrategy.REDIS);
-
-    /**
-     * 事件业务分组
-     */
-    private final BiClientEventGroup eventGroup;
+    /** 视频退出/结束: Redis 缓冲 */
+    VIDEO_EXIT(CacheStrategy.REDIS);
 
     /**
      * 中间层缓存策略
@@ -55,13 +34,8 @@ public enum BiClientEventType {
      */
     private final CacheStrategy cacheStrategy;
 
-    BiClientEventType(BiClientEventGroup eventGroup, CacheStrategy cacheStrategy) {
-        this.eventGroup = eventGroup;
+    BiClientEventType(CacheStrategy cacheStrategy) {
         this.cacheStrategy = cacheStrategy;
-    }
-
-    public BiClientEventGroup getEventGroup() {
-        return eventGroup;
     }
 
     public CacheStrategy getCacheStrategy() {

@@ -12,6 +12,9 @@ import lombok.EqualsAndHashCode;
 @Data
 public abstract class VideoMaterialFieldsDO extends BIBaseDO {
 
+    /** 视频主键 */
+    protected Long videoId;
+
     /** 素材主键 */
     protected Long materialId;
 

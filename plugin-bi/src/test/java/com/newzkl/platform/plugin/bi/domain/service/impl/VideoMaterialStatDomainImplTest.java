@@ -106,7 +106,7 @@ class VideoMaterialStatDomainImplTest {
         verify(statSumDomain, times(2)).sumAcrossTables(eq(VideoMaterialDO.class), filtersCaptor.capture(),
                 any(), any(), queryCaptor.capture());
         assertThat(queryCaptor.getValue().getField())
-                .contains("COUNT(DISTINCT CASE WHEN event_type = 'SPU_VIDEO_PLAY' THEN visitor_id END) AS play_uv");
+                .contains("COUNT(DISTINCT CASE WHEN event_type = 'VIDEO_PLAY' THEN visitor_id END) AS play_uv");
         assertThat(filtersCaptor.getAllValues()).extracting(filters -> filters.get("material_id"))
                 .containsExactly(11L, 12L);
         assertThat(filtersCaptor.getAllValues()).allSatisfy(filters -> {

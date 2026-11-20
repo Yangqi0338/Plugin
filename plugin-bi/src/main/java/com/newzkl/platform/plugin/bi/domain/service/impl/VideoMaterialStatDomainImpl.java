@@ -81,7 +81,7 @@ public class VideoMaterialStatDomainImpl implements VideoMaterialStatDomain {
         }
         QuerySupport query = new QuerySupport();
         query.addField("material_id");
-        query.addField("COUNT(DISTINCT CASE WHEN event_type = 'SPU_VIDEO_PLAY' THEN visitor_id END) AS play_uv");
+        query.addField("COUNT(DISTINCT CASE WHEN event_type = 'VIDEO_PLAY' THEN visitor_id END) AS play_uv");
         query.addSumField("play_pv", "effective_play_count", "finished_play_count", "product_click_count",
                 "like_count", "comment_count", "deal_order_count", "attributed_pay_amount");
         query.addGroupField("material_id");

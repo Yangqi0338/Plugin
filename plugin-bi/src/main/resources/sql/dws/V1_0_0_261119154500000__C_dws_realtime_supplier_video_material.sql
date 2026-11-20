@@ -1,6 +1,7 @@
 CREATE TABLE `dws_realtime_supplier_video_material` (
   `id` bigint NOT NULL COMMENT '主键ID',
   `material_id` bigint NULL COMMENT '素材主键',
+  `video_id` bigint NULL COMMENT '视频主键',
   `visitor_id` varchar(128) NULL COMMENT '播放访客标识',
   `material_count` bigint NULL COMMENT '短视频数量增量',
   `relation_count` bigint NULL COMMENT '关联商品数增量',
@@ -26,5 +27,6 @@ CREATE TABLE `dws_realtime_supplier_video_material` (
   INDEX `auto_idx_event_time_id`(`event_time`, `id`),
   INDEX `auto_idx_user_id`(`user_id`),
   INDEX `auto_idx_user_material`(`user_id`, `material_id`),
+  INDEX `auto_idx_user_video`(`user_id`, `video_id`),
   UNIQUE INDEX `auto_idx_event_id`(`event_id`)
 ) COMMENT = '视频素材实时统计宽表';
