@@ -153,8 +153,7 @@ public class SupplierController {
      * @return 保持原分页顺序并叠加素材统计的记录
      */
     @PostMapping("/videoMaterial/page")
-    public PlatformResult<Page<SupplierVideoMaterialItemRes>> videoMaterialPage(
-            @Valid @RequestBody SupplierVideoMaterialPageReq req) {
+    public PlatformResult<Page<SupplierVideoMaterialItemRes>> videoMaterialPage(@Valid @RequestBody SupplierVideoMaterialPageReq req) {
         return PlatformResult.success(supplierVideoMaterialService.page(req));
     }
 }

@@ -1,15 +1,15 @@
 package com.newzkl.platform.plugin.bi.application.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.biz.content.facade.model.MaterialBusinessItemRpcVO;
-import com.newzkl.platform.base.biz.content.facade.model.MaterialBusinessPageRpcQuery;
+import com.newzkl.platform.base.biz.content.domain.material.MaterialDomain;
+import com.newzkl.platform.base.biz.content.model.query.MaterialQuery;
+import com.newzkl.platform.base.biz.content.model.res.MaterialBizRes;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.content.MaterialEnum;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierVideoMaterialService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
-import com.newzkl.platform.plugin.bi.domain.adapt.api.VideoMaterialBusinessApi;
 import com.newzkl.platform.plugin.bi.domain.service.VideoMaterialStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.VideoMaterialStatInfo;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialOverviewReq;
@@ -33,7 +33,7 @@ public class SupplierVideoMaterialServiceImpl implements SupplierVideoMaterialSe
 
     private final VideoMaterialStatDomain statDomain;
 
-    private final VideoMaterialBusinessApi businessApi;
+    private final MaterialDomain materialDomain;
 
     @Override
     public SupplierVideoMaterialOverviewRes overview(SupplierVideoMaterialOverviewReq req) {
@@ -54,31 +54,14 @@ public class SupplierVideoMaterialServiceImpl implements SupplierVideoMaterialSe
             log.warn("[BI][supplier] 视频素材分页缺少登录账号, fail-closed");
             return new Page<>();
         }
-        MaterialBusinessPageRpcQuery query = toRpcQuery(req == null ? new SupplierVideoMaterialPageReq() : req,
-                supplierId);
-        Page<MaterialBusinessItemRpcVO> source = businessApi.businessPage(query);
-        List<Long> materialIds = source.getRecords().stream().map(MaterialBusinessItemRpcVO::getId).toList();
+        MaterialQuery query = TransferUtils.transfer(req, MaterialQuery.class);
+        Page<MaterialBizRes> source = materialDomain.businessPage(supplierId, query);
+        List<Long> materialIds = source.getRecords().stream().map(MaterialBizRes::getId).toList();
         Map<Long, VideoMaterialStatInfo> stats = statDomain.materialStats(supplierId, materialIds);
         return TransferUtils.transferPage(source, item -> {
             SupplierVideoMaterialItemRes target = TransferUtils.transfer(item, SupplierVideoMaterialItemRes.class);
             target.setStatistics(stats.getOrDefault(item.getId(), new VideoMaterialStatInfo()));
             return target;
         });
-    }
-
-    private MaterialBusinessPageRpcQuery toRpcQuery(SupplierVideoMaterialPageReq req, Long supplierId) {
-        MaterialBusinessPageRpcQuery query = new MaterialBusinessPageRpcQuery();
-        query.setSupplierId(supplierId);
-        query.setPageNo(req.getPageNo());
-        query.setPageSize(req.getPageSize());
-        query.setMediaType(MaterialEnum.MediaType.VIDEO);
-        query.setBizType(MaterialEnum.BizType.SPU_VIDEO);
-        query.setMaterialNo(req.getMaterialNo());
-        query.setSource(req.getSource());
-        query.setAuditStateList(req.getAuditStateList());
-        query.setCreateStartTime(req.getCreateStartTime());
-        query.setCreateEndTime(req.getCreateEndTime());
-        query.addDescSortField("id");
-        return query;
     }
 }
