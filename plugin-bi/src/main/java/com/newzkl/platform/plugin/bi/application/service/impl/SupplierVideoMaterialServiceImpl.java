@@ -6,14 +6,13 @@ import com.newzkl.platform.base.biz.content.model.query.MaterialQuery;
 import com.newzkl.platform.base.biz.content.model.res.MaterialBizRes;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
-import com.newzkl.platform.base.common.ddd.model.enums.content.MaterialEnum;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierVideoMaterialService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.service.VideoMaterialStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.VideoMaterialStatInfo;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialOverviewReq;
-import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialPageReq;
+import com.newzkl.platform.plugin.bi.model.query.SupplierVideoMaterialQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialOverviewRes;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +47,7 @@ public class SupplierVideoMaterialServiceImpl implements SupplierVideoMaterialSe
     }
 
     @Override
-    public Page<SupplierVideoMaterialItemRes> page(SupplierVideoMaterialPageReq req) {
+    public Page<SupplierVideoMaterialItemRes> page(SupplierVideoMaterialQuery req) {
         Long supplierId = SecurityUtils.getAccountId();
         if (supplierId == null) {
             log.warn("[BI][supplier] 视频素材分页缺少登录账号, fail-closed");

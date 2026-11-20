@@ -8,7 +8,7 @@ import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.content.MaterialEnum;
 import com.newzkl.platform.plugin.bi.domain.service.VideoMaterialStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.VideoMaterialStatInfo;
-import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialPageReq;
+import com.newzkl.platform.plugin.bi.model.query.SupplierVideoMaterialQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialItemRes;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -44,7 +44,7 @@ class SupplierVideoMaterialServiceImplTest {
         VideoMaterialStatInfo stat = new VideoMaterialStatInfo();
         stat.setPlayPv(8L);
         when(statDomain.materialStats(7L, List.of(11L, 12L))).thenReturn(Map.of(11L, stat));
-        SupplierVideoMaterialPageReq query = new SupplierVideoMaterialPageReq();
+        SupplierVideoMaterialQuery query = new SupplierVideoMaterialQuery();
         query.setPageNo(3);
         query.setPageSize(2);
         query.setMaterialNo("M-11");

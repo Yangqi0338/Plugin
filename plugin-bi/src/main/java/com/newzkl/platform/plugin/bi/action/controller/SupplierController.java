@@ -11,7 +11,7 @@ import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierOverviewReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialOverviewReq;
-import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierVideoMaterialPageReq;
+import com.newzkl.platform.plugin.bi.model.query.SupplierVideoMaterialQuery;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialItemRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierVideoMaterialOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierDailySalesRes;
@@ -153,7 +153,7 @@ public class SupplierController {
      * @return 保持原分页顺序并叠加素材统计的记录
      */
     @PostMapping("/videoMaterial/page")
-    public PlatformResult<Page<SupplierVideoMaterialItemRes>> videoMaterialPage(@Valid @RequestBody SupplierVideoMaterialPageReq req) {
+    public PlatformResult<Page<SupplierVideoMaterialItemRes>> videoMaterialPage(@Valid @RequestBody SupplierVideoMaterialQuery req) {
         return PlatformResult.success(supplierVideoMaterialService.page(req));
     }
 }
