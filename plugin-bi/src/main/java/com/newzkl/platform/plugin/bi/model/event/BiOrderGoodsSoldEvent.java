@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -36,6 +37,12 @@ public class BiOrderGoodsSoldEvent implements Serializable {
 
     /** 业务真实发生时间(支付成功时刻, 由生产方携带) */
     private LocalDateTime occurredAt;
+
+    /** 视频营销来源ID */
+    private Long videoId;
+
+    /** 订单实付金额 */
+    private Money payAmount;
 
     /** 售出明细(每行 = 一个 SKU 订单行) */
     private List<BiOrderGoodsSoldItem> orderItemList;

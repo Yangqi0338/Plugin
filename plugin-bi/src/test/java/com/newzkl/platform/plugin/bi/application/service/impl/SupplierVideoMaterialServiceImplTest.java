@@ -51,7 +51,7 @@ class SupplierVideoMaterialServiceImplTest {
 
         try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getAccountId).thenReturn(7L);
-            Page<SupplierVideoMaterialItemRes> result = service.page(query);
+            Page<SupplierVideoMaterialItemRes> result = service.page(7L, query);
 
             assertThat(result.getCurrent()).isEqualTo(3);
             assertThat(result.getSize()).isEqualTo(2);

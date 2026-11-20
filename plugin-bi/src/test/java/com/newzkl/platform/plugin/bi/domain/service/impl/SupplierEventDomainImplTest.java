@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import com.newzkl.platform.base.biz.content.domain.video.VideoDomain;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
@@ -46,11 +47,14 @@ class SupplierEventDomainImplTest {
     @Mock
     private BiEventWriteDomain eventWriteDomain;
 
+    @Mock
+    private VideoDomain videoDomain;
+
     private SupplierEventDomainImpl domain;
 
     @BeforeEach
     void setUp() {
-        domain = new SupplierEventDomainImpl(eventWriteDomain);
+        domain = new SupplierEventDomainImpl(eventWriteDomain, videoDomain);
     }
 
     @Test

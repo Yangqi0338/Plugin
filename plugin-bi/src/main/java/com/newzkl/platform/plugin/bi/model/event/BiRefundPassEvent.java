@@ -43,6 +43,9 @@ public class BiRefundPassEvent implements Serializable {
     /** 业务真实发生时间(退款成功时刻) */
     private LocalDateTime occurredAt;
 
+    /** 视频营销来源ID */
+    private Long videoId;
+
     /** 退款明细 */
     private List<BiRefundItem> item;
 

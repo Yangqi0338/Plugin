@@ -2,6 +2,8 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.biz.content.domain.video.VideoDomain;
+import com.newzkl.platform.base.biz.content.model.entity.VideoStatContextDTO;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
@@ -10,6 +12,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.GoodsSalesDO
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.VideoMaterialDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
@@ -31,7 +34,7 @@ import java.util.Objects;
  * 供应商工作台事件写入服务
  *
  * <p>一个事件 fan-out 多张宽表; 宽表行是增量 delta, 查询侧 SUM 还原。
- * 供应商归属、金额、商品与业务时间均由生产端携带, 本服务不反查业务域</p>
+ * 常规交易归属由生产端携带; 视频来源通过 videoId 统计上下文解析</p>
  */
 @Slf4j
 @Service
@@ -39,6 +42,8 @@ import java.util.Objects;
 public class SupplierEventDomainImpl implements SupplierEventDomain {
 
     private final BiEventWriteDomain eventWriteDomain;
+
+    private final VideoDomain videoDomain;
 
     @Override
     public void onOrderPaySuccess(BiOrderGoodsSoldEvent event, String eventId) {
@@ -53,6 +58,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         }
         LocalDateTime occurredAt = event.getOccurredAt();
         String statDate = businessDate(occurredAt);
+        writeVideoPay(event, eventId, occurredAt);
 
         Map<Long, List<BiOrderGoodsSoldItem>> bySupplier = new LinkedHashMap<>();
         for (BiOrderGoodsSoldItem item : items) {
@@ -126,6 +132,7 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         trade.setStatDate(statDate);
         eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, supplierId, event.getId(),
                 BiEventType.SUPPLIER_TRADE_REFUND, occurredAt, eventId + ":trade:" + supplierId);
+        writeVideoRefund(event, eventId, occurredAt);
 
         if (event.getItem() == null) {
             return;
@@ -178,6 +185,48 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         row.setStatDate(businessDate(event.getOccurredAt()));
         eventWriteDomain.write(row, AccountEnum.Client.SUPPLIER, event.getSupplierId(),
                 event.getSettleRecordId(), BiEventType.SUPPLIER_SETTLEMENT, event.getOccurredAt(), eventId);
+    }
+
+    private void writeVideoPay(BiOrderGoodsSoldEvent event, String eventId, LocalDateTime occurredAt) {
+        VideoStatContextDTO context = videoContext(event.getVideoId());
+        if (context == null) {
+            return;
+        }
+        VideoMaterialDO row = new VideoMaterialDO();
+        row.setVideoId(context.getVideoId());
+        row.setMaterialId(context.getMaterialId());
+        row.setDealOrderCount(1L);
+        Money payAmount = event.getPayAmount() == null ? Money.ZERO : event.getPayAmount();
+        row.setPayAmount(payAmount);
+        row.setAttributedPayAmount(payAmount);
+        eventWriteDomain.write(row, AccountEnum.Client.SUPPLIER, context.getSupplierId(), event.getOrderId(),
+                BiEventType.VIDEO_ORDER_PAY, occurredAt, eventId + ":video-pay");
+    }
+
+    private void writeVideoRefund(BiRefundPassEvent event, String eventId, LocalDateTime occurredAt) {
+        VideoStatContextDTO context = videoContext(event.getVideoId());
+        if (context == null) {
+            return;
+        }
+        VideoMaterialDO row = new VideoMaterialDO();
+        row.setVideoId(context.getVideoId());
+        row.setMaterialId(context.getMaterialId());
+        row.setRefundAmount(event.getRefundAmount() == null ? Money.ZERO : event.getRefundAmount());
+        Long factId = event.getOrderId() == null ? event.getId() : event.getOrderId();
+        eventWriteDomain.write(row, AccountEnum.Client.SUPPLIER, context.getSupplierId(), factId,
+                BiEventType.VIDEO_ORDER_REFUND, occurredAt, eventId + ":video-refund");
+    }
+
+    private VideoStatContextDTO videoContext(Long videoId) {
+        if (videoId == null) {
+            return null;
+        }
+        VideoStatContextDTO context = videoDomain.statContext(videoId);
+        if (context == null || context.getSupplierId() == null || context.getMaterialId() == null) {
+            log.warn("[BI][supplier] 视频营销来源无法解析素材归属, 跳过视频成交统计: videoId={}", videoId);
+            return null;
+        }
+        return context;
     }
 
     private void writeSaleRow(Long supplierId, BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item,
