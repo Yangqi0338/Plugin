@@ -85,19 +85,16 @@ public class VideoMaterialStatDomainImpl implements VideoMaterialStatDomain {
         query.addSumField("play_pv", "effective_play_count", "finished_play_count", "product_click_count",
                 "like_count", "comment_count", "deal_order_count", "attributed_pay_amount");
         query.addGroupField("material_id");
-        Map<String, Object> filters = new HashMap<>();
-        filters.put("user_id", supplierId);
-        filters.put("material_id", materialIds);
-        BizCountMap rows = statSumDomain.sumAcrossTables(VideoMaterialDO.class, filters, null, null, query);
-        if (CollUtil.isEmpty(rows)) {
-            return result;
-        }
-        for (Map<String, Object> row : rows) {
-            Long materialId = toLong(row.get("material_id"));
-            VideoMaterialStatInfo stat = result.get(materialId);
-            if (stat == null) {
+        for (Long materialId : result.keySet()) {
+            Map<String, Object> filters = new HashMap<>();
+            filters.put("user_id", supplierId);
+            filters.put("material_id", materialId);
+            BizCountMap rows = statSumDomain.sumAcrossTables(VideoMaterialDO.class, filters, null, null, query);
+            if (CollUtil.isEmpty(rows)) {
                 continue;
             }
+            Map<String, Object> row = rows.getFirst();
+            VideoMaterialStatInfo stat = result.get(materialId);
             stat.setPlayPv(toLong(row.get("play_pv")));
             stat.setPlayUv(toLong(row.get("play_uv")));
             stat.setEffectivePlayCount(toLong(row.get("effective_play_count")));
