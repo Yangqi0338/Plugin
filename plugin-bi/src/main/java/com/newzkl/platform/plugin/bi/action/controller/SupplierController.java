@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.action.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.SupplierBlockchainStatService;
 import com.newzkl.platform.plugin.bi.application.service.SupplierVideoMaterialService;
@@ -154,6 +155,6 @@ public class SupplierController {
      */
     @PostMapping("/videoMaterial/page")
     public PlatformResult<Page<SupplierVideoMaterialItemRes>> videoMaterialPage(@Valid @RequestBody SupplierVideoMaterialQuery req) {
-        return PlatformResult.success(supplierVideoMaterialService.page(req));
+        return PlatformResult.success(supplierVideoMaterialService.page(SecurityUtils.getAccountId(), req));
     }
 }

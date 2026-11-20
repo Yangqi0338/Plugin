@@ -6,6 +6,7 @@ import com.newzkl.platform.base.biz.content.model.query.MaterialQuery;
 import com.newzkl.platform.base.biz.content.model.res.MaterialBizRes;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.content.MaterialEnum;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.SupplierVideoMaterialService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
@@ -47,16 +48,13 @@ public class SupplierVideoMaterialServiceImpl implements SupplierVideoMaterialSe
     }
 
     @Override
-    public Page<SupplierVideoMaterialItemRes> page(SupplierVideoMaterialQuery req) {
-        Long supplierId = SecurityUtils.getAccountId();
-        if (supplierId == null) {
-            log.warn("[BI][supplier] 视频素材分页缺少登录账号, fail-closed");
-            return new Page<>();
-        }
+    public Page<SupplierVideoMaterialItemRes> page(Long accountId, SupplierVideoMaterialQuery req) {
         MaterialQuery query = TransferUtils.transfer(req, MaterialQuery.class);
-        Page<MaterialBizRes> source = materialDomain.businessPage(supplierId, query);
+        query.setBizType(MaterialEnum.BizType.SPU_VIDEO);
+        query.setMediaType(MaterialEnum.MediaType.VIDEO);
+        Page<MaterialBizRes> source = materialDomain.businessPage(accountId, query);
         List<Long> materialIds = source.getRecords().stream().map(MaterialBizRes::getId).toList();
-        Map<Long, VideoMaterialStatInfo> stats = statDomain.materialStats(supplierId, materialIds);
+        Map<Long, VideoMaterialStatInfo> stats = statDomain.materialStats(accountId, materialIds);
         return TransferUtils.transferPage(source, item -> {
             SupplierVideoMaterialItemRes target = TransferUtils.transfer(item, SupplierVideoMaterialItemRes.class);
             target.setStatistics(stats.getOrDefault(item.getId(), new VideoMaterialStatInfo()));

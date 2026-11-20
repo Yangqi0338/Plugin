@@ -22,8 +22,9 @@ public interface SupplierVideoMaterialService {
     /**
      * 查询素材业务分页并叠加累计统计
      *
+     * @param accountId 账号id
      * @param req 素材业务分页条件
      * @return 素材统计分页
      */
-    Page<SupplierVideoMaterialItemRes> page(SupplierVideoMaterialQuery req);
+    Page<SupplierVideoMaterialItemRes> page(Long accountId, SupplierVideoMaterialQuery req);
 }
