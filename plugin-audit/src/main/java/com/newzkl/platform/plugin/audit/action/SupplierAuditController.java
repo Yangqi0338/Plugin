@@ -6,6 +6,7 @@ import com.newzkl.platform.base.biz.account.domain.service.SupplierClientDomain;
 import com.newzkl.platform.base.biz.account.model.req.SupplierQuery;
 import com.newzkl.platform.base.biz.account.model.res.SupplierAuditRes;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.action.auth.EntitlementFree;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
@@ -47,6 +48,7 @@ public class SupplierAuditController {
      * @return 供应商账号主键
      */
     @RoleLimit(client = AccountEnum.Client.SUPPLIER)
+    @EntitlementFree
     @PostMapping("/submit")
     public PlatformResult<Long> submit(@Validated @RequestBody SupplierAuditSubmitCommand command) {
         Long accountId = SecurityUtils.getAccountId();
