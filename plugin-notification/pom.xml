@@ -32,6 +32,15 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>core-redis</artifactId>
         </dependency>
+        <!-- 智能可信动态: 消费 ai:task:finish 落动态行 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base.core</groupId>
+            <artifactId>core-mq-model</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base.core</groupId>
+            <artifactId>core-mq-infrastructure</artifactId>
+        </dependency>
         <!-- 智能可信动态: 单日汇总 XxlJob -->
         <dependency>
             <groupId>com.newzkl.platform.Base.core</groupId>

@@ -11,13 +11,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 /**
  * 智能可信动态查询域实现
  *
  * <p>查询侧渲染模板文案: 写入时算好的脱敏展示码与事件快照主体名直接替换占位符;
- * 关闭类型过滤并预留冗余量, 防过滤后不足条数</p>
+ * 启用类型编码下推库层过滤, 未配置的类型默认开启</p>
  *
  * @author noah
  */
@@ -35,18 +37,21 @@ public class DynamicQueryDomainImpl implements DynamicQueryDomain {
 
     @Override
     public List<DynamicRes> latest(int size) {
-        int limit = Math.min(Math.max(size, 1), MAX_SIZE);
-        // 追加冗余量, 开关过滤与未知类型跳过后仍足条数
-        List<DynamicDO> rows = dynamicRepository.listLatest(limit * 2);
-        List<DynamicRes> result = new ArrayList<>(limit);
+        int limit = Math.clamp(size, 1, MAX_SIZE);
+        // 一次性取回已关闭类型编码, 全量编码取反得启用集合, 未配置的类型默认开启
+        Set<String> disabledCodes = dynamicConfigRepository.listDisabledTypeCodes();
+        List<Integer> enabledCodes = Arrays.stream(DynamicEnum.Type.values())
+                .map(DynamicEnum.Type::getCode)
+                .filter(code -> !disabledCodes.contains(String.valueOf(code)))
+                .toList();
+        if (enabledCodes.isEmpty()) {
+            return List.of();
+        }
+        // 启用类型编码下推库层过滤, 直接取足条数
+        List<DynamicDO> rows = dynamicRepository.listLatest(limit, enabledCodes);
+        List<DynamicRes> result = new ArrayList<>(rows.size());
         for (DynamicDO row : rows) {
-            if (result.size() >= limit) {
-                break;
-            }
             DynamicEnum.Type type = row.getEventType();
-            if (type == null || !dynamicConfigRepository.isEnabled(type.getCode())) {
-                continue;
-            }
             DynamicRes res = new DynamicRes();
             res.setEventType(type.getCode());
             res.setContent(render(type, row));

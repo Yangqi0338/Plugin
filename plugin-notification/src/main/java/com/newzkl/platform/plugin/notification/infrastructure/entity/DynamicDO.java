@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.notification.infrastructure.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import org.dromara.autotable.annotation.ColumnNotNull;
+import org.dromara.autotable.annotation.ColumnType;
 import org.dromara.autotable.annotation.TableIndex;
 import org.dromara.autotable.annotation.TableIndexes;
 import org.dromara.autotable.annotation.enums.IndexTypeEnum;
@@ -34,6 +36,7 @@ public class DynamicDO extends BaseDO {
      *
      * @ext 1xx 上链场景, 2xx 核验场景, 3xx AI 场景预留
      */
+    @ColumnNotNull(true)
     private DynamicEnum.Type eventType;
 
     /**
@@ -41,6 +44,7 @@ public class DynamicDO extends BaseDO {
      *
      * @ext 1 原始行, 2 汇总行
      */
+    @ColumnNotNull(true)
     private DynamicEnum.Kind kind;
 
     /**
@@ -48,20 +52,24 @@ public class DynamicDO extends BaseDO {
      *
      * @ext 逐条行为 true, 统计原始行为 false, 汇总行为 true
      */
+    @ColumnNotNull(true)
     private Boolean visible;
 
     /**
      * 业务单据编号
      *
-     * @ext 单据号/SPU编码/存证号原文, 汇总行固定 SUMMARY
+     * @ext 单据号/SPU编码/存证号原文, 汇总行固定 SUMMARY, 唯一键成分
      */
+    @ColumnNotNull(true)
+    @ColumnType(length = 64)
     private String bizNo;
 
     /**
      * 脱敏展示码
      *
-     * @ext 写入时按类型规则算好, 查询侧直接渲染
+     * @ext 写入时按类型规则算好, 查询侧直接渲染, 统计类型无展示码可空
      */
+    @ColumnType(length = 64)
     private String displayNo;
 
     /**
@@ -88,8 +96,9 @@ public class DynamicDO extends BaseDO {
     /**
      * 业务事件时间
      *
-     * @ext 汇总行为当日零点, 展示排序依据
+     * @ext 汇总行为当日零点, 展示排序依据, 唯一键成分
      */
+    @ColumnNotNull(true)
     private LocalDateTime bizTime;
 
     /**
@@ -97,5 +106,7 @@ public class DynamicDO extends BaseDO {
      *
      * @ext yyyy-MM-dd, 统计窗口与汇总去重用
      */
+    @ColumnNotNull(true)
+    @ColumnType(length = 10)
     private String eventDate;
 }

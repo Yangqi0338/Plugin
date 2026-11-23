@@ -12,9 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 智能可信动态控制器
- *
- * <p>工作台跑马灯轮询入口, 全局动态不绑定登录态, 各端登录用户可调</p>
+ * 跑马灯
  *
  * @author noah
  */

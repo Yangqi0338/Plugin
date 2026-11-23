@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.notification.domain.adapt.repository;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicConfigDO;
 
 import java.util.List;
+import java.util.Set;
 
 /**
  * 动态类型开关配置仓储
@@ -18,6 +19,13 @@ public interface DynamicConfigRepository {
      * @return 配置行不存在默认启用, 存在按配置
      */
     boolean isEnabled(Integer typeCode);
+
+    /**
+     * 查已关闭的类型编码集合
+     *
+     * @return 已关闭的类型编码集合, 未配置的类型不在其中即默认启用
+     */
+    Set<String> listDisabledTypeCodes();
 
     /**
      * 查全部配置行

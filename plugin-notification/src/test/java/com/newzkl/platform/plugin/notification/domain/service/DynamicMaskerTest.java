@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.notification.domain.service;
 
+import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -16,26 +17,44 @@ class DynamicMaskerTest {
     @Test
     @DisplayName("保留前2后4中间打码")
     void maskOrderNo() {
-        assertEquals("DD****0871", DynamicMasker.mask("DD12340871", 2, 4));
+        // GOODS_CHAIN_DETAIL headKeep=2 tailKeep=4
+        assertEquals("DD****0871", DynamicMasker.mask("DD12340871", DynamicEnum.Type.GOODS_CHAIN_DETAIL));
     }
 
     @Test
     @DisplayName("保留前3后4中间打码")
     void maskSpuCode() {
-        assertEquals("SPU***4567", DynamicMasker.mask("SPU1234567", 3, 4));
+        // GOODS_CHAIN_SPU headKeep=3 tailKeep=4
+        assertEquals("SPU***4567", DynamicMasker.mask("SPU1234567", DynamicEnum.Type.GOODS_CHAIN_SPU));
     }
 
     @Test
     @DisplayName("null 与空串返回原文")
     void maskEmpty() {
-        assertEquals(null, DynamicMasker.mask(null, 2, 4));
-        assertEquals("", DynamicMasker.mask("", 2, 4));
+        assertEquals(null, DynamicMasker.mask(null, DynamicEnum.Type.PAY_CERT));
+        assertEquals("", DynamicMasker.mask("", DynamicEnum.Type.PAY_CERT));
     }
 
     @Test
     @DisplayName("长度不足时保留尾部其余打码")
     void maskShort() {
-        assertEquals("*BC", DynamicMasker.mask("ABC", 1, 2));
-        assertEquals("**C", DynamicMasker.mask("ABC", 2, 4));
+        // PAY_CERT 2/4, 长度3不足保留位之和, 保留尾部1位
+        assertEquals("**C", DynamicMasker.mask("ABC", DynamicEnum.Type.PAY_CERT));
+        // GOODS_CHAIN_SPU 3/4, 长度4不足保留位之和, 保留尾部1位
+        assertEquals("***D", DynamicMasker.mask("ABCD", DynamicEnum.Type.GOODS_CHAIN_SPU));
+    }
+
+    @Test
+    @DisplayName("AI供应商账号ID保留前2后4")
+    void maskAiAccountId() {
+        // AI_IMAGE_SUPPLIER headKeep=2 tailKeep=4, 源串为账号 ID 字符串
+        assertEquals("12****1234", DynamicMasker.mask("1234561234", DynamicEnum.Type.AI_IMAGE_SUPPLIER));
+    }
+
+    @Test
+    @DisplayName("AI SPU源串保留SPU前缀与后4位")
+    void maskAiSpu() {
+        // AI_IMAGE_MAIN_OPT headKeep=3 tailKeep=4, 源串为 "SPU"+商品 ID
+        assertEquals("SPU****6243", DynamicMasker.mask("SPU12346243", DynamicEnum.Type.AI_IMAGE_MAIN_OPT));
     }
 }

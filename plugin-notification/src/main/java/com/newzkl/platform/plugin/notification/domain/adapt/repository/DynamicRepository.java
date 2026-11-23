@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.notification.domain.adapt.repository;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
 import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -16,17 +17,17 @@ public interface DynamicRepository {
      * 插入动态, 唯一键冲突视为重复静默跳过
      *
      * @param dynamicDO 动态行
-     * @return true 插入成功, false 唯一键冲突已存在
      */
-    boolean insertIgnoreDuplicate(DynamicDO dynamicDO);
+    void insertIgnoreDuplicate(DynamicDO dynamicDO);
 
     /**
-     * 查最新可见动态
+     * 查最新可见动态, 库层按类型过滤
      *
-     * @param limit 条数
+     * @param limit     条数
+     * @param typeCodes 启用的类型编码集合
      * @return 可见动态集合, 按业务事件时间倒序
      */
-    List<DynamicDO> listLatest(int limit);
+    List<DynamicDO> listLatest(int limit, Collection<Integer> typeCodes);
 
     /**
      * 按类型与日期查隐藏原始行
