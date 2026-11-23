@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -36,13 +37,15 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
     }
 
     /**
-     * 查最新可见动态
+     * 查最新可见动态, 按类型编码过滤
      *
-     * @param limit 条数
+     * @param limit     条数
+     * @param typeCodes 启用的类型编码集合
      * @return 可见动态集合, 按业务事件时间倒序
      */
-    default List<DynamicDO> listLatest(int limit) {
+    default List<DynamicDO> listLatest(int limit, Collection<Integer> typeCodes) {
         BaseLambdaQueryWrapper<DynamicDO> lw = getLw(true, null);
+        lw.notEmptyIn(DynamicDO::getEventType, typeCodes);
         lw.last("limit " + limit);
         return selectList(lw);
     }

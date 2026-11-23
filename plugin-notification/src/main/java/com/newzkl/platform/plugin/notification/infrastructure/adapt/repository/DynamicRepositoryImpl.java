@@ -9,6 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -24,20 +25,19 @@ public class DynamicRepositoryImpl implements DynamicRepository {
     private final DynamicDAO dynamicDAO;
 
     @Override
-    public boolean insertIgnoreDuplicate(DynamicDO dynamicDO) {
+    public void insertIgnoreDuplicate(DynamicDO dynamicDO) {
         try {
-            return dynamicDAO.insert(dynamicDO) > 0;
+            dynamicDAO.insert(dynamicDO);
         } catch (DuplicateKeyException e) {
             // 唯一键 (event_type, biz_no, biz_time) 冲突 = 重复事件幂等跳过
             log.info("动态重复写入跳过, eventType : {}, bizNo : {}, bizTime : {}",
                     dynamicDO.getEventType(), dynamicDO.getBizNo(), dynamicDO.getBizTime());
-            return false;
         }
     }
 
     @Override
-    public List<DynamicDO> listLatest(int limit) {
-        return dynamicDAO.listLatest(limit);
+    public List<DynamicDO> listLatest(int limit, Collection<Integer> typeCodes) {
+        return dynamicDAO.listLatest(limit, typeCodes);
     }
 
     @Override

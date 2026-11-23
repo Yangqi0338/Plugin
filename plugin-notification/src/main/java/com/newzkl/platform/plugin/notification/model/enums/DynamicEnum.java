@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.EnumValue;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.newzkl.platform.base.common.core.model.enums.IEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
+import com.newzkl.platform.plugin.notification.model.event.AiTaskFinishEvent;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
@@ -57,7 +58,7 @@ public class DynamicEnum {
     /**
      * 动态类型
      *
-     * <p>编码分段: 1xx 上链场景(blockchain:on), 2xx 核验场景(blockchain:verify, 仅通过), 3xx AI 场景二期预留</p>
+     * <p>编码分段: 1xx 上链场景(blockchain:on), 2xx 核验场景(blockchain:verify, 仅通过), 3xx AI 场景(ai:task:finish)</p>
      */
     @Getter
     @AllArgsConstructor
@@ -94,7 +95,23 @@ public class DynamicEnum {
         ORDER_VERIFY(203, Strategy.ITEM, 2, 4, "订单核验", "可信核验 订单 [{displayNo}] 全链路存证核验通过"),
         /** 批量核验 */
         VERIFY_BATCH_DAILY(210, Strategy.STAT, 0, 0, "批量核验", "可信核验 今日已完成 {metric} 次存证核验"),
-        // ===== 3xx AI 场景(二期预留, 本期不定义值)=====
+        // ===== 3xx AI 场景(tag=ai:task:finish, 仅成功)=====
+        /** AI生图-供应商营销图 */
+        AI_IMAGE_SUPPLIER(301, Strategy.ITEM, 2, 4, "AI生图-供应商营销图", "供应商 [{displayNo}] 已生成 [{metric}] 张商品营销图"),
+        /** AI生图-场景图择优 */
+        AI_IMAGE_SCENE(302, Strategy.ITEM, 0, 0, "AI生图-场景图择优", "[{metric}] 张商品场景图已生成并择优至素材库"),
+        /** AI生图-SPU主图优化 */
+        AI_IMAGE_MAIN_OPT(303, Strategy.ITEM, 3, 4, "AI生图-SPU主图优化", "商品 [{displayNo}] 主图优化任务已完成"),
+        /** AI生视频-供应商推广视频 */
+        AI_VIDEO_SUPPLIER(304, Strategy.ITEM, 2, 4, "AI生视频-供应商推广视频", "供应商 [{displayNo}] 已生成 [{metric}] 条商品推广视频"),
+        /** AI生视频-SPU讲解视频 */
+        AI_VIDEO_SPU(305, Strategy.ITEM, 3, 4, "AI生视频-SPU讲解视频", "商品 [{displayNo}] 讲解视频生成完成"),
+        /** AI标题-SPU标题方案 */
+        AI_TITLE_SPU(307, Strategy.ITEM, 3, 4, "AI标题-SPU标题方案", "商品 [{displayNo}] 已生成 [{metric}] 组标题方案"),
+        /** AI标题-单日 */
+        AI_TITLE_DAILY(308, Strategy.STAT, 0, 0, "AI标题-单日", "助手 今日已生成 [{metric}] 组商品标题建议"),
+        /** AI任务汇总-单日 */
+        AI_TASK_SUMMARY_DAILY(309, Strategy.STAT, 0, 0, "AI任务汇总-单日", "任务 今日已完成 [{metric}] 次商品智能创作"),
         ;
         @EnumValue
         @JsonValue
@@ -168,6 +185,30 @@ public class DynamicEnum {
                 case GOODS_AUDIT -> List.of(GOODS_VERIFY, VERIFY_BATCH_DAILY);
                 case ORDER_PAY, LOGISTICS_DELIVERY, LOGISTICS_SIGNED, ORDER_RECEIVE, ORDER_SETTLE ->
                         List.of(ORDER_VERIFY, VERIFY_BATCH_DAILY);
+            };
+        }
+
+        /**
+         * AI 任务完成事件映射的动态类型集合
+         *
+         * <p>每个成功事件恒含 AI 任务汇总隐藏行(标题除外, 单独记 308); 场景无 SPU 绑定时
+         * 跳过依赖 SPU 展示码的逐条行, 待生图/标题任务供数后在此补挂对应类型</p>
+         *
+         * @param scene 完成事件场景代码
+         * @param spuId 关联商品 ID, 可空
+         * @return 映射的 1..N 个类型, 未知场景返回空集合
+         */
+        public static List<Type> fromAi(String scene, Long spuId) {
+            return switch (scene == null ? "" : scene) {
+                case AiTaskFinishEvent.SCENE_IMAGE_SCENE -> List.of(AI_IMAGE_SUPPLIER, AI_IMAGE_SCENE, AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_IMAGE_MAIN -> List.of(AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_VIDEO -> spuId == null
+                        ? List.of(AI_VIDEO_SUPPLIER, AI_TASK_SUMMARY_DAILY)
+                        : List.of(AI_VIDEO_SUPPLIER, AI_VIDEO_SPU, AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_TITLE -> List.of(AI_TITLE_DAILY);
+                case AiTaskFinishEvent.SCENE_IMAGE_WHITE_BG, AiTaskFinishEvent.SCENE_IMAGE_DETAIL,
+                        AiTaskFinishEvent.SCENE_IMAGE_DESIGN -> List.of(AI_TASK_SUMMARY_DAILY);
+                default -> List.of();
             };
         }
     }

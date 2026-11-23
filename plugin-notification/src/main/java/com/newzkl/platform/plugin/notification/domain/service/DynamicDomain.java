@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.notification.domain.service;
 
+import com.newzkl.platform.plugin.notification.model.event.AiTaskFinishEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicOnChainEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicVerifyEvent;
 
@@ -29,6 +30,15 @@ public interface DynamicDomain {
      * @param event 存证核验事件
      */
     void collectVerify(DynamicVerifyEvent event);
+
+    /**
+     * AI 任务完成事件转写动态
+     *
+     * <p>按完成事件场景映射 1..N 条动态(逐条可见 + 统计隐藏原始行); 幂等, 异常自兜不影响调用方</p>
+     *
+     * @param event AI 任务完成事件
+     */
+    void collectAi(AiTaskFinishEvent event);
 
     /**
      * 单日统计汇总

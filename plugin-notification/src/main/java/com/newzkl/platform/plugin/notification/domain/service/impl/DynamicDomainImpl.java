@@ -1,10 +1,12 @@
 package com.newzkl.platform.plugin.notification.domain.service.impl;
 
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicConfigRepository;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicRepository;
 import com.newzkl.platform.plugin.notification.domain.service.DynamicDomain;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
 import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
+import com.newzkl.platform.plugin.notification.model.event.AiTaskFinishEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicOnChainEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicVerifyEvent;
 import com.newzkl.platform.plugin.notification.domain.service.DynamicMasker;
@@ -21,9 +23,6 @@ import java.util.Objects;
 
 /**
  * 智能可信动态写入域实现
- *
- * <p>写入走独立事务(REQUIRES_NEW)且异常自兜, 不影响装饰器与调用方主链路;
- * 唯一键 (event_type, biz_no, biz_time) 冲突按重复事件幂等跳过</p>
  *
  * @author noah
  */
@@ -80,6 +79,59 @@ public class DynamicDomainImpl implements DynamicDomain {
         } catch (Exception e) {
             log.warn("核验动态写入失败, bizType : {}, bizNo : {}", event.getBizType(), event.getBizNo(), e);
         }
+    }
+
+    /**
+     * AI 任务完成事件转写动态
+     *
+     * <p>按事件场景映射 1..N 条动态; 供应商展示码脱敏账号 ID, SPU 展示码脱敏 "SPU"+商品 ID;
+     * 生成数量类逐条行透传事件数量, 统计类型落隐藏原始行由汇总 Job 聚合</p>
+     */
+    @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
+    public void collectAi(AiTaskFinishEvent event) {
+        try {
+            if (event == null || event.getScene() == null) {
+                return;
+            }
+            for (DynamicEnum.Type type : DynamicEnum.Type.fromAi(event.getScene(), event.getSpuId())) {
+                collectOne(type, PurseEnum.User.SUPPLIER.getCode(), event.getTaskNo(), event.getFinishTime(),
+                        aiMetric(type, event.getQuantity()), aiDisplaySource(type, event), null);
+            }
+        } catch (Exception e) {
+            // 消费器已兜, 此处防其他调用点漏兜
+            log.warn("AI 动态写入失败, scene : {}, taskNo : {}", event.getScene(), event.getTaskNo(), e);
+        }
+    }
+
+    /**
+     * AI 逐条行的统计数值
+     *
+     * @param type     动态类型
+     * @param quantity 事件成功数量
+     * @return 生成数量类类型透传事件数量, 其余传 null
+     */
+    private static Long aiMetric(DynamicEnum.Type type, Integer quantity) {
+        if (type != DynamicEnum.Type.AI_IMAGE_SUPPLIER && type != DynamicEnum.Type.AI_IMAGE_SCENE
+                && type != DynamicEnum.Type.AI_VIDEO_SUPPLIER && type != DynamicEnum.Type.AI_TITLE_SPU) {
+            return null;
+        }
+        return quantity == null ? null : quantity.longValue();
+    }
+
+    /**
+     * AI 逐条行的脱敏源串
+     *
+     * @param type  动态类型
+     * @param event 完成事件
+     * @return 供应商类型脱敏账号 ID, SPU 类型脱敏 "SPU"+商品 ID, 其余无展示码
+     */
+    private static String aiDisplaySource(DynamicEnum.Type type, AiTaskFinishEvent event) {
+        return switch (type) {
+            case AI_IMAGE_SUPPLIER, AI_VIDEO_SUPPLIER -> String.valueOf(event.getAccountId());
+            case AI_IMAGE_MAIN_OPT, AI_VIDEO_SPU, AI_TITLE_SPU -> "SPU" + event.getSpuId();
+            default -> null;
+        };
     }
 
     /**
@@ -146,8 +198,7 @@ public class DynamicDomainImpl implements DynamicDomain {
         row.setKind(DynamicEnum.Kind.RAW);
         row.setVisible(type.getStrategy() == DynamicEnum.Strategy.ITEM);
         row.setBizNo(bizNo);
-        row.setDisplayNo(type.getStrategy() == DynamicEnum.Strategy.ITEM
-                ? DynamicMasker.mask(displaySource, type.getHeadKeep(), type.getTailKeep()) : null);
+        row.setDisplayNo(type.getStrategy() == DynamicEnum.Strategy.ITEM ? DynamicMasker.mask(displaySource, type) : null);
         row.setAccountType(accountType);
         row.setMetricValue(metric);
         row.setBizTime(occurredAt);
@@ -161,9 +212,9 @@ public class DynamicDomainImpl implements DynamicDomain {
      *
      * <p>以 bizNo 固定 SUMMARY、bizTime 当日零点占用唯一键防重复汇总</p>
      *
-     * @param type    动态类型
+     * @param type      动态类型
      * @param eventDate 事件日期 yyyy-MM-dd
-     * @param metric  统计数值
+     * @param metric    统计数值
      * @return 待插入汇总行
      */
     private DynamicDO summaryRow(DynamicEnum.Type type, String eventDate, long metric) {

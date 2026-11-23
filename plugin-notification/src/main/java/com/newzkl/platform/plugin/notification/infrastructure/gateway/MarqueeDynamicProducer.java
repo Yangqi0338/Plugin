@@ -20,15 +20,6 @@ import java.util.Set;
 /**
  * 智能可信动态装饰器生产者
  *
- * <p>继承上链钩子生产者, 保住 {@code BlockchainMQProducer#syncSend} 发送前的
- * {@code interceptMessageSend} 上链钩子链路;
- * 覆写发送成功钩子 {@code doAfterSyncSend}, 命中动态事件 tag 时旁路写动态:
- * 同步/顺序/异步与事务消息(提交后投递)、补偿任务重发的真实发送成功点全部收敛于此,
- * 发送失败不触发, 留给补偿任务重发成功后补写;
- * 写入走域服务独立事务(REQUIRES_NEW) + 异常自兜, 不影响 MQ 发送主链路;
- * 本类装配时是全应用唯一 {@code @Primary} 的 {@code AbstractMQProducer},
- * 拔除本插件后由 {@code BlockchainMQProducer} 的 {@code @Primary} 兜底</p>
- *
  * @author noah
  */
 @Slf4j
@@ -47,10 +38,6 @@ public class MarqueeDynamicProducer extends BlockchainMQProducer {
 
     /**
      * 真实发送成功后的统一旁路写动态
-     *
-     * <p>调用点均为发送成功之后: 事务路径在事务提交后的投递回调中, 业务事务已结束,
-     * 域服务 REQUIRES_NEW 独立事务直接执行, 不再二次挂事务回调;
-     * 上链钩子(发送前)由父类 {@code syncSend} 覆写承担, 与本钩子(发送成功后)前后衔接互不干扰</p>
      *
      * @param message    已发送的 RocketMQ 消息体
      * @param sendResult 发送结果

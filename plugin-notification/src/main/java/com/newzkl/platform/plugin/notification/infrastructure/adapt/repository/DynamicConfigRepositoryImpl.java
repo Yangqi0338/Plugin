@@ -7,6 +7,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 动态类型开关配置仓储实现
@@ -23,6 +25,13 @@ public class DynamicConfigRepositoryImpl implements DynamicConfigRepository {
     public boolean isEnabled(Integer typeCode) {
         DynamicConfigDO config = dynamicConfigDAO.getByTypeCode(String.valueOf(typeCode));
         return config == null || Boolean.TRUE.equals(config.getEnabled());
+    }
+
+    @Override
+    public Set<String> listDisabledTypeCodes() {
+        return dynamicConfigDAO.selectList(dynamicConfigDAO.getLw(null, Boolean.FALSE)).stream()
+                .map(DynamicConfigDO::getTypeCode)
+                .collect(Collectors.toSet());
     }
 
     @Override
