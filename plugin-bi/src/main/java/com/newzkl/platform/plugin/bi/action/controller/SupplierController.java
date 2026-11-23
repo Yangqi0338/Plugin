@@ -8,6 +8,8 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.SupplierBlockchainStatService;
 import com.newzkl.platform.plugin.bi.application.service.SupplierVideoMaterialService;
 import com.newzkl.platform.plugin.bi.application.service.SupplierWorkbenchService;
+import com.newzkl.platform.plugin.bi.application.service.SupplierMarketOverviewService;
+import com.newzkl.platform.plugin.bi.model.res.supplier.SupplierMarketOverviewRes;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierDailySalesReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierGoodsSalesTopReq;
 import com.newzkl.platform.plugin.bi.model.req.supplier.SupplierOverviewReq;
@@ -46,6 +48,18 @@ public class SupplierController {
     private final SupplierBlockchainStatService supplierBlockchainStatService;
 
     private final SupplierVideoMaterialService supplierVideoMaterialService;
+
+    private final SupplierMarketOverviewService supplierMarketOverviewService;
+
+    /**
+     * 查询当前供应商绑定市场的商品总览
+     *
+     * @return 市场名称和商品选品指标
+     */
+    @PostMapping("/marketGoods/overview")
+    public PlatformResult<SupplierMarketOverviewRes> marketGoodsOverview() {
+        return PlatformResult.success(supplierMarketOverviewService.overview());
+    }
 
     /**
      * 供应商工作台经营总览
