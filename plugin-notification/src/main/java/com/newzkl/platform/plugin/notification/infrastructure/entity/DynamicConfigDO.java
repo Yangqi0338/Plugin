@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import org.dromara.autotable.annotation.ColumnNotNull;
+import org.dromara.autotable.annotation.ColumnType;
 
 /**
  * 动态类型开关配置
@@ -22,11 +24,16 @@ public class DynamicConfigDO extends BaseDO {
      *
      * @ext DynamicEnum.Type 编码字符串, 唯一
      */
+    @ColumnNotNull(true)
+    @ColumnType(length = 32)
     private String typeCode;
 
     /**
      * 是否启用
+     *
+     * @ext 缺行默认启用, 行内值以写入为准
      */
+    @ColumnNotNull(true)
     private Boolean enabled;
 
     /**
