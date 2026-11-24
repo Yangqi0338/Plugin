@@ -4,11 +4,13 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletSpi;
+import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletCategory;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
+import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
 import com.newzkl.platform.plugin.scm.model.PalletCategoryQuery;
@@ -38,6 +40,9 @@ public class PalletGoodsService {
     @Autowired
     private GoodsPalletSpi goodsPalletSpi;
 
+    @Autowired
+    private SpuRepository spuRepository;
+
     /**
      * 货盘 SPU 分页
      *
@@ -55,8 +60,8 @@ public class PalletGoodsService {
         if (cn.hutool.core.util.StrUtil.isNotBlank(spuQuery.getSpuName())) {
             req.put("spuName", spuQuery.getSpuName());
         }
-        if (spuQuery.getSpuState() != null) {
-            req.put("spuState", spuQuery.getSpuState());
+        if (spuQuery.getCategoryId() != null) {
+            req.put("categoryId", spuQuery.getCategoryId());
         }
 
         // 调用 platform openapi storeGoodsList
@@ -88,6 +93,13 @@ public class PalletGoodsService {
         for (Map<String, Object> record : recordList) {
             ApiSpuDetailVO detail = JSONUtil.toBean(JSONUtil.toJsonStr(record), ApiSpuDetailVO.class);
             if (detail != null) {
+                // 设置 choose 字段：查询该商品是否已存在于本地商品库
+                if (detail.getSpu() != null && detail.getSpu().getOutSpuId() != null) {
+                    Long existSpuId = spuRepository.spuId(SpuEnum.ChannelType.OUT, detail.getSpu().getOutSpuId());
+                    detail.setChoose(existSpuId != null);
+                } else {
+                    detail.setChoose(false);
+                }
                 detailList.add(detail);
             }
         }

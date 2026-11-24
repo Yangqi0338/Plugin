@@ -26,6 +26,6 @@ public class PalletSpuQuery extends PageQuery {
     /** 商品名称关键字 */
     private String spuName;
 
-    /** 商品上下架状态 (0 上架 / 1 下架) */
-    private Integer spuState;
+    /** 类目 ID */
+    private Long categoryId;
 }
