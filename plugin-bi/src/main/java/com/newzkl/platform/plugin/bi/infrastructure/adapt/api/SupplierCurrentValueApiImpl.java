@@ -7,7 +7,7 @@ import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.query.SpuQuery;
 import com.newzkl.platform.base.biz.market.domain.adapt.repository.GoodsRelationRepository;
-import com.newzkl.platform.base.biz.market.model.dto.relation.GoodsRelationQuery;
+import com.newzkl.platform.base.biz.market.model.dto.relation.MarketRelationQuery;
 import com.newzkl.platform.base.biz.market.model.dto.relation.MarketGoodsRelationDTO;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.OrderRepository;
 import com.newzkl.platform.base.biz.order.domain.adapt.repository.RefundRepository;
@@ -201,7 +201,7 @@ public class SupplierCurrentValueApiImpl implements SupplierCurrentValueApi {
     }
 
     private int countDistributedMarkets(List<Long> spuIds) {
-        GoodsRelationQuery query = new GoodsRelationQuery();
+        MarketRelationQuery query = new MarketRelationQuery();
         query.setTargetIdList(spuIds);
         query.setRelationType(GoodsRelationEnum.GoodsRelation.MARKET_GOODS);
         List<MarketGoodsRelationDTO> relations = goodsRelationRepository.queryGoodsRelationListByDTO(query);
