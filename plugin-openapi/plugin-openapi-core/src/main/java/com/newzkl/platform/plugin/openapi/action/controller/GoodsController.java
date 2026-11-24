@@ -6,9 +6,10 @@ import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.GoldVO;
-
+import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.redis.RedisEnum;
 import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
+import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
@@ -17,6 +18,7 @@ import com.newzkl.platform.base.common.ddd.facade.ApiSpuStateVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.facade.MarketRpcVO;
 import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.market.MarketEnum;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
@@ -165,7 +167,7 @@ public class GoodsController {
     @PostMapping(OpenApiPaths.Goods.STORE_GOODS_LIST)
     public PlatformResult<Page<ApiSpuDetailVO>> storeGoodsList(@RequestBody @Validated GoodsCmd.StoreGoodsListReq req) {
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
-
+        SecurityContextHolder.set(TokenConstants.DETAILS_CLIENT, AccountEnum.Client.CHANNEL);
         SelectListApiReq apiReq = new SelectListApiReq();
         apiReq.setPageNo(req.getPageNo());
         apiReq.setPageSize(req.getPageSize());
