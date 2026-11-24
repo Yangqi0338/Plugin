@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.notification.infrastructure.dao;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
+import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -40,11 +41,15 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
      *
      * @param limit     条数
      * @param typeCodes 启用的类型编码集合
-     * @return 动态集合, 按业务事件时间倒序
+     * @return 动态集合, 按业务事件时间倒序; 308 只返回 SUMMARY 汇总行, 不返回统计源行
      */
     default List<DynamicDO> listLatest(int limit, Collection<Integer> typeCodes) {
         BaseLambdaQueryWrapper<DynamicDO> lw = getLw(null);
         lw.notEmptyIn(DynamicDO::getEventType, typeCodes);
+        // 308 统计源行不进 feed, 只返回其 SUMMARY 汇总行
+        lw.and(w -> w.ne(DynamicDO::getEventType, DynamicEnum.Type.AI_TITLE_DAILY.getCode())
+                .or(o -> o.eq(DynamicDO::getEventType, DynamicEnum.Type.AI_TITLE_DAILY.getCode())
+                        .eq(DynamicDO::getBizNo, "SUMMARY")));
         lw.last("limit " + limit);
         return selectList(lw);
     }
@@ -64,21 +69,21 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
     }
 
     /**
-     * 按类型与日期去重业务单号统计行数
+     * 按类型与日期对原始行统计数值求和
      *
      * @param typeCodes 类型编码集合
      * @param eventDate 事件日期
-     * @return 去重业务单号数
+     * @return metric_value 之和, 无数据返回 0
      */
     @Select("""
             <script>
-            SELECT COUNT(DISTINCT biz_no) FROM notification_dynamic
-            WHERE event_date = #{eventDate}
+            SELECT COALESCE(SUM(metric_value), 0) FROM notification_dynamic
+            WHERE biz_no != 'SUMMARY' AND event_date = #{eventDate}
               AND event_type IN
               <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
             </script>
             """)
-    long countDistinctBizNo(@Param("typeCodes") Collection<Integer> typeCodes, @Param("eventDate") String eventDate);
+    long sumMetricValue(@Param("typeCodes") Collection<Integer> typeCodes, @Param("eventDate") String eventDate);
 
     /**
      * 按类型与日期取行统计数值最大值
@@ -113,7 +118,7 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
                             THEN MAX(CASE WHEN event_type = #{videoTypeCode} THEN metric_value ELSE 0 END)
                             ELSE 1 END AS per_event
                 FROM notification_dynamic
-                WHERE event_date = #{eventDate}
+                WHERE biz_no != 'SUMMARY' AND event_date = #{eventDate}
                   AND event_type IN
                   <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
                 GROUP BY biz_no
@@ -121,7 +126,8 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
             </script>
             """)
     long sumTaskCount(@Param("typeCodes") Collection<Integer> typeCodes,
-                      @Param("videoTypeCode") Integer videoTypeCode, @Param("eventDate") String eventDate);
+                      @Param("videoTypeCode") Integer videoTypeCode,
+                      @Param("eventDate") String eventDate);
 
     /**
      * 汇总行插入或按唯一键更新

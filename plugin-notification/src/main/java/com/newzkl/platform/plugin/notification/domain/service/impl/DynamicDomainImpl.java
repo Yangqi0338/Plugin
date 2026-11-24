@@ -110,8 +110,8 @@ public class DynamicDomainImpl implements DynamicDomain {
     private static Long aiMetric(DynamicEnum.Type type, AiTaskFinishEvent event) {
         Integer quantity = event.getQuantity();
         return switch (type) {
-            case AI_IMAGE_SUPPLIER, AI_IMAGE_SCENE, AI_IMAGE_GOODS_SUPPLIER, AI_VIDEO_SUPPLIER,
-                    AI_VIDEO_BATCH, AI_TITLE_SPU, AI_TITLE_SUPPLIER -> quantity == null ? null : quantity.longValue();
+            case AI_IMAGE_SUPPLIER, AI_IMAGE_SCENE, AI_VIDEO_SUPPLIER,
+                    AI_VIDEO_BATCH, AI_TITLE_DAILY -> quantity == null ? null : quantity.longValue();
             default -> null;
         };
     }
@@ -125,9 +125,8 @@ public class DynamicDomainImpl implements DynamicDomain {
      */
     private static String aiDisplaySource(DynamicEnum.Type type, AiTaskFinishEvent event) {
         return switch (type) {
-            case AI_IMAGE_SUPPLIER, AI_IMAGE_GOODS_SUPPLIER, AI_VIDEO_SUPPLIER, AI_TITLE_SUPPLIER ->
-                    String.valueOf(event.getAccountId());
-            case AI_IMAGE_MAIN_OPT, AI_VIDEO_SPU, AI_TITLE_SPU ->
+            case AI_IMAGE_SUPPLIER, AI_VIDEO_SUPPLIER -> String.valueOf(event.getAccountId());
+            case AI_IMAGE_MAIN_OPT, AI_VIDEO_SPU ->
                     event.getSpuId() == null ? null : String.valueOf(event.getSpuId());
             default -> null;
         };
@@ -151,7 +150,7 @@ public class DynamicDomainImpl implements DynamicDomain {
             List<Integer> typeCodes = source.sources().stream().map(DynamicEnum.Type::getCode).toList();
             long metric = switch (source.mode()) {
                 case COUNT -> dynamicRepository.countRows(typeCodes, eventDate);
-                case DISTINCT_BIZ_NO -> dynamicRepository.countDistinctBizNo(typeCodes, eventDate);
+                case SUM_METRIC -> dynamicRepository.sumMetricValue(typeCodes, eventDate);
                 case MAX_METRIC -> {
                     Long max = dynamicRepository.maxMetricValue(typeCodes, eventDate);
                     yield max == null ? 0L : max;
@@ -182,14 +181,14 @@ public class DynamicDomainImpl implements DynamicDomain {
      * 事件转动态行公共列
      *
      * @param event 单条事件转写参数
-     * @return 待插入动态行 (仅逐条展示行, 统计类数据由汇总 Job 按展示行聚合, 事件侧不落隐藏行)
+     * @return 待插入动态行 (展示行按 event_type 策略区分; 标题 308 源行以 biz_no 非 SUMMARY 区分, 查询侧不返回)
      */
     private DynamicDO baseRow(DynamicRawEvent event) {
         DynamicEnum.Type type = event.type();
         DynamicDO row = new DynamicDO();
         row.setEventType(type);
         row.setBizNo(event.bizNo());
-        row.setDisplayNo(event.displaySource());
+        row.setDisplayNo(type.getStrategy() == DynamicEnum.Strategy.ITEM ? event.displaySource() : null);
         row.setAccountType(event.accountType());
         row.setMetricValue(event.metric());
         row.setDurationSeconds(event.durationSeconds());

@@ -16,9 +16,8 @@ import java.time.LocalDateTime;
 /**
  * 智能可信动态
  *
- * <p>全表仅存两类可见行: 逐条展示行(event_type 为 ITEM 策略类型)与汇总行(event_type 为 STAT 策略类型,
- * 行种类由 event_type 推导不再落列); 唯一键 (event_type, biz_no, biz_time) 防重,
- * 汇总行以 biz_no 固定 SUMMARY、biz_time 当日零点占用唯一键</p>
+ * <p>表内存逐条展示行(event_type 为 ITEM 策略类型)、汇总行(event_type 为 STAT 策略类型, biz_no 固定 SUMMARY)
+ * 与标题 308 统计源行(biz_no 非 SUMMARY, 查询侧过滤, 仅供汇总); 唯一键 (event_type, biz_no, biz_time) 防重</p>
  *
  * @author noah
  */

@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -28,7 +29,7 @@ import static org.mockito.Mockito.when;
 /**
  * {@link DynamicDomainImpl#collectAi} 动态写入测试
  *
- * <p>动态表只存逐条展示行, AI 事件不再落隐藏统计行</p>
+ * <p>动态表只存逐条展示行与汇总行, 标题额外落 308 统计源行(biz_no 非 SUMMARY)</p>
  *
  * @author noah
  */
@@ -51,7 +52,7 @@ class DynamicDomainAiCollectTest {
     @BeforeEach
     void setUp() {
         domain = new DynamicDomainImpl(dynamicRepository, dynamicConfigRepository);
-        when(dynamicConfigRepository.isEnabled(any())).thenReturn(true);
+        lenient().when(dynamicConfigRepository.isEnabled(any())).thenReturn(true);
     }
 
     @Test
@@ -90,38 +91,28 @@ class DynamicDomainAiCollectTest {
     }
 
     @Test
-    @DisplayName("主图套图无商品ID落供应商商品图逐条行")
+    @DisplayName("主图套图无商品ID不落可见行")
     void collectMainImageWithoutSpu() {
         domain.collectAi(event("1002", AiTaskFinishEvent.SCENE_IMAGE_MAIN, 5, null));
 
-        List<DynamicDO> rows = capturedRows(1);
-        DynamicDO goodsSupplier = rowOf(rows, DynamicEnum.Type.AI_IMAGE_GOODS_SUPPLIER);
-        assertEquals("12345612", goodsSupplier.getDisplayNo());
-        assertEquals(5L, goodsSupplier.getMetricValue());
-        assertTrue(rows.stream().noneMatch(row -> row.getEventType() == DynamicEnum.Type.AI_IMAGE_MAIN_OPT));
+        List<DynamicDO> rows = capturedRows(0);
+        assertTrue(rows.isEmpty());
     }
 
     @Test
-    @DisplayName("标题带商品ID落SPU标题逐条行")
-    void collectTitleWithSpu() {
+    @DisplayName("标题生成只落隐藏的 308 单日统计源行")
+    void collectTitle() {
         domain.collectAi(event("1005", AiTaskFinishEvent.SCENE_TITLE, 3, 4234L));
-
-        List<DynamicDO> rows = capturedRows(1);
-        DynamicDO title = rowOf(rows, DynamicEnum.Type.AI_TITLE_SPU);
-        assertEquals("4234", title.getDisplayNo());
+        List<DynamicDO> withSpu = capturedRows(1);
+        DynamicDO title = rowOf(withSpu, DynamicEnum.Type.AI_TITLE_DAILY);
         assertEquals(3L, title.getMetricValue());
-    }
+        assertEquals("1005", title.getBizNo());
+        assertNull(title.getDisplayNo());
 
-    @Test
-    @DisplayName("标题无商品ID落供应商标题逐条行")
-    void collectTitleWithoutSpu() {
         domain.collectAi(event("1006", AiTaskFinishEvent.SCENE_TITLE, 3, null));
-
-        List<DynamicDO> rows = capturedRows(1);
-        DynamicDO supplier = rowOf(rows, DynamicEnum.Type.AI_TITLE_SUPPLIER);
-        assertEquals("12345612", supplier.getDisplayNo());
-        assertEquals(3L, supplier.getMetricValue());
-        assertEquals("1006", supplier.getBizNo());
+        List<DynamicDO> withoutSpu = capturedRows(2);
+        assertEquals(2, withoutSpu.size());
+        assertTrue(withoutSpu.stream().allMatch(row -> row.getEventType() == DynamicEnum.Type.AI_TITLE_DAILY));
     }
 
     @Test

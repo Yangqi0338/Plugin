@@ -67,10 +67,10 @@ class DynamicDomainSummarizeTest {
     }
 
     @Test
-    @DisplayName("去重单号口径: AI标题单日按 distinct biz_no 聚合")
-    void distinctMode() {
+    @DisplayName("求和口径: AI标题单日按组数求和")
+    void sumMode() {
         when(dynamicConfigRepository.isEnabled(any())).thenReturn(true);
-        when(dynamicRepository.countDistinctBizNo(anyCollection(), anyString())).thenReturn(9L);
+        when(dynamicRepository.sumMetricValue(eq(List.of(308)), anyString())).thenReturn(9L);
 
         domain.summarize(LocalDate.parse(DATE));
 
@@ -81,11 +81,10 @@ class DynamicDomainSummarizeTest {
     }
 
     @Test
-    @DisplayName("任务计次口径: AI任务汇总按去重任务计次, 视频批次按条数")
+    @DisplayName("任务计次口径: AI任务汇总按去重任务计次, 视频批次按条数, 标题计 1 次")
     void taskCountMode() {
         when(dynamicConfigRepository.isEnabled(any())).thenReturn(true);
-        when(dynamicRepository.sumTaskCount(anyCollection(),
-                eq(DynamicEnum.Type.AI_VIDEO_BATCH.getCode()), anyString())).thenReturn(5L);
+        when(dynamicRepository.sumTaskCount(anyCollection(), eq(306), anyString())).thenReturn(5L);
 
         domain.summarize(LocalDate.parse(DATE));
 
@@ -119,7 +118,7 @@ class DynamicDomainSummarizeTest {
         domain.summarize(LocalDate.parse(DATE));
 
         verify(dynamicRepository, never()).upsertSummary(any());
-        verify(dynamicRepository, never()).countDistinctBizNo(anyCollection(), anyString());
+        verify(dynamicRepository, never()).sumMetricValue(anyCollection(), anyString());
         verify(dynamicRepository, never()).maxMetricValue(anyCollection(), anyString());
         verify(dynamicRepository, never()).sumTaskCount(anyCollection(), any(), anyString());
     }

@@ -38,13 +38,13 @@ public interface DynamicRepository {
     long countRows(Collection<Integer> typeCodes, String eventDate);
 
     /**
-     * 按类型与日期去重业务单号统计行数
+     * 按类型与日期对原始行统计数值求和
      *
      * @param typeCodes 类型编码集合
      * @param eventDate 事件日期 yyyy-MM-dd
-     * @return 去重业务单号数
+     * @return metric_value 之和, 无数据返回 0
      */
-    long countDistinctBizNo(Collection<Integer> typeCodes, String eventDate);
+    long sumMetricValue(Collection<Integer> typeCodes, String eventDate);
 
     /**
      * 按类型与日期取行统计数值最大值
