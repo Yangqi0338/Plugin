@@ -9,7 +9,6 @@ import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
 import com.newzkl.platform.plugin.notification.model.event.AiTaskFinishEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicOnChainEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicVerifyEvent;
-import com.newzkl.platform.plugin.notification.domain.service.DynamicMasker;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -17,7 +16,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,14 +28,11 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 public class DynamicDomainImpl implements DynamicDomain {
-
     private final DynamicRepository dynamicRepository;
     private final DynamicConfigRepository dynamicConfigRepository;
 
     /**
      * 上链事件转写动态
-     *
-     * <p>按事件业务类型映射 1..N 条动态, 区块高度统计类型透传事件高度</p>
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
@@ -48,8 +43,11 @@ public class DynamicDomainImpl implements DynamicDomain {
             }
             for (DynamicEnum.Type type : DynamicEnum.Type.fromOnChain(event.getBizType())) {
                 Long metric = type == DynamicEnum.Type.BLOCK_HEIGHT_DAILY ? event.getBlockHeight() : null;
-                collectOne(type, event.getAccountType(), event.getBizNo(), event.getOccurredAt(), metric,
-                        event.getBizNo(), event.getSubject());
+                collectOne(DynamicRawEventBuilder.builder()
+                        .type(type).accountType(event.getAccountType()).bizNo(event.getBizNo())
+                        .occurredAt(event.getOccurredAt()).metric(metric)
+                        .displaySource(event.getBizNo()).subject(event.getSubject())
+                        .build());
             }
         } catch (Exception e) {
             // 装饰器已兜, 此处防其他调用点漏兜
@@ -59,8 +57,6 @@ public class DynamicDomainImpl implements DynamicDomain {
 
     /**
      * 核验事件转写动态
-     *
-     * <p>仅核验通过产生动态, 凭证核验展示码用凭证编号, 批量核验隐藏行以凭证编号占用唯一键防同凭证重复</p>
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
@@ -70,11 +66,12 @@ public class DynamicDomainImpl implements DynamicDomain {
                 return;
             }
             for (DynamicEnum.Type type : DynamicEnum.Type.fromVerify(event.getResult(), event.getBizType())) {
-                // 批量核验统计隐藏行用凭证编号占用唯一键, 同凭证重复核验因 bizTime 不同各成一行
                 String bizNoCol = type == DynamicEnum.Type.VERIFY_BATCH_DAILY ? event.getEvidenceNo() : event.getBizNo();
-                // 凭证核验展示码脱敏凭证编号, 其余脱敏业务单据编号
                 String displaySource = type == DynamicEnum.Type.EVIDENCE_VERIFY ? event.getEvidenceNo() : event.getBizNo();
-                collectOne(type, null, bizNoCol, event.getOccurredAt(), null, displaySource, null);
+                collectOne(DynamicRawEventBuilder.builder()
+                        .type(type).bizNo(bizNoCol).occurredAt(event.getOccurredAt())
+                        .displaySource(displaySource)
+                        .build());
             }
         } catch (Exception e) {
             log.warn("核验动态写入失败, bizType : {}, bizNo : {}", event.getBizType(), event.getBizNo(), e);
@@ -83,9 +80,6 @@ public class DynamicDomainImpl implements DynamicDomain {
 
     /**
      * AI 任务完成事件转写动态
-     *
-     * <p>按事件场景映射 1..N 条动态; 供应商展示码脱敏账号 ID, SPU 展示码脱敏 "SPU"+商品 ID;
-     * 生成数量类逐条行透传事件数量, 统计类型落隐藏原始行由汇总 Job 聚合</p>
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
@@ -95,11 +89,13 @@ public class DynamicDomainImpl implements DynamicDomain {
                 return;
             }
             for (DynamicEnum.Type type : DynamicEnum.Type.fromAi(event.getScene(), event.getSpuId())) {
-                collectOne(type, PurseEnum.User.SUPPLIER.getCode(), event.getTaskNo(), event.getFinishTime(),
-                        aiMetric(type, event.getQuantity()), aiDisplaySource(type, event), null);
+                collectOne(DynamicRawEventBuilder.builder()
+                        .type(type).accountType(PurseEnum.User.SUPPLIER.getCode()).bizNo(event.getTaskNo())
+                        .occurredAt(event.getFinishTime()).metric(aiMetric(type, event.getQuantity()))
+                        .displaySource(aiDisplaySource(type, event))
+                        .build());
             }
         } catch (Exception e) {
-            // 消费器已兜, 此处防其他调用点漏兜
             log.warn("AI 动态写入失败, scene : {}, taskNo : {}", event.getScene(), event.getTaskNo(), e);
         }
     }
@@ -120,11 +116,11 @@ public class DynamicDomainImpl implements DynamicDomain {
     }
 
     /**
-     * AI 逐条行的脱敏源串
+     * AI 逐条行的展示码源串
      *
      * @param type  动态类型
      * @param event 完成事件
-     * @return 供应商类型脱敏账号 ID, SPU 类型脱敏 "SPU"+商品 ID, 其余无展示码
+     * @return 供应商类型存账号 ID, SPU 类型存 "SPU"+商品 ID, 其余无展示码
      */
     private static String aiDisplaySource(DynamicEnum.Type type, AiTaskFinishEvent event) {
         return switch (type) {
@@ -137,7 +133,7 @@ public class DynamicDomainImpl implements DynamicDomain {
     /**
      * 单日统计汇总
      *
-     * <p>对全部统计类型聚合当日隐藏原始行, 指标 0 不写不更(0 不展示), 汇总只涨不降保重跑幂等</p>
+     * <p>对全部统计类型聚合当日隐藏原始行, 指标 0 不写不更(0 不展示), 汇总行走插入或唯一键更新, 重复执行以最新重算值落库</p>
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
@@ -151,59 +147,41 @@ public class DynamicDomainImpl implements DynamicDomain {
             if (metric <= 0) {
                 continue;
             }
-            DynamicDO summary = dynamicRepository.findSummary(type, eventDate);
-            if (summary == null) {
-                dynamicRepository.insertIgnoreDuplicate(summaryRow(type, eventDate, metric));
-            } else if (metric > summary.getMetricValue()) {
-                dynamicRepository.updateSummaryMetric(summary.getId(), metric);
-            }
+            dynamicRepository.upsertSummary(summaryRow(type, eventDate, metric));
         }
     }
 
     /**
      * 单条动态落库
      *
-     * @param type          动态类型
-     * @param accountType   主体类型, 可空
-     * @param bizNo         业务单据编号(唯一键成分)
-     * @param occurredAt    业务事件时间
-     * @param metric        统计数值, 非统计类型传 null
-     * @param displaySource 脱敏源串, 与 bizNo 可不同(凭证核验脱敏凭证编号)
-     * @param subject       展示主体名快照, 可空(核验事件无)
+     * @param event 单条事件转写参数
      */
-    private void collectOne(DynamicEnum.Type type, Integer accountType, String bizNo,
-                            LocalDateTime occurredAt, Long metric, String displaySource, String subject) {
-        if (!dynamicConfigRepository.isEnabled(type.getCode())) {
+    private void collectOne(DynamicRawEvent event) {
+        if (!dynamicConfigRepository.isEnabled(event.type().getCode())) {
             return;
         }
-        dynamicRepository.insertIgnoreDuplicate(baseRow(type, accountType, bizNo, occurredAt, metric, displaySource, subject));
+        dynamicRepository.insertIgnoreDuplicate(baseRow(event));
     }
 
     /**
      * 事件转动态原始行公共列
      *
-     * @param type          动态类型
-     * @param accountType   主体类型
-     * @param bizNo         业务单据编号原文
-     * @param occurredAt    业务事件时间
-     * @param metric        统计数值, 可空
-     * @param displaySource 脱敏源串
-     * @param subject       展示主体名快照, 可空
+     * @param event 单条事件转写参数
      * @return 待插入动态行
      */
-    private DynamicDO baseRow(DynamicEnum.Type type, Integer accountType, String bizNo,
-                              LocalDateTime occurredAt, Long metric, String displaySource, String subject) {
+    private DynamicDO baseRow(DynamicRawEvent event) {
+        DynamicEnum.Type type = event.type();
         DynamicDO row = new DynamicDO();
         row.setEventType(type);
         row.setKind(DynamicEnum.Kind.RAW);
         row.setVisible(type.getStrategy() == DynamicEnum.Strategy.ITEM);
-        row.setBizNo(bizNo);
-        row.setDisplayNo(type.getStrategy() == DynamicEnum.Strategy.ITEM ? DynamicMasker.mask(displaySource, type) : null);
-        row.setAccountType(accountType);
-        row.setMetricValue(metric);
-        row.setBizTime(occurredAt);
-        row.setEventDate(occurredAt == null ? null : occurredAt.toLocalDate().toString());
-        row.setSubject(subject);
+        row.setBizNo(event.bizNo());
+        row.setDisplayNo(type.getStrategy() == DynamicEnum.Strategy.ITEM ? event.displaySource() : null);
+        row.setAccountType(event.accountType());
+        row.setMetricValue(event.metric());
+        row.setBizTime(event.occurredAt());
+        row.setEventDate(event.occurredAt() == null ? null : event.occurredAt().toLocalDate().toString());
+        row.setSubject(event.subject());
         return row;
     }
 

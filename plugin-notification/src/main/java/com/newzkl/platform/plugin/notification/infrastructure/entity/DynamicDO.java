@@ -65,9 +65,9 @@ public class DynamicDO extends BaseDO {
     private String bizNo;
 
     /**
-     * 脱敏展示码
+     * 展示码
      *
-     * @ext 写入时按类型规则算好, 查询侧直接渲染, 统计类型无展示码可空
+     * @ext 存源串原文, 查询侧按类型规则打码渲染, 统计类型无展示码可空
      */
     @ColumnType(length = 64)
     private String displayNo;

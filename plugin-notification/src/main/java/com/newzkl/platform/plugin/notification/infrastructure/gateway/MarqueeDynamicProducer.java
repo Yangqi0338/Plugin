@@ -6,6 +6,7 @@ import com.newzkl.platform.base.common.core.mq.model.enums.MQEnum;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.infrastructure.gateway.BlockchainMQProducer;
 import com.newzkl.platform.plugin.notification.domain.service.DynamicDomain;
+import com.newzkl.platform.plugin.notification.model.event.AiTaskFinishEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicOnChainEvent;
 import com.newzkl.platform.plugin.notification.model.event.DynamicVerifyEvent;
 import lombok.extern.slf4j.Slf4j;
@@ -15,10 +16,11 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Set;
+import java.util.Map;
+import java.util.function.Consumer;
 
 /**
- * 智能可信动态装饰器生产者
+ * 动态装饰器生产者
  *
  * @author noah
  */
@@ -27,13 +29,18 @@ import java.util.Set;
 @Component
 public class MarqueeDynamicProducer extends BlockchainMQProducer {
 
-    private static final Set<String> DYNAMIC_TAGS = Set.of(MQ.Tag.BLOCKCHAIN_ON, MQ.Tag.BLOCKCHAIN_VERIFY);
-
-    private final DynamicDomain dynamicDomain;
+    /**
+     * 动态事件 tag → 消息体转写动态的分派表
+     */
+    private final Map<String, Consumer<String>> dynamicWriters;
 
     public MarqueeDynamicProducer(EvidenceDomain evidenceDomain, DynamicDomain dynamicDomain) {
         super(evidenceDomain);
-        this.dynamicDomain = dynamicDomain;
+        this.dynamicWriters = Map.of(
+                MQ.Tag.BLOCKCHAIN_ON, content -> dynamicDomain.collectOnChain(JSONUtil.toBean(content, DynamicOnChainEvent.class)),
+                MQ.Tag.BLOCKCHAIN_VERIFY, content -> dynamicDomain.collectVerify(JSONUtil.toBean(content, DynamicVerifyEvent.class)),
+                MQ.Tag.AI_TASK_FINISH_EVENT, content -> dynamicDomain.collectAi(JSONUtil.toBean(content, AiTaskFinishEvent.class))
+        );
     }
 
     /**
@@ -45,18 +52,16 @@ public class MarqueeDynamicProducer extends BlockchainMQProducer {
     @Override
     public void doAfterSyncSend(Message message, SendResult sendResult) {
         String tag = message.getTags();
-        if (tag == null || !DYNAMIC_TAGS.contains(tag)) {
+        if (tag == null) {
+            return;
+        }
+        Consumer<String> writer = dynamicWriters.get(tag);
+        if (writer == null) {
             return;
         }
         try {
             String content = message.getBody() == null ? null : new String(message.getBody(), StandardCharsets.UTF_8);
-            if (MQ.Tag.BLOCKCHAIN_ON.equals(tag)) {
-                DynamicOnChainEvent event = JSONUtil.toBean(content, DynamicOnChainEvent.class);
-                dynamicDomain.collectOnChain(event);
-            } else {
-                DynamicVerifyEvent event = JSONUtil.toBean(content, DynamicVerifyEvent.class);
-                dynamicDomain.collectVerify(event);
-            }
+            writer.accept(content);
         } catch (Exception e) {
             log.warn("跑马灯动态写入失败, tag : {}, messageId : {}", tag, message.getProperty(MQEnum.LOCAL_MESSAGE_ID_KEY), e);
         }

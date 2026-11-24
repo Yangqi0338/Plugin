@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.notification.infrastructure.adapt.repository;
 
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicRepository;
 import com.newzkl.platform.plugin.notification.infrastructure.dao.DynamicDAO;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
@@ -29,7 +30,6 @@ public class DynamicRepositoryImpl implements DynamicRepository {
         try {
             dynamicDAO.insert(dynamicDO);
         } catch (DuplicateKeyException e) {
-            // 唯一键 (event_type, biz_no, biz_time) 冲突 = 重复事件幂等跳过
             log.info("动态重复写入跳过, eventType : {}, bizNo : {}, bizTime : {}",
                     dynamicDO.getEventType(), dynamicDO.getBizNo(), dynamicDO.getBizTime());
         }
@@ -46,12 +46,8 @@ public class DynamicRepositoryImpl implements DynamicRepository {
     }
 
     @Override
-    public DynamicDO findSummary(DynamicEnum.Type type, String eventDate) {
-        return dynamicDAO.getSummary(type, eventDate);
-    }
-
-    @Override
-    public void updateSummaryMetric(Long id, Long metricValue) {
-        dynamicDAO.updateMetricValue(id, metricValue);
+    public void upsertSummary(DynamicDO summaryRow) {
+        summaryRow.setId(IdWorker.getId());
+        dynamicDAO.upsertSummary(summaryRow);
     }
 }

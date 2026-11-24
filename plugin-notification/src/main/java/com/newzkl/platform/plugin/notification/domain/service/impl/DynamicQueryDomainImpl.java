@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.notification.domain.service.impl;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicConfigRepository;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicRepository;
+import com.newzkl.platform.plugin.notification.domain.service.DynamicMasker;
 import com.newzkl.platform.plugin.notification.domain.service.DynamicQueryDomain;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
 import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
@@ -16,10 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 智能可信动态查询域实现
- *
- * <p>查询侧渲染模板文案: 写入时算好的脱敏展示码与事件快照主体名直接替换占位符;
- * 启用类型编码下推库层过滤, 未配置的类型默认开启</p>
+ * 动态查询域实现
  *
  * @author noah
  */
@@ -70,13 +68,14 @@ public class DynamicQueryDomainImpl implements DynamicQueryDomain {
      * @return 已替换占位符的文案
      */
     static String render(DynamicEnum.Type type, DynamicDO row) {
+        String displayNo = DynamicMasker.mask(row.getDisplayNo(), type);
         String subject = row.getSubject();
         if (type == DynamicEnum.Type.GOODS_CHAIN_DETAIL && StrUtil.isEmpty(subject)) {
-            // 存量行主体名缺失降级脱敏展示码
-            subject = row.getDisplayNo();
+            // 存量行主体名缺失降级展示码
+            subject = displayNo;
         }
         return type.getTemplate()
-                .replace("{displayNo}", StrUtil.nullToEmpty(row.getDisplayNo()))
+                .replace("{displayNo}", StrUtil.nullToEmpty(displayNo))
                 .replace("{metric}", row.getMetricValue() == null ? "" : String.valueOf(row.getMetricValue()))
                 .replace("{subject}", StrUtil.nullToEmpty(subject));
     }

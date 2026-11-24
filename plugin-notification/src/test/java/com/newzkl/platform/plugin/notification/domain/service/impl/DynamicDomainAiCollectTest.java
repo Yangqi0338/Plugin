@@ -61,7 +61,7 @@ class DynamicDomainAiCollectTest {
         List<DynamicDO> rows = captor.getAllValues();
 
         DynamicDO supplier = rowOf(rows, DynamicEnum.Type.AI_IMAGE_SUPPLIER);
-        assertEquals("12****1234", supplier.getDisplayNo());
+        assertEquals("1234561234", supplier.getDisplayNo());
         assertEquals(6L, supplier.getMetricValue());
         assertEquals("1001", supplier.getBizNo());
         assertEquals(1, supplier.getAccountType());
@@ -104,11 +104,11 @@ class DynamicDomainAiCollectTest {
         List<DynamicDO> rows = captor.getAllValues();
 
         DynamicDO supplier = rowOf(rows, DynamicEnum.Type.AI_VIDEO_SUPPLIER);
-        assertEquals("12****1234", supplier.getDisplayNo());
+        assertEquals("1234561234", supplier.getDisplayNo());
         assertEquals(3L, supplier.getMetricValue());
 
         DynamicDO spu = rowOf(rows, DynamicEnum.Type.AI_VIDEO_SPU);
-        assertEquals("SPU****6243", spu.getDisplayNo());
+        assertEquals("SPU12346243", spu.getDisplayNo());
         assertNull(spu.getMetricValue());
     }
 

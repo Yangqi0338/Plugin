@@ -39,19 +39,9 @@ public interface DynamicRepository {
     List<DynamicDO> listRawByTypeAndDate(DynamicEnum.Type type, String eventDate);
 
     /**
-     * 查某类型当日汇总行
+     * 汇总行插入或按唯一键更新, 重复执行覆盖统计数值
      *
-     * @param type      动态类型
-     * @param eventDate 事件日期 yyyy-MM-dd
-     * @return 汇总行, 未命中返回 null
+     * @param summaryRow 汇总行
      */
-    DynamicDO findSummary(DynamicEnum.Type type, String eventDate);
-
-    /**
-     * 更新汇总行统计数值
-     *
-     * @param id          汇总行 id
-     * @param metricValue 统计数值
-     */
-    void updateSummaryMetric(Long id, Long metricValue);
+    void upsertSummary(DynamicDO summaryRow);
 }

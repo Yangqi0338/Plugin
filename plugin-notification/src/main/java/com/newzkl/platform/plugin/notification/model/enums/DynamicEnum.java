@@ -123,7 +123,7 @@ public class DynamicEnum {
         /** 展示码保留尾部位数, 统计类型为 0 */
         private final int tailKeep;
         private final String value;
-        /** 文案模板, 占位符 {displayNo} {subject} {metric} 查询侧渲染 */
+        /** 文案模板, 占位符 {displayNo} {subject} {metric} 查询侧脱敏渲染 */
         private final String template;
 
         /**

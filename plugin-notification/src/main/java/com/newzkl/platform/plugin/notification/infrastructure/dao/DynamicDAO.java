@@ -1,11 +1,12 @@
 package com.newzkl.platform.plugin.notification.infrastructure.dao;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
 import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
+import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -66,30 +67,17 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
     }
 
     /**
-     * 查某类型当日汇总行
+     * 汇总行插入或按唯一键更新
      *
-     * @param eventType 动态类型
-     * @param eventDate 事件日期
-     * @return 汇总行, 未命中返回 null
+     * @param summaryRow 汇总行
      */
-    default DynamicDO getSummary(DynamicEnum.Type eventType, String eventDate) {
-        return selectOne(new BaseLambdaQueryWrapper<DynamicDO>()
-                .eq(DynamicDO::getEventType, eventType)
-                .eq(DynamicDO::getBizNo, "SUMMARY")
-                .eq(DynamicDO::getEventDate, eventDate)
-                .eq(DynamicDO::getKind, DynamicEnum.Kind.SUMMARY));
-    }
-
-    /**
-     * 更新汇总行统计数值
-     *
-     * @param id          汇总行 id
-     * @param metricValue 统计数值
-     * @return 受影响行数
-     */
-    default int updateMetricValue(Long id, Long metricValue) {
-        return update(null, Wrappers.<DynamicDO>lambdaUpdate()
-                .set(DynamicDO::getMetricValue, metricValue)
-                .eq(DynamicDO::getId, id));
-    }
+    @Insert("""
+            INSERT INTO notification_dynamic (id, event_type, kind, visible, biz_no, metric_value,
+                                             biz_time, event_date, create_time)
+            VALUES (#{row.id}, #{row.eventType}, #{row.kind}, #{row.visible}, #{row.bizNo},
+                    #{row.metricValue}, #{row.bizTime}, #{row.eventDate}, CURRENT_TIMESTAMP)
+            ON DUPLICATE KEY UPDATE metric_value = VALUES(metric_value),
+                update_time = CURRENT_TIMESTAMP
+            """)
+    void upsertSummary(@Param("row") DynamicDO summaryRow);
 }

@@ -12,6 +12,7 @@ import java.time.LocalDate;
  * 智能可信动态单日汇总
  *
  * <p>每 6 小时聚合当日统计类隐藏原始行, 写/刷新单日汇总行;
+ * 跨日尾巴补偿: 0 点后 now() 已是新的一天, 昨日尾段隐藏行由本次补偿聚合;
  * 幂等可重跑, 指标只涨不降</p>
  *
  * @author noah
@@ -25,10 +26,14 @@ public class DynamicSummaryJob {
 
     /**
      * 聚合当日动态汇总
+     *
+     * <p>先补昨日再聚今日, 昨日无隐藏行时空转无副作用</p>
      */
     @XxlJob("marqueeDynamicSummary")
     public void marqueeDynamicSummary() {
-        dynamicDomain.summarize(LocalDate.now());
-        log.info("跑马灯单日汇总完成, date : {}", LocalDate.now());
+        LocalDate today = LocalDate.now();
+        dynamicDomain.summarize(today.minusDays(1));
+        dynamicDomain.summarize(today);
+        log.info("跑马灯单日汇总完成, date : {}", today);
     }
 }
