@@ -318,8 +318,9 @@ public class GoodsApiImpl implements GoodsApi {
         Map<Long, SpuVO> spuMap = Map.of();
         if (CollUtil.isNotEmpty(realSpuIds)) {
             SpuQuery spuQuery = new SpuQuery();
+            spuQuery.resetQueryList();
             spuQuery.setIdList(realSpuIds);
-            List<SpuVO> spuVOList = spuDomain.listSelect(spuQuery);
+            List<SpuVO> spuVOList = spuDomain.querySpuPage(spuQuery).getRecords();
             spuMap = spuVOList.stream().collect(Collectors.toMap(SpuVO::getId, v -> v));
         }
 
@@ -330,7 +331,7 @@ public class GoodsApiImpl implements GoodsApi {
                     ApiSpuDetailVO detail = new ApiSpuDetailVO();
 
                     SpuVO spuVO = finalSpuMap.get(selected.getSpuId());
-                    if (spuVO == null) {
+                    if (spuVO == null || CollUtil.isEmpty(spuVO.getSkuList())) {
                         return null;
                     }
 
