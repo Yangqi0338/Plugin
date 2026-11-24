@@ -57,7 +57,7 @@ class DynamicSummaryTest {
     @DisplayName("按展示行聚合各统计类型, 全过程不写隐藏原始行")
     void aggregatesVisibleRowsWithoutHiddenRows() {
         when(dynamicConfigRepository.isEnabled(any())).thenReturn(true);
-        when(dynamicRepository.countVisibleRaw(eq(List.of(101)), eq(EVENT_DATE))).thenReturn(2L);
+        when(dynamicRepository.countRows(eq(List.of(101)), eq(EVENT_DATE))).thenReturn(2L);
         when(dynamicRepository.countDistinctBizNo(eq(List.of(307, 310)), eq(EVENT_DATE))).thenReturn(6L);
         when(dynamicRepository.sumTaskCount(anyCollection(), eq(306), eq(EVENT_DATE))).thenReturn(6L);
 
@@ -91,7 +91,7 @@ class DynamicSummaryTest {
     @DisplayName("当日无展示行不写汇总")
     void doesNotWriteWhenNoRows() {
         when(dynamicConfigRepository.isEnabled(any())).thenReturn(true);
-        when(dynamicRepository.countVisibleRaw(anyCollection(), anyString())).thenReturn(0L);
+        when(dynamicRepository.countRows(anyCollection(), anyString())).thenReturn(0L);
         when(dynamicRepository.countDistinctBizNo(anyCollection(), anyString())).thenReturn(0L);
         when(dynamicRepository.maxMetricValue(anyCollection(), anyString())).thenReturn(null);
         when(dynamicRepository.sumTaskCount(anyCollection(), any(), anyString())).thenReturn(0L);

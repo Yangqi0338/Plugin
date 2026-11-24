@@ -65,7 +65,6 @@ class DynamicDomainAiCollectTest {
         assertEquals(5L, supplier.getMetricValue());
         assertEquals("1001", supplier.getBizNo());
         assertEquals(1, supplier.getAccountType());
-        assertTrue(supplier.getVisible());
     }
 
     @Test
@@ -77,7 +76,6 @@ class DynamicDomainAiCollectTest {
         DynamicDO scene = rowOf(rows, DynamicEnum.Type.AI_IMAGE_SCENE);
         assertNull(scene.getDisplayNo());
         assertEquals(6L, scene.getMetricValue());
-        assertTrue(scene.getVisible());
     }
 
     @Test
@@ -89,7 +87,6 @@ class DynamicDomainAiCollectTest {
         DynamicDO main = rowOf(rows, DynamicEnum.Type.AI_IMAGE_MAIN_OPT);
         assertEquals("6234", main.getDisplayNo());
         assertNull(main.getMetricValue());
-        assertTrue(main.getVisible());
     }
 
     @Test
@@ -101,7 +98,6 @@ class DynamicDomainAiCollectTest {
         DynamicDO goodsSupplier = rowOf(rows, DynamicEnum.Type.AI_IMAGE_GOODS_SUPPLIER);
         assertEquals("12345612", goodsSupplier.getDisplayNo());
         assertEquals(5L, goodsSupplier.getMetricValue());
-        assertTrue(goodsSupplier.getVisible());
         assertTrue(rows.stream().noneMatch(row -> row.getEventType() == DynamicEnum.Type.AI_IMAGE_MAIN_OPT));
     }
 
@@ -114,7 +110,6 @@ class DynamicDomainAiCollectTest {
         DynamicDO title = rowOf(rows, DynamicEnum.Type.AI_TITLE_SPU);
         assertEquals("4234", title.getDisplayNo());
         assertEquals(3L, title.getMetricValue());
-        assertTrue(title.getVisible());
     }
 
     @Test
@@ -127,7 +122,6 @@ class DynamicDomainAiCollectTest {
         assertEquals("12345612", supplier.getDisplayNo());
         assertEquals(3L, supplier.getMetricValue());
         assertEquals("1006", supplier.getBizNo());
-        assertTrue(supplier.getVisible());
     }
 
     @Test
@@ -140,7 +134,6 @@ class DynamicDomainAiCollectTest {
         assertEquals(2L, batch.getMetricValue());
         assertEquals(15, batch.getDurationSeconds());
         assertNull(batch.getDisplayNo());
-        assertTrue(batch.getVisible());
 
         DynamicDO supplier = rowOf(rows, DynamicEnum.Type.AI_VIDEO_SUPPLIER);
         assertEquals("12345612", supplier.getDisplayNo());

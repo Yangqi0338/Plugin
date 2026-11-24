@@ -39,26 +39,10 @@ public class DynamicEnum {
     }
 
     /**
-     * 行种类
-     */
-    @Getter
-    @AllArgsConstructor
-    public enum Kind implements IEnum<Integer> {
-        /** 原始行 */
-        RAW(1, "原始行"),
-        /** 汇总行 */
-        SUMMARY(2, "汇总行"),
-        ;
-        @EnumValue
-        @JsonValue
-        private final Integer code;
-        private final String value;
-    }
-
-    /**
      * 动态类型
      *
-     * <p>编码分段: 1xx 上链场景(blockchain:on), 2xx 核验场景(blockchain:verify, 仅通过), 3xx AI 场景(ai:task:finish)</p>
+     * <p>编码分段: 1xx 上链场景(blockchain:on), 2xx 核验场景(blockchain:verify, 仅通过), 3xx AI 场景(ai:task:finish);
+     * 行种类由策略推导: ITEM 策略即原始展示行, STAT 策略即汇总行</p>
      */
     @Getter
     @AllArgsConstructor

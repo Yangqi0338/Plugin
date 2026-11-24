@@ -20,25 +20,25 @@ public interface DynamicRepository {
     void insertIgnoreDuplicate(DynamicDO dynamicDO);
 
     /**
-     * 查最新可见动态, 库层按类型过滤
+     * 查最新动态, 库层按类型过滤
      *
      * @param limit     条数
      * @param typeCodes 启用的类型编码集合
-     * @return 可见动态集合, 按业务事件时间倒序
+     * @return 动态集合, 按业务事件时间倒序
      */
     List<DynamicDO> listLatest(int limit, Collection<Integer> typeCodes);
 
     /**
-     * 按类型与日期统计可见原始行数
+     * 按类型与日期统计行数
      *
      * @param typeCodes 类型编码集合
      * @param eventDate 事件日期 yyyy-MM-dd
      * @return 行数
      */
-    long countVisibleRaw(Collection<Integer> typeCodes, String eventDate);
+    long countRows(Collection<Integer> typeCodes, String eventDate);
 
     /**
-     * 按类型与日期去重业务单号统计可见原始行数
+     * 按类型与日期去重业务单号统计行数
      *
      * @param typeCodes 类型编码集合
      * @param eventDate 事件日期 yyyy-MM-dd
@@ -47,7 +47,7 @@ public interface DynamicRepository {
     long countDistinctBizNo(Collection<Integer> typeCodes, String eventDate);
 
     /**
-     * 按类型与日期取可见原始行统计数值最大值
+     * 按类型与日期取行统计数值最大值
      *
      * @param typeCodes 类型编码集合
      * @param eventDate 事件日期 yyyy-MM-dd

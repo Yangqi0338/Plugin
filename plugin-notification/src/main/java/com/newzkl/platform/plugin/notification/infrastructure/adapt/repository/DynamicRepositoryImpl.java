@@ -40,8 +40,8 @@ public class DynamicRepositoryImpl implements DynamicRepository {
     }
 
     @Override
-    public long countVisibleRaw(Collection<Integer> typeCodes, String eventDate) {
-        return dynamicDAO.countVisibleRaw(typeCodes, eventDate);
+    public long countRows(Collection<Integer> typeCodes, String eventDate) {
+        return dynamicDAO.countRows(typeCodes, eventDate);
     }
 
     @Override

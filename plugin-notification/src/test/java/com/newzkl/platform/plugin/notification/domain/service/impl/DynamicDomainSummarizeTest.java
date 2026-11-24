@@ -52,8 +52,8 @@ class DynamicDomainSummarizeTest {
     @DisplayName("计数口径: 上链条数与核验次数按可见行数聚合")
     void countMode() {
         when(dynamicConfigRepository.isEnabled(any())).thenReturn(true);
-        when(dynamicRepository.countVisibleRaw(eq(List.of(101)), anyString())).thenReturn(3L);
-        when(dynamicRepository.countVisibleRaw(eq(List.of(201, 202, 203)), anyString())).thenReturn(7L);
+        when(dynamicRepository.countRows(eq(List.of(101)), anyString())).thenReturn(3L);
+        when(dynamicRepository.countRows(eq(List.of(201, 202, 203)), anyString())).thenReturn(7L);
 
         domain.summarize(LocalDate.parse(DATE));
 
@@ -114,7 +114,7 @@ class DynamicDomainSummarizeTest {
     void guardSkip() {
         when(dynamicConfigRepository.isEnabled(any())).thenReturn(false);
         when(dynamicConfigRepository.isEnabled(DynamicEnum.Type.VERIFY_BATCH_DAILY.getCode())).thenReturn(true);
-        when(dynamicRepository.countVisibleRaw(anyCollection(), anyString())).thenReturn(0L);
+        when(dynamicRepository.countRows(anyCollection(), anyString())).thenReturn(0L);
 
         domain.summarize(LocalDate.parse(DATE));
 

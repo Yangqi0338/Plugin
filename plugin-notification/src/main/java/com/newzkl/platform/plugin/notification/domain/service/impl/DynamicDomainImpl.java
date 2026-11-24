@@ -136,7 +136,7 @@ public class DynamicDomainImpl implements DynamicDomain {
     /**
      * 单日统计汇总
      *
-     * <p>对全部统计类型按 {@code statSource} 口径聚合当日展示行 (visible=1), 关闭的类型不聚合;
+     * <p>对全部统计类型按 {@code statSource} 口径聚合当日展示行, 关闭的类型不聚合;
      * 指标 0 不写不更(0 不展示), 汇总行走插入或唯一键更新, 重复执行以最新重算值落库</p>
      */
     @Override
@@ -150,7 +150,7 @@ public class DynamicDomainImpl implements DynamicDomain {
             DynamicEnum.StatSource source = DynamicEnum.Type.statSource(type);
             List<Integer> typeCodes = source.sources().stream().map(DynamicEnum.Type::getCode).toList();
             long metric = switch (source.mode()) {
-                case COUNT -> dynamicRepository.countVisibleRaw(typeCodes, eventDate);
+                case COUNT -> dynamicRepository.countRows(typeCodes, eventDate);
                 case DISTINCT_BIZ_NO -> dynamicRepository.countDistinctBizNo(typeCodes, eventDate);
                 case MAX_METRIC -> {
                     Long max = dynamicRepository.maxMetricValue(typeCodes, eventDate);
@@ -179,7 +179,7 @@ public class DynamicDomainImpl implements DynamicDomain {
     }
 
     /**
-     * 事件转动态原始行公共列
+     * 事件转动态行公共列
      *
      * @param event 单条事件转写参数
      * @return 待插入动态行 (仅逐条展示行, 统计类数据由汇总 Job 按展示行聚合, 事件侧不落隐藏行)
@@ -188,8 +188,6 @@ public class DynamicDomainImpl implements DynamicDomain {
         DynamicEnum.Type type = event.type();
         DynamicDO row = new DynamicDO();
         row.setEventType(type);
-        row.setKind(DynamicEnum.Kind.RAW);
-        row.setVisible(true);
         row.setBizNo(event.bizNo());
         row.setDisplayNo(event.displaySource());
         row.setAccountType(event.accountType());
@@ -215,8 +213,6 @@ public class DynamicDomainImpl implements DynamicDomain {
         LocalDate date = LocalDate.parse(eventDate);
         DynamicDO row = new DynamicDO();
         row.setEventType(type);
-        row.setKind(DynamicEnum.Kind.SUMMARY);
-        row.setVisible(true);
         row.setBizNo("SUMMARY");
         row.setMetricValue(metric);
         row.setBizTime(date.atStartOfDay());
