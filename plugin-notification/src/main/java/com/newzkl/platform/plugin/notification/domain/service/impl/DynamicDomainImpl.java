@@ -28,6 +28,7 @@ import java.util.Objects;
 @Service
 @RequiredArgsConstructor
 public class DynamicDomainImpl implements DynamicDomain {
+
     private final DynamicRepository dynamicRepository;
     private final DynamicConfigRepository dynamicConfigRepository;
 
@@ -91,8 +92,9 @@ public class DynamicDomainImpl implements DynamicDomain {
             for (DynamicEnum.Type type : DynamicEnum.Type.fromAi(event.getScene(), event.getSpuId())) {
                 collectOne(DynamicRawEventBuilder.builder()
                         .type(type).accountType(PurseEnum.User.SUPPLIER.getCode()).bizNo(event.getTaskNo())
-                        .occurredAt(event.getFinishTime()).metric(aiMetric(type, event.getQuantity()))
+                        .occurredAt(event.getFinishTime()).metric(aiMetric(type, event))
                         .displaySource(aiDisplaySource(type, event))
+                        .durationSeconds(type == DynamicEnum.Type.AI_VIDEO_BATCH ? event.getDurationSeconds() : null)
                         .build());
             }
         } catch (Exception e) {
@@ -103,16 +105,33 @@ public class DynamicDomainImpl implements DynamicDomain {
     /**
      * AI 逐条行的统计数值
      *
-     * @param type     动态类型
-     * @param quantity 事件成功数量
-     * @return 生成数量类类型透传事件数量, 其余传 null
+     * @param type  动态类型
+     * @param event 完成事件
+     * @return 数量类类型取事件数量, 309 按场景取任务次数或视频条数, 其余传 null
      */
-    private static Long aiMetric(DynamicEnum.Type type, Integer quantity) {
-        if (type != DynamicEnum.Type.AI_IMAGE_SUPPLIER && type != DynamicEnum.Type.AI_IMAGE_SCENE
-                && type != DynamicEnum.Type.AI_VIDEO_SUPPLIER && type != DynamicEnum.Type.AI_TITLE_SPU) {
-            return null;
+    private static Long aiMetric(DynamicEnum.Type type, AiTaskFinishEvent event) {
+        Integer quantity = event.getQuantity();
+        return switch (type) {
+            case AI_IMAGE_SUPPLIER, AI_IMAGE_SCENE, AI_VIDEO_SUPPLIER, AI_VIDEO_BATCH, AI_TITLE_SPU,
+                    AI_TITLE_DAILY -> quantity == null ? null : quantity.longValue();
+            case AI_TASK_SUMMARY_DAILY -> summaryMetric(event);
+            default -> null;
+        };
+    }
+
+    /**
+     * AI 任务汇总的单日计数
+     *
+     * <p>生图与标题一次算 1, 视频按批次成功条数</p>
+     *
+     * @param event 完成事件
+     * @return 单日计数
+     */
+    private static Long summaryMetric(AiTaskFinishEvent event) {
+        if (AiTaskFinishEvent.SCENE_VIDEO.equals(event.getScene())) {
+            return event.getQuantity() == null ? null : event.getQuantity().longValue();
         }
-        return quantity == null ? null : quantity.longValue();
+        return 1L;
     }
 
     /**
@@ -120,12 +139,13 @@ public class DynamicDomainImpl implements DynamicDomain {
      *
      * @param type  动态类型
      * @param event 完成事件
-     * @return 供应商类型存账号 ID, SPU 类型存 "SPU"+商品 ID, 其余无展示码
+     * @return 供应商类型存账号 ID, SPU 类型存商品 ID, 其余无展示码
      */
     private static String aiDisplaySource(DynamicEnum.Type type, AiTaskFinishEvent event) {
         return switch (type) {
             case AI_IMAGE_SUPPLIER, AI_VIDEO_SUPPLIER -> String.valueOf(event.getAccountId());
-            case AI_IMAGE_MAIN_OPT, AI_VIDEO_SPU, AI_TITLE_SPU -> "SPU" + event.getSpuId();
+            case AI_IMAGE_MAIN_OPT, AI_VIDEO_SPU, AI_TITLE_SPU ->
+                    event.getSpuId() == null ? null : String.valueOf(event.getSpuId());
             default -> null;
         };
     }
@@ -133,7 +153,8 @@ public class DynamicDomainImpl implements DynamicDomain {
     /**
      * 单日统计汇总
      *
-     * <p>对全部统计类型聚合当日隐藏原始行, 指标 0 不写不更(0 不展示), 汇总行走插入或唯一键更新, 重复执行以最新重算值落库</p>
+     * <p>对全部统计类型聚合当日隐藏原始行, 指标 0 不写不更(0 不展示), 汇总行走插入或唯一键更新,
+     * 重复执行以最新重算值落库</p>
      */
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW, rollbackFor = Exception.class)
@@ -141,9 +162,13 @@ public class DynamicDomainImpl implements DynamicDomain {
         String eventDate = date.toString();
         for (DynamicEnum.Type type : DynamicEnum.Type.statTypes()) {
             List<DynamicDO> rows = dynamicRepository.listRawByTypeAndDate(type, eventDate);
-            long metric = type == DynamicEnum.Type.BLOCK_HEIGHT_DAILY
-                    ? rows.stream().map(DynamicDO::getMetricValue).filter(Objects::nonNull).mapToLong(Long::longValue).max().orElse(0L)
-                    : rows.size();
+            long metric = switch (type) {
+                case BLOCK_HEIGHT_DAILY -> rows.stream().map(DynamicDO::getMetricValue)
+                        .filter(Objects::nonNull).mapToLong(Long::longValue).max().orElse(0L);
+                case AI_TITLE_DAILY, AI_TASK_SUMMARY_DAILY -> rows.stream().map(DynamicDO::getMetricValue)
+                        .filter(Objects::nonNull).mapToLong(Long::longValue).sum();
+                default -> rows.size();
+            };
             if (metric <= 0) {
                 continue;
             }
@@ -179,6 +204,7 @@ public class DynamicDomainImpl implements DynamicDomain {
         row.setDisplayNo(type.getStrategy() == DynamicEnum.Strategy.ITEM ? event.displaySource() : null);
         row.setAccountType(event.accountType());
         row.setMetricValue(event.metric());
+        row.setDurationSeconds(event.durationSeconds());
         row.setBizTime(event.occurredAt());
         row.setEventDate(event.occurredAt() == null ? null : event.occurredAt().toLocalDate().toString());
         row.setSubject(event.subject());

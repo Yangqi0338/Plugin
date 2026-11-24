@@ -54,6 +54,18 @@ public class AiTaskFinishEvent implements Serializable {
     private LocalDateTime finishTime;
 
     /**
+     * 批次号
+     * @ext 视频批次完成事件使用, 生图与标题为空
+     */
+    private String batchNo;
+
+    /**
+     * 视频时长(秒)
+     * @ext 视频批次完成事件使用, 其余场景为空
+     */
+    private Integer durationSeconds;
+
+    /**
      * 场景图(营销广告套图)
      */
     public static final String SCENE_IMAGE_SCENE = "SCENE";

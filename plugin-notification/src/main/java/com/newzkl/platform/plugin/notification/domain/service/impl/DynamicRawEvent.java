@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
  * @param metric        统计数值, 非统计类型传 null
  * @param displaySource 展示码源串原文, 与 bizNo 可不同(凭证核验存凭证编号)
  * @param subject       展示主体名快照, 可空(核验事件无)
+ * @param durationSeconds 视频时长(秒), 仅 306 使用, 可空
  */
 @RecordBuilder
 record DynamicRawEvent(
@@ -24,5 +25,6 @@ record DynamicRawEvent(
         LocalDateTime occurredAt,
         Long metric,
         String displaySource,
-        String subject) {
+        String subject,
+        Integer durationSeconds) {
 }

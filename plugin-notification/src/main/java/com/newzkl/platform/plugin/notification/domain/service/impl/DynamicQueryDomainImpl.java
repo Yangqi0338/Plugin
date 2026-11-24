@@ -77,6 +77,7 @@ public class DynamicQueryDomainImpl implements DynamicQueryDomain {
         return type.getTemplate()
                 .replace("{displayNo}", StrUtil.nullToEmpty(displayNo))
                 .replace("{metric}", row.getMetricValue() == null ? "" : String.valueOf(row.getMetricValue()))
+                .replace("{duration}", row.getDurationSeconds() == null ? "" : String.valueOf(row.getDurationSeconds()))
                 .replace("{subject}", StrUtil.nullToEmpty(subject));
     }
 }

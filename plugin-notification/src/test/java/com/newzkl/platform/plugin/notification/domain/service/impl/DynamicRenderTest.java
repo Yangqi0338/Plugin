@@ -65,4 +65,40 @@ class DynamicRenderTest {
                 row(DynamicEnum.Type.GOODS_CHAIN_DETAIL, "商12340871", null, null));
         assertEquals("商品 商1***0871 已完成可信登记", content);
     }
+
+    @Test
+    @DisplayName("AI供应商营销图查询侧按2+2脱敏")
+    void aiSupplierMaskOnRender() {
+        String content = DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_IMAGE_SUPPLIER,
+                row(DynamicEnum.Type.AI_IMAGE_SUPPLIER, "12345612", 5L, null));
+        assertEquals("AI生图 供应商（12****12）已生成（5）张商品营销图", content);
+    }
+
+    @Test
+    @DisplayName("AI SPU展示码查询侧固定SPU前缀与后4位")
+    void aiSpuMaskOnRender() {
+        assertEquals("AI生图 商品（SPU****6234）主图优化任务已完成",
+                DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_IMAGE_MAIN_OPT,
+                        row(DynamicEnum.Type.AI_IMAGE_MAIN_OPT, "6234", null, null)));
+        assertEquals("AI助手 商品（SPU****4234）已生成 3 组标题方案",
+                DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_TITLE_SPU,
+                        row(DynamicEnum.Type.AI_TITLE_SPU, "4234", 3L, null)));
+        assertEquals("AI视频 商品（SPU****7641）讲解视频生成完成",
+                DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_VIDEO_SPU,
+                        row(DynamicEnum.Type.AI_VIDEO_SPU, "7641", null, null)));
+    }
+
+    @Test
+    @DisplayName("带货视频批次替换 duration 与 metric")
+    void batchVideoTemplate() {
+        DynamicDO row = new DynamicDO();
+        row.setEventType(DynamicEnum.Type.AI_VIDEO_BATCH);
+        row.setMetricValue(2L);
+        row.setDurationSeconds(15);
+        row.setBizNo("batch-1");
+
+        String content = DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_VIDEO_BATCH, row);
+
+        assertEquals("AI视频（15）秒带货视频 ×（2）已生成并加入素材库", content);
+    }
 }

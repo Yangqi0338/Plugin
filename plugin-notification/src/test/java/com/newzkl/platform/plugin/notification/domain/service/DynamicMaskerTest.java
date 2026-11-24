@@ -45,16 +45,17 @@ class DynamicMaskerTest {
     }
 
     @Test
-    @DisplayName("AI供应商账号ID保留前2后4")
+    @DisplayName("AI供应商账号ID保留前2后2")
     void maskAiAccountId() {
-        // AI_IMAGE_SUPPLIER headKeep=2 tailKeep=4, 源串为账号 ID 字符串
-        assertEquals("12****1234", DynamicMasker.mask("1234561234", DynamicEnum.Type.AI_IMAGE_SUPPLIER));
+        // AI_IMAGE_SUPPLIER headKeep=2 tailKeep=2, 源串为账号 ID 字符串
+        assertEquals("12****12", DynamicMasker.mask("12345612", DynamicEnum.Type.AI_IMAGE_SUPPLIER));
     }
 
     @Test
-    @DisplayName("AI SPU源串保留SPU前缀与后4位")
+    @DisplayName("AI SPU展示码固定SPU前缀与后4位")
     void maskAiSpu() {
-        // AI_IMAGE_MAIN_OPT headKeep=3 tailKeep=4, 源串为 "SPU"+商品 ID
-        assertEquals("SPU****6243", DynamicMasker.mask("SPU12346243", DynamicEnum.Type.AI_IMAGE_MAIN_OPT));
+        // AI_IMAGE_MAIN_OPT 固定格式, 源串为商品 ID
+        assertEquals("SPU****6243", DynamicMasker.mask("12346243", DynamicEnum.Type.AI_IMAGE_MAIN_OPT));
+        assertEquals("SPU****6234", DynamicMasker.mask("6234", DynamicEnum.Type.AI_IMAGE_MAIN_OPT));
     }
 }

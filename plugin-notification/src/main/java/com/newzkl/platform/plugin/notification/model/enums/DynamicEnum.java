@@ -97,21 +97,23 @@ public class DynamicEnum {
         VERIFY_BATCH_DAILY(210, Strategy.STAT, 0, 0, "批量核验", "可信核验 今日已完成 {metric} 次存证核验"),
         // ===== 3xx AI 场景(tag=ai:task:finish, 仅成功)=====
         /** AI生图-供应商营销图 */
-        AI_IMAGE_SUPPLIER(301, Strategy.ITEM, 2, 4, "AI生图-供应商营销图", "供应商 [{displayNo}] 已生成 [{metric}] 张商品营销图"),
-        /** AI生图-场景图择优 */
-        AI_IMAGE_SCENE(302, Strategy.ITEM, 0, 0, "AI生图-场景图择优", "[{metric}] 张商品场景图已生成并择优至素材库"),
+        AI_IMAGE_SUPPLIER(301, Strategy.ITEM, 2, 2, "AI生图-供应商营销图", "AI生图 供应商（{displayNo}）已生成（{metric}）张商品营销图"),
+        /** AI生图-场景图 */
+        AI_IMAGE_SCENE(302, Strategy.ITEM, 0, 0, "AI生图-场景图", "AI生图（{metric}）张商品场景图已生成并保存至素材库"),
         /** AI生图-SPU主图优化 */
-        AI_IMAGE_MAIN_OPT(303, Strategy.ITEM, 3, 4, "AI生图-SPU主图优化", "商品 [{displayNo}] 主图优化任务已完成"),
+        AI_IMAGE_MAIN_OPT(303, Strategy.ITEM, 3, 4, "AI生图-SPU主图优化", "AI生图 商品（{displayNo}）主图优化任务已完成"),
         /** AI生视频-供应商推广视频 */
-        AI_VIDEO_SUPPLIER(304, Strategy.ITEM, 2, 4, "AI生视频-供应商推广视频", "供应商 [{displayNo}] 已生成 [{metric}] 条商品推广视频"),
+        AI_VIDEO_SUPPLIER(304, Strategy.ITEM, 2, 2, "AI生视频-供应商推广视频", "AI视频 供应商（{displayNo}）已生成（{metric}）条商品推广视频"),
         /** AI生视频-SPU讲解视频 */
-        AI_VIDEO_SPU(305, Strategy.ITEM, 3, 4, "AI生视频-SPU讲解视频", "商品 [{displayNo}] 讲解视频生成完成"),
+        AI_VIDEO_SPU(305, Strategy.ITEM, 3, 4, "AI生视频-SPU讲解视频", "AI视频 商品（{displayNo}）讲解视频生成完成"),
+        /** AI生视频-带货视频批次 */
+        AI_VIDEO_BATCH(306, Strategy.ITEM, 0, 0, "AI生视频-带货视频批次", "AI视频（{duration}）秒带货视频 ×（{metric}）已生成并加入素材库"),
         /** AI标题-SPU标题方案 */
-        AI_TITLE_SPU(307, Strategy.ITEM, 3, 4, "AI标题-SPU标题方案", "商品 [{displayNo}] 已生成 [{metric}] 组标题方案"),
+        AI_TITLE_SPU(307, Strategy.ITEM, 3, 4, "AI标题-SPU标题方案", "AI助手 商品（{displayNo}）已生成 {metric} 组标题方案"),
         /** AI标题-单日 */
-        AI_TITLE_DAILY(308, Strategy.STAT, 0, 0, "AI标题-单日", "助手 今日已生成 [{metric}] 组商品标题建议"),
+        AI_TITLE_DAILY(308, Strategy.STAT, 0, 0, "AI标题-单日", "AI助手 今日已生成（{metric}）组商品标题建议"),
         /** AI任务汇总-单日 */
-        AI_TASK_SUMMARY_DAILY(309, Strategy.STAT, 0, 0, "AI任务汇总-单日", "任务 今日已完成 [{metric}] 次商品智能创作"),
+        AI_TASK_SUMMARY_DAILY(309, Strategy.STAT, 0, 0, "AI任务汇总-单日", "AI任务 今日已完成（{metric}）次商品智能创作"),
         ;
         @EnumValue
         @JsonValue
@@ -191,8 +193,8 @@ public class DynamicEnum {
         /**
          * AI 任务完成事件映射的动态类型集合
          *
-         * <p>每个成功事件恒含 AI 任务汇总隐藏行(标题除外, 单独记 308); 场景无 SPU 绑定时
-         * 跳过依赖 SPU 展示码的逐条行, 待生图/标题任务供数后在此补挂对应类型</p>
+         * <p>每个成功事件恒含 AI 任务汇总隐藏行; 场景无 SPU 绑定时跳过依赖 SPU 展示码的逐条行;
+         * 视频按批次事件映射带货视频、供应商推广与讲解视频三类</p>
          *
          * @param scene 完成事件场景代码
          * @param spuId 关联商品 ID, 可空
@@ -200,14 +202,19 @@ public class DynamicEnum {
          */
         public static List<Type> fromAi(String scene, Long spuId) {
             return switch (scene == null ? "" : scene) {
-                case AiTaskFinishEvent.SCENE_IMAGE_SCENE -> List.of(AI_IMAGE_SUPPLIER, AI_IMAGE_SCENE, AI_TASK_SUMMARY_DAILY);
-                case AiTaskFinishEvent.SCENE_IMAGE_MAIN -> List.of(AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_IMAGE_DETAIL -> List.of(AI_IMAGE_SUPPLIER, AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_IMAGE_SCENE -> List.of(AI_IMAGE_SCENE, AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_IMAGE_MAIN -> spuId == null
+                        ? List.of(AI_TASK_SUMMARY_DAILY)
+                        : List.of(AI_IMAGE_MAIN_OPT, AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_TITLE -> spuId == null
+                        ? List.of(AI_TITLE_DAILY, AI_TASK_SUMMARY_DAILY)
+                        : List.of(AI_TITLE_SPU, AI_TITLE_DAILY, AI_TASK_SUMMARY_DAILY);
                 case AiTaskFinishEvent.SCENE_VIDEO -> spuId == null
-                        ? List.of(AI_VIDEO_SUPPLIER, AI_TASK_SUMMARY_DAILY)
-                        : List.of(AI_VIDEO_SUPPLIER, AI_VIDEO_SPU, AI_TASK_SUMMARY_DAILY);
-                case AiTaskFinishEvent.SCENE_TITLE -> List.of(AI_TITLE_DAILY);
-                case AiTaskFinishEvent.SCENE_IMAGE_WHITE_BG, AiTaskFinishEvent.SCENE_IMAGE_DETAIL,
-                        AiTaskFinishEvent.SCENE_IMAGE_DESIGN -> List.of(AI_TASK_SUMMARY_DAILY);
+                        ? List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER, AI_TASK_SUMMARY_DAILY)
+                        : List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER, AI_VIDEO_SPU, AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_IMAGE_WHITE_BG, AiTaskFinishEvent.SCENE_IMAGE_DESIGN ->
+                        List.of(AI_TASK_SUMMARY_DAILY);
                 default -> List.of();
             };
         }

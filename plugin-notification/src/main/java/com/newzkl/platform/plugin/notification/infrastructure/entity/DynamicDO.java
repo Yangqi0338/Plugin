@@ -94,6 +94,13 @@ public class DynamicDO extends BaseDO {
     private Long metricValue;
 
     /**
+     * 视频时长(秒)
+     *
+     * @ext 仅 AI 带货视频批次使用, 其他类型为空
+     */
+    private Integer durationSeconds;
+
+    /**
      * 业务事件时间
      *
      * @ext 汇总行为当日零点, 展示排序依据, 唯一键成分

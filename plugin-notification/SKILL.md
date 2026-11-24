@@ -90,6 +90,7 @@ version: "1.2"
 | HTTP | NotificationAdminController | POST /admin/notification/{page,create,update,detail/{id},delete/{id},publish/{id},revoke/{id}} | 平台运营维护通知 | @RoleLimit(client=ADMIN) | NotificationDomain → NotificationRepository / NotificationTargetRepository / ArticleApi(ArticleFacade)；发布 afterCommit → NotificationPushApi | 源码核实 2026-11-04 |
 | HTTP | NotificationInboxController | POST /notification/{page,unread-count,detail/{id},read-all} | 各端用户查看站内信 | 登录态，accountId+identity 取 token | NotificationInboxDomain → NotificationDAO.xml visibleCondition / NotificationReadRepository / ArticleApi | 源码核实 2026-11-04 |
 | HTTP(SSE) | NotificationStreamController | GET /notification/stream | 各端用户订阅实时推送 | 登录态 | SseConnectionRegistry；NotificationTopicListener 订阅 RTopic notification:published | 源码核实 2026-11-04 |
+| MQ(生产者装饰器) | MarqueeDynamicProducer | tags blockchain:on / blockchain:verify / ai:task:finish | MQ 发送成功后旁路 | 无（内部事件） | DynamicDomain#collectOnChain/collectVerify/collectAi → notification_dynamic（301–309） | 源码核实 2026-11-24 |
 
 端点表只登记已确认的 route、消息消费者或任务入口。路径、HTTP 方法、参数、权限和调用方不得凭空填写。
 
