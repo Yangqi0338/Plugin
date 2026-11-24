@@ -127,6 +127,12 @@ public enum BiEventType {
 
     // ==================== 商品短视频素材 ====================
 
+    /** 业务素材新增 +1 */
+    VIDEO_MATERIAL_CREATED,
+    /** 业务素材关系新增 +1 */
+    VIDEO_MATERIAL_RELATION_CREATED,
+    /** 渠道正常视频引用新增 +1 */
+    VIDEO_REFERENCE_CREATED,
     /** 商品窗曝光 +1 */
     SPU_VIDEO_GOODS_EXPOSURE,
     /** 商品窗访问/视频商品点击 +1 */

@@ -7,6 +7,9 @@
 | HTTP | AdminController#aiOverview | POST /bi/admin/ai/overview | 无 | 登录态(与平台首页三接口一致) | AdminService#aiOverview → AdminStatDomain#aiOverview → BiStatSumDomain(实时表+日表) + AiModelConfigApi#runningGenerationModelCount | 2026-10-20(源码核实) |
 | HTTP | AdminController#todayCallCount | POST /bi/admin/ai/today-call-count | 无 | 登录态(与平台首页三接口一致) | AdminService#todayCallCount → AdminStatDomain#todayCallCount → BiStatSumDomain(TODAY, 仅实时表) | 2026-10-21(源码核实) |
 | MQ 消费者 | AiGenerateBiConsumer | tag=ai:generate, group=ai-generate-bi-message | BiAiGenerateEvent(bizType/taskNo/accountId/modelId/scene/quantity/occurredAt) | 无 | AdminEventDomain#onAiGenerate → AiOverviewDO(调用次数+1/生成内容数量+1) | 2026-10-20(源码核实) |
+| MQ 消费者 | VideoMaterialCreatedBiConsumer | tag=material:create, group=material-create-bi-message | BiVideoMaterialCreatedEvent | 无 | VideoMaterialEventDomain#onMaterialCreated → VideoMaterialDO.materialCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
+| MQ 消费者 | VideoMaterialRelationCreatedBiConsumer | tag=material:relation:create, group=material-relation-create-bi-message | BiVideoMaterialRelationCreatedEvent(materialId/bizId) | 无 | VideoMaterialEventDomain#onRelationsCreated → 每关系 VideoMaterialDO.relationCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
+| MQ 消费者 | VideoReferenceCreatedBiConsumer | tag=video:reference:create, group=video-reference-create-bi-message | BiVideoReferenceCreatedEvent | 无 | VideoMaterialEventDomain#onVideoReferenceCreated → VideoMaterialDO.videoReferenceCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
 | Job | DwsDayArchiveTask | XXL-JOB biDayArchive | 无 | 分布式锁 | 归档清单含 AiOverviewDO → dws_day_admin_ai_overview | 2026-10-20(源码核实) |
 
 禁止使用猜测路径；新增入口后同步 SKILL.md 的端点表。
