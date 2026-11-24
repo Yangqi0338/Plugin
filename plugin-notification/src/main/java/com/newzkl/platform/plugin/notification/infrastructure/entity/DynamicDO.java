@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 /**
  * 智能可信动态
  *
- * <p>逐条类 kind=RAW 且 visible=1, 统计类原始行 kind=RAW 且 visible=0, 汇总行 kind=SUMMARY 且 visible=1;
+ * <p>逐条展示行 kind=RAW 且 visible=1, 汇总行 kind=SUMMARY 且 visible=1 (统计类隐藏原始行已下线, 存量可见 history);
  * 唯一键 (event_type, biz_no, biz_time) 防重, 汇总行以 biz_no 固定 SUMMARY、biz_time 当日零点占用唯一键</p>
  *
  * @author noah

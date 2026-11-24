@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicRepository;
 import com.newzkl.platform.plugin.notification.infrastructure.dao.DynamicDAO;
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
-import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
@@ -41,8 +40,23 @@ public class DynamicRepositoryImpl implements DynamicRepository {
     }
 
     @Override
-    public List<DynamicDO> listRawByTypeAndDate(DynamicEnum.Type type, String eventDate) {
-        return dynamicDAO.listInvisibleRaw(type, eventDate);
+    public long countVisibleRaw(Collection<Integer> typeCodes, String eventDate) {
+        return dynamicDAO.countVisibleRaw(typeCodes, eventDate);
+    }
+
+    @Override
+    public long countDistinctBizNo(Collection<Integer> typeCodes, String eventDate) {
+        return dynamicDAO.countDistinctBizNo(typeCodes, eventDate);
+    }
+
+    @Override
+    public Long maxMetricValue(Collection<Integer> typeCodes, String eventDate) {
+        return dynamicDAO.maxMetricValue(typeCodes, eventDate);
+    }
+
+    @Override
+    public long sumTaskCount(Collection<Integer> typeCodes, Integer videoTypeCode, String eventDate) {
+        return dynamicDAO.sumTaskCount(typeCodes, videoTypeCode, eventDate);
     }
 
     @Override

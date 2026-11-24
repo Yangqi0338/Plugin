@@ -6,6 +6,7 @@ import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
 import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Param;
 import org.springframework.stereotype.Repository;
 
@@ -52,19 +53,80 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
     }
 
     /**
-     * 按类型与日期查隐藏原始行
+     * 按类型与日期统计可见原始行数
      *
-     * @param eventType 动态类型
+     * @param typeCodes 类型编码集合
      * @param eventDate 事件日期
-     * @return 原始行集合, 不含已删除数据
+     * @return 行数 (kind=RAW 且 visible)
      */
-    default List<DynamicDO> listInvisibleRaw(DynamicEnum.Type eventType, String eventDate) {
-        return selectList(new BaseLambdaQueryWrapper<DynamicDO>()
-                .eq(DynamicDO::getEventType, eventType)
+    default long countVisibleRaw(Collection<Integer> typeCodes, String eventDate) {
+        Long count = selectCount(new BaseLambdaQueryWrapper<DynamicDO>()
+                .in(DynamicDO::getEventType, typeCodes)
                 .eq(DynamicDO::getEventDate, eventDate)
                 .eq(DynamicDO::getKind, DynamicEnum.Kind.RAW)
-                .eq(DynamicDO::getVisible, false));
+                .eq(DynamicDO::getVisible, true));
+        return count == null ? 0L : count;
     }
+
+    /**
+     * 按类型与日期去重业务单号统计可见原始行数
+     *
+     * @param typeCodes 类型编码集合
+     * @param eventDate 事件日期
+     * @return 去重业务单号数 (kind=RAW 且 visible)
+     */
+    @Select("""
+            <script>
+            SELECT COUNT(DISTINCT biz_no) FROM notification_dynamic
+            WHERE kind = 1 AND visible = 1 AND event_date = #{eventDate}
+              AND event_type IN
+              <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+            </script>
+            """)
+    long countDistinctBizNo(@Param("typeCodes") Collection<Integer> typeCodes, @Param("eventDate") String eventDate);
+
+    /**
+     * 按类型与日期取可见原始行统计数值最大值
+     *
+     * @param typeCodes 类型编码集合
+     * @param eventDate 事件日期
+     * @return metric_value 最大值, 无非空值返回 null
+     */
+    @Select("""
+            <script>
+            SELECT MAX(metric_value) FROM notification_dynamic
+            WHERE kind = 1 AND visible = 1 AND event_date = #{eventDate} AND metric_value IS NOT NULL
+              AND event_type IN
+              <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+            </script>
+            """)
+    Long maxMetricValue(@Param("typeCodes") Collection<Integer> typeCodes, @Param("eventDate") String eventDate);
+
+    /**
+     * 任务计次聚合: 一般任务按去重业务单号计 1 次, 视频批次事件按批次条数(metric_value)计
+     *
+     * @param typeCodes     类型编码集合
+     * @param videoTypeCode 视频批次类型编码, 命中该类型的业务单按条数计次
+     * @param eventDate     事件日期
+     * @return 任务次数
+     */
+    @Select("""
+            <script>
+            SELECT COALESCE(SUM(per_event), 0) FROM (
+                SELECT biz_no,
+                       CASE WHEN MAX(event_type = #{videoTypeCode}) = 1
+                            THEN MAX(CASE WHEN event_type = #{videoTypeCode} THEN metric_value ELSE 0 END)
+                            ELSE 1 END AS per_event
+                FROM notification_dynamic
+                WHERE kind = 1 AND visible = 1 AND event_date = #{eventDate}
+                  AND event_type IN
+                  <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
+                GROUP BY biz_no
+            ) t
+            </script>
+            """)
+    long sumTaskCount(@Param("typeCodes") Collection<Integer> typeCodes,
+                      @Param("videoTypeCode") Integer videoTypeCode, @Param("eventDate") String eventDate);
 
     /**
      * 汇总行插入或按唯一键更新

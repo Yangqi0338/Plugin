@@ -29,7 +29,7 @@ public class DynamicEnum {
     public enum Strategy implements IEnum<Integer> {
         /** 逐条展示 */
         ITEM(1, "逐条"),
-        /** 单日统计, 原始行隐藏由汇总 Job 聚合 */
+        /** 单日统计, 由汇总 Job 按 statSource 口径对展示行聚合 */
         STAT(2, "单日统计"),
         ;
         @EnumValue
@@ -110,6 +110,10 @@ public class DynamicEnum {
         AI_VIDEO_BATCH(306, Strategy.ITEM, 0, 0, "AI生视频-带货视频批次", "AI视频（{duration}）秒带货视频 ×（{metric}）已生成并加入素材库"),
         /** AI标题-SPU标题方案 */
         AI_TITLE_SPU(307, Strategy.ITEM, 3, 4, "AI标题-SPU标题方案", "AI助手 商品（{displayNo}）已生成 {metric} 组标题方案"),
+        /** AI生图-供应商商品图 */
+        AI_IMAGE_GOODS_SUPPLIER(311, Strategy.ITEM, 2, 2, "AI生图-供应商商品图", "AI生图 供应商（{displayNo}）已生成（{metric}）张商品图"),
+        /** AI标题-供应商标题 */
+        AI_TITLE_SUPPLIER(310, Strategy.ITEM, 2, 2, "AI标题-供应商标题", "AI助手 供应商（{displayNo}）已生成（{metric}）组商品标题建议"),
         /** AI标题-单日 */
         AI_TITLE_DAILY(308, Strategy.STAT, 0, 0, "AI标题-单日", "AI助手 今日已生成（{metric}）组商品标题建议"),
         /** AI任务汇总-单日 */
@@ -148,16 +152,16 @@ public class DynamicEnum {
          * 上链事件映射的动态类型集合
          *
          * @param bizType 存证业务类型
-         * @return 映射的 1..N 个类型, 统计类型落隐藏原始行由汇总 Job 聚合
+         * @return 映射的 1..N 个逐条类型, 全部可见落行, 统计类型由汇总 Job 按 {@link #statSource} 聚合
          */
         public static List<Type> fromOnChain(BlockchainEnum.BizType bizType) {
             return switch (bizType) {
-                case GOODS_AUDIT -> List.of(GOODS_CHAIN_DETAIL, GOODS_CHAIN_SPU, GOODS_CHAIN_DAILY, BLOCK_HEIGHT_DAILY);
-                case ORDER_PAY -> List.of(PAY_CERT, PAY_EVIDENCE, BLOCK_HEIGHT_DAILY);
-                case LOGISTICS_DELIVERY -> List.of(LOGISTICS_DELIVERY, BLOCK_HEIGHT_DAILY);
-                case LOGISTICS_SIGNED -> List.of(LOGISTICS_SIGNED, BLOCK_HEIGHT_DAILY);
-                case ORDER_RECEIVE -> List.of(ORDER_RECEIVE, BLOCK_HEIGHT_DAILY);
-                case ORDER_SETTLE -> List.of(ORDER_SETTLE, FULL_CHAIN, BLOCK_HEIGHT_DAILY);
+                case GOODS_AUDIT -> List.of(GOODS_CHAIN_DETAIL, GOODS_CHAIN_SPU);
+                case ORDER_PAY -> List.of(PAY_CERT, PAY_EVIDENCE);
+                case LOGISTICS_DELIVERY -> List.of(LOGISTICS_DELIVERY);
+                case LOGISTICS_SIGNED -> List.of(LOGISTICS_SIGNED);
+                case ORDER_RECEIVE -> List.of(ORDER_RECEIVE);
+                case ORDER_SETTLE -> List.of(ORDER_SETTLE, FULL_CHAIN);
             };
         }
 
@@ -184,17 +188,17 @@ public class DynamicEnum {
                 return List.of();
             }
             return switch (bizType) {
-                case GOODS_AUDIT -> List.of(GOODS_VERIFY, VERIFY_BATCH_DAILY);
+                case GOODS_AUDIT -> List.of(GOODS_VERIFY);
                 case ORDER_PAY, LOGISTICS_DELIVERY, LOGISTICS_SIGNED, ORDER_RECEIVE, ORDER_SETTLE ->
-                        List.of(ORDER_VERIFY, VERIFY_BATCH_DAILY);
+                        List.of(ORDER_VERIFY);
             };
         }
 
         /**
          * AI 任务完成事件映射的动态类型集合
          *
-         * <p>每个成功事件恒含 AI 任务汇总隐藏行; 场景无 SPU 绑定时跳过依赖 SPU 展示码的逐条行;
-         * 视频按批次事件映射带货视频、供应商推广与讲解视频三类</p>
+         * <p>全部场景落可见逐条行; SPU 有绑定时用 SPU 维度类型, 无绑定退供应商维度类型;
+         * 视频按批次事件映射带货视频批次、供应商推广与讲解视频(有 SPU)三类</p>
          *
          * @param scene 完成事件场景代码
          * @param spuId 关联商品 ID, 可空
@@ -202,21 +206,75 @@ public class DynamicEnum {
          */
         public static List<Type> fromAi(String scene, Long spuId) {
             return switch (scene == null ? "" : scene) {
-                case AiTaskFinishEvent.SCENE_IMAGE_DETAIL -> List.of(AI_IMAGE_SUPPLIER, AI_TASK_SUMMARY_DAILY);
-                case AiTaskFinishEvent.SCENE_IMAGE_SCENE -> List.of(AI_IMAGE_SCENE, AI_TASK_SUMMARY_DAILY);
+                case AiTaskFinishEvent.SCENE_IMAGE_DETAIL -> List.of(AI_IMAGE_SUPPLIER);
+                case AiTaskFinishEvent.SCENE_IMAGE_SCENE -> List.of(AI_IMAGE_SCENE);
                 case AiTaskFinishEvent.SCENE_IMAGE_MAIN -> spuId == null
-                        ? List.of(AI_TASK_SUMMARY_DAILY)
-                        : List.of(AI_IMAGE_MAIN_OPT, AI_TASK_SUMMARY_DAILY);
-                case AiTaskFinishEvent.SCENE_TITLE -> spuId == null
-                        ? List.of(AI_TITLE_DAILY, AI_TASK_SUMMARY_DAILY)
-                        : List.of(AI_TITLE_SPU, AI_TITLE_DAILY, AI_TASK_SUMMARY_DAILY);
-                case AiTaskFinishEvent.SCENE_VIDEO -> spuId == null
-                        ? List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER, AI_TASK_SUMMARY_DAILY)
-                        : List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER, AI_VIDEO_SPU, AI_TASK_SUMMARY_DAILY);
+                        ? List.of(AI_IMAGE_GOODS_SUPPLIER)
+                        : List.of(AI_IMAGE_MAIN_OPT);
                 case AiTaskFinishEvent.SCENE_IMAGE_WHITE_BG, AiTaskFinishEvent.SCENE_IMAGE_DESIGN ->
-                        List.of(AI_TASK_SUMMARY_DAILY);
+                        List.of(AI_IMAGE_GOODS_SUPPLIER);
+                case AiTaskFinishEvent.SCENE_TITLE -> spuId == null
+                        ? List.of(AI_TITLE_SUPPLIER)
+                        : List.of(AI_TITLE_SPU);
+                case AiTaskFinishEvent.SCENE_VIDEO -> spuId == null
+                        ? List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER)
+                        : List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER, AI_VIDEO_SPU);
                 default -> List.of();
             };
         }
+
+        /**
+         * 统计类型的聚合口径
+         *
+         * @param stat 统计类型
+         * @return 聚合源类型与聚合方式
+         */
+        public static StatSource statSource(Type stat) {
+            return switch (stat) {
+                case GOODS_CHAIN_DAILY -> new StatSource(List.of(GOODS_CHAIN_DETAIL), AggMode.COUNT);
+                case BLOCK_HEIGHT_DAILY -> new StatSource(itemTypesInRange(100, 199), AggMode.MAX_METRIC);
+                case VERIFY_BATCH_DAILY -> new StatSource(itemTypesInRange(200, 299), AggMode.COUNT);
+                case AI_TITLE_DAILY -> new StatSource(List.of(AI_TITLE_SPU, AI_TITLE_SUPPLIER), AggMode.DISTINCT_BIZ_NO);
+                case AI_TASK_SUMMARY_DAILY -> new StatSource(itemTypesInRange(300, 399), AggMode.TASK_COUNT);
+                default -> throw new IllegalStateException("非统计类型无聚合口径 : " + stat);
+            };
+        }
+
+        /**
+         * 取编码区间内的逐条展示类型(新节点落段内自动纳入聚合源)
+         *
+         * @param minCode 区间含头
+         * @param maxCode 区间含尾
+         * @return 区间内全部 ITEM 类型
+         */
+        private static List<Type> itemTypesInRange(int minCode, int maxCode) {
+            return Stream.of(values())
+                    .filter(type -> type.getStrategy() == Strategy.ITEM)
+                    .filter(type -> type.getCode() >= minCode && type.getCode() <= maxCode)
+                    .toList();
+        }
+    }
+
+    /**
+     * 统计类型聚合口径
+     *
+     * @param sources 聚合源类型集合(全部为展示行类型)
+     * @param mode    聚合方式
+     */
+    public record StatSource(List<Type> sources, AggMode mode) {
+    }
+
+    /**
+     * 聚合方式
+     */
+    public enum AggMode {
+        /** 按源类型行数计数 */
+        COUNT,
+        /** 按源类型去重业务单号计数(一事件多行场景防多算) */
+        DISTINCT_BIZ_NO,
+        /** 取 metric_value 最大值(区块高度等只涨不降指标) */
+        MAX_METRIC,
+        /** 任务计次: 一般任务按去重业务单号计 1 次, 视频批次事件按批次条数(metric_value)计 */
+        TASK_COUNT,
     }
 }

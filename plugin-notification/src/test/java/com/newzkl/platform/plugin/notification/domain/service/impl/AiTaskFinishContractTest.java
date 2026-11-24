@@ -48,7 +48,7 @@ class AiTaskFinishContractTest {
     }
 
     @Test
-    @DisplayName("生图详情页套图 JSON 消费为供应商营销图+AI任务汇总")
+    @DisplayName("生图详情页套图 JSON 消费为供应商营销图逐条行")
     void detailImageContract() {
         AiTaskFinishEvent event = JSONUtil.toBean("""
                 {"taskNo":"1001","accountId":12345612,"scene":"DETAIL_PAGE_SET","quantity":5,
@@ -56,14 +56,13 @@ class AiTaskFinishContractTest {
                 """, AiTaskFinishEvent.class);
         domain.collectAi(event);
 
-        List<DynamicDO> rows = capturedRows(2);
+        List<DynamicDO> rows = capturedRows(1);
         assertEquals("12345612", rowOf(rows, DynamicEnum.Type.AI_IMAGE_SUPPLIER).getDisplayNo());
         assertEquals(5L, rowOf(rows, DynamicEnum.Type.AI_IMAGE_SUPPLIER).getMetricValue());
-        assertEquals(1L, rowOf(rows, DynamicEnum.Type.AI_TASK_SUMMARY_DAILY).getMetricValue());
     }
 
     @Test
-    @DisplayName("视频批次 JSON 消费为带货视频+供应商推广+SPU讲解+AI任务汇总")
+    @DisplayName("视频批次 JSON 消费为带货视频+供应商推广+SPU讲解")
     void videoBatchContract() {
         AiTaskFinishEvent event = JSONUtil.toBean("""
                 {"taskNo":"batch-1","accountId":12345612,"scene":"VIDEO_GENERATE","quantity":2,
@@ -71,16 +70,15 @@ class AiTaskFinishContractTest {
                 """, AiTaskFinishEvent.class);
         domain.collectAi(event);
 
-        List<DynamicDO> rows = capturedRows(4);
+        List<DynamicDO> rows = capturedRows(3);
         DynamicDO batch = rowOf(rows, DynamicEnum.Type.AI_VIDEO_BATCH);
         assertEquals(2L, batch.getMetricValue());
         assertEquals(15, batch.getDurationSeconds());
         assertEquals("7641", rowOf(rows, DynamicEnum.Type.AI_VIDEO_SPU).getDisplayNo());
-        assertEquals(2L, rowOf(rows, DynamicEnum.Type.AI_TASK_SUMMARY_DAILY).getMetricValue());
     }
 
     @Test
-    @DisplayName("标题 JSON 消费为标题方案+标题单日+AI任务汇总")
+    @DisplayName("标题 JSON 消费为SPU标题方案逐条行")
     void titleContract() {
         AiTaskFinishEvent event = JSONUtil.toBean("""
                 {"taskNo":"1005","accountId":12345612,"scene":"PRODUCT_TITLE","quantity":3,
@@ -88,10 +86,9 @@ class AiTaskFinishContractTest {
                 """, AiTaskFinishEvent.class);
         domain.collectAi(event);
 
-        List<DynamicDO> rows = capturedRows(3);
+        List<DynamicDO> rows = capturedRows(1);
         assertEquals("4234", rowOf(rows, DynamicEnum.Type.AI_TITLE_SPU).getDisplayNo());
-        assertEquals(3L, rowOf(rows, DynamicEnum.Type.AI_TITLE_DAILY).getMetricValue());
-        assertEquals(1L, rowOf(rows, DynamicEnum.Type.AI_TASK_SUMMARY_DAILY).getMetricValue());
+        assertEquals(3L, rowOf(rows, DynamicEnum.Type.AI_TITLE_SPU).getMetricValue());
     }
 
     private List<DynamicDO> capturedRows(int expected) {

@@ -1,7 +1,6 @@
 package com.newzkl.platform.plugin.notification.domain.adapt.repository;
 
 import com.newzkl.platform.plugin.notification.infrastructure.entity.DynamicDO;
-import com.newzkl.platform.plugin.notification.model.enums.DynamicEnum;
 
 import java.util.Collection;
 import java.util.List;
@@ -30,13 +29,41 @@ public interface DynamicRepository {
     List<DynamicDO> listLatest(int limit, Collection<Integer> typeCodes);
 
     /**
-     * 按类型与日期查隐藏原始行
+     * 按类型与日期统计可见原始行数
      *
-     * @param type      动态类型
+     * @param typeCodes 类型编码集合
      * @param eventDate 事件日期 yyyy-MM-dd
-     * @return 统计类隐藏原始行集合
+     * @return 行数
      */
-    List<DynamicDO> listRawByTypeAndDate(DynamicEnum.Type type, String eventDate);
+    long countVisibleRaw(Collection<Integer> typeCodes, String eventDate);
+
+    /**
+     * 按类型与日期去重业务单号统计可见原始行数
+     *
+     * @param typeCodes 类型编码集合
+     * @param eventDate 事件日期 yyyy-MM-dd
+     * @return 去重业务单号数
+     */
+    long countDistinctBizNo(Collection<Integer> typeCodes, String eventDate);
+
+    /**
+     * 按类型与日期取可见原始行统计数值最大值
+     *
+     * @param typeCodes 类型编码集合
+     * @param eventDate 事件日期 yyyy-MM-dd
+     * @return metric_value 最大值, 无非空值返回 null
+     */
+    Long maxMetricValue(Collection<Integer> typeCodes, String eventDate);
+
+    /**
+     * 任务计次聚合: 一般任务按去重业务单号计 1 次, 视频批次事件按批次条数计
+     *
+     * @param typeCodes     类型编码集合
+     * @param videoTypeCode 视频批次类型编码
+     * @param eventDate     事件日期 yyyy-MM-dd
+     * @return 任务次数
+     */
+    long sumTaskCount(Collection<Integer> typeCodes, Integer videoTypeCode, String eventDate);
 
     /**
      * 汇总行插入或按唯一键更新, 重复执行覆盖统计数值
