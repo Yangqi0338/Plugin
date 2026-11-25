@@ -55,7 +55,7 @@ public class AiTaskFinishEvent implements Serializable {
 
     /**
      * 批次号
-     * @ext 视频批次完成事件使用, 生图与标题为空
+     * @ext 生图取任务所属批次号(单任务批次同值); 视频为批次号; 标题为空
      */
     private String batchNo;
 
