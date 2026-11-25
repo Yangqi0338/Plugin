@@ -77,7 +77,7 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
      */
     @Select("""
             <script>
-            SELECT COALESCE(SUM(metric_value), 0) FROM notification_dynamic
+            SELECT COALESCE(SUM(metric_value), 0) FROM dynamic
             WHERE biz_no != 'SUMMARY' AND event_date = #{eventDate}
               AND event_type IN
               <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
@@ -94,7 +94,7 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
      */
     @Select("""
             <script>
-            SELECT MAX(metric_value) FROM notification_dynamic
+            SELECT MAX(metric_value) FROM dynamic
             WHERE event_date = #{eventDate} AND metric_value IS NOT NULL
               AND event_type IN
               <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
@@ -117,7 +117,7 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
                        CASE WHEN MAX(event_type = #{videoTypeCode}) = 1
                             THEN MAX(CASE WHEN event_type = #{videoTypeCode} THEN metric_value ELSE 0 END)
                             ELSE 1 END AS per_event
-                FROM notification_dynamic
+                FROM dynamic
                 WHERE biz_no != 'SUMMARY' AND event_date = #{eventDate}
                   AND event_type IN
                   <foreach collection="typeCodes" item="code" open="(" separator="," close=")">#{code}</foreach>
@@ -135,7 +135,7 @@ public interface DynamicDAO extends BaseMapper<DynamicDO> {
      * @param summaryRow 汇总行
      */
     @Insert("""
-            INSERT INTO notification_dynamic (id, event_type, biz_no, metric_value,
+            INSERT INTO dynamic (id, event_type, biz_no, metric_value,
                                              biz_time, event_date, create_time)
             VALUES (#{row.id}, #{row.eventType}, #{row.bizNo},
                     #{row.metricValue}, #{row.bizTime}, #{row.eventDate}, CURRENT_TIMESTAMP)
