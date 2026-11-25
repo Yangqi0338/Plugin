@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.fission.domain;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.fission.model.dto.ScfFinanceApply;
 import com.newzkl.platform.plugin.fission.model.query.ScfFinanceApplyQuery;
+import com.newzkl.platform.plugin.fission.model.res.ScfFinanceApplyStatusRes;
 import com.newzkl.platform.plugin.fission.model.res.ScfFinanceQuotaRes;
 
 /**
@@ -69,4 +70,15 @@ public interface ScfFinanceApplyDomain {
      * @return 授信额度出参 (含综合额度)
      */
     ScfFinanceQuotaRes scfFinanceQuota(Long accountId);
+
+    /**
+     * 供应商申请情况查询
+     *
+     * <p>垫资代采/应收账款融资各产品类型固定返回一条, 取该类型最新一次申请;
+     * 从未申请的类型审核态为空, 由前端渲染申请入口</p>
+     *
+     * @param accountId 供应商账号ID
+     * @return 申请情况出参
+     */
+    ScfFinanceApplyStatusRes scfFinanceApplyStatus(Long accountId);
 }

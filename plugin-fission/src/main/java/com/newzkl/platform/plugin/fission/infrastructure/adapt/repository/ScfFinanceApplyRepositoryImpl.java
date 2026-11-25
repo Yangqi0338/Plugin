@@ -56,6 +56,11 @@ public class ScfFinanceApplyRepositoryImpl extends RepositorySupport implements 
     }
 
     @Override
+    public ScfFinanceApply latestApply(Long accountId, ScfFinanceTypeEnum financeType) {
+        return TransferUtils.transfer(scfFinanceApplyDAO.latestApply(accountId, financeType), ScfFinanceApply.class);
+    }
+
+    @Override
     public ScfFinanceQuota quota(Long accountId, ScfFinanceTypeEnum financeType) {
         return TransferUtils.transfer(scfFinanceQuotaDAO.selectByType(accountId, financeType), ScfFinanceQuota.class);
     }

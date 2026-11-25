@@ -16,8 +16,8 @@ import java.time.LocalDateTime;
 /**
  * 智能可信动态
  *
- * <p>逐条展示行 kind=RAW 且 visible=1, 汇总行 kind=SUMMARY 且 visible=1 (统计类隐藏原始行已下线, 存量可见 history);
- * 唯一键 (event_type, biz_no, biz_time) 防重, 汇总行以 biz_no 固定 SUMMARY、biz_time 当日零点占用唯一键</p>
+ * <p>表内存逐条展示行(event_type 为 ITEM 策略类型)、汇总行(event_type 为 STAT 策略类型, biz_no 固定 SUMMARY)
+ * 与标题 308 统计源行(biz_no 非 SUMMARY, 查询侧过滤, 仅供汇总); 唯一键 (event_type, biz_no, biz_time) 防重</p>
  *
  * @author noah
  */
@@ -26,8 +26,8 @@ import java.time.LocalDateTime;
 @TableName(autoResultMap = true)
 @TableIndexes({
         @TableIndex(name = "type_biz_no_biz_time", type = IndexTypeEnum.UNIQUE, fields = {"eventType", "bizNo", "bizTime"}),
-        @TableIndex(name = "visible_biz_time", fields = {"visible", "bizTime"}),
-        @TableIndex(name = "type_date_kind", fields = {"eventType", "eventDate", "kind"})
+        @TableIndex(name = "biz_time", fields = {"bizTime"}),
+        @TableIndex(name = "type_date", fields = {"eventType", "eventDate"})
 })
 public class DynamicDO extends BaseDO {
 
@@ -38,22 +38,6 @@ public class DynamicDO extends BaseDO {
      */
     @ColumnNotNull(true)
     private DynamicEnum.Type eventType;
-
-    /**
-     * 行种类
-     *
-     * @ext 1 原始行, 2 汇总行
-     */
-    @ColumnNotNull(true)
-    private DynamicEnum.Kind kind;
-
-    /**
-     * 是否可见
-     *
-     * @ext 逐条行为 true, 统计原始行为 false, 汇总行为 true
-     */
-    @ColumnNotNull(true)
-    private Boolean visible;
 
     /**
      * 业务单据编号

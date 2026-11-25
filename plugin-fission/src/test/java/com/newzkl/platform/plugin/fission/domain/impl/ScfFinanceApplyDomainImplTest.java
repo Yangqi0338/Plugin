@@ -6,6 +6,8 @@ import com.newzkl.platform.plugin.fission.domain.adapt.repository.ScfFinanceAppl
 import com.newzkl.platform.plugin.fission.model.dto.ScfFinanceApply;
 import com.newzkl.platform.plugin.fission.model.dto.ScfFinanceQuota;
 import com.newzkl.platform.plugin.fission.model.enums.ScfFinanceTypeEnum;
+import com.newzkl.platform.plugin.fission.model.res.ScfFinanceApplyStatusItem;
+import com.newzkl.platform.plugin.fission.model.res.ScfFinanceApplyStatusRes;
 import com.newzkl.platform.plugin.fission.model.res.ScfFinanceQuotaRes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -159,6 +162,51 @@ class ScfFinanceApplyDomainImplTest {
         assertThat(res.getReceivableFinancingQuota()).isEqualTo(80);
         assertThat(res.getTotalQuota()).isEqualTo(130);
         verify(scfFinanceApplyRepository, never()).quotaSave(any(ScfFinanceQuota.class));
+    }
+
+    @Test
+    void applyStatus_returnsLatestApplyPerType() {
+        ScfFinanceApply advance = apply(ScfFinanceTypeEnum.ADVANCE_PURCHASE);
+        advance.setCreateTime(LocalDateTime.of(2026, 11, 20, 10, 0));
+        ScfFinanceApply receivable = apply(ScfFinanceTypeEnum.RECEIVABLE_FINANCING);
+        receivable.setAuditState(AuditEnum.State.FAIL);
+        receivable.setAuditRefuseReason("资料不全");
+        when(scfFinanceApplyRepository.latestApply(1L, ScfFinanceTypeEnum.ADVANCE_PURCHASE)).thenReturn(advance);
+        when(scfFinanceApplyRepository.latestApply(1L, ScfFinanceTypeEnum.RECEIVABLE_FINANCING)).thenReturn(receivable);
+
+        ScfFinanceApplyStatusRes res = scfFinanceApplyDomain.scfFinanceApplyStatus(1L);
+
+        assertThat(res.getApplyStatuses()).hasSize(2);
+        assertThat(res.getApplyStatuses()).extracting(ScfFinanceApplyStatusItem::getFinanceType)
+                .containsExactly(ScfFinanceTypeEnum.ADVANCE_PURCHASE, ScfFinanceTypeEnum.RECEIVABLE_FINANCING);
+        assertThat(item(res, ScfFinanceTypeEnum.ADVANCE_PURCHASE).getAuditState()).isEqualTo(AuditEnum.State.SUCCESS);
+        assertThat(item(res, ScfFinanceTypeEnum.RECEIVABLE_FINANCING).getAuditState()).isEqualTo(AuditEnum.State.FAIL);
+        assertThat(item(res, ScfFinanceTypeEnum.RECEIVABLE_FINANCING).getRefuseReason()).isEqualTo("资料不全");
+        assertThat(item(res, ScfFinanceTypeEnum.ADVANCE_PURCHASE).getApplyTime())
+                .isEqualTo(LocalDateTime.of(2026, 11, 20, 10, 0));
+    }
+
+    @Test
+    void applyStatus_neverAppliedTypeHasNullState() {
+        when(scfFinanceApplyRepository.latestApply(1L, ScfFinanceTypeEnum.ADVANCE_PURCHASE)).thenReturn(null);
+        when(scfFinanceApplyRepository.latestApply(1L, ScfFinanceTypeEnum.RECEIVABLE_FINANCING)).thenReturn(null);
+
+        ScfFinanceApplyStatusRes res = scfFinanceApplyDomain.scfFinanceApplyStatus(1L);
+
+        assertThat(res.getApplyStatuses()).hasSize(2);
+        assertThat(res.getApplyStatuses()).allSatisfy(status -> {
+            assertThat(status.getFinanceType()).isNotNull();
+            assertThat(status.getAuditState()).isNull();
+            assertThat(status.getRefuseReason()).isNull();
+            assertThat(status.getApplyTime()).isNull();
+        });
+    }
+
+    private ScfFinanceApplyStatusItem item(ScfFinanceApplyStatusRes res, ScfFinanceTypeEnum financeType) {
+        return res.getApplyStatuses().stream()
+                .filter(status -> status.getFinanceType() == financeType)
+                .findFirst()
+                .orElseThrow();
     }
 
     @Test

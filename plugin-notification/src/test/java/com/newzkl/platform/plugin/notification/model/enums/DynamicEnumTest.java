@@ -87,14 +87,12 @@ class DynamicEnumTest {
     }
 
     @Test
-    @DisplayName("AI主图套图完成有SPU映射主图优化, 无SPU退供应商商品图")
+    @DisplayName("AI主图套图有SPU映射主图优化, 无SPU不落可见行")
     void aiMainImage() {
         assertEquals(List.of(303),
                 DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_IMAGE_MAIN, 6234L).stream()
                         .map(DynamicEnum.Type::getCode).toList());
-        assertEquals(List.of(311),
-                DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_IMAGE_MAIN, null).stream()
-                        .map(DynamicEnum.Type::getCode).toList());
+        assertTrue(DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_IMAGE_MAIN, null).isEmpty());
     }
 
     @Test
@@ -109,23 +107,21 @@ class DynamicEnumTest {
     }
 
     @Test
-    @DisplayName("AI标题完成有SPU映射SPU标题方案, 无SPU退供应商标题")
+    @DisplayName("AI标题完成只落隐藏的标题单日统计源行")
     void aiTitle() {
-        assertEquals(List.of(307),
+        assertEquals(List.of(308),
                 DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_TITLE, 4234L).stream()
                         .map(DynamicEnum.Type::getCode).toList());
-        assertEquals(List.of(310),
+        assertEquals(List.of(308),
                 DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_TITLE, null).stream()
                         .map(DynamicEnum.Type::getCode).toList());
     }
 
     @Test
-    @DisplayName("AI其余生图场景落供应商商品图逐条行, 未知场景不落任何动态")
+    @DisplayName("AI白底图与图片设计不落可见动态, 未知场景不落任何动态")
     void aiOtherAndUnknownScene() {
-        assertEquals(List.of(311), DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_IMAGE_WHITE_BG, null).stream()
-                .map(DynamicEnum.Type::getCode).toList());
-        assertEquals(List.of(311), DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_IMAGE_DESIGN, null).stream()
-                .map(DynamicEnum.Type::getCode).toList());
+        assertTrue(DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_IMAGE_WHITE_BG, null).isEmpty());
+        assertTrue(DynamicEnum.Type.fromAi(AiTaskFinishEvent.SCENE_IMAGE_DESIGN, null).isEmpty());
         assertTrue(DynamicEnum.Type.fromAi(null, null).isEmpty());
         assertTrue(DynamicEnum.Type.fromAi("UNKNOWN", null).isEmpty());
     }
@@ -151,12 +147,12 @@ class DynamicEnumTest {
         assertEquals(DynamicEnum.AggMode.COUNT, DynamicEnum.Type.statSource(DynamicEnum.Type.VERIFY_BATCH_DAILY).mode());
         assertEquals(List.of(201, 202, 203), DynamicEnum.Type.statSource(DynamicEnum.Type.VERIFY_BATCH_DAILY).sources().stream().map(DynamicEnum.Type::getCode).toList());
 
-        assertEquals(DynamicEnum.AggMode.DISTINCT_BIZ_NO, DynamicEnum.Type.statSource(DynamicEnum.Type.AI_TITLE_DAILY).mode());
-        assertEquals(List.of(307, 310), DynamicEnum.Type.statSource(DynamicEnum.Type.AI_TITLE_DAILY).sources().stream().map(DynamicEnum.Type::getCode).toList());
+        assertEquals(DynamicEnum.AggMode.SUM_METRIC, DynamicEnum.Type.statSource(DynamicEnum.Type.AI_TITLE_DAILY).mode());
+        assertEquals(List.of(308), DynamicEnum.Type.statSource(DynamicEnum.Type.AI_TITLE_DAILY).sources().stream().map(DynamicEnum.Type::getCode).toList());
 
         assertEquals(DynamicEnum.AggMode.TASK_COUNT, DynamicEnum.Type.statSource(DynamicEnum.Type.AI_TASK_SUMMARY_DAILY).mode());
         List<Integer> aiCodes = DynamicEnum.Type.statSource(DynamicEnum.Type.AI_TASK_SUMMARY_DAILY).sources().stream().map(DynamicEnum.Type::getCode).toList();
-        assertTrue(aiCodes.containsAll(List.of(301, 302, 303, 304, 305, 306, 307, 310, 311)));
+        assertTrue(aiCodes.containsAll(List.of(301, 302, 303, 304, 305, 306, 308)));
         assertTrue(aiCodes.stream().allMatch(code -> code >= 300 && code < 400));
     }
 

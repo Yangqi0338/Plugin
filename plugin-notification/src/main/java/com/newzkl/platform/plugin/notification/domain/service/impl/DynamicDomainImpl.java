@@ -110,8 +110,8 @@ public class DynamicDomainImpl implements DynamicDomain {
     private static Long aiMetric(DynamicEnum.Type type, AiTaskFinishEvent event) {
         Integer quantity = event.getQuantity();
         return switch (type) {
-            case AI_IMAGE_SUPPLIER, AI_IMAGE_SCENE, AI_IMAGE_GOODS_SUPPLIER, AI_VIDEO_SUPPLIER,
-                    AI_VIDEO_BATCH, AI_TITLE_SPU, AI_TITLE_SUPPLIER -> quantity == null ? null : quantity.longValue();
+            case AI_IMAGE_SUPPLIER, AI_IMAGE_SCENE, AI_VIDEO_SUPPLIER,
+                    AI_VIDEO_BATCH, AI_TITLE_DAILY -> quantity == null ? null : quantity.longValue();
             default -> null;
         };
     }
@@ -125,9 +125,8 @@ public class DynamicDomainImpl implements DynamicDomain {
      */
     private static String aiDisplaySource(DynamicEnum.Type type, AiTaskFinishEvent event) {
         return switch (type) {
-            case AI_IMAGE_SUPPLIER, AI_IMAGE_GOODS_SUPPLIER, AI_VIDEO_SUPPLIER, AI_TITLE_SUPPLIER ->
-                    String.valueOf(event.getAccountId());
-            case AI_IMAGE_MAIN_OPT, AI_VIDEO_SPU, AI_TITLE_SPU ->
+            case AI_IMAGE_SUPPLIER, AI_VIDEO_SUPPLIER -> String.valueOf(event.getAccountId());
+            case AI_IMAGE_MAIN_OPT, AI_VIDEO_SPU ->
                     event.getSpuId() == null ? null : String.valueOf(event.getSpuId());
             default -> null;
         };
@@ -136,7 +135,7 @@ public class DynamicDomainImpl implements DynamicDomain {
     /**
      * 单日统计汇总
      *
-     * <p>对全部统计类型按 {@code statSource} 口径聚合当日展示行 (visible=1), 关闭的类型不聚合;
+     * <p>对全部统计类型按 {@code statSource} 口径聚合当日展示行, 关闭的类型不聚合;
      * 指标 0 不写不更(0 不展示), 汇总行走插入或唯一键更新, 重复执行以最新重算值落库</p>
      */
     @Override
@@ -150,8 +149,8 @@ public class DynamicDomainImpl implements DynamicDomain {
             DynamicEnum.StatSource source = DynamicEnum.Type.statSource(type);
             List<Integer> typeCodes = source.sources().stream().map(DynamicEnum.Type::getCode).toList();
             long metric = switch (source.mode()) {
-                case COUNT -> dynamicRepository.countVisibleRaw(typeCodes, eventDate);
-                case DISTINCT_BIZ_NO -> dynamicRepository.countDistinctBizNo(typeCodes, eventDate);
+                case COUNT -> dynamicRepository.countRows(typeCodes, eventDate);
+                case SUM_METRIC -> dynamicRepository.sumMetricValue(typeCodes, eventDate);
                 case MAX_METRIC -> {
                     Long max = dynamicRepository.maxMetricValue(typeCodes, eventDate);
                     yield max == null ? 0L : max;
@@ -179,19 +178,17 @@ public class DynamicDomainImpl implements DynamicDomain {
     }
 
     /**
-     * 事件转动态原始行公共列
+     * 事件转动态行公共列
      *
      * @param event 单条事件转写参数
-     * @return 待插入动态行 (仅逐条展示行, 统计类数据由汇总 Job 按展示行聚合, 事件侧不落隐藏行)
+     * @return 待插入动态行 (展示行按 event_type 策略区分; 标题 308 源行以 biz_no 非 SUMMARY 区分, 查询侧不返回)
      */
     private DynamicDO baseRow(DynamicRawEvent event) {
         DynamicEnum.Type type = event.type();
         DynamicDO row = new DynamicDO();
         row.setEventType(type);
-        row.setKind(DynamicEnum.Kind.RAW);
-        row.setVisible(true);
         row.setBizNo(event.bizNo());
-        row.setDisplayNo(event.displaySource());
+        row.setDisplayNo(type.getStrategy() == DynamicEnum.Strategy.ITEM ? event.displaySource() : null);
         row.setAccountType(event.accountType());
         row.setMetricValue(event.metric());
         row.setDurationSeconds(event.durationSeconds());
@@ -215,8 +212,6 @@ public class DynamicDomainImpl implements DynamicDomain {
         LocalDate date = LocalDate.parse(eventDate);
         DynamicDO row = new DynamicDO();
         row.setEventType(type);
-        row.setKind(DynamicEnum.Kind.SUMMARY);
-        row.setVisible(true);
         row.setBizNo("SUMMARY");
         row.setMetricValue(metric);
         row.setBizTime(date.atStartOfDay());

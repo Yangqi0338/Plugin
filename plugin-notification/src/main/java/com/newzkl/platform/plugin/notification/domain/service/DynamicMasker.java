@@ -24,8 +24,7 @@ public class DynamicMasker {
         if (raw == null || raw.isEmpty()) {
             return raw;
         }
-        if (type == DynamicEnum.Type.AI_IMAGE_MAIN_OPT || type == DynamicEnum.Type.AI_VIDEO_SPU
-                || type == DynamicEnum.Type.AI_TITLE_SPU) {
+        if (type == DynamicEnum.Type.AI_IMAGE_MAIN_OPT || type == DynamicEnum.Type.AI_VIDEO_SPU) {
             return maskSpu(raw);
         }
         int length = raw.length();

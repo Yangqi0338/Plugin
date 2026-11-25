@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -78,7 +79,7 @@ class AiTaskFinishContractTest {
     }
 
     @Test
-    @DisplayName("标题 JSON 消费为SPU标题方案逐条行")
+    @DisplayName("标题 JSON 消费为隐藏的 308 单日统计源行")
     void titleContract() {
         AiTaskFinishEvent event = JSONUtil.toBean("""
                 {"taskNo":"1005","accountId":12345612,"scene":"PRODUCT_TITLE","quantity":3,
@@ -87,8 +88,9 @@ class AiTaskFinishContractTest {
         domain.collectAi(event);
 
         List<DynamicDO> rows = capturedRows(1);
-        assertEquals("4234", rowOf(rows, DynamicEnum.Type.AI_TITLE_SPU).getDisplayNo());
-        assertEquals(3L, rowOf(rows, DynamicEnum.Type.AI_TITLE_SPU).getMetricValue());
+        DynamicDO title = rowOf(rows, DynamicEnum.Type.AI_TITLE_DAILY);
+        assertEquals(3L, title.getMetricValue());
+        assertEquals("1005", title.getBizNo());
     }
 
     private List<DynamicDO> capturedRows(int expected) {

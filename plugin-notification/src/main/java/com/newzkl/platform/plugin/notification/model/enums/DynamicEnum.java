@@ -8,6 +8,7 @@ import com.newzkl.platform.plugin.notification.model.event.AiTaskFinishEvent;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
@@ -39,26 +40,10 @@ public class DynamicEnum {
     }
 
     /**
-     * 行种类
-     */
-    @Getter
-    @AllArgsConstructor
-    public enum Kind implements IEnum<Integer> {
-        /** 原始行 */
-        RAW(1, "原始行"),
-        /** 汇总行 */
-        SUMMARY(2, "汇总行"),
-        ;
-        @EnumValue
-        @JsonValue
-        private final Integer code;
-        private final String value;
-    }
-
-    /**
      * 动态类型
      *
-     * <p>编码分段: 1xx 上链场景(blockchain:on), 2xx 核验场景(blockchain:verify, 仅通过), 3xx AI 场景(ai:task:finish)</p>
+     * <p>编码分段: 1xx 上链场景(blockchain:on), 2xx 核验场景(blockchain:verify, 仅通过), 3xx AI 场景(ai:task:finish);
+     * 行种类由策略推导: ITEM 策略即原始展示行, STAT 策略即汇总行</p>
      */
     @Getter
     @AllArgsConstructor
@@ -108,12 +93,6 @@ public class DynamicEnum {
         AI_VIDEO_SPU(305, Strategy.ITEM, 3, 4, "AI生视频-SPU讲解视频", "AI视频 商品（{displayNo}）讲解视频生成完成"),
         /** AI生视频-带货视频批次 */
         AI_VIDEO_BATCH(306, Strategy.ITEM, 0, 0, "AI生视频-带货视频批次", "AI视频（{duration}）秒带货视频 ×（{metric}）已生成并加入素材库"),
-        /** AI标题-SPU标题方案 */
-        AI_TITLE_SPU(307, Strategy.ITEM, 3, 4, "AI标题-SPU标题方案", "AI助手 商品（{displayNo}）已生成 {metric} 组标题方案"),
-        /** AI生图-供应商商品图 */
-        AI_IMAGE_GOODS_SUPPLIER(311, Strategy.ITEM, 2, 2, "AI生图-供应商商品图", "AI生图 供应商（{displayNo}）已生成（{metric}）张商品图"),
-        /** AI标题-供应商标题 */
-        AI_TITLE_SUPPLIER(310, Strategy.ITEM, 2, 2, "AI标题-供应商标题", "AI助手 供应商（{displayNo}）已生成（{metric}）组商品标题建议"),
         /** AI标题-单日 */
         AI_TITLE_DAILY(308, Strategy.STAT, 0, 0, "AI标题-单日", "AI助手 今日已生成（{metric}）组商品标题建议"),
         /** AI任务汇总-单日 */
@@ -197,25 +176,22 @@ public class DynamicEnum {
         /**
          * AI 任务完成事件映射的动态类型集合
          *
-         * <p>全部场景落可见逐条行; SPU 有绑定时用 SPU 维度类型, 无绑定退供应商维度类型;
-         * 视频按批次事件映射带货视频批次、供应商推广与讲解视频(有 SPU)三类</p>
+         * <p>标题生成无法关联商品, 只落隐藏的 308 单日统计源行; 主图无 SPU、白底图与图片设计不落可见行;
+         * 其余场景落可见逐条行, SPU 有绑定时用 SPU 维度类型; 视频按批次事件映射带货视频批次、
+         * 供应商推广与讲解视频(有 SPU)三类</p>
          *
          * @param scene 完成事件场景代码
          * @param spuId 关联商品 ID, 可空
-         * @return 映射的 1..N 个类型, 未知场景返回空集合
+         * @return 映射的 1..N 个类型, 未知或无可见动态场景返回空集合
          */
         public static List<Type> fromAi(String scene, Long spuId) {
             return switch (scene == null ? "" : scene) {
                 case AiTaskFinishEvent.SCENE_IMAGE_DETAIL -> List.of(AI_IMAGE_SUPPLIER);
                 case AiTaskFinishEvent.SCENE_IMAGE_SCENE -> List.of(AI_IMAGE_SCENE);
                 case AiTaskFinishEvent.SCENE_IMAGE_MAIN -> spuId == null
-                        ? List.of(AI_IMAGE_GOODS_SUPPLIER)
+                        ? List.of()
                         : List.of(AI_IMAGE_MAIN_OPT);
-                case AiTaskFinishEvent.SCENE_IMAGE_WHITE_BG, AiTaskFinishEvent.SCENE_IMAGE_DESIGN ->
-                        List.of(AI_IMAGE_GOODS_SUPPLIER);
-                case AiTaskFinishEvent.SCENE_TITLE -> spuId == null
-                        ? List.of(AI_TITLE_SUPPLIER)
-                        : List.of(AI_TITLE_SPU);
+                case AiTaskFinishEvent.SCENE_TITLE -> List.of(AI_TITLE_DAILY);
                 case AiTaskFinishEvent.SCENE_VIDEO -> spuId == null
                         ? List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER)
                         : List.of(AI_VIDEO_BATCH, AI_VIDEO_SUPPLIER, AI_VIDEO_SPU);
@@ -234,10 +210,23 @@ public class DynamicEnum {
                 case GOODS_CHAIN_DAILY -> new StatSource(List.of(GOODS_CHAIN_DETAIL), AggMode.COUNT);
                 case BLOCK_HEIGHT_DAILY -> new StatSource(itemTypesInRange(100, 199), AggMode.MAX_METRIC);
                 case VERIFY_BATCH_DAILY -> new StatSource(itemTypesInRange(200, 299), AggMode.COUNT);
-                case AI_TITLE_DAILY -> new StatSource(List.of(AI_TITLE_SPU, AI_TITLE_SUPPLIER), AggMode.DISTINCT_BIZ_NO);
-                case AI_TASK_SUMMARY_DAILY -> new StatSource(itemTypesInRange(300, 399), AggMode.TASK_COUNT);
+                case AI_TITLE_DAILY -> new StatSource(List.of(AI_TITLE_DAILY), AggMode.SUM_METRIC);
+                case AI_TASK_SUMMARY_DAILY -> new StatSource(aiTaskSourceTypes(), AggMode.TASK_COUNT);
                 default -> throw new IllegalStateException("非统计类型无聚合口径 : " + stat);
             };
+        }
+
+        /**
+         * AI 任务汇总聚合源
+         *
+         * <p>可见逐条类型加隐藏的标题统计源行, 标题一次生成按去重单号计 1 次</p>
+         *
+         * @return 聚合源类型集合
+         */
+        private static List<Type> aiTaskSourceTypes() {
+            List<Type> sources = new ArrayList<>(itemTypesInRange(300, 399));
+            sources.add(AI_TITLE_DAILY);
+            return List.copyOf(sources);
         }
 
         /**
@@ -270,8 +259,8 @@ public class DynamicEnum {
     public enum AggMode {
         /** 按源类型行数计数 */
         COUNT,
-        /** 按源类型去重业务单号计数(一事件多行场景防多算) */
-        DISTINCT_BIZ_NO,
+        /** 对 metric_value 求和(标题组数等) */
+        SUM_METRIC,
         /** 取 metric_value 最大值(区块高度等只涨不降指标) */
         MAX_METRIC,
         /** 任务计次: 一般任务按去重业务单号计 1 次, 视频批次事件按批次条数(metric_value)计 */

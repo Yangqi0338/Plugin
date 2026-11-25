@@ -555,7 +555,7 @@ public class BiDataProviderImpl implements BiDataProvider {
                 List.of(
                         metric("agentCount", "INTEGER", "智能体数量", "个", "运行中的生图/生视频模型数, 实时取"),
                         metric("callCount", "INTEGER", "累计调用次数", "次"),
-                        metric("contentCount", "INTEGER", "累计生成内容数量", "个")
+                        metric("contentCount", "INTEGER", "累计成功生成内容数量", "个", "生图按张数/生视频按条数累计, 标题不计入")
                 ),
                 List.of(), List.of()
         ));

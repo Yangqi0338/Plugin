@@ -14,6 +14,7 @@ import com.newzkl.platform.plugin.fission.action.cmd.ScfApplySubmitCommand;
 import com.newzkl.platform.plugin.fission.domain.ScfFinanceApplyDomain;
 import com.newzkl.platform.plugin.fission.model.dto.ScfFinanceApply;
 import com.newzkl.platform.plugin.fission.model.query.ScfFinanceApplyQuery;
+import com.newzkl.platform.plugin.fission.model.res.ScfFinanceApplyStatusRes;
 import com.newzkl.platform.plugin.fission.model.res.ScfFinanceQuotaRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -133,5 +134,19 @@ public class ScfFinanceApplyController {
     @GetMapping("/quota")
     public PlatformResult<ScfFinanceQuotaRes> quota() {
         return PlatformResult.success(scfFinanceApplyDomain.scfFinanceQuota(SecurityUtils.getAccountId()));
+    }
+
+    /**
+     * 供应商申请情况查询 (快态页)
+     *
+     * <p>垫资代采/应收账款融资各产品类型固定返回一条, 取该类型最新一次申请的审核态;
+     * 从未申请的类型审核态为空, accountId 取登录态</p>
+     *
+     * @return 申请情况出参
+     */
+    @RoleLimit(client = AccountEnum.Client.SUPPLIER)
+    @GetMapping("/applyStatus")
+    public PlatformResult<ScfFinanceApplyStatusRes> applyStatus() {
+        return PlatformResult.success(scfFinanceApplyDomain.scfFinanceApplyStatus(SecurityUtils.getAccountId()));
     }
 }

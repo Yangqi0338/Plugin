@@ -10,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * AI 生成任务事件(BI 独立负载类, 字段与生产端 {@code AiGenerateEvent} 同名按名反序列化)
  *
- * <p>一次生图/生视频任务一条; BI 侧每收到一条即调用次数与生成内容数量各 +1</p>
+ * <p>一次生图/生视频任务一条; BI 侧每收到一条即调用次数 +1, 生成内容数量由完成事件累计</p>
  */
 @Data
 @AllArgsConstructor

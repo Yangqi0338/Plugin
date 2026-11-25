@@ -80,12 +80,17 @@ class DynamicRenderTest {
         assertEquals("AI生图 商品（SPU****6234）主图优化任务已完成",
                 DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_IMAGE_MAIN_OPT,
                         row(DynamicEnum.Type.AI_IMAGE_MAIN_OPT, "6234", null, null)));
-        assertEquals("AI助手 商品（SPU****4234）已生成 3 组标题方案",
-                DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_TITLE_SPU,
-                        row(DynamicEnum.Type.AI_TITLE_SPU, "4234", 3L, null)));
         assertEquals("AI视频 商品（SPU****7641）讲解视频生成完成",
                 DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_VIDEO_SPU,
                         row(DynamicEnum.Type.AI_VIDEO_SPU, "7641", null, null)));
+    }
+
+    @Test
+    @DisplayName("AI标题单日按组数渲染")
+    void aiTitleDailyTemplate() {
+        assertEquals("AI助手 今日已生成（168）组商品标题建议",
+                DynamicQueryDomainImpl.render(DynamicEnum.Type.AI_TITLE_DAILY,
+                        row(DynamicEnum.Type.AI_TITLE_DAILY, null, 168L, null)));
     }
 
     @Test

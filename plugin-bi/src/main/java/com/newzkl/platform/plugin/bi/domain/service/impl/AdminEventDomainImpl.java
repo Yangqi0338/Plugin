@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
+import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.biz.ai.model.enums.AiEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.domain.service.AdminEventDomain;
@@ -11,6 +13,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 
 /**
  * BI 事件写入服务(admin 端)
@@ -25,6 +28,9 @@ import java.time.LocalDateTime;
 @Service
 @RequiredArgsConstructor
 public class AdminEventDomainImpl implements AdminEventDomain {
+
+    /** 完成事件幂等键前缀: 与同一任务创建事件行(taskNo)在同一宽表唯一索引下区分 */
+    private static final String FINISH_EVENT_ID_PREFIX = "ai:finish:";
 
     private final BiEventWriteDomain eventWriteDomain;
 
@@ -108,14 +114,39 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 商户入驻: accountId={}", accountId);
     }
 
-    /** AI 生成任务创建: AiOverviewDO.callCount+1 + contentCount+1, 任务号作幂等键 */
+    /** AI 生成任务创建: AiOverviewDO.callCount+1, 任务号作幂等键 */
     @Override
     public void onAiGenerate(Long accountId, String taskNo, LocalDateTime occurredAt) {
         AiOverviewDO overview = new AiOverviewDO();
         overview.setCallCount(1);
-        overview.setContentCount(1);
         eventWriteDomain.write(overview, AccountEnum.Client.ADMIN, accountId, null, BiEventType.AI_GENERATE,
                 occurredAt, taskNo);
-        log.info("[BI] AI 生成任务: taskNo={}, 调用次数+1, 生成内容数量+1", taskNo);
+        log.info("[BI] AI 生成任务: taskNo={}, 调用次数+1", taskNo);
+    }
+
+    /** AI 任务成功完成: AiOverviewDO.contentCount+successQuantity, 仅生图/生视频场景计入 */
+    @Override
+    public void onAiTaskFinish(Long accountId, String scene, Integer successQuantity, String taskNo,
+                               LocalDateTime finishTime) {
+        boolean contentScene = StrUtil.isNotBlank(scene)
+                && Arrays.stream(AiEnum.ModelSceneCode.values()).anyMatch(code -> code.name().equals(scene));
+        if (!contentScene) {
+            log.info("[BI] AI 任务完成非生图/生视频场景, 不计生成内容: scene={}, taskNo={}", scene, taskNo);
+            return;
+        }
+        if (successQuantity == null || successQuantity <= 0) {
+            log.warn("[BI] AI 任务完成缺少有效成功数量, 不计生成内容: scene={}, taskNo={}, quantity={}",
+                    scene, taskNo, successQuantity);
+            return;
+        }
+        if (StrUtil.isBlank(taskNo)) {
+            log.warn("[BI] AI 任务完成缺少任务号, 无法幂等, 跳过: scene={}, accountId={}", scene, accountId);
+            return;
+        }
+        AiOverviewDO overview = new AiOverviewDO();
+        overview.setContentCount(successQuantity);
+        eventWriteDomain.write(overview, AccountEnum.Client.ADMIN, accountId, null, BiEventType.AI_TASK_FINISH,
+                finishTime, FINISH_EVENT_ID_PREFIX + taskNo);
+        log.info("[BI] AI 任务完成: taskNo={}, scene={}, 生成内容数量+{}", taskNo, scene, successQuantity);
     }
 }
