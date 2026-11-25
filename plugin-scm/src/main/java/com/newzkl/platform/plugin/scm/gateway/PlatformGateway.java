@@ -2,10 +2,12 @@ package com.newzkl.platform.plugin.scm.gateway;
 
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpUtil;
+import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
@@ -43,9 +45,6 @@ public class PlatformGateway {
     @Autowired
     private PlatformApiConfig apiConfig;
 
-    @Autowired
-    private ObjectMapper objectMapper;
-
     // ===== 商品接口 =====
 
     /**
@@ -55,7 +54,7 @@ public class PlatformGateway {
         GoodsCmd.SelectDetailReq req = new GoodsCmd.SelectDetailReq();
         req.setId(spuId);
         return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_DETAIL, req, data ->
-                objectMapper.convertValue(data, ApiSpuDetailVO.class));
+                TransferUtils.transfer(data, ApiSpuDetailVO.class));
     }
 
     /**
@@ -65,8 +64,10 @@ public class PlatformGateway {
      * @return 商品分页数据
      */
     public Page<ApiSpuDetailVO> getSpuPage(SelectListApiReq req) {
-        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data ->
-                objectMapper.convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
+        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data -> {
+                Page<?> bean = JSONUtil.toBean((JSONObject) data, Page.class);
+                return TransferUtils.transferPage(bean, ApiSpuDetailVO.class);
+        });
     }
 
     /**
