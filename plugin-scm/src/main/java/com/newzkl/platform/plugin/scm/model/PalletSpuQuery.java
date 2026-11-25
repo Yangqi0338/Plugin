@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 货盘 SPU 查询条件
  *
- * <p>对应 platform openapi 的选品列表查询</p>
+ * <p>对应 platform openapi 的SPU 分页查询</p>
  *
  * @author KC
  */

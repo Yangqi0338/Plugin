@@ -3,13 +3,10 @@ package com.newzkl.platform.plugin.openapi.infrastructure.adapt.api;
 import com.newzkl.platform.base.biz.account.facade.AccountFacade;
 import com.newzkl.platform.base.biz.account.facade.model.AccountRpcQuery;
 import com.newzkl.platform.base.biz.goods.facade.GoodsTagFacade;
-import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
-import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
 import com.newzkl.platform.base.biz.goods.facade.model.GoodsTagsRpcQuery;
 import com.newzkl.platform.base.common.ddd.facade.AccountRpcVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
@@ -119,41 +116,26 @@ class OpenApiGoodsTagTest {
         spu.setId(8L);
         ApiSpuDetailVO detail = new ApiSpuDetailVO();
         detail.setSpu(spu);
-        ApiChannelSpuRelationVO relation = new ApiChannelSpuRelationVO();
-        relation.setSpuId(800L);
-        relation.setPlatformSpuId(8L);
-        Page<ApiChannelSpuRelationVO> selections = new Page<>();
-        selections.setRecords(List.of(relation));
-        Page<ApiSpuDetailVO> distributions = new Page<>();
-        distributions.setRecords(List.of(detail));
+        ApiSpuVO selectedSpu = new ApiSpuVO();
+        selectedSpu.setId(800L);
+        ApiSpuDetailVO selectedDetail = new ApiSpuDetailVO();
+        selectedDetail.setSpu(selectedSpu);
+        GoodsApi.SelectedGoods selected = new GoodsApi.SelectedGoods(8L, selectedDetail);
+        Page<GoodsApi.SelectedGoods> selections = new Page<>();
+        selections.setRecords(List.of(selected));
         SelectListApiReq request = new SelectListApiReq();
         when(goods.selectList(42L, request)).thenReturn(selections);
+        when(goods.selectDetail(42L, 800L)).thenReturn(selected);
         when(goods.spuList(42L, List.of(8L))).thenReturn(List.of(spu));
         when(goods.spuDetail(42L, 8L)).thenReturn(detail);
-        when(goods.storeGoodsList(42L, request)).thenReturn(distributions);
         when(port.current(eq(42L), eq(List.of(8L)))).thenReturn(List.of());
-        service.selectList(42L, request);
+        assertEquals(800L, service.selectList(42L, request).getRecords().getFirst().getSpu().getId());
+        assertEquals(800L, service.selectDetail(42L, 800L).getSpu().getId());
         service.spuList(42L, List.of(8L));
         service.spuDetail(42L, 8L);
-        service.storeGoodsList(42L, request);
         verify(port, times(4)).current(42L, List.of(8L));
         when(goods.spuDetail(42L, 8L)).thenThrow(new IllegalArgumentException("original scope denied"));
         assertThrows(IllegalArgumentException.class, () -> service.spuDetail(42L, 8L));
         verifyNoMoreInteractions(port);
-    }
-
-    @Test
-    void selectedProductKeepsItsPublicIdButQueriesLabelsByOriginalSpu() {
-        StoreGoodsFacade stores = mock(StoreGoodsFacade.class);
-        StoreGoodsDetailRpcVO selected = new StoreGoodsDetailRpcVO();
-        selected.setId(800L);
-        selected.setSpuId(8L);
-        Page<StoreGoodsDetailRpcVO> page = new Page<>();
-        page.setRecords(List.of(selected));
-        when(stores.pageChannelSelectedSpu(any())).thenReturn(page);
-        GoodsApiImpl goods = new GoodsApiImpl(null, null, null, null, null, stores, null, null);
-        ApiChannelSpuRelationVO response = goods.selectList(42L, new SelectListApiReq()).getRecords().getFirst();
-        assertEquals(800L, response.getSpuId());
-        assertEquals(8L, response.getPlatformSpuId());
     }
 }

@@ -5,7 +5,6 @@ import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuStateVO;
@@ -28,7 +27,7 @@ public interface IGoodsService {
      * @param selectListApiReq
      * @return
      */
-    Page<ApiChannelSpuRelationVO> selectList(Long accountId, SelectListApiReq selectListApiReq);
+    Page<ApiSpuDetailVO> selectList(Long accountId, SelectListApiReq selectListApiReq);
     /**
      * SPU列表
      *
@@ -97,7 +96,11 @@ public interface IGoodsService {
     List<PalletAreaAddress> areaList(Long accountId);
 
     /**
-     * store_goods 列表查询（返回完整商品信息）
+     * 读取当前渠道的选品详情。
+     *
+     * @param accountId 渠道商账号 ID
+     * @param id 选品 SPU ID
+     * @return 选品详情
      */
-    Page<ApiSpuDetailVO> storeGoodsList(Long accountId, SelectListApiReq req);
+    ApiSpuDetailVO selectDetail(Long accountId, Long id);
 }

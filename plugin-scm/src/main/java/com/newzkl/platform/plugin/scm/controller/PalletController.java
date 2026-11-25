@@ -19,9 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 /**
- * 货盘选品控制器（platform 渠道）
+ * 货盘商品控制器（platform 渠道）
  *
- * <p>对接 platform openapi，提供与 plugin-hdh 一致的货盘选品接口</p>
+ * <p>对接 platform openapi，提供与 plugin-hdh 一致的货盘商品接口</p>
  *
  * @author KC
  */

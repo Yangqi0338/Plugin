@@ -1,17 +1,15 @@
 package com.newzkl.platform.plugin.scm.service;
 
 import cn.hutool.core.collection.CollUtil;
-import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletSpi;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletCategory;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
-import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
+import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
 import com.newzkl.platform.plugin.scm.model.PalletCategoryQuery;
 import com.newzkl.platform.plugin.scm.model.PalletSpuQuery;
@@ -21,10 +19,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
- * 货盘选品服务
+ * 货盘商品服务
  *
  * <p>走 platform openapi {@link PlatformGateway} 获取商品/分类，直接返回 platform 数据结构</p>
  *
@@ -50,61 +47,21 @@ public class PalletGoodsService {
      * @return SPU 分页（platform openapi 结构）
      */
     public Page<ApiSpuDetailVO> palletSpuPage(PalletSpuQuery spuQuery) {
-        // 构建请求参数（对应 GoodsCmd.StoreGoodsListReq）
-        Map<String, Object> req = new java.util.HashMap<>();
-        req.put("pageNo", spuQuery.getPageNo());
-        req.put("pageSize", spuQuery.getPageSize());
-        if (CollUtil.isNotEmpty(spuQuery.getSpuIdList())) {
-            req.put("spuIdList", spuQuery.getSpuIdList());
-        }
-        if (cn.hutool.core.util.StrUtil.isNotBlank(spuQuery.getSpuName())) {
-            req.put("spuName", spuQuery.getSpuName());
-        }
-        if (spuQuery.getCategoryId() != null) {
-            req.put("categoryId", spuQuery.getCategoryId());
-        }
-
-        // 调用 platform openapi storeGoodsList
-        Map<String, Object> result = platformGateway.getStoreGoodsList(req);
-
-        if (result == null) {
-            log.warn("[platform] storeGoodsList 返回 null");
+        SelectListApiReq req = new SelectListApiReq();
+        req.setPageNo(spuQuery.getPageNo());
+        req.setPageSize(spuQuery.getPageSize());
+        req.setSpuIdList(spuQuery.getSpuIdList());
+        req.setSpuName(spuQuery.getSpuName());
+        req.setCategoryId(spuQuery.getCategoryId());
+        Page<ApiSpuDetailVO> page = platformGateway.getSpuPage(req);
+        if (page == null) {
             return new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
         }
-
-        // 解析分页数据
-        Object records = result.get("records");
-        if (!(records instanceof List)) {
-            log.warn("[platform] storeGoodsList records 不是列表: {}", result);
-            return new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
+        for (ApiSpuDetailVO detail : page.getRecords()) {
+            bindExternalIds(detail);
+            String outSpuId = detail.getSpu() == null ? null : detail.getSpu().getOutSpuId();
+            detail.setChoose(outSpuId != null && spuRepository.spuId(SpuEnum.ChannelType.OUT, outSpuId) != null);
         }
-
-        Page<ApiSpuDetailVO> page = new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
-
-        // 解析总数
-        Object total = result.get("total");
-        if (total instanceof Number) {
-            page.setTotal(((Number) total).longValue());
-        }
-
-        // 转换 records 列表为 ApiSpuDetailVO
-        List<Map<String, Object>> recordList = (List<Map<String, Object>>) records;
-        List<ApiSpuDetailVO> detailList = new ArrayList<>(recordList.size());
-        for (Map<String, Object> record : recordList) {
-            ApiSpuDetailVO detail = JSONUtil.toBean(JSONUtil.toJsonStr(record), ApiSpuDetailVO.class);
-            if (detail != null) {
-                // 设置 choose 字段：查询该商品是否已存在于本地商品库
-                if (detail.getSpu() != null && detail.getSpu().getOutSpuId() != null) {
-                    Long existSpuId = spuRepository.spuId(SpuEnum.ChannelType.OUT, detail.getSpu().getOutSpuId());
-                    detail.setChoose(existSpuId != null);
-                } else {
-                    detail.setChoose(false);
-                }
-                detailList.add(detail);
-            }
-        }
-        page.setRecords(detailList);
-
         return page;
     }
 
@@ -120,10 +77,23 @@ public class PalletGoodsService {
             return null;
         }
 
-        GoodsCmd.SpuIdReq req = new GoodsCmd.SpuIdReq();
-        req.setSpuId(Long.parseLong(spuQuery.getOutSpuId()));
+        ApiSpuDetailVO detail = platformGateway.getSpuDetail(Long.valueOf(spuQuery.getOutSpuId()));
+        bindExternalIds(detail);
+        return detail;
+    }
 
-        return platformGateway.getSpuDetail(req);
+    private void bindExternalIds(ApiSpuDetailVO detail) {
+        if (detail == null || detail.getSpu() == null || detail.getSpu().getId() == null) {
+            return;
+        }
+        detail.getSpu().setOutSpuId(detail.getSpu().getId().toString());
+        detail.getSpu().setId(null);
+        CollUtil.emptyIfNull(detail.getSkuList()).forEach(sku -> {
+            if (sku.getId() != null) {
+                sku.setOutSkuId(sku.getId().toString());
+                sku.setId(null);
+            }
+        });
     }
 
     /**

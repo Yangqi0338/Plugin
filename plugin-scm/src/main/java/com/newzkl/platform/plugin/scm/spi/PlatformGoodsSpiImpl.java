@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 平台选品 SPI 实现
+ * 平台商品 SPI 实现
  *
  * <p>通过 PlatformGateway 调用 platform 的 openapi，负责数据转换和补充。
  * 使用 @ConditionalOnMissingBean 确保在没有其他 GoodsPalletSpi 实现（如 plugin-hdh）时才生效。</p>
@@ -49,9 +49,7 @@ public class PlatformGoodsSpiImpl implements GoodsPalletSpi {
     @Override
     public ThirdPartyGoodsSnapshotDTO getProductById(String productId) {
         try {
-            GoodsCmd.SpuIdReq req = new GoodsCmd.SpuIdReq();
-            req.setSpuId(Long.parseLong(productId));
-            ApiSpuDetailVO spuDetail = platformGateway.getSpuDetail(req);
+            ApiSpuDetailVO spuDetail = platformGateway.getSpuDetail(Long.valueOf(productId));
             if (spuDetail == null || spuDetail.getSpu() == null) {
                 return null;
             }

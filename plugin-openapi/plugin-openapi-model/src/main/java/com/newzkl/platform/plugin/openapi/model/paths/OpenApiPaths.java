@@ -18,6 +18,7 @@ public final class OpenApiPaths {
     public static final class Goods {
         public static final String BASE               = "/api/goods";
         public static final String SELECT_LIST        = "/selectList";
+        public static final String SELECT_DETAIL      = "/selectDetail";
         public static final String SPU_LIST           = "/spuList";
         public static final String SKU_LIST          = "/skuList";
         public static final String SPU_DETAIL        = "/spuDetail";
@@ -29,7 +30,6 @@ public final class OpenApiPaths {
         public static final String AREA_LIST         = "/areaList";
         public static final String UPDATE_MARKET_GOODS_LABEL = "/updateMarketGoodsLabel";
         public static final String QUERY_ACCOUNT_BIND_MARKET = "/queryAccountBindMarket";
-        public static final String STORE_GOODS_LIST = "/storeGoodsList";
 
         private Goods() {
         }

@@ -11,7 +11,6 @@ import com.newzkl.platform.base.biz.market.domain.market.MarketDomain;
 import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
 import com.newzkl.platform.base.biz.sys.domain.service.RegionDomain;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
-import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,15 +56,13 @@ class GoodsApiImplSkuItemCodeTest {
     @Test
     @DisplayName("SKU 列表: 编码进入精确查询并随响应返回")
     void skuList_shouldFilterAndReturnItemCode() {
-        StoreGoodsDetailRpcVO selected = new StoreGoodsDetailRpcVO();
-        selected.setSpuId(10L);
-        when(storeGoodsFacade.listByIdList(any())).thenReturn(List.of(selected));
+        when(storeGoodsFacade.queryChannelExistGoodsIds(any())).thenReturn(List.of(10L));
         SkuVO sku = new SkuVO();
         sku.setSpuId(10L);
         sku.setItemCode("MERCHANT-001");
         when(spuDomain.skuVOList(any())).thenReturn(List.of(sku));
 
-        List<ApiSkuVO> result = goodsApi.skuList(1L, List.of(100L), "MERCHANT-001");
+        List<ApiSkuVO> result = goodsApi.skuList(1L, List.of(10L), "MERCHANT-001");
 
         ArgumentCaptor<SkuQuery> queryCaptor = ArgumentCaptor.forClass(SkuQuery.class);
         verify(spuDomain).skuVOList(queryCaptor.capture());

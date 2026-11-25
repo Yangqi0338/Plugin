@@ -3,6 +3,10 @@ package com.newzkl.platform.plugin.scm.gateway;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
@@ -39,30 +43,30 @@ public class PlatformGateway {
     @Autowired
     private PlatformApiConfig apiConfig;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
     // ===== 商品接口 =====
 
     /**
      * 获取商品详情
      */
-    public ApiSpuDetailVO getSpuDetail(GoodsCmd.SpuIdReq req) {
-        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SPU_DETAIL, req, data ->
-                JSONUtil.toBean(JSONUtil.toJsonStr(data), ApiSpuDetailVO.class));
+    public ApiSpuDetailVO getSpuDetail(Long spuId) {
+        GoodsCmd.SelectDetailReq req = new GoodsCmd.SelectDetailReq();
+        req.setId(spuId);
+        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_DETAIL, req, data ->
+                objectMapper.convertValue(data, ApiSpuDetailVO.class));
     }
 
     /**
-     * 选品列表分页查询
+     * 查询 SPU 分页。
+     *
+     * @param req 商品筛选条件
+     * @return 商品分页数据
      */
-    public Map<String, Object> getSelectList(Object req) {
+    public Page<ApiSpuDetailVO> getSpuPage(SelectListApiReq req) {
         return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data ->
-                (Map<String, Object>) data);
-    }
-
-    /**
-     * store_goods 列表查询（返回完整商品信息）
-     */
-    public Map<String, Object> getStoreGoodsList(Object req) {
-        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.STORE_GOODS_LIST, req, data ->
-                (Map<String, Object>) data);
+                objectMapper.convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
     }
 
     /**

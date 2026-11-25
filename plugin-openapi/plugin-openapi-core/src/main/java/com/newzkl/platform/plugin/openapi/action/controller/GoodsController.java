@@ -5,21 +5,13 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
-import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.GoldVO;
-import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
-import com.newzkl.platform.base.common.core.redis.RedisEnum;
-import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
-import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuStateVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.facade.MarketRpcVO;
 import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.base.common.ddd.model.enums.market.MarketEnum;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.openapi.application.service.IGoodsService;
@@ -33,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
  * 开放平台-商品
@@ -54,17 +45,21 @@ public class GoodsController {
      * 查询选品列表
      */
     @PostMapping(OpenApiPaths.Goods.SELECT_LIST)
-    public PlatformResult<Page<ApiChannelSpuRelationVO>> selectList(@RequestBody SelectListApiReq selectListApiReq) {
+    public PlatformResult<Page<ApiSpuDetailVO>> selectList(@RequestBody SelectListApiReq req) {
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
-        Page<ApiChannelSpuRelationVO> page = goodsService.selectList(accountId, selectListApiReq);
-        // 黄金专区填充金价更新时间
-        Object goldPriceUpdateTime = RedisUtil.get(RedisEnum.Key.GOLD_UPDATE_TIME.getCode());
-        page.getRecords().forEach(x -> {
-            if(MarketEnum.MarketTypeEnum.GOLD_ZONE == x.getMarketType()){
-                x.setGoldPriceUpdateTime(Objects.toString(goldPriceUpdateTime, null));
-            }
-        });
-        return PlatformResult.success(page);
+        return PlatformResult.success(goodsService.selectList(accountId, req));
+    }
+
+    /**
+     * 按选品 SPU ID 查询详情。
+     *
+     * @param req 选品 SPU ID
+     * @return 选品详情
+     */
+    @PostMapping(OpenApiPaths.Goods.SELECT_DETAIL)
+    public PlatformResult<ApiSpuDetailVO> selectDetail(@RequestBody GoodsCmd.SelectDetailReq req) {
+        Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
+        return PlatformResult.success(goodsService.selectDetail(accountId, req.getId()));
     }
 
     /**
@@ -160,22 +155,4 @@ public class GoodsController {
         Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
         return PlatformResult.success(goodsService.areaList(accountId));
     }
-
-    /**
-     * store_goods 列表查询（返回完整商品信息）
-     */
-    @PostMapping(OpenApiPaths.Goods.STORE_GOODS_LIST)
-    public PlatformResult<Page<ApiSpuDetailVO>> storeGoodsList(@RequestBody @Validated GoodsCmd.StoreGoodsListReq req) {
-        Long accountId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
-        SecurityContextHolder.set(TokenConstants.DETAILS_CLIENT, AccountEnum.Client.CHANNEL);
-        SelectListApiReq apiReq = new SelectListApiReq();
-        apiReq.setPageNo(req.getPageNo());
-        apiReq.setPageSize(req.getPageSize());
-        apiReq.setSpuIdList(req.getSpuIdList());
-        apiReq.setSpuName(req.getSpuName());
-        apiReq.setSpuState(req.getSpuState());
-
-        return PlatformResult.success(goodsService.storeGoodsList(accountId, apiReq));
-    }
 }
-

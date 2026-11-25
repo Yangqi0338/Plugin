@@ -8,7 +8,6 @@ import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitR
 import com.newzkl.platform.base.biz.order.model.pallet.*;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
-import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -189,7 +188,7 @@ public class PlatformOrderSpiImpl implements OrderPalletSpi {
         List<ApiOrderSubmitItemReq> skuList = request.getSkuList().stream()
                 .map(item -> {
                     ApiOrderSubmitItemReq sku = new ApiOrderSubmitItemReq();
-                    // TODO: outSkuId → skuId（Long）需要本地 SPU 查询
+                    sku.setSkuId(Long.valueOf(item.getOutSkuId()));
                     sku.setCount(item.getNum());
                     return sku;
                 })
@@ -218,7 +217,7 @@ public class PlatformOrderSpiImpl implements OrderPalletSpi {
         List<ApiOrderSubmitItemReq> skuList = request.getSkuList().stream()
                 .map(item -> {
                     ApiOrderSubmitItemReq sku = new ApiOrderSubmitItemReq();
-                    // TODO: outSkuId → skuId（Long）需要本地 SPU 查询
+                    sku.setSkuId(Long.valueOf(item.getOutSkuId()));
                     sku.setCount(item.getNum());
                     return sku;
                 })

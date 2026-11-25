@@ -5,9 +5,8 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
-import com.newzkl.platform.base.biz.market.domain.relation.GoodsRelationDomain;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
-import com.newzkl.platform.base.common.ddd.facade.ApiChannelSpuRelationVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuStateVO;
@@ -18,6 +17,7 @@ import com.newzkl.platform.plugin.openapi.application.service.IGoodsService;
 import com.newzkl.platform.plugin.openapi.application.service.OpenApiGoodsTagService;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.newzkl.platform.plugin.openapi.domain.adapt.api.GoodsApi;
+import com.newzkl.platform.plugin.openapi.domain.adapt.api.GoodsApi.SelectedGoods;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -38,11 +38,22 @@ public class GoodsServiceImpl implements IGoodsService {
     private OpenApiGoodsTagService tagService;
 
     @Override
-    public Page<ApiChannelSpuRelationVO> selectList(Long accountId, SelectListApiReq selectListApiReq) {
-        Page<ApiChannelSpuRelationVO> page = goodsApi.selectList(accountId, selectListApiReq);
-        tagService.fill(page.getRecords(), accountId,
-                ApiChannelSpuRelationVO::getPlatformSpuId, ApiChannelSpuRelationVO::setTags);
-        return page;
+    public Page<ApiSpuDetailVO> selectList(Long accountId, SelectListApiReq selectListApiReq) {
+        Page<SelectedGoods> page = goodsApi.selectList(accountId, selectListApiReq);
+        fillSelectedTags(page.getRecords(), accountId);
+        return TransferUtils.transferPage(page, SelectedGoods::detail);
+    }
+
+    @Override
+    public ApiSpuDetailVO selectDetail(Long accountId, Long id) {
+        SelectedGoods selected = goodsApi.selectDetail(accountId, id);
+        fillSelectedTags(List.of(selected), accountId);
+        return selected.detail();
+    }
+
+    private void fillSelectedTags(List<SelectedGoods> selections, Long accountId) {
+        tagService.fill(selections, accountId, SelectedGoods::spuId,
+                (selected, tags) -> selected.detail().getSpu().setTags(tags));
     }
 
     @Override
@@ -100,13 +111,5 @@ public class GoodsServiceImpl implements IGoodsService {
     @Override
     public List<PalletAreaAddress> areaList(Long accountId) {
         return goodsApi.areaList(accountId);
-    }
-
-    @Override
-    public Page<ApiSpuDetailVO> storeGoodsList(Long accountId, SelectListApiReq req) {
-        Page<ApiSpuDetailVO> page = goodsApi.storeGoodsList(accountId, req);
-        tagService.fill(page.getRecords().stream().map(ApiSpuDetailVO::getSpu).toList(),
-                accountId, ApiSpuVO::getId, ApiSpuVO::setTags);
-        return page;
     }
 }

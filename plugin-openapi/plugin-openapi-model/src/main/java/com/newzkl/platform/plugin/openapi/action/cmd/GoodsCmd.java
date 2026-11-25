@@ -1,7 +1,6 @@
 package com.newzkl.platform.plugin.openapi.action.cmd;
 
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
-import com.newzkl.platform.base.common.ddd.model.enums.goods.StoreGoodsEnum;
 import com.newzkl.platform.base.common.ddd.model.query.PageQuery;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import lombok.Data;
@@ -64,18 +63,11 @@ public class GoodsCmd {
     }
 
     /**
-     * store_goods 列表查询入参（返回完整商品信息）
+     * 选品详情请求
      */
     @Data
-    public static class StoreGoodsListReq extends PageQuery {
-
-        /** SPU_ID 集合 */
-        private List<Long> spuIdList;
-
-        /** SPU 名称（模糊） */
-        private String spuName;
-
-        /** 商品上下架状态 */
-        private StoreGoodsEnum.State spuState;
+    public static class SelectDetailReq {
+        /** 选品 SPU ID */
+        private Long id;
     }
 }
