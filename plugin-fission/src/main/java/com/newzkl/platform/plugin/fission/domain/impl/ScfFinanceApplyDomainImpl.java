@@ -11,12 +11,15 @@ import com.newzkl.platform.plugin.fission.model.dto.ScfFinanceApply;
 import com.newzkl.platform.plugin.fission.model.dto.ScfFinanceQuota;
 import com.newzkl.platform.plugin.fission.model.enums.ScfFinanceTypeEnum;
 import com.newzkl.platform.plugin.fission.model.query.ScfFinanceApplyQuery;
+import com.newzkl.platform.plugin.fission.model.res.ScfFinanceApplyStatusItem;
+import com.newzkl.platform.plugin.fission.model.res.ScfFinanceApplyStatusRes;
 import com.newzkl.platform.plugin.fission.model.res.ScfFinanceQuotaRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Arrays;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -93,6 +96,25 @@ public class ScfFinanceApplyDomainImpl implements ScfFinanceApplyDomain {
         res.setAdvancePurchaseQuota(initOrGetQuota(accountId, ScfFinanceTypeEnum.ADVANCE_PURCHASE));
         res.setReceivableFinancingQuota(initOrGetQuota(accountId, ScfFinanceTypeEnum.RECEIVABLE_FINANCING));
         res.setTotalQuota(res.getAdvancePurchaseQuota() + res.getReceivableFinancingQuota());
+        return res;
+    }
+
+    @Override
+    public ScfFinanceApplyStatusRes scfFinanceApplyStatus(Long accountId) {
+        ScfFinanceApplyStatusRes res = new ScfFinanceApplyStatusRes();
+        res.setApplyStatuses(Arrays.stream(ScfFinanceTypeEnum.values())
+                .map(financeType -> {
+                    ScfFinanceApplyStatusItem item = new ScfFinanceApplyStatusItem();
+                    item.setFinanceType(financeType);
+                    ScfFinanceApply latest = scfFinanceApplyRepository.latestApply(accountId, financeType);
+                    if (latest != null) {
+                        item.setAuditState(latest.getAuditState());
+                        item.setRefuseReason(latest.getAuditRefuseReason());
+                        item.setApplyTime(latest.getCreateTime());
+                    }
+                    return item;
+                })
+                .toList());
         return res;
     }
 

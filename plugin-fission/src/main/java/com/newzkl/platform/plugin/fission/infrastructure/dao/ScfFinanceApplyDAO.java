@@ -56,4 +56,23 @@ public interface ScfFinanceApplyDAO extends BaseMapper<ScfFinanceApplyDO> {
                 .eq(ScfFinanceApplyDO::getAccountId, accountId)
                 .eq(ScfFinanceApplyDO::getAuditState, AuditEnum.State.AUDITING));
     }
+
+    /**
+     * 按账号与产品类型查最新一次申请
+     *
+     * <p>申请情况查询用: 同类型驳回重提落多行, 取创建时间最新一行,
+     * 同刻并列按主键倒序兜底</p>
+     *
+     * @param accountId   供应商账号ID
+     * @param financeType 金融产品类型
+     * @return 最新申请单, 无则 null
+     */
+    default ScfFinanceApplyDO latestApply(Long accountId, ScfFinanceTypeEnum financeType) {
+        return this.selectOne(new BaseLambdaQueryWrapper<ScfFinanceApplyDO>()
+                .eq(ScfFinanceApplyDO::getAccountId, accountId)
+                .eq(ScfFinanceApplyDO::getFinanceType, financeType)
+                .orderByDesc(ScfFinanceApplyDO::getCreateTime)
+                .orderByDesc(ScfFinanceApplyDO::getId)
+                .last("limit 1"));
+    }
 }

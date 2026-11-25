@@ -59,6 +59,15 @@ public interface ScfFinanceApplyRepository {
     boolean existsAuditing(ScfFinanceTypeEnum financeType, Long accountId);
 
     /**
+     * 按账号与产品类型查最新一次申请
+     *
+     * @param accountId   供应商账号ID
+     * @param financeType 金融产品类型
+     * @return 最新申请单, 无则 null
+     */
+    ScfFinanceApply latestApply(Long accountId, ScfFinanceTypeEnum financeType);
+
+    /**
      * 按账号与产品类型查授信额度
      *
      * @param accountId   供应商账号ID
