@@ -89,7 +89,8 @@ version: "1.2"
 |---|---|---|---|---|---|---|
 | HTTP | AdminController#aiOverview | POST /bi/admin/ai/overview | 前端加载 AI 智能中心概览 | 登录态 | AdminStatDomain#aiOverview + AiModelConfigApi | 源码核实 2026-10-20 |
 | HTTP | AdminController#todayCallCount | POST /bi/admin/ai/today-call-count | 前端加载今日调用次数 | 登录态 | AdminStatDomain#todayCallCount(仅实时表) | 源码核实 2026-10-21 |
-| MQ | AiGenerateBiConsumer | tag=ai:generate / group=ai-generate-bi-message | biz-ai 生图/生视频任务创建成功 | 无 | AdminEventDomain#onAiGenerate → AiOverviewDO | 源码核实 2026-10-20 |
+| MQ | AiGenerateBiConsumer | tag=ai:generate / group=ai-generate-bi-message | biz-ai 生图/生视频任务创建成功 | 无 | AdminEventDomain#onAiGenerate → AiOverviewDO.callCount +1 | 源码核实 2026-11-25 |
+| MQ | AiTaskFinishBiConsumer | tag=ai:task:finish / group=ai-task-finish-bi-message | biz-ai 生图任务成功/视频批次成功终态 | 无 | AdminEventDomain#onAiTaskFinish → AiOverviewDO.contentCount +quantity(仅生图/生视频) | 源码核实 2026-11-25 |
 | MQ | VideoMaterialCreatedBiConsumer | material:create / material-create-bi-message | bizType 非空素材真实新增 | 无 | VideoMaterialEventDomain#onMaterialCreated → VideoMaterialDO.materialCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
 | MQ | VideoMaterialRelationCreatedBiConsumer | material:relation:create / material-relation-create-bi-message | 一次动作真实写入一个或多个素材业务关系 | 无 | VideoMaterialEventDomain#onRelationsCreated → 每关系 relationCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
 | MQ | VideoReferenceCreatedBiConsumer | video:reference:create / video-reference-create-bi-message | 渠道正常 video 保存成功 | 无 | VideoMaterialEventDomain#onVideoReferenceCreated → videoReferenceCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |

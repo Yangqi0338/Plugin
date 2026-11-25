@@ -76,11 +76,25 @@ public interface AdminEventDomain {
     void onMerchantRegistered(AccountEnum.Client client, Long accountId, LocalDateTime occurredAt, String eventId);
 
     /**
-     * AI 生成任务创建: AiOverviewDO.callCount+1(调用次数) + contentCount+1(生成内容数量)
+     * AI 生成任务创建: AiOverviewDO.callCount+1(调用次数)
      *
      * @param accountId  账号 ID(归属主体)
      * @param taskNo     本平台任务号, 兼作宽表幂等键
      * @param occurredAt 业务真实发生时间(任务创建时刻), 为 null 时退化为消费时间并告警
      */
     void onAiGenerate(Long accountId, String taskNo, LocalDateTime occurredAt);
+
+    /**
+     * AI 任务成功完成: AiOverviewDO.contentCount+successQuantity(生成内容数量)
+     *
+     * <p>仅生图/生视频场景计入, 单张图片记 1、单个视频记 1; 标题生成及其他场景不计入</p>
+     *
+     * @param accountId       账号 ID(归属主体)
+     * @param scene           场景代码
+     * @param successQuantity 成功数量(生图张数/视频条数), 为空或非正数时跳过
+     * @param taskNo          本平台任务号(视频为批次号), 兼作宽表幂等键
+     * @param finishTime      业务真实发生时间(任务成功时刻), 为 null 时退化为消费时间并告警
+     */
+    void onAiTaskFinish(Long accountId, String scene, Integer successQuantity, String taskNo,
+                        LocalDateTime finishTime);
 }
