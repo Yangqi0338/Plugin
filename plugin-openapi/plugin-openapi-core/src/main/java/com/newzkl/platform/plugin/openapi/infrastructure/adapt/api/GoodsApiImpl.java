@@ -77,6 +77,7 @@ public class GoodsApiImpl implements GoodsApi {
         query.setState(req.getSpuState());
         query.setCategoryId(req.getCategoryId());
         query.setMarketId(req.getMarketId());
+        query.setState(StoreGoodsEnum.State.LISTED);
         query.reset(req);
         query.setSortField(CollUtil.map(req.getSortField(), sortField -> switch (sortField) {
             case "0" -> "2";
