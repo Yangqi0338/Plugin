@@ -5,9 +5,11 @@ import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.base.common.ddd.action.config.json.JacksonConfig;
 import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
@@ -68,6 +70,19 @@ public class PlatformGateway {
                 Page<?> bean = JSONUtil.toBean((JSONObject) data, Page.class);
                 return TransferUtils.transferPage(bean, ApiSpuDetailVO.class);
         });
+    }
+
+    public static void main(String[] args) throws JsonProcessingException {
+        String str = """
+                {"records":[{"spu":{"tags":[{"code":"FREE_SHIPPING"},{"code":"HIGH_MARGIN"},{"code":"NEW_PRODUCT"}],"id":"874800097726917","dealNum":null,"code":"P261127002901","name":"FILORGA/菲洛嘉十全大补面膜50ml 新款","title":null,"scrollImg":"https://img.picing.com/7350880213017198117_800X800_sW.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg","img":"https://img.picing.com/7350880213017198117_800X800_sW.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg","video":[],"detail":"<p>< img src=\\"https://img.picing.com/2444300483033996178_800X800_2aW.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg\\" style=\\"width:100%;height:auto;display:block;\\">< img src=\\"https://img.picing.com/3346180192008093614_800X800_22W.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg\\" style=\\"width:100%;height:auto;display:block;\\">< img src=\\"https://img.picing.com/1066390866045695831_800X800_26W.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg\\" style=\\"width:100%;height:auto;display:block;\\">< img src=\\"https://img.picing.com/4046360642097391911_800X800_21W.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg\\" style=\\"width:100%;height:auto;display:block;\\">< img src=\\"https://img.picing.com/8926900743011397483_800X800_1zW.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg\\" style=\\"width:100%;height:auto;display:block;\\"></p >","categoryId":"864698700988933","categoryName":"超级科技","brandId":null,"brandName":null,"auditPassTime":null,"saleState":1,"freePost":null,"unitPrice":"500.00","discountRate":null,"channelType":2,"outSpuId":null,"saleAttributeList":[{"name":"件数","value":"[\\"1件\\"]"}],"paramAttributeList":[],"sellNum":0,"state":2,"supplierPriceBegan":"113.85","supplierPriceEnd":"99.00","salePriceBegan":"113.85","salePriceEnd":"113.85","freightTemplateId":"2","deliverTimeType":null,"maxDeliverDay":null,"accountId":"2","salePrice":"200.00","goodsInfo":null},"skuList":[{"id":"874800097796549","img":"https://img.picing.com/7350880213017198117_800X800_sW.jpg?imageMogr2/quality/93/thumbnail/800x%3E/format/jpeg","barCode":null,"saleAttribute":[{"name":"件数","value":"1件"}],"weight":null,"name":"FILORGA/菲洛嘉十全大补面膜50ml 新款-1件","volume":null,"spuId":"874800097726917","marketPrice":"500.00","salePrice":"200.00","buyStartQty":1,"supplyPrice":"113.85","unitPrice":"500.00","outSkuId":null,"itemCode":"WM1BI04","salesStatus":1,"stock":null}],"choose":null}],"total":1,"size":10,"current":1,"pages":1}
+                """;
+        JacksonConfig jacksonConfig = new JacksonConfig();
+        ObjectMapper mapper = new ObjectMapper()
+                .registerModule(jacksonConfig.moneyJacksonModule())
+                .registerModule(jacksonConfig.enumDeserializeModule())
+                .registerModule(jacksonConfig.jsonTimeModule());
+        Page<ApiSpuDetailVO> page = mapper.readValue(str, new TypeReference<Page<ApiSpuDetailVO>>() { });
+        System.out.println(page);
     }
 
     /**
