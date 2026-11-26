@@ -113,6 +113,58 @@ class ChainEvidenceAspectTest {
     private static class PlainRes extends BaseRes {
     }
 
+    /**
+     * 桩出参: 无标注聚合, 内嵌集合字段一层展开 (模拟活动聚合出参)
+     */
+    private static class AggRes extends BaseRes {
+
+        private List<FieldRes> goods;
+        private List<PlainRes> awards;
+
+        public List<FieldRes> getGoods() {
+            return goods;
+        }
+
+        public void setGoods(List<FieldRes> goods) {
+            this.goods = goods;
+        }
+
+        public List<PlainRes> getAwards() {
+            return awards;
+        }
+
+        public void setAwards(List<PlainRes> awards) {
+            this.awards = awards;
+        }
+    }
+
+    /**
+     * 桩出参: 自身已标注且带内嵌集合 (顶层条目优先, 内嵌不展开)
+     */
+    private static class AggAnnotatedRes extends BaseRes {
+
+        @ChainBizNoField(bizType = BizType.GOODS_AUDIT, accountType = PurseEnum.User.SUPPLIER)
+        private Long outSpuId;
+
+        private List<FieldRes> goods;
+
+        public Long getOutSpuId() {
+            return outSpuId;
+        }
+
+        public void setOutSpuId(Long outSpuId) {
+            this.outSpuId = outSpuId;
+        }
+
+        public List<FieldRes> getGoods() {
+            return goods;
+        }
+
+        public void setGoods(List<FieldRes> goods) {
+            this.goods = goods;
+        }
+    }
+
     private static BlockEvidenceDTO record(long id, String bizNo, String evidenceNo) {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setId(id);
@@ -262,5 +314,48 @@ class ChainEvidenceAspectTest {
         aspect.fill(PlatformResult.success(hit));
 
         verify(evidenceDomain, times(2)).viewByBizNos(eq(BizType.GOODS_AUDIT), eq(List.of("7")), eq(1));
+    }
+
+    @Test
+    @DisplayName("fill: 聚合出参内嵌集合一层展开, 命中商品行注入 chain, 聚合顶层与其他内嵌不注入")
+    void fill_aggregateNested_injectsIntoInnerRows() {
+        FieldRes hit = new FieldRes();
+        hit.setOutSpuId(7L);
+        FieldRes miss = new FieldRes();
+        miss.setOutSpuId(8L);
+        PlainRes award = new PlainRes();
+        AggRes agg = new AggRes();
+        agg.setGoods(List.of(hit, miss));
+        agg.setAwards(List.of(award));
+        when(evidenceDomain.viewByBizNos(eq(BizType.GOODS_AUDIT), eq(List.of("7", "8")), eq(1)))
+                .thenReturn(Map.of("7", record(1L, "7", "CKC-7")));
+
+        Object out = aspect.fill(PlatformResult.success(agg));
+
+        JsonNode data = (JsonNode) ((PlatformResult<?>) out).getData();
+        assertEquals("CKC-7", data.at("/goods/0/chain/evidenceNo").asText());
+        assertEquals("0xCKC-7", data.at("/goods/0/chain/chainTxHash").asText());
+        assertFalse(data.at("/goods/1").has("chain"));
+        assertFalse(data.has("chain"));
+        assertFalse(data.at("/awards/0").has("chain"));
+    }
+
+    @Test
+    @DisplayName("fill: 自身已标注的聚合出参顶层优先, 内嵌集合不展开不批查")
+    void fill_annotatedAggregate_nestedNotExpanded() {
+        AggAnnotatedRes agg = new AggAnnotatedRes();
+        agg.setOutSpuId(7L);
+        FieldRes inner = new FieldRes();
+        inner.setOutSpuId(8L);
+        agg.setGoods(List.of(inner));
+        when(evidenceDomain.viewByBizNos(eq(BizType.GOODS_AUDIT), eq(List.of("7")), eq(1)))
+                .thenReturn(Map.of("7", record(1L, "7", "CKC-7")));
+
+        Object out = aspect.fill(PlatformResult.success(agg));
+
+        JsonNode data = (JsonNode) ((PlatformResult<?>) out).getData();
+        assertEquals("CKC-7", data.at("/chain/evidenceNo").asText());
+        assertFalse(data.at("/goods/0").has("chain"));
+        verify(evidenceDomain, times(1)).viewByBizNos(any(), anyCollection(), anyInt());
     }
 }
