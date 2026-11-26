@@ -4,12 +4,9 @@ import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.introspect.Annotated;
-import com.fasterxml.jackson.databind.introspect.JacksonAnnotationIntrospector;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
@@ -50,22 +47,6 @@ public class PlatformGateway {
     @Autowired
     private ObjectMapper objectMapper;
 
-    /**
-     * 平台响应反序列化副本
-     *
-     * <p>平台契约以 {@code @JsonProperty(access = READ_ONLY)} 标注仅出参字段（如
-     * {@code ApiSpuVO.tags}），标准 ObjectMapper 会把这类字段当作不可写入而跳过；
-     * 本网关作为平台回包消费方需要完整还原，故仅在读取方向放开 READ_ONLY</p>
-     */
-    private ObjectMapper responseMapper;
-
-    private ObjectMapper responseMapper() {
-        if (responseMapper == null) {
-            responseMapper = objectMapper.copy().setAnnotationIntrospector(new ResponseIntrospector());
-        }
-        return responseMapper;
-    }
-
     // ===== 商品接口 =====
 
     /**
@@ -75,7 +56,7 @@ public class PlatformGateway {
         GoodsCmd.SelectDetailReq req = new GoodsCmd.SelectDetailReq();
         req.setId(spuId);
         return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_DETAIL, req, data ->
-                responseMapper().convertValue(data, ApiSpuDetailVO.class));
+                objectMapper.convertValue(data, ApiSpuDetailVO.class));
     }
 
     /**
@@ -86,7 +67,7 @@ public class PlatformGateway {
      */
     public Page<ApiSpuDetailVO> getSpuPage(SelectListApiReq req) {
         return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data ->
-                responseMapper().convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
+                objectMapper.convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
     }
 
     /**
@@ -94,7 +75,7 @@ public class PlatformGateway {
      */
     public List<ApiCategoryVO> getCategoryList(GoodsCmd.CategoryListReq req) {
         return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.CATEGORY_LIST, req, m ->
-                responseMapper().convertValue(m, ApiCategoryVO.class));
+                objectMapper.convertValue(m, ApiCategoryVO.class));
     }
 
     /**
@@ -165,7 +146,7 @@ public class PlatformGateway {
      */
     public Map<String, Object> createOrder(ApiOrderSubmitReq req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.SUBMIT, req, data ->
-                responseMapper().convertValue(data, new TypeReference<Map<String, Object>>() { }));
+                objectMapper.convertValue(data, new TypeReference<Map<String, Object>>() { }));
     }
 
     /**
@@ -173,7 +154,7 @@ public class PlatformGateway {
      */
     public Map<String, Object> getOrderDetail(OrderCmd.OrderId req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.DETAIL, req, data ->
-                responseMapper().convertValue(data, new TypeReference<Map<String, Object>>() { }));
+                objectMapper.convertValue(data, new TypeReference<Map<String, Object>>() { }));
     }
 
     /**
@@ -181,7 +162,7 @@ public class PlatformGateway {
      */
     public List<Map<String, Object>> queryTrackList(OrderCmd.OrderId req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.TRACK, req, data ->
-                responseMapper().convertValue(data, new TypeReference<List<Map<String, Object>>>() { }));
+                objectMapper.convertValue(data, new TypeReference<List<Map<String, Object>>>() { }));
     }
 
     /**
@@ -189,7 +170,7 @@ public class PlatformGateway {
      */
     public Map<String, Object> getAccountInfo() {
         return execute(OpenApiPaths.Account.BASE + OpenApiPaths.Account.INFO, null, data ->
-                responseMapper().convertValue(data, new TypeReference<Map<String, Object>>() { }));
+                objectMapper.convertValue(data, new TypeReference<Map<String, Object>>() { }));
     }
 
     // ===== 核心执行方法 =====
@@ -208,7 +189,7 @@ public class PlatformGateway {
     private <T> T execute(String uri, Object req, Function<JsonNode, T> mapper) {
         try {
             String body = send(uri, req);
-            JsonNode result = responseMapper().readTree(body);
+            JsonNode result = objectMapper.readTree(body);
 
             if (!isSuccess(result)) {
                 log.warn("[platform] {} 返回失败: {}", uri, body);
@@ -242,7 +223,7 @@ public class PlatformGateway {
     private <T> List<T> executeList(String uri, Object req, Function<JsonNode, T> mapper) {
         try {
             String body = send(uri, req);
-            JsonNode result = responseMapper().readTree(body);
+            JsonNode result = objectMapper.readTree(body);
 
             if (!isSuccess(result)) {
                 log.warn("[platform] {} 返回失败: {}", uri, body);
@@ -358,19 +339,5 @@ public class PlatformGateway {
             return "0".equals(value) || "200".equals(value);
         }
         return false;
-    }
-
-    /**
-     * 平台回包读取方向的注解解释器
-     *
-     * <p>把 {@code READ_ONLY} 视为默认（可读写），其余访问级别保持不变</p>
-     */
-    private static class ResponseIntrospector extends JacksonAnnotationIntrospector {
-
-        @Override
-        public JsonProperty.Access findPropertyAccess(Annotated member) {
-            JsonProperty.Access access = super.findPropertyAccess(member);
-            return access == JsonProperty.Access.READ_ONLY ? JsonProperty.Access.AUTO : access;
-        }
     }
 }
