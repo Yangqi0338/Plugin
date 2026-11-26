@@ -9,6 +9,7 @@ import com.newzkl.platform.base.biz.order.model.pallet.PalletFreightSkuItem;
 import com.newzkl.platform.base.biz.order.model.pallet.PalletOrderRequest;
 import com.newzkl.platform.base.biz.order.model.pallet.PalletOrderSkuItem;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
+import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
 import com.newzkl.platform.plugin.scm.model.PalletSpuQuery;
@@ -33,8 +34,9 @@ class PlatformPalletIdContractTest {
     private static final long SPU_ID = 9007199254740993L;
     private static final long SKU_ID = 9007199254740995L;
     private static final String DETAIL = """
-            {"spu":{"id":"9007199254740993","outSpuId":"stale"},
-             "skuList":[{"id":"9007199254740995","spuId":"9007199254740993","supplyPrice":"5.50"}]}
+            {"spu":{"id":"9007199254740993","outSpuId":"stale","dealNum":null,"unitPrice":"118.00",
+                    "tags":[{"code":"FREE_SHIPPING"},{"code":"NEW_PRODUCT"}]},
+             "skuList":[{"id":"9007199254740995","spuId":"9007199254740993","supplyPrice":"5.50","stock":null}]}
             """;
 
     @Test
@@ -86,11 +88,17 @@ class PlatformPalletIdContractTest {
             assertEquals(1, page.getTotal());
             assertTrue(listed.getChoose());
             assertEquals(Long.toString(SPU_ID), listed.getSpu().getOutSpuId());
+            assertEquals(11800L, listed.getSpu().getUnitPrice().getCent());
+            assertEquals(List.of("FREE_SHIPPING", "NEW_PRODUCT"),
+                    listed.getSpu().getTags().stream().map(DisplayTagVO::code).toList());
             assertEquals(Long.toString(SKU_ID), listed.getSkuList().getFirst().getOutSkuId());
             assertEquals(550L, listed.getSkuList().getFirst().getSupplyPrice().getCent());
             var detail = goods.palletSpu(query);
-            assertEquals(SPU_ID, detail.getSpu().getId());
-            assertEquals(SKU_ID, detail.getSkuList().getFirst().getId());
+            assertEquals(Long.toString(SPU_ID), detail.getSpu().getOutSpuId());
+            assertNull(detail.getSpu().getId());
+            assertEquals(2, detail.getSpu().getTags().size());
+            assertEquals(Long.toString(SKU_ID), detail.getSkuList().getFirst().getOutSkuId());
+            assertNull(detail.getSkuList().getFirst().getId());
             PlatformGoodsSpiImpl sync = new PlatformGoodsSpiImpl();
             ReflectionTestUtils.setField(sync, "platformGateway", gateway);
             ReflectionTestUtils.setField(sync, "apiConfig", config);

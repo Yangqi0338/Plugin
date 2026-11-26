@@ -40,14 +40,14 @@ public class GoodsServiceImpl implements IGoodsService {
     @Override
     public Page<ApiSpuDetailVO> selectList(Long accountId, SelectListApiReq selectListApiReq) {
         Page<SelectedGoods> page = goodsApi.selectList(accountId, selectListApiReq);
-        fillSelectedTags(page.getRecords(), accountId);
+//        fillSelectedTags(page.getRecords(), accountId);
         return TransferUtils.transferPage(page, SelectedGoods::detail);
     }
 
     @Override
     public ApiSpuDetailVO selectDetail(Long accountId, Long id) {
         SelectedGoods selected = goodsApi.selectDetail(accountId, id);
-        fillSelectedTags(List.of(selected), accountId);
+//        fillSelectedTags(List.of(selected), accountId);
         return selected.detail();
     }
 
