@@ -2,13 +2,14 @@ package com.newzkl.platform.plugin.scm.gateway;
 
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpUtil;
-import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
+import com.fasterxml.jackson.databind.introspect.Annotated;
+import com.fasterxml.jackson.databind.introspect.JacksonAnnotationIntrospector;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
@@ -16,6 +17,7 @@ import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderFreight
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitReq;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
+import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
 import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
@@ -45,6 +47,25 @@ public class PlatformGateway {
     @Autowired
     private PlatformApiConfig apiConfig;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    /**
+     * 平台响应反序列化副本
+     *
+     * <p>平台契约以 {@code @JsonProperty(access = READ_ONLY)} 标注仅出参字段（如
+     * {@code ApiSpuVO.tags}），标准 ObjectMapper 会把这类字段当作不可写入而跳过；
+     * 本网关作为平台回包消费方需要完整还原，故仅在读取方向放开 READ_ONLY</p>
+     */
+    private ObjectMapper responseMapper;
+
+    private ObjectMapper responseMapper() {
+        if (responseMapper == null) {
+            responseMapper = objectMapper.copy().setAnnotationIntrospector(new ResponseIntrospector());
+        }
+        return responseMapper;
+    }
+
     // ===== 商品接口 =====
 
     /**
@@ -54,7 +75,7 @@ public class PlatformGateway {
         GoodsCmd.SelectDetailReq req = new GoodsCmd.SelectDetailReq();
         req.setId(spuId);
         return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_DETAIL, req, data ->
-                TransferUtils.transfer(data, ApiSpuDetailVO.class));
+                responseMapper().convertValue(data, ApiSpuDetailVO.class));
     }
 
     /**
@@ -64,10 +85,8 @@ public class PlatformGateway {
      * @return 商品分页数据
      */
     public Page<ApiSpuDetailVO> getSpuPage(SelectListApiReq req) {
-        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data -> {
-                Page<?> bean = JSONUtil.toBean((JSONObject) data, Page.class);
-                return TransferUtils.transferPage(bean, ApiSpuDetailVO.class);
-        });
+        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data ->
+                responseMapper().convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
     }
 
     /**
@@ -75,7 +94,7 @@ public class PlatformGateway {
      */
     public List<ApiCategoryVO> getCategoryList(GoodsCmd.CategoryListReq req) {
         return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.CATEGORY_LIST, req, m ->
-                JSONUtil.toBean(JSONUtil.toJsonStr(m), ApiCategoryVO.class));
+                responseMapper().convertValue(m, ApiCategoryVO.class));
     }
 
     /**
@@ -84,9 +103,9 @@ public class PlatformGateway {
     public List<PalletBrand> getBrandList(GoodsCmd.BrandListReq req) {
         return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.BRAND_LIST, req, m -> {
             PalletBrand b = new PalletBrand();
-            b.setBrandId(String.valueOf(m.get("brandId")));
-            b.setBrandName((String) m.get("brandName"));
-            b.setLogo((String) m.get("logo"));
+            b.setBrandId(m.path("brandId").asText(null));
+            b.setBrandName(m.path("brandName").asText(null));
+            b.setLogo(m.path("logo").asText(null));
             return b;
         });
     }
@@ -97,9 +116,9 @@ public class PlatformGateway {
     public List<PalletBrand> getBrands(GoodsCmd.BrandIdsReq req) {
         return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.BRANDS, req, m -> {
             PalletBrand b = new PalletBrand();
-            b.setBrandId(String.valueOf(m.get("brandId")));
-            b.setBrandName((String) m.get("brandName"));
-            b.setLogo((String) m.get("logo"));
+            b.setBrandId(m.path("brandId").asText(null));
+            b.setBrandName(m.path("brandName").asText(null));
+            b.setLogo(m.path("logo").asText(null));
             return b;
         });
     }
@@ -110,8 +129,8 @@ public class PlatformGateway {
     public List<PalletChannelType> getChannelTypeList() {
         return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.CHANNEL_TYPE_LIST, null, m -> {
             PalletChannelType ct = new PalletChannelType();
-            ct.setChannelType((String) m.get("channelType"));
-            ct.setChannelName((String) m.get("channelName"));
+            ct.setChannelType(m.path("channelType").asText(null));
+            ct.setChannelName(m.path("channelName").asText(null));
             return ct;
         });
     }
@@ -122,10 +141,11 @@ public class PlatformGateway {
     public List<PalletAreaAddress> getAreaAddressList() {
         return executeList(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.AREA_LIST, null, m -> {
             PalletAreaAddress a = new PalletAreaAddress();
-            a.setAreaCode((String) m.get("areaCode"));
-            a.setAreaName((String) m.get("areaName"));
-            a.setParentCode((String) m.get("parentCode"));
-            a.setLevel(m.get("level") != null ? ((Number) m.get("level")).intValue() : null);
+            a.setAreaCode(m.path("areaCode").asText(null));
+            a.setAreaName(m.path("areaName").asText(null));
+            a.setParentCode(m.path("parentCode").asText(null));
+            JsonNode level = m.get("level");
+            a.setLevel(level == null || level.isNull() ? null : level.asInt());
             return a;
         });
     }
@@ -137,7 +157,7 @@ public class PlatformGateway {
      */
     public Long calculateFreight(ApiOrderFreightReq req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.FREIGHT, req, data ->
-                data instanceof Number ? ((Number) data).longValue() : null);
+                data.isNumber() ? data.asLong() : null);
     }
 
     /**
@@ -145,7 +165,7 @@ public class PlatformGateway {
      */
     public Map<String, Object> createOrder(ApiOrderSubmitReq req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.SUBMIT, req, data ->
-                (Map<String, Object>) data);
+                responseMapper().convertValue(data, new TypeReference<Map<String, Object>>() { }));
     }
 
     /**
@@ -153,7 +173,7 @@ public class PlatformGateway {
      */
     public Map<String, Object> getOrderDetail(OrderCmd.OrderId req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.DETAIL, req, data ->
-                (Map<String, Object>) data);
+                responseMapper().convertValue(data, new TypeReference<Map<String, Object>>() { }));
     }
 
     /**
@@ -161,7 +181,7 @@ public class PlatformGateway {
      */
     public List<Map<String, Object>> queryTrackList(OrderCmd.OrderId req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.TRACK, req, data ->
-                (List<Map<String, Object>>) data);
+                responseMapper().convertValue(data, new TypeReference<List<Map<String, Object>>>() { }));
     }
 
     /**
@@ -169,7 +189,7 @@ public class PlatformGateway {
      */
     public Map<String, Object> getAccountInfo() {
         return execute(OpenApiPaths.Account.BASE + OpenApiPaths.Account.INFO, null, data ->
-                (Map<String, Object>) data);
+                responseMapper().convertValue(data, new TypeReference<Map<String, Object>>() { }));
     }
 
     // ===== 核心执行方法 =====
@@ -181,22 +201,22 @@ public class PlatformGateway {
      *
      * @param uri    接口路径（如 /api/goods/spuDetail）
      * @param req    请求对象（任意可序列化对象），null 时发送空 JSON
-     * @param mapper 将响应 data 映射为目标类型的函数
+     * @param mapper 将响应 data 节点映射为目标类型的函数
      * @param <T>    目标类型
      * @return 目标对象，请求失败或 data 为空返回 null
      */
-    private <T> T execute(String uri, Object req, Function<Object, T> mapper) {
+    private <T> T execute(String uri, Object req, Function<JsonNode, T> mapper) {
         try {
             String body = send(uri, req);
-            Map<String, Object> result = JSONUtil.toBean(body, Map.class);
+            JsonNode result = responseMapper().readTree(body);
 
             if (!isSuccess(result)) {
                 log.warn("[platform] {} 返回失败: {}", uri, body);
                 return null;
             }
 
-            Object data = result.get("data");
-            if (data == null) {
+            JsonNode data = result.get("data");
+            if (data == null || data.isNull()) {
                 return null;
             }
 
@@ -215,28 +235,27 @@ public class PlatformGateway {
      *
      * @param uri    接口路径
      * @param req    请求对象，null 时发送空 JSON
-     * @param mapper 将列表元素（Map）映射为目标类型的函数
+     * @param mapper 将列表元素节点映射为目标类型的函数
      * @param <T>    目标类型
      * @return 目标列表，请求失败或 data 为空返回空列表
      */
-    private <T> List<T> executeList(String uri, Object req, Function<Map<String, Object>, T> mapper) {
+    private <T> List<T> executeList(String uri, Object req, Function<JsonNode, T> mapper) {
         try {
             String body = send(uri, req);
-            Map<String, Object> result = JSONUtil.toBean(body, Map.class);
+            JsonNode result = responseMapper().readTree(body);
 
             if (!isSuccess(result)) {
                 log.warn("[platform] {} 返回失败: {}", uri, body);
                 return new ArrayList<>();
             }
 
-            Object data = result.get("data");
-            if (!(data instanceof List)) {
+            JsonNode data = result.get("data");
+            if (data == null || !data.isArray()) {
                 return new ArrayList<>();
             }
 
-            List<Map<String, Object>> dataList = (List<Map<String, Object>>) data;
-            List<T> list = new ArrayList<>(dataList.size());
-            for (Map<String, Object> item : dataList) {
+            List<T> list = new ArrayList<>(data.size());
+            for (JsonNode item : data) {
                 T mapped = mapper.apply(item);
                 if (mapped != null) {
                     list.add(mapped);
@@ -324,20 +343,34 @@ public class PlatformGateway {
     /**
      * 判断 platform openapi 返回是否成功
      */
-    private boolean isSuccess(Map<String, Object> result) {
+    private boolean isSuccess(JsonNode result) {
         if (result == null) {
             return false;
         }
-        // TODO: 根据实际返回格式调整（如 code/msg 字段）
-        Object success = result.get("success");
-        if (success instanceof Boolean) {
-            return (Boolean) success;
+        JsonNode success = result.get("success");
+        if (success != null && success.isBoolean()) {
+            return success.booleanValue();
         }
         // 也支持 code = 0 / "0" / "200" 等
-        Object code = result.get("code");
-        if (code != null) {
-            return "0".equals(code.toString()) || "200".equals(code.toString());
+        JsonNode code = result.get("code");
+        if (code != null && !code.isNull()) {
+            String value = code.asText();
+            return "0".equals(value) || "200".equals(value);
         }
         return false;
+    }
+
+    /**
+     * 平台回包读取方向的注解解释器
+     *
+     * <p>把 {@code READ_ONLY} 视为默认（可读写），其余访问级别保持不变</p>
+     */
+    private static class ResponseIntrospector extends JacksonAnnotationIntrospector {
+
+        @Override
+        public JsonProperty.Access findPropertyAccess(Annotated member) {
+            JsonProperty.Access access = super.findPropertyAccess(member);
+            return access == JsonProperty.Access.READ_ONLY ? JsonProperty.Access.AUTO : access;
+        }
     }
 }
