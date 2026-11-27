@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.wxapp.action.controller;
 
 import com.newzkl.platform.base.biz.store.application.service.StoreService;
 import com.newzkl.platform.base.biz.store.model.res.StoreRes;
+import com.newzkl.platform.base.common.core.model.properties.SysProperties;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.wxapp.action.cmd.StoreIdCommand;
 import lombok.RequiredArgsConstructor;
@@ -27,7 +28,7 @@ public class WxappStoreController {
      * @return 门店详情
      */
     @PostMapping("/store")
-    public PlatformResult<StoreRes> store(@RequestBody StoreIdCommand command) {
-        return PlatformResult.success(storeService.store(command.storeId()));
+    public PlatformResult<StoreRes> store() {
+        return PlatformResult.success(storeService.store(SysProperties.officialChannelId));
     }
 }

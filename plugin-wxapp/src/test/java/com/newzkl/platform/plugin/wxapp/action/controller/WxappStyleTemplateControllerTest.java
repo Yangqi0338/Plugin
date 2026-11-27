@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.wxapp.action.controller;
 
+import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
@@ -33,13 +34,14 @@ class WxappStyleTemplateControllerTest {
     }
 
     @Test
-    void anonymousStyleUsesUserClientAndNullAccount() throws Exception {
+    void styleUsesFrontendUserClientAndNullAccount() throws Exception {
         Object controller = newController();
         if (controller == null) {
             return;
         }
         StoreStyleAppDetailRes style = new StoreStyleAppDetailRes();
         style.setStyleCode("DEFAULT");
+        SecurityContextHolder.set(TokenConstants.REQUEST_CLIENT, AccountEnum.Client.USER.getCode());
         when(templateService.getStyle(null)).thenAnswer(invocation -> {
             assertEquals(AccountEnum.Client.USER, SecurityUtils.getClient());
             return style;

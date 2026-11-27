@@ -1,9 +1,6 @@
 package com.newzkl.platform.plugin.wxapp.action.controller;
 
-import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
-import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.ruleTemplate.application.service.StoreStyleTemplateService;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleAppDetailRes;
 import lombok.RequiredArgsConstructor;
@@ -28,7 +25,6 @@ public class WxappStyleTemplateController {
      */
     @GetMapping("/getStyle")
     public PlatformResult<StoreStyleAppDetailRes> getStyle() {
-        SecurityContextHolder.set(TokenConstants.REQUEST_CLIENT, AccountEnum.Client.USER.getCode());
         return PlatformResult.success(templateService.getStyle(null));
     }
 }
