@@ -1,0 +1,55 @@
+package com.newzkl.platform.plugin.wxapp.action.controller;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.biz.store.application.service.StoreGoodsService;
+import com.newzkl.platform.base.biz.store.application.service.StoreGoodsTagService;
+import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
+import com.newzkl.platform.base.biz.store.model.query.StoreGoodsQuery;
+import com.newzkl.platform.base.biz.store.model.res.DistributionGoodsDetailRes;
+import com.newzkl.platform.base.biz.store.model.vo.StoreGoodsRes;
+import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 小程序铺货商品接口
+ */
+@RestController
+@RequestMapping("/wxapi/distribution")
+@RequiredArgsConstructor
+public class WxappStoreGoodsController {
+
+    private final StoreGoodsService storeGoodsService;
+    private final StoreGoodsDomain storeGoodsDomain;
+    private final StoreGoodsTagService tagService;
+
+    /**
+     * 查询铺货列表
+     *
+     * @param query 查询条件
+     * @return 铺货分页列表
+     */
+    @PostMapping("/queryDistributions")
+    public PlatformResult<Page<StoreGoodsRes>> queryDistributions(@RequestBody StoreGoodsQuery query) {
+        return PlatformResult.success(tagService.fill(storeGoodsDomain.queryDistributions(query)));
+    }
+
+    /**
+     * 商品详情
+     *
+     * @param goodsId 商品ID
+     * @param storeId 门店ID
+     * @return 商品详情
+     */
+    @GetMapping("/getDistributionGoodsDetail")
+    public PlatformResult<DistributionGoodsDetailRes> getDistributionGoodsDetail(
+            @RequestParam("goodsId") Long goodsId,
+            @RequestParam(value = "storeId", required = false) Long storeId) {
+        return PlatformResult.success(storeGoodsService.getDistributionGoodsDetail(storeId, goodsId));
+    }
+}
