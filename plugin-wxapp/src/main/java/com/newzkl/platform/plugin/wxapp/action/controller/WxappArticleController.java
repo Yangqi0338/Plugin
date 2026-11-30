@@ -32,7 +32,7 @@ public class WxappArticleController {
      * @param id 主键ID
      * @return 文章详情
      */
-    @GetMapping("/article/getArticleById")
+    @GetMapping("/admin/article/getArticleById")
     public PlatformResult<ArticleRes> getArticleById(@RequestParam Long id) {
         return PlatformResult.success(articleDomain.getArticleById(id));
     }
