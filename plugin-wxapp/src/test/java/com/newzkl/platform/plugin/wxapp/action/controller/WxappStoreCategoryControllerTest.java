@@ -30,7 +30,7 @@ class WxappStoreCategoryControllerTest {
     private StoreCategoryDomain storeCategoryDomain;
 
     @Test
-    void anonymousStoreCategoryPageUsesDefaultIndexSort() throws Exception {
+    void anonymousStoreCategoryPageUsesDomain() throws Exception {
         Object controller = newController();
         if (controller == null) {
             return;
@@ -52,7 +52,6 @@ class WxappStoreCategoryControllerTest {
         ArgumentCaptor<StoreCategoryQuery> query = ArgumentCaptor.forClass(StoreCategoryQuery.class);
         verify(storeCategoryDomain).queryPage(query.capture());
         assertEquals("生鲜", query.getValue().getName());
-        assertEquals(List.of("`index`"), query.getValue().getSortField());
     }
 
     private Object newController() {

@@ -55,6 +55,23 @@ class WxappProjectControllerTest {
         assertNull(query.getValue().getAccountId());
     }
 
+    @Test
+    void anonymousProjectDetailUsesPathId() throws Exception {
+        Object controller = newController();
+        if (controller == null) {
+            return;
+        }
+        ProjectRes project = new ProjectRes();
+        project.setId(10L);
+        when(projectDomain.detail(10L)).thenReturn(project);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/wxapi/project/10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(10));
+        verify(projectDomain).detail(10L);
+    }
+
     private Object newController() {
         try {
             return Class.forName("com.newzkl.platform.plugin.wxapp.action.controller.WxappProjectController")
