@@ -4,8 +4,10 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.store.application.service.StoreGoodsService;
 import com.newzkl.platform.base.biz.store.application.service.StoreGoodsTagService;
 import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
+import com.newzkl.platform.base.biz.store.model.query.DistributionRandomQuery;
 import com.newzkl.platform.base.biz.store.model.query.StoreGoodsQuery;
 import com.newzkl.platform.base.biz.store.model.res.DistributionGoodsDetailRes;
+import com.newzkl.platform.base.biz.store.model.vo.DistributionRandomVO;
 import com.newzkl.platform.base.biz.store.model.vo.StoreGoodsRes;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +31,18 @@ public class WxappStoreGoodsController {
     private final StoreGoodsTagService tagService;
 
     /**
+     * 铺货列表随机查询
+     *
+     * @param query 查询条件
+     * @return 随机铺货分页列表
+     */
+    @PostMapping("/randomSelectedGoodsList")
+    public PlatformResult<Page<DistributionRandomVO>> randomSelectedGoodsList(
+            @RequestBody DistributionRandomQuery query) {
+        return PlatformResult.success(storeGoodsDomain.randomSelectedGoodsPage(query));
+    }
+
+    /**
      * 查询铺货列表
      *
      * @param query 查询条件
@@ -49,7 +63,8 @@ public class WxappStoreGoodsController {
     @GetMapping("/getDistributionGoodsDetail")
     public PlatformResult<DistributionGoodsDetailRes> getDistributionGoodsDetail(
             @RequestParam("goodsId") Long goodsId,
-            @RequestParam(value = "storeId", required = false) Long storeId) {
-        return PlatformResult.success(storeGoodsService.getDistributionGoodsDetail(storeId, goodsId));
+            @RequestParam(value = "storeId", required = false) Long storeId,
+            @RequestParam(value = "activityId", required = false) Long activityId) {
+        return PlatformResult.success(storeGoodsService.getDistributionGoodsDetail(storeId, goodsId, activityId));
     }
 }
