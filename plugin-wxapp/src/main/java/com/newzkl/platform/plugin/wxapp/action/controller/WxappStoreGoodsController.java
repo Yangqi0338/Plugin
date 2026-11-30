@@ -10,6 +10,7 @@ import com.newzkl.platform.base.biz.store.model.res.DistributionGoodsDetailRes;
 import com.newzkl.platform.base.biz.store.model.vo.DistributionRandomVO;
 import com.newzkl.platform.base.biz.store.model.vo.StoreGoodsRes;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.action.evidence.ChainEvidenceView;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,6 +37,7 @@ public class WxappStoreGoodsController {
      * @param query 查询条件
      * @return 随机铺货分页列表
      */
+    @ChainEvidenceView
     @PostMapping("/randomSelectedGoodsList")
     public PlatformResult<Page<DistributionRandomVO>> randomSelectedGoodsList(
             @RequestBody DistributionRandomQuery query) {
@@ -48,6 +50,7 @@ public class WxappStoreGoodsController {
      * @param query 查询条件
      * @return 铺货分页列表
      */
+    @ChainEvidenceView
     @PostMapping("/queryDistributions")
     public PlatformResult<Page<StoreGoodsRes>> queryDistributions(@RequestBody StoreGoodsQuery query) {
         return PlatformResult.success(tagService.fill(storeGoodsDomain.queryDistributions(query)));
@@ -60,11 +63,11 @@ public class WxappStoreGoodsController {
      * @param storeId 门店ID
      * @return 商品详情
      */
+    @ChainEvidenceView
     @GetMapping("/getDistributionGoodsDetail")
     public PlatformResult<DistributionGoodsDetailRes> getDistributionGoodsDetail(
             @RequestParam("goodsId") Long goodsId,
-            @RequestParam(value = "storeId", required = false) Long storeId,
-            @RequestParam(value = "activityId", required = false) Long activityId) {
-        return PlatformResult.success(storeGoodsService.getDistributionGoodsDetail(storeId, goodsId, activityId));
+            @RequestParam(value = "storeId", required = false) Long storeId) {
+        return PlatformResult.success(storeGoodsService.getDistributionGoodsDetail(storeId, goodsId));
     }
 }
