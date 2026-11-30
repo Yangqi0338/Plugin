@@ -28,6 +28,7 @@
         <module>plugin-blockchain</module>
         <module>plugin-fission</module>
         <module>plugin-notification</module>
+        <module>plugin-wxapp</module>
     </modules>
 
     <properties>
@@ -116,6 +117,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-notification</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-wxapp</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
 

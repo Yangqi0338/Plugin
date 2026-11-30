@@ -22,8 +22,9 @@ public class BiEventReportServiceImpl implements BiEventReportService {
 
     @Override
     public void report(BiEventReportReq req) {
-        Long visitorId = SecurityUtils.getAccountId();
-        ThrowsException.isNull(visitorId, BaseErrorCode.PARAM, "上报缺少登录会员");
+        // 开放接口到非登录接口。暂无游客业务，直接返回
+        Long visitorId = SecurityUtils.getAccountIdOrNull();
+        if (visitorId == null) return;
         clientEventDomain.report(req);
     }
 }
