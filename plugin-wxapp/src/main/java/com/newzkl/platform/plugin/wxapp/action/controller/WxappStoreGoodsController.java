@@ -61,13 +61,15 @@ public class WxappStoreGoodsController {
      *
      * @param goodsId 商品ID
      * @param storeId 门店ID
+     * @param activityId 活动ID, 可空
      * @return 商品详情
      */
     @ChainEvidenceView
     @GetMapping("/getDistributionGoodsDetail")
     public PlatformResult<DistributionGoodsDetailRes> getDistributionGoodsDetail(
             @RequestParam("goodsId") Long goodsId,
-            @RequestParam(value = "storeId", required = false) Long storeId) {
-        return PlatformResult.success(storeGoodsService.getDistributionGoodsDetail(storeId, goodsId));
+            @RequestParam(value = "storeId", required = false) Long storeId,
+            @RequestParam(value = "activityId", required = false) Long activityId) {
+        return PlatformResult.success(storeGoodsService.getDistributionGoodsDetail(storeId, goodsId, activityId));
     }
 }
