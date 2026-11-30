@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -19,11 +20,22 @@ import java.util.List;
  * 小程序文章接口
  */
 @RestController
-@RequestMapping("/wxapi/admin/article")
+@RequestMapping("/wxapi")
 @RequiredArgsConstructor
 public class WxappArticleController {
 
     private final ArticleDomain articleDomain;
+
+    /**
+     * 获取文章详情
+     *
+     * @param id 主键ID
+     * @return 文章详情
+     */
+    @GetMapping("/article/getArticleById")
+    public PlatformResult<ArticleRes> getArticleById(@RequestParam Long id) {
+        return PlatformResult.success(articleDomain.getArticleById(id));
+    }
 
     /**
      * 分页查询文章
@@ -31,7 +43,7 @@ public class WxappArticleController {
      * @param query 分页查询条件
      * @return 分页结果
      */
-    @PostMapping("/page")
+    @PostMapping("/admin/article/page")
     public PlatformResult<Page<ArticleRes>> getArticlePage(@RequestBody ArticleQuery query) {
         return PlatformResult.success(articleDomain.getArticlePage(query));
     }
@@ -41,7 +53,7 @@ public class WxappArticleController {
      *
      * @return 文章视图列表
      */
-    @GetMapping("/hotList")
+    @GetMapping("/admin/article/hotList")
     public PlatformResult<List<ArticleVO>> getArticleHotList() {
         return PlatformResult.success(articleDomain.getArticleHotList());
     }

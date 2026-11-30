@@ -48,6 +48,23 @@ class WxappLecturerControllerTest {
         verify(lecturerDomain).pageQuery(any(LecturerQuery.class));
     }
 
+    @Test
+    void anonymousLecturerDetailUsesPathId() throws Exception {
+        Object controller = newController();
+        if (controller == null) {
+            return;
+        }
+        LecturerRes lecturer = new LecturerRes();
+        lecturer.setId(40L);
+        when(lecturerDomain.getById(40L)).thenReturn(lecturer);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/wxapi/lecturer/get/40"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(40));
+        verify(lecturerDomain).getById(40L);
+    }
+
     private Object newController() {
         try {
             return Class.forName("com.newzkl.platform.plugin.wxapp.action.controller.WxappLecturerController")

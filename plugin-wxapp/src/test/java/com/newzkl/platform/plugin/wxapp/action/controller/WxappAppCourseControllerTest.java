@@ -48,6 +48,23 @@ class WxappAppCourseControllerTest {
         verify(courseDomain).appPageQuery(any(CourseQuery.class));
     }
 
+    @Test
+    void anonymousAppCourseDetailUsesPathId() throws Exception {
+        Object controller = newController();
+        if (controller == null) {
+            return;
+        }
+        AppCourseRes course = new AppCourseRes();
+        course.setId(30L);
+        when(courseDomain.appGetById(30L)).thenReturn(course);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/wxapi/appCourse/get/30"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(30));
+        verify(courseDomain).appGetById(30L);
+    }
+
     private Object newController() {
         try {
             return Class.forName("com.newzkl.platform.plugin.wxapp.action.controller.WxappAppCourseController")

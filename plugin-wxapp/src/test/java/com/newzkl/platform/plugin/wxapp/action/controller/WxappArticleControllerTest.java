@@ -67,6 +67,23 @@ class WxappArticleControllerTest {
         verify(articleDomain).getArticleHotList();
     }
 
+    @Test
+    void anonymousArticleDetailUsesRequestId() throws Exception {
+        Object controller = newController();
+        if (controller == null) {
+            return;
+        }
+        ArticleRes article = new ArticleRes();
+        article.setId(22L);
+        when(articleDomain.getArticleById(22L)).thenReturn(article);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+        mockMvc.perform(get("/wxapi/article/getArticleById").param("id", "22"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(22));
+        verify(articleDomain).getArticleById(22L);
+    }
+
     private Object newController() {
         try {
             return Class.forName("com.newzkl.platform.plugin.wxapp.action.controller.WxappArticleController")
