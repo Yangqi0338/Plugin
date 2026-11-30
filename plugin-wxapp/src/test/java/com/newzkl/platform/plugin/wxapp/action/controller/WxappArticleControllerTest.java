@@ -78,7 +78,7 @@ class WxappArticleControllerTest {
         when(articleDomain.getArticleById(22L)).thenReturn(article);
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
-        mockMvc.perform(get("/wxapi/article/getArticleById").param("id", "22"))
+        mockMvc.perform(get("/wxapi/admin/article/getArticleById").param("id", "22"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(22));
         verify(articleDomain).getArticleById(22L);

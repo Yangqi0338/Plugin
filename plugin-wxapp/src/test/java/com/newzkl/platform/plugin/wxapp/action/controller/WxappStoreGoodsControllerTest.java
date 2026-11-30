@@ -5,7 +5,9 @@ import com.newzkl.platform.base.biz.store.application.service.StoreGoodsService;
 import com.newzkl.platform.base.biz.store.application.service.StoreGoodsTagService;
 import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
 import com.newzkl.platform.base.biz.store.model.query.StoreGoodsQuery;
+import com.newzkl.platform.base.biz.store.model.query.DistributionRandomQuery;
 import com.newzkl.platform.base.biz.store.model.res.DistributionGoodsDetailRes;
+import com.newzkl.platform.base.biz.store.model.vo.DistributionRandomVO;
 import com.newzkl.platform.base.biz.store.model.vo.StoreGoodsRes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -47,28 +49,29 @@ class WxappStoreGoodsControllerTest {
         detail.setGoodsId(10L);
         detail.setStoreId(20L);
         detail.setGoodsName("商品名称");
-        when(storeGoodsService.getDistributionGoodsDetail(20L, 10L)).thenReturn(detail);
+        when(storeGoodsService.getDistributionGoodsDetail(20L, 10L, 99L)).thenReturn(detail);
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         mockMvc.perform(get("/wxapi/distribution/getDistributionGoodsDetail")
                         .param("goodsId", "10")
-                        .param("storeId", "20"))
+                        .param("storeId", "20")
+                        .param("activityId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.goodsId").value(10))
                 .andExpect(jsonPath("$.data.storeId").value(20))
                 .andExpect(jsonPath("$.data.goodsName").value("商品名称"));
-        verify(storeGoodsService).getDistributionGoodsDetail(20L, 10L);
+        verify(storeGoodsService).getDistributionGoodsDetail(20L, 10L, 99L);
     }
 
     @Test
     void anonymousDistributionDetailAllowsMissingStore() throws Exception {
-        when(storeGoodsService.getDistributionGoodsDetail(null, 10L)).thenReturn(new DistributionGoodsDetailRes());
+        when(storeGoodsService.getDistributionGoodsDetail(null, 10L, null)).thenReturn(new DistributionGoodsDetailRes());
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         mockMvc.perform(get("/wxapi/distribution/getDistributionGoodsDetail").param("goodsId", "10"))
                 .andExpect(status().isOk());
-        verify(storeGoodsService).getDistributionGoodsDetail(null, 10L);
+        verify(storeGoodsService).getDistributionGoodsDetail(null, 10L, null);
     }
 
     @Test
@@ -78,6 +81,24 @@ class WxappStoreGoodsControllerTest {
         mockMvc.perform(get("/wxapi/distribution/getDistributionGoodsDetail"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(storeGoodsService);
+    }
+
+    @Test
+    void anonymousRandomDistributionListUsesDomain() throws Exception {
+        DistributionRandomVO goods = new DistributionRandomVO();
+        goods.setId(50L);
+        goods.setName("随机商品");
+        Page<DistributionRandomVO> page = new Page<>();
+        page.setRecords(List.of(goods));
+        when(storeGoodsDomain.randomSelectedGoodsPage(any())).thenReturn(page);
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
+
+        mockMvc.perform(post("/wxapi/distribution/randomSelectedGoodsList")
+                        .contentType("application/json")
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].name").value("随机商品"));
+        verify(storeGoodsDomain).randomSelectedGoodsPage(any(DistributionRandomQuery.class));
     }
 
     @Test
