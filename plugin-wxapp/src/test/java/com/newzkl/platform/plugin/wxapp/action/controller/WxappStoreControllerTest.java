@@ -2,6 +2,8 @@ package com.newzkl.platform.plugin.wxapp.action.controller;
 
 import com.newzkl.platform.base.biz.store.application.service.StoreService;
 import com.newzkl.platform.base.biz.store.model.res.StoreRes;
+import com.newzkl.platform.base.common.core.model.properties.SysProperties;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -19,24 +21,30 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class WxappStoreControllerTest {
 
+    private final Long originalOfficialChannelId = SysProperties.officialChannelId;
+
     @Mock
     private StoreService storeService;
 
+    @AfterEach
+    void restoreOfficialChannelId() {
+        SysProperties.officialChannelId = originalOfficialChannelId;
+    }
+
     @Test
-    void anonymousStoreDetailUsesRequestedStoreId() throws Exception {
+    void anonymousStoreDetailUsesOfficialChannelId() throws Exception {
         Object controller = newController();
         if (controller == null) {
             return;
         }
+        SysProperties.officialChannelId = 20L;
         StoreRes store = new StoreRes();
         store.setId(20L);
         store.setName("门店");
         when(storeService.store(20L)).thenReturn(store);
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
-        mockMvc.perform(post("/wxapi/store/store")
-                        .contentType("application/json")
-                        .content("{\"storeId\":20}"))
+        mockMvc.perform(post("/wxapi/store/store"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.id").value(20))
                 .andExpect(jsonPath("$.data.name").value("门店"));
@@ -44,17 +52,16 @@ class WxappStoreControllerTest {
     }
 
     @Test
-    void anonymousStoreDetailDoesNotFallbackToLoginAccount() throws Exception {
+    void anonymousStoreDetailPassesNullOfficialChannelId() throws Exception {
         Object controller = newController();
         if (controller == null) {
             return;
         }
+        SysProperties.officialChannelId = null;
         when(storeService.store(null)).thenReturn(new StoreRes());
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
-        mockMvc.perform(post("/wxapi/store/store")
-                        .contentType("application/json")
-                        .content("{}"))
+        mockMvc.perform(post("/wxapi/store/store"))
                 .andExpect(status().isOk());
         verify(storeService).store(null);
     }
