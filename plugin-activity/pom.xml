@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.newzkl.platform</groupId>
+        <artifactId>Plugin</artifactId>
+        <version>${plugin.revision}</version>
+    </parent>
+
+    <artifactId>plugin-activity</artifactId>
+    <packaging>pom</packaging>
+    <description>活动插件 (CCI 分销活动全域: 活动/活动商品/分佣, 整域自 Base biz-market cci 子包迁入, 可按入口插拔装配)</description>
+
+    <modules>
+        <module>plugin-activity-model</module>
+        <module>plugin-activity-domain</module>
+        <module>plugin-activity-application</module>
+        <module>plugin-activity-infrastructure</module>
+        <module>plugin-activity-action</module>
+    </modules>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!-- 对齐 Base 根 pom: mapper XML/sql 随 resources 打包; 源码 .java 打入 jar 供运行期 QDox 解析校验文案 -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>src/main/java</directory>
+                <includes>
+                    <include>**/*.java</include>
+                </includes>
+            </resource>
+        </resources>
+    </build>
+</project>
