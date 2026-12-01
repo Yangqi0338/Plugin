@@ -2,22 +2,22 @@
 
 > 2026-12-01 自 Base biz-market cci 子包整域迁入（slug 45）。契约留 Base：`CciActivityFacade`/`CciCommissionFacade`（biz-market-facade）+ `CciActivityEnum`/`CciActivityConfigVO`（ddd-model）。插件可按入口插拔装配，拔除时订单/钱包侧经 `@RpcReference` 缺席降级。
 
-## 模块结构
+## 模块结构（单 Maven 模块, 分层按包, 对齐 plugin-audit）
 
-| 模块 | 职责 |
+| 包（com.newzkl.platform.plugin.activity 下） | 职责 |
 |---|---|
-| plugin-activity-model | Req/Query/Res/DTO/Event（自 biz-market-model cci 子包迁入，包拍平） |
-| plugin-activity-domain | CciActivityDomain/CciCommissionDomain、repository 接口、出站端口（OrderApi 迁入 + CciStoreGoodsApi 拆分新建；StoreGoodsApi/DictApi 复用 biz-market-domain 留守端口） |
-| plugin-activity-application | CciActivityProvider/CciCommissionProvider（实现 Base facade 契约）+ 应用服务 |
-| plugin-activity-infrastructure | DO/DAO/RepositoryImpl、OrderApiImpl/CciStoreGoodsApiImpl 端口实现、mapper XML、sql/cci |
-| plugin-activity-action | controller、MQ consumer ×4、XXL-Job 活动状态推算 |
+| model | Req/Query/Res/DTO/Event（自 biz-market-model cci 子包迁入，包拍平） |
+| domain | CciActivityDomain/CciCommissionDomain、repository 接口、出站端口（OrderApi 迁入 + CciStoreGoodsApi 拆分新建；StoreGoodsApi/DictApi 复用 biz-market-domain 留守端口） |
+| application | CciActivityProvider/CciCommissionProvider（实现 Base facade 契约）+ 应用服务 |
+| infrastructure | DO/DAO/RepositoryImpl、OrderApiImpl/CciStoreGoodsApiImpl 端口实现、mapper XML、sql/cci |
+| action | controller、MQ consumer ×4、XXL-Job 活动状态推算 |
 
 ## 表（AutoTable 管理，随 DO 定义于 infrastructure）
 
 - `cci_activity` 活动主表
 - `cci_activity_goods` 活动商品
 - `cci_commission_record` 分佣记录
-- sql 增量脚本：`plugin-activity-infrastructure/src/main/resources/sql/cci/`
+- sql 增量脚本：`src/main/resources/sql/cci/`
 
 ## Controller/入口端点登记
 
@@ -37,6 +37,6 @@
 
 ## 插拔语义
 
-- 装配：入口 pom 加 `plugin-activity-action` + `plugin-activity-infrastructure`；包根 `com.newzkl.platform.plugin.activity` 被入口 `scanBasePackages`/`@MapperScan` 通配覆盖，插件内零配置。
+- 装配：入口 pom 加 `plugin-activity`（单坐标）；包根 `com.newzkl.platform.plugin.activity` 被入口 `scanBasePackages`/`@MapperScan` 通配覆盖，插件内零配置。
 - 拔除：入口 pom 删依赖即可。订单域 `CciActivityApiImpl` 的 `@RpcReference`（required=false）解析不到 provider 时留 null + 启动告警，调用点判空按「无活动」处理；biz-store `CciAwardApiImpl` 同理。
 - 端口拆分备忘：`CciStoreGoodsApi`（渠道选品两方法）随活动域迁入插件；`StoreGoodsApi`（渠道铺货通用三方法）与 `DictApi` 留 biz-market（relation/market 子包共用），插件经 biz-market-domain 依赖引用。

@@ -127,27 +127,7 @@
             </dependency>
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-activity-model</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-activity-domain</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-activity-application</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-activity-infrastructure</artifactId>
-                <version>${plugin.revision}</version>
-            </dependency>
-            <dependency>
-                <groupId>com.newzkl.platform</groupId>
-                <artifactId>plugin-activity-action</artifactId>
+                <artifactId>plugin-activity</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
 
