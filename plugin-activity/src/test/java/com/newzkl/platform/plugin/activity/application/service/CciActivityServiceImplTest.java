@@ -17,6 +17,7 @@ import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -68,8 +69,10 @@ class CciActivityServiceImplTest {
     void page_fillsGoodsCountPerRow() {
         CciActivityDTO first = new CciActivityDTO();
         first.setId(1L);
+        first.setType(CciActivityEnum.Type.PARTNER);
         CciActivityDTO second = new CciActivityDTO();
         second.setId(2L);
+        second.setType(CciActivityEnum.Type.ONLINE_STORE);
         Page<CciActivityDTO> page = new Page<>(1, 10, 2);
         page.setRecords(List.of(first, second));
         when(cciActivityDomain.page(any(CciActivityQuery.class))).thenReturn(page);
@@ -80,6 +83,8 @@ class CciActivityServiceImplTest {
 
         assertEquals(3L, result.getRecords().get(0).getGoodsCount());
         assertEquals(0L, result.getRecords().get(1).getGoodsCount());
+        assertEquals(CciActivityEnum.Type.PARTNER, result.getRecords().get(0).getType());
+        assertEquals(CciActivityEnum.Type.ONLINE_STORE, result.getRecords().get(1).getType());
     }
 
     @Test

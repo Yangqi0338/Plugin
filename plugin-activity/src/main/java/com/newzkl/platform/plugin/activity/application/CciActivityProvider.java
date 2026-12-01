@@ -50,6 +50,10 @@ public class CciActivityProvider implements CciActivityFacade {
             return vo;
         }
         CciActivityDTO activity = aggregate.getActivity();
+        // 历史活动类型为空按分销活动处理; 新类型活动不进入分销下单链路
+        if (activity.getType() != null && activity.getType() != CciActivityEnum.Type.DISTRIBUTION) {
+            return vo;
+        }
         vo.setUsable(true);
         vo.setActivityId(activity.getId());
         vo.setActivityNo(activity.getActivityNo());

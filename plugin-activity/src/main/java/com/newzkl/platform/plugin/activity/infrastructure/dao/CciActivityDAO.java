@@ -27,6 +27,7 @@ public interface CciActivityDAO extends BaseMapper<CciActivityDO> {
         wrapper.eq(StrUtil.isNotBlank(req.getActivityNo()), CciActivityDO::getActivityNo, req.getActivityNo());
         wrapper.like(StrUtil.isNotBlank(req.getName()), CciActivityDO::getName, req.getName());
         wrapper.eq(req.getState() != null, CciActivityDO::getState, req.getState());
+        wrapper.eq(req.getType() != null, CciActivityDO::getType, req.getType());
         wrapper.eq(req.getSettleNode() != null, CciActivityDO::getSettleNode, req.getSettleNode());
         wrapper.ge(req.getStartTimeBegin() != null, CciActivityDO::getStartTime, req.getStartTimeBegin());
         wrapper.le(req.getStartTimeEnd() != null, CciActivityDO::getStartTime, req.getStartTimeEnd());

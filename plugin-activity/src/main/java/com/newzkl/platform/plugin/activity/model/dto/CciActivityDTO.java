@@ -78,6 +78,24 @@ public class CciActivityDTO extends BaseDTO {
     private CciActivityEnum.State state;
 
     /**
+     * 活动类型
+     * @ext 历史活动为 DISTRIBUTION
+     */
+    private CciActivityEnum.Type type;
+
+    /**
+     * 合伙人活动配置
+     * @ext JSON 列, 仅 type=PARTNER 时存在
+     */
+    private CciPartnerActivityConfigDTO partnerConfig;
+
+    /**
+     * 线上门店活动配置
+     * @ext JSON 列, 仅 type=ONLINE_STORE 时存在
+     */
+    private CciOnlineStoreActivityConfigDTO onlineStoreConfig;
+
+    /**
      * 活动有效商品数
      * @ext 列表页填充, 非持久化字段
      */

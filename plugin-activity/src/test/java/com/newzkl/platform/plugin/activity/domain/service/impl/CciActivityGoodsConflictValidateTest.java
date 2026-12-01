@@ -187,13 +187,18 @@ class CciActivityGoodsConflictValidateTest {
 
     private CciActivitySaveReq buildReq(CciActivitySaveReq.GoodsItem... goods) {
         CciActivitySaveReq req = new CciActivitySaveReq();
+        req.setType(CciActivityEnum.Type.DISTRIBUTION);
         req.setName("测试活动");
-        CciActivitySaveReq.AwardItem award = new CciActivitySaveReq.AwardItem();
-        award.setGeneration(0);
-        award.setCommissionRate(new BigDecimal("0.10"));
-        req.setAwards(List.of(award));
+        req.setAwards(List.of(award(0), award(1), award(2), award(3), award(4)));
         req.setGoods(List.of(goods));
         return req;
+    }
+
+    private CciActivitySaveReq.AwardItem award(int generation) {
+        CciActivitySaveReq.AwardItem award = new CciActivitySaveReq.AwardItem();
+        award.setGeneration(generation);
+        award.setCommissionRate(new BigDecimal("0.10"));
+        return award;
     }
 
     private CciActivitySaveReq.GoodsItem goodsItem(Long spuId, Long channelId) {
