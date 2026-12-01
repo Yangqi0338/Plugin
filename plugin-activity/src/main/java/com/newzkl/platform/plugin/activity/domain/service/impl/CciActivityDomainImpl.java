@@ -277,8 +277,8 @@ public class CciActivityDomainImpl implements CciActivityDomain {
      * @param thresholdAmount 门槛金额
      */
     private void validateThreshold(Money thresholdAmount) {
-        ThrowsException.isTrue(Money.isNull(thresholdAmount) || thresholdAmount.getCent() < 0,
-                BaseErrorCode.PARAM, "门槛金额必须大于等于0");
+        ThrowsException.isTrue(Money.isNull(thresholdAmount) || thresholdAmount.getCent() <= 0,
+                BaseErrorCode.PARAM, "门槛金额必须大于0");
     }
 
     /**
@@ -319,6 +319,8 @@ public class CciActivityDomainImpl implements CciActivityDomain {
      * @param awards 奖励配置项
      */
     private void validateAwardGenerations(List<CciActivitySaveReq.AwardItem> awards) {
+        ThrowsException.isTrue(awards == null || awards.size() != 5,
+                BaseErrorCode.PARAM, "奖励配置必须为5行");
         List<Integer> generations = awards.stream()
                 .map(CciActivitySaveReq.AwardItem::getGeneration)
                 .toList();

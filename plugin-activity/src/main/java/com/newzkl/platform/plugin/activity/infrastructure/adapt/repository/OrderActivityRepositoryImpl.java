@@ -6,8 +6,10 @@ import com.newzkl.platform.plugin.activity.infrastructure.dao.OrderActivityDAO;
 import com.newzkl.platform.plugin.activity.infrastructure.entity.OrderActivityDO;
 import com.newzkl.platform.plugin.activity.model.dto.OrderActivityDTO;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.core.mybatis.handler.IEnumCommaListTypeHandler;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -42,6 +44,17 @@ public class OrderActivityRepositoryImpl extends RepositorySupport implements Or
         LambdaUpdateWrapper<OrderActivityDO> wrapper = new LambdaUpdateWrapper<OrderActivityDO>()
                 .eq(OrderActivityDO::getOrderId, orderId)
                 .set(OrderActivityDO::getCciPayAmount, cciPayAmount);
+        return orderActivityDAO.update(null, wrapper);
+    }
+
+    @Override
+    public int updateSnapshot(Long orderId, CciActivityEnum.SettleNode settleNode, List<CciActivityEnum.RefundFlag> refundLimitList) {
+        // 仅补写非空字段, 已落值不被覆盖 (组合支付回补与事件绑定竞态安全)
+        LambdaUpdateWrapper<OrderActivityDO> wrapper = new LambdaUpdateWrapper<OrderActivityDO>()
+                .eq(OrderActivityDO::getOrderId, orderId)
+                .set(settleNode != null, OrderActivityDO::getSettleNode, settleNode)
+                .set(refundLimitList != null, OrderActivityDO::getRefundLimitList, refundLimitList,
+                        "typeHandler=" + IEnumCommaListTypeHandler.class.getName());
         return orderActivityDAO.update(null, wrapper);
     }
 

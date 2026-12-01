@@ -5,10 +5,13 @@ import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
+import com.newzkl.platform.plugin.activity.domain.service.OrderActivityDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionOrderDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionRecordDTO;
+import com.newzkl.platform.plugin.activity.model.dto.CciRefundFlags;
+import com.newzkl.platform.plugin.activity.model.dto.OrderActivityDTO;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
@@ -24,6 +27,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -68,6 +72,8 @@ class CciCommissionDomainImplTest {
     private AccountApi accountApi;
     @Mock
     private PurseApi purseApi;
+    @Mock
+    private OrderActivityDomain orderActivityDomain;
 
     @InjectMocks
     private CciCommissionDomainImpl cciCommissionDomain;
@@ -158,6 +164,65 @@ class CciCommissionDomainImplTest {
         verify(accountApi, never()).ancestorChain(eq(REPORTER), anyInt());
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
         verify(orderApi, never()).recordCommission(anyString(), any(), any());
+        verify(orderActivityDomain, never()).bind(any());
+    }
+
+    @Test
+    @DisplayName("支付成功事件绑定: 活动单落关联表, 快照取活动配置现查 (单一权威, 两条支付路径收敛)")
+    void grantCommissionsShouldBindOrderActivityOnPayEvent() {
+        CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setOrderId(99L);
+        when(orderApi.commissionBase(99L)).thenReturn(order);
+        when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
+        when(cciActivityDomain.detailAggregate(10L)).thenReturn(aggregateWithSnapshot());
+
+        assertEquals(0, cciCommissionDomain.grantCommissions(99L));
+
+        ArgumentCaptor<OrderActivityDTO> captor = ArgumentCaptor.forClass(OrderActivityDTO.class);
+        verify(orderActivityDomain).bind(captor.capture());
+        assertEquals(99L, captor.getValue().getOrderId());
+        assertEquals(10L, captor.getValue().getActivityId());
+        // 活动编号随绑定落关联表 (原订单 activity_no 列迁出, Base 建单链不再落)
+        assertEquals("CCA20261125001", captor.getValue().getActivityNo());
+        assertEquals(CciActivityEnum.SettleNode.RECEIVED, captor.getValue().getSettleNode());
+        assertEquals(List.of(CciActivityEnum.RefundFlag.NO_CANCEL), captor.getValue().getRefundLimitList());
+    }
+
+    @Test
+    @DisplayName("支付成功事件绑定: 活动聚合缺失 (活动已删) 绑空快照行, 仅落 orderId/activityId")
+    void grantCommissionsShouldBindEmptySnapshotWhenAggregateMissing() {
+        CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setOrderId(99L);
+        when(orderApi.commissionBase(99L)).thenReturn(order);
+        when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
+        when(cciActivityDomain.detailAggregate(10L)).thenReturn(null);
+
+        assertEquals(0, cciCommissionDomain.grantCommissions(99L));
+
+        ArgumentCaptor<OrderActivityDTO> captor = ArgumentCaptor.forClass(OrderActivityDTO.class);
+        verify(orderActivityDomain).bind(captor.capture());
+        assertEquals(99L, captor.getValue().getOrderId());
+        assertEquals(10L, captor.getValue().getActivityId());
+        assertNull(captor.getValue().getActivityNo());
+        assertNull(captor.getValue().getSettleNode());
+        assertNull(captor.getValue().getRefundLimitList());
+    }
+
+    @Test
+    @DisplayName("节点事件 (grantCommissionsForNode): 不触发绑定, 绑定仅属支付成功事件")
+    void grantForNodeShouldNotBind() {
+        CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setSettleNode(CciActivityEnum.SettleNode.RECEIVED);
+        when(orderApi.commissionBase(99L)).thenReturn(order);
+        List<CciCommissionRecordDTO> existing = List.of(
+                record(1L, "CCR1", 0, 9000L, GEN0_BALANCE, GEN0_CCI, CciActivityEnum.CommissionState.ENTERED),
+                record(2L, "CCR2", 1, 500L, GEN1_BALANCE, null, CciActivityEnum.CommissionState.WAIT_ENTRY));
+        when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(existing);
+
+        int count = cciCommissionDomain.grantCommissionsForNode(99L, CciActivityEnum.SettleNode.RECEIVED);
+
+        assertEquals(2, count);
+        verify(orderActivityDomain, never()).bind(any());
     }
 
     @Test
@@ -483,6 +548,19 @@ class CciCommissionDomainImplTest {
     private CciActivityAggregateDTO aggregate(CciActivityAwardDTO... awards) {
         CciActivityAggregateDTO aggregate = new CciActivityAggregateDTO();
         aggregate.setAwards(List.of(awards));
+        return aggregate;
+    }
+
+    /** 带活动配置快照的聚合 (结算节点 RECEIVED, 售后限制 NO_CANCEL) */
+    private CciActivityAggregateDTO aggregateWithSnapshot() {
+        CciActivityAggregateDTO aggregate = new CciActivityAggregateDTO();
+        com.newzkl.platform.plugin.activity.model.dto.CciActivityDTO activity = new com.newzkl.platform.plugin.activity.model.dto.CciActivityDTO();
+        activity.setActivityNo("CCA20261125001");
+        activity.setSettleNode(CciActivityEnum.SettleNode.RECEIVED);
+        CciRefundFlags flags = new CciRefundFlags();
+        flags.setNoCancel(true);
+        activity.setRefundFlags(flags);
+        aggregate.setActivity(activity);
         return aggregate;
     }
 

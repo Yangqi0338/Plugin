@@ -8,11 +8,13 @@ import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
 import com.newzkl.platform.plugin.activity.domain.service.CciCommissionDomain;
+import com.newzkl.platform.plugin.activity.domain.service.OrderActivityDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionEnteredSumDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionOrderDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionRecordDTO;
+import com.newzkl.platform.plugin.activity.model.dto.OrderActivityDTO;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
@@ -51,6 +53,7 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
 
     private final CciCommissionRecordRepository cciCommissionRecordRepository;
     private final CciActivityDomain cciActivityDomain;
+    private final OrderActivityDomain orderActivityDomain;
     private final OrderApi orderApi;
     private final AccountApi accountApi;
     private final PurseApi purseApi;
@@ -86,6 +89,9 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             log.warn("CCI分佣跳过: 订单不存在, orderId={}", orderId);
             return 0;
         }
+        // 支付成功事件绑定活动订单关联 (唯一触发路径: Base 组合支付/三方回调均经 GOODS_ORDER_PAY_SUCCESS 到此);
+        // 快照现查活动配置, 普通单零影响, 幂等由 bind 非空补写保证 (重复事件不覆盖已落值)
+        bindOrderActivity(order);
         List<CciCommissionRecordDTO> records = ensureRecords(order);
         if (records.isEmpty()) {
             return 0;
@@ -124,6 +130,32 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
         }
         creditRecords(order, records);
         return records.size();
+    }
+
+    /**
+     * 支付成功事件绑定活动订单关联
+     *
+     * <p>快照现查活动配置 (结算节点/售后限制, 支付时现状落库); 活动已删 (聚合缺失) 绑空快照行仅落订单关联;
+     * 幂等由 {@link OrderActivityDomain#bind} 非空补写保证, 重复事件不覆盖已落值</p>
+     *
+     * @param order 分佣基础信息 (携订单ID与活动ID)
+     */
+    private void bindOrderActivity(CciCommissionOrderDTO order) {
+        if (order.getActivityId() == null) {
+            return;
+        }
+        CciActivityAggregateDTO aggregate = cciActivityDomain.detailAggregate(order.getActivityId());
+        OrderActivityDTO dto = new OrderActivityDTO();
+        dto.setOrderId(order.getOrderId());
+        dto.setActivityId(order.getActivityId());
+        if (aggregate != null && aggregate.getActivity() != null) {
+            // 活动编号冗余落关联表 (原订单 activity_no 列迁出, Base 建单链不再落)
+            dto.setActivityNo(aggregate.getActivity().getActivityNo());
+            dto.setSettleNode(aggregate.getActivity().getSettleNode());
+            dto.setRefundLimitList(aggregate.getActivity().getRefundFlags() == null
+                    ? null : aggregate.getActivity().getRefundFlags().toFlagList());
+        }
+        orderActivityDomain.bind(dto);
     }
 
     /**
