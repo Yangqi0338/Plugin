@@ -11,15 +11,11 @@ import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityGoodsDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciGenerationRateDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciOnlineStoreActivityConfigDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciPartnerActivityConfigDTO;
 import com.newzkl.platform.plugin.activity.model.query.CciActivityQuery;
 import com.newzkl.platform.plugin.activity.model.req.CciActivitySaveReq;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
-import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.facade.CciActivityConfigVO;
 import com.newzkl.platform.base.common.ddd.model.enums.sys.DictEnum;
@@ -30,7 +26,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -57,7 +52,7 @@ public class CciActivityDomainImpl implements CciActivityDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public Long create(CciActivitySaveReq req) {
-        validateTypeConfig(req);
+        validateAwardGenerations(req.getAwards());
         CciActivityDTO activity = buildActivity(req);
         activity.setState(CciActivityEnum.State.NOT_START);
         Long activityId = cciActivityRepository.create(activity);
@@ -70,14 +65,11 @@ public class CciActivityDomainImpl implements CciActivityDomain {
     @Transactional(rollbackFor = Exception.class)
     public void update(CciActivitySaveReq req) {
         ThrowsException.isTrue(req.getId() == null, BaseErrorCode.PARAM, "编辑CCI分销活动缺少活动ID");
+        validateAwardGenerations(req.getAwards());
         CciActivityDTO exist = cciActivityRepository.detail(req.getId());
         ThrowsException.isTrue(exist == null, BaseErrorCode.CUSTOM, "CCI分销活动不存在");
         ThrowsException.isTrue(!editableState(exist.getState()), BaseErrorCode.CUSTOM, "当前活动状态不可编辑");
-        CciActivityEnum.Type existType = exist.getType() == null
-                ? CciActivityEnum.Type.DISTRIBUTION : exist.getType();
-        ThrowsException.isTrue(existType != req.getType(), BaseErrorCode.PARAM, "活动类型不可修改");
 
-        validateTypeConfig(req);
         CciActivityDTO activity = buildActivity(req);
         activity.setId(req.getId());
         cciActivityRepository.update(activity);
@@ -219,108 +211,11 @@ public class CciActivityDomainImpl implements CciActivityDomain {
     }
 
     /**
-     * 按活动类型校验配置互斥与取值范围
-     *
-     * @param req 保存入参
-     */
-    private void validateTypeConfig(CciActivitySaveReq req) {
-        CciActivityEnum.Type type = req.getType();
-        ThrowsException.isTrue(type == null, BaseErrorCode.PARAM, "活动类型不能为空");
-        if (type == CciActivityEnum.Type.DISTRIBUTION) {
-            ThrowsException.isTrue(req.getPartnerConfig() != null || req.getOnlineStoreConfig() != null,
-                    BaseErrorCode.PARAM, "分销活动不支持合伙人或线上门店配置");
-            validateAwardGenerations(req.getAwards());
-        } else if (type == CciActivityEnum.Type.PARTNER) {
-            validatePartnerConfig(req);
-        } else {
-            validateOnlineStoreConfig(req);
-        }
-    }
-
-    /**
-     * 校验合伙人活动配置
-     *
-     * @param req 保存入参
-     */
-    private void validatePartnerConfig(CciActivitySaveReq req) {
-        ThrowsException.isTrue(req.getOnlineStoreConfig() != null,
-                BaseErrorCode.PARAM, "合伙人活动不支持线上门店配置");
-        CciPartnerActivityConfigDTO config = req.getPartnerConfig();
-        ThrowsException.isTrue(config == null, BaseErrorCode.PARAM, "合伙人活动配置不能为空");
-        validateThreshold(config.getThresholdAmount());
-        validateRates(config.getCciRates(), 0, 4, "CCI比例");
-        validateRates(config.getCommissionRates(), 1, 4, "分佣比例");
-        ThrowsException.isTrue(!percentValid(config.getDividendRate()),
-                BaseErrorCode.PARAM, "分红比例必须在 0-100 之间");
-    }
-
-    /**
-     * 校验线上门店活动配置
-     *
-     * @param req 保存入参
-     */
-    private void validateOnlineStoreConfig(CciActivitySaveReq req) {
-        ThrowsException.isTrue(req.getPartnerConfig() != null,
-                BaseErrorCode.PARAM, "线上门店活动不支持合伙人配置");
-        CciOnlineStoreActivityConfigDTO config = req.getOnlineStoreConfig();
-        ThrowsException.isTrue(config == null, BaseErrorCode.PARAM, "线上门店活动配置不能为空");
-        validateThreshold(config.getThresholdAmount());
-        validateRates(config.getCciRates(), 0, 4, "CCI比例");
-        validateRates(config.getCommissionRates(), 1, 4, "分佣比例");
-        ThrowsException.isTrue(!percentValid(config.getDividendRate()),
-                BaseErrorCode.PARAM, "分红比例必须在 0-100 之间");
-    }
-
-    /**
-     * 校验购买门槛金额
-     *
-     * @param thresholdAmount 门槛金额
-     */
-    private void validateThreshold(Money thresholdAmount) {
-        ThrowsException.isTrue(Money.isNull(thresholdAmount) || thresholdAmount.getCent() <= 0,
-                BaseErrorCode.PARAM, "门槛金额必须大于0");
-    }
-
-    /**
-     * 校验代际比例配置的完整性、代际范围与比例范围
-     *
-     * @param rates         代际比例配置
-     * @param minGeneration 最小代际
-     * @param maxGeneration 最大代际
-     * @param label         配置名称 (错误文案用)
-     */
-    private void validateRates(List<CciGenerationRateDTO> rates, int minGeneration, int maxGeneration, String label) {
-        ThrowsException.isTrue(rates == null || rates.isEmpty(), BaseErrorCode.PARAM, label + "不能为空");
-        List<Integer> generations = rates.stream().map(CciGenerationRateDTO::getGeneration).toList();
-        boolean generationValid = generations.stream()
-                .allMatch(g -> g != null && g >= minGeneration && g <= maxGeneration)
-                && generations.stream().distinct().count() == generations.size();
-        ThrowsException.isTrue(!generationValid, BaseErrorCode.PARAM,
-                label + "代际必须为 " + minGeneration + "-" + maxGeneration + " 且不重复");
-        ThrowsException.isTrue(rates.stream().anyMatch(item -> !percentValid(item.getRate())),
-                BaseErrorCode.PARAM, label + "必须在 0-100 之间");
-    }
-
-    /**
-     * 百分比取值是否合法
-     *
-     * @param rate 比例
-     * @return 0-100 之间返回 true
-     */
-    private boolean percentValid(BigDecimal rate) {
-        return rate != null
-                && rate.compareTo(BigDecimal.ZERO) >= 0
-                && rate.compareTo(BigDecimal.valueOf(100)) <= 0;
-    }
-
-    /**
      * 校验奖励配置代际完整且不重复
      *
      * @param awards 奖励配置项
      */
     private void validateAwardGenerations(List<CciActivitySaveReq.AwardItem> awards) {
-        ThrowsException.isTrue(awards == null || awards.size() != 5,
-                BaseErrorCode.PARAM, "奖励配置必须为5行");
         List<Integer> generations = awards.stream()
                 .map(CciActivitySaveReq.AwardItem::getGeneration)
                 .toList();
@@ -337,23 +232,16 @@ public class CciActivityDomainImpl implements CciActivityDomain {
      */
     private CciActivityDTO buildActivity(CciActivitySaveReq req) {
         CciActivityDTO activity = new CciActivityDTO();
-        activity.setType(req.getType());
         activity.setName(req.getName());
         activity.setIntro(req.getIntro());
         activity.setStartTime(req.getStartTime());
         activity.setEndTime(req.getEndTime());
         activity.setSettleNode(req.getSettleNode());
         activity.setRefundFlags(req.getRefundFlags());
-        if (req.getType() == CciActivityEnum.Type.DISTRIBUTION) {
-            List<CciActivityConfigVO.LevelItem> levels = loadAwardLevels();
-            activity.setLevelNames(levels.stream().map(CciActivityConfigVO.LevelItem::getRoleName).collect(Collectors.toList()));
-            activity.setAwardNames(levels.stream().map(CciActivityConfigVO.LevelItem::getAwardName).collect(Collectors.toList()));
-            activity.setAwards(buildAwards(req.getAwards(), levels));
-        } else if (req.getType() == CciActivityEnum.Type.PARTNER) {
-            activity.setPartnerConfig(req.getPartnerConfig());
-        } else {
-            activity.setOnlineStoreConfig(req.getOnlineStoreConfig());
-        }
+        List<CciActivityConfigVO.LevelItem> levels = loadAwardLevels();
+        activity.setLevelNames(levels.stream().map(CciActivityConfigVO.LevelItem::getRoleName).collect(Collectors.toList()));
+        activity.setAwardNames(levels.stream().map(CciActivityConfigVO.LevelItem::getAwardName).collect(Collectors.toList()));
+        activity.setAwards(buildAwards(req.getAwards(), levels));
         return activity;
     }
 

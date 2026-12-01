@@ -9,7 +9,6 @@ import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityGoodsDTO;
 import com.newzkl.platform.plugin.activity.model.query.CciActivityGoodsSelectQuery;
-import com.newzkl.platform.plugin.activity.model.query.CciActivityQuery;
 import com.newzkl.platform.plugin.activity.model.query.CciChannelGoodsQuery;
 import com.newzkl.platform.plugin.activity.model.req.CciActivityGoodsListReq;
 import com.newzkl.platform.plugin.activity.model.res.CciActivityGoodsSelectRes;
@@ -132,19 +131,6 @@ class CciActivityGoodsServiceImplTest {
 
         assertTrue(result.getRecords().isEmpty());
         assertEquals(0, result.getTotal());
-    }
-
-    @Test
-    @DisplayName("专区仅查询进行中的分销活动")
-    void select_queriesDistributionTypeOnly() {
-        when(cciActivityDomain.page(any())).thenReturn(new Page<>());
-
-        service.select(new CciActivityGoodsSelectQuery());
-
-        ArgumentCaptor<CciActivityQuery> captor = ArgumentCaptor.forClass(CciActivityQuery.class);
-        verify(cciActivityDomain).page(captor.capture());
-        assertEquals(CciActivityEnum.State.RUNNING, captor.getValue().getState());
-        assertEquals(CciActivityEnum.Type.DISTRIBUTION, captor.getValue().getType());
     }
 
     @Test

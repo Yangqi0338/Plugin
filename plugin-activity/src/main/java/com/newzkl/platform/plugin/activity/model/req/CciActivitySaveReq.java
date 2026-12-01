@@ -1,12 +1,11 @@
 package com.newzkl.platform.plugin.activity.model.req;
 
-import com.newzkl.platform.plugin.activity.model.dto.CciOnlineStoreActivityConfigDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciPartnerActivityConfigDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciRefundFlags;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -34,13 +33,6 @@ public class CciActivitySaveReq implements Serializable {
      * @ext 编辑必带, 新建为空
      */
     private Long id;
-
-    /**
-     * 活动类型
-     * @ext 新建必传, 编辑不可修改; 历史活动为 DISTRIBUTION
-     */
-    @NotNull(message = "活动类型不能为空")
-    private CciActivityEnum.Type type;
 
     /**
      * 活动名称
@@ -82,9 +74,11 @@ public class CciActivitySaveReq implements Serializable {
 
     /**
      * 奖励配置列表
-     * @ext 仅分销活动必填, 固定 5 行 (代际 0-4); 新类型活动不生效
+     * @ext 固定 5 行 (代际 0-4), 一行一代际
      */
+    @NotEmpty(message = "奖励配置不能为空")
     @Valid
+    @Size(min = 5, max = 5, message = "奖励配置必须为5行")
     private List<AwardItem> awards;
 
     /**
@@ -93,20 +87,6 @@ public class CciActivitySaveReq implements Serializable {
      */
     @Valid
     private List<GoodsItem> goods;
-
-    /**
-     * 合伙人活动配置
-     * @ext 仅 type=PARTNER 必填, 其余类型为空
-     */
-    @Valid
-    private CciPartnerActivityConfigDTO partnerConfig;
-
-    /**
-     * 线上门店活动配置
-     * @ext 仅 type=ONLINE_STORE 必填, 其余类型为空
-     */
-    @Valid
-    private CciOnlineStoreActivityConfigDTO onlineStoreConfig;
 
     /**
      * 单代际奖励配置项

@@ -85,7 +85,6 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
     private List<Long> runningUsableActivityIds() {
         CciActivityQuery activityQuery = new CciActivityQuery();
         activityQuery.setState(CciActivityEnum.State.RUNNING);
-        activityQuery.setType(CciActivityEnum.Type.DISTRIBUTION);
         activityQuery.setNonPaged(true);
         return cciActivityDomain.page(activityQuery).getRecords().stream()
                 .map(CciActivityDTO::getId)

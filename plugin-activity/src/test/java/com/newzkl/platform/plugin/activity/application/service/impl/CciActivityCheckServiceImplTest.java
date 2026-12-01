@@ -137,18 +137,4 @@ class CciActivityCheckServiceImplTest {
         assertEquals(List.of(), vo.getRefundLimitList());
         assertEquals(List.of(), vo.getValidGoodsIds());
     }
-
-    @Test
-    @DisplayName("新类型活动不进入分销下单快照")
-    void checkAndSnapshot_partnerActivity_unusable() {
-        CciActivityAggregateDTO aggregate = runningAggregate();
-        aggregate.getActivity().setType(CciActivityEnum.Type.PARTNER);
-        when(cciActivityDomain.detailAggregate(1L)).thenReturn(aggregate);
-        when(cciActivityDomain.usableAt(any(), any())).thenReturn(true);
-
-        CciActivitySnapshotRpcVO vo = service.checkAndSnapshot(1L, List.of(100L));
-
-        assertFalse(vo.getUsable());
-        assertNull(vo.getActivityNo());
-    }
 }

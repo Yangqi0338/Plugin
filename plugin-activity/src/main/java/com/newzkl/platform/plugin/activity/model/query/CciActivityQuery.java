@@ -38,11 +38,6 @@ public class CciActivityQuery extends PageQuery {
     private CciActivityEnum.State state;
 
     /**
-     * 活动类型
-     */
-    private CciActivityEnum.Type type;
-
-    /**
      * 结算节点
      */
     private CciActivityEnum.SettleNode settleNode;

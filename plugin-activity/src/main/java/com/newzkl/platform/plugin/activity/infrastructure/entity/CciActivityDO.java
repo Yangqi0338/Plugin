@@ -3,8 +3,6 @@ package com.newzkl.platform.plugin.activity.infrastructure.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciOnlineStoreActivityConfigDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciPartnerActivityConfigDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciRefundFlags;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.base.common.core.mybatis.handler.CharSequenceCommaListTypeHandler;
@@ -13,10 +11,8 @@ import com.newzkl.platform.base.common.core.utils.generator.BusinessCode;
 import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
-import org.dromara.autotable.annotation.ColumnDefault;
-import org.dromara.autotable.annotation.ColumnNotNull;
-import org.dromara.autotable.annotation.ColumnType;
 import org.dromara.autotable.annotation.Index;
+import org.dromara.autotable.annotation.ColumnType;
 import org.dromara.mpe.autofill.annotation.JsonSerializable;
 
 import java.time.LocalDateTime;
@@ -52,15 +48,6 @@ public class CciActivityDO extends BaseDO {
      * @ext 120 字内
      */
     private String intro;
-
-    /**
-     * 活动类型
-     * @ext 列默认 0, 历史活动为 DISTRIBUTION
-     */
-    @ColumnDefault("0")
-    @ColumnNotNull(true)
-    @Index
-    private CciActivityEnum.Type type;
 
     /**
      * 活动开始时间
@@ -112,20 +99,6 @@ public class CciActivityDO extends BaseDO {
      */
     @JsonSerializable
     private List<CciActivityAwardDTO> awards;
-
-    /**
-     * 合伙人活动配置
-     * @ext JSON 列, 仅 type=PARTNER 时存在
-     */
-    @JsonSerializable
-    private CciPartnerActivityConfigDTO partnerConfig;
-
-    /**
-     * 线上门店活动配置
-     * @ext JSON 列, 仅 type=ONLINE_STORE 时存在
-     */
-    @JsonSerializable
-    private CciOnlineStoreActivityConfigDTO onlineStoreConfig;
 
     /**
      * 活动状态
