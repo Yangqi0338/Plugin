@@ -5,7 +5,7 @@ import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
-import com.newzkl.platform.plugin.activity.domain.service.OrderActivityDomain;
+import com.newzkl.platform.plugin.activity.domain.service.CciActivityOrderRelationDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionOrderDTO;
@@ -79,7 +79,7 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
     @Mock
     private PurseApi purseApi;
     @Mock
-    private OrderActivityDomain orderActivityDomain;
+    private CciActivityOrderRelationDomain cciActivityOrderRelationDomain;
 
     @InjectMocks
     private CciCommissionDomainImpl cciCommissionDomain;
@@ -105,10 +105,10 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         verify(purseApi).purseAdd(eq("CCR2"), eq(INVITER), eq(PurseEnum.Type.BALANCE), eq(PurseEnum.AlterType.COMMISSION), same(GEN1_BALANCE));
         verify(purseApi).purseAdd(eq("CCR2"), eq(INVITER), eq(PurseEnum.Type.CCI), eq(PurseEnum.AlterType.COMMISSION), same(GEN1_CCI));
         verify(cciCommissionRecordRepository).updateState(List.of(1L, 2L), CciActivityEnum.CommissionState.ENTERED);
-        // 回填订单分佣总额: 余额 10+5=15, CCI 2+1=3
+        // 回填关联表分佣总额: 余额 10+5=15, CCI 2+1=3
         ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
         ArgumentCaptor<Money> cciCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(orderApi).recordCommission(eq(ORDER_NO), balanceCaptor.capture(), cciCaptor.capture());
+        verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(ORDER_ID), balanceCaptor.capture(), cciCaptor.capture());
         assertEquals(15.0, balanceCaptor.getValue().getAmount().doubleValue());
         assertEquals(3.0, cciCaptor.getValue().getAmount().doubleValue());
     }
@@ -130,7 +130,7 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         assertBuiltRecords();
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
         verify(cciCommissionRecordRepository, never()).updateState(anyList(), any());
-        verify(orderApi, never()).recordCommission(anyString(), any(), any());
+        verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
 
         // 第二段: ORDER_SETTLE_DONE 事件到达 → 待入账记录逐条入账并置已入账
         markEnteredMutates(persisted);
@@ -146,7 +146,7 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         verify(cciCommissionRecordRepository).updateState(List.of(1L, 2L), CciActivityEnum.CommissionState.ENTERED);
         ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
         ArgumentCaptor<Money> cciCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(orderApi).recordCommission(eq(ORDER_NO), balanceCaptor.capture(), cciCaptor.capture());
+        verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(ORDER_ID), balanceCaptor.capture(), cciCaptor.capture());
         assertEquals(15.0, balanceCaptor.getValue().getAmount().doubleValue());
         assertEquals(3.0, cciCaptor.getValue().getAmount().doubleValue());
     }

@@ -9,16 +9,16 @@ import lombok.EqualsAndHashCode;
 import java.util.List;
 
 /**
- * 活动订单关联数据
+ * CCI 活动订单关联数据
  *
- * <p>原订单表上的活动快照列 (settle_node/refund_limit_list/cci_pay_amount) 迁出后的载体,
- * 一行一订单, 幂等键 = orderId (唯一索引)</p>
+ * <p>原订单表上的活动快照列 (settle_node/refund_limit_list) 迁出后的载体, 并承接 CCI 订单的
+ * 下单人与支付快照及分佣总额记录; 一行一订单, 幂等键 = orderId (唯一索引)</p>
  *
  * @author noah
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
-public class OrderActivityDTO extends BaseDTO {
+public class CciActivityOrderRelationDTO extends BaseDTO {
 
     /**
      * 订单ID
@@ -38,6 +38,12 @@ public class OrderActivityDTO extends BaseDTO {
     private String activityNo;
 
     /**
+     * 下单人账号ID
+     * @ext 报单人, 分佣追代起点 (generation 0 受益人)
+     */
+    private Long reporterAccountId;
+
+    /**
      * 结算节点
      * @ext 分佣触发节点快照, 到达对应节点时发放分佣
      */
@@ -50,8 +56,32 @@ public class OrderActivityDTO extends BaseDTO {
     private List<CciActivityEnum.RefundFlag> refundLimitList;
 
     /**
-     * CCI 实扣金额
-     * @ext 组合支付时 CCI 科目实扣部分历史快照 (实扣真源回归订单表 cci_pay_amount, 本表不再回补)
+     * 组合支付总金额
+     * @ext 订单应付总额快照 (三方 + CCI + 余额实付), 支付事件绑定时落表
+     */
+    private Money payAmount;
+
+    /**
+     * 余额支付金额
+     * @ext 组合支付时余额科目实付快照, 默认 0
+     */
+    private Money balancePayAmount;
+
+    /**
+     * CCI 支付金额
+     * @ext 组合支付时 CCI 科目实付快照, 默认 0 (实扣真源在订单表 cci_pay_amount)
      */
     private Money cciPayAmount;
+
+    /**
+     * 分佣余额总额
+     * @ext 分佣发放后回填, 默认 0
+     */
+    private Money commissionBalanceTotal;
+
+    /**
+     * 分佣 CCI 总个数
+     * @ext 分佣发放后回填, 默认 0
+     */
+    private Money commissionCciTotal;
 }

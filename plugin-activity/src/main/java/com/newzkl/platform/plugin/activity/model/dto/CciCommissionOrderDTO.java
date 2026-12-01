@@ -41,6 +41,18 @@ public class CciCommissionOrderDTO implements Serializable {
     private Money payAmount;
 
     /**
+     * 余额支付金额
+     * @ext 组合支付时余额科目实付, 支付事件绑定快照落关联表
+     */
+    private Money balancePayAmount;
+
+    /**
+     * CCI 支付金额
+     * @ext 组合支付时 CCI 科目实付, 支付事件绑定快照落关联表
+     */
+    private Money cciPayAmount;
+
+    /**
      * CCI 分销活动ID
      * @ext 普通单为 null, 分佣编排按 null 跳过
      */

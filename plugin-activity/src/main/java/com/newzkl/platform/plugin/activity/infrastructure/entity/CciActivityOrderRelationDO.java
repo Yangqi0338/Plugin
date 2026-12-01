@@ -18,11 +18,11 @@ import org.dromara.autotable.annotation.enums.IndexTypeEnum;
 import java.util.List;
 
 /**
- * 活动订单关联 (一行一订单)
+ * CCI 活动订单关联 (一行一订单)
  *
- * <p>原订单表上的活动快照列 (settle_node/refund_limit_list/cci_pay_amount) 迁出至此,
- * 订单表只留 order_category + activity_id 两扩展字段; 幂等键 = orderId (唯一索引);
- * 订单落库后同事务内绑定, 插件缺席时订单按普通单处理</p>
+ * <p>原订单表上的活动快照列 (settle_node/refund_limit_list) 迁出至此, 并承接 CCI 订单的
+ * 下单人与支付快照 (组合支付总额/余额/CCI 实付) 及分佣总额记录; 订单表只留 order_category + activity_id
+ * 两扩展字段; 幂等键 = orderId (唯一索引); 支付成功事件绑定, 插件缺席时订单按普通单处理</p>
  *
  * @author noah
  */
@@ -32,7 +32,7 @@ import java.util.List;
 @TableIndexes({
         @TableIndex(name = "uk_order_id", type = IndexTypeEnum.UNIQUE, fields = {"orderId", "delFlag"}),
 })
-public class OrderActivityDO extends BaseDO {
+public class CciActivityOrderRelationDO extends BaseDO {
 
     /**
      * 订单ID
@@ -53,6 +53,12 @@ public class OrderActivityDO extends BaseDO {
     private String activityNo;
 
     /**
+     * 下单人账号ID
+     * @ext 报单人, 分佣追代起点 (generation 0 受益人)
+     */
+    private Long reporterAccountId;
+
+    /**
      * 结算节点
      * @ext 分佣触发节点快照, 到达对应节点时发放分佣
      */
@@ -66,10 +72,42 @@ public class OrderActivityDO extends BaseDO {
     private List<CciActivityEnum.RefundFlag> refundLimitList;
 
     /**
-     * CCI 实扣金额
-     * @ext 组合支付时 CCI 科目实扣部分历史快照, 默认 0 (实扣真源回归订单表 cci_pay_amount, 本表不再回补)
+     * 组合支付总金额
+     * @ext 订单应付总额快照 (三方 + CCI + 余额实付), 支付事件绑定时落表, 默认 0
+     */
+    @ColumnDefault("0")
+    @ColumnType("decimal(10,2)")
+    private Money payAmount;
+
+    /**
+     * 余额支付金额
+     * @ext 组合支付时余额科目实付快照, 默认 0
+     */
+    @ColumnDefault("0")
+    @ColumnType("decimal(10,2)")
+    private Money balancePayAmount;
+
+    /**
+     * CCI 支付金额
+     * @ext 组合支付时 CCI 科目实付快照, 默认 0 (实扣真源在订单表 cci_pay_amount, 本表为追溯快照)
      */
     @ColumnDefault("0")
     @ColumnType("decimal(10,2)")
     private Money cciPayAmount;
+
+    /**
+     * 分佣余额总额
+     * @ext 分佣发放后回填, 默认 0
+     */
+    @ColumnDefault("0")
+    @ColumnType("decimal(10,2)")
+    private Money commissionBalanceTotal;
+
+    /**
+     * 分佣 CCI 总个数
+     * @ext 分佣发放后回填, 默认 0
+     */
+    @ColumnDefault("0")
+    @ColumnType("decimal(10,2)")
+    private Money commissionCciTotal;
 }

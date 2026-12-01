@@ -17,7 +17,8 @@
 - `cci_activity` 活动主表
 - `cci_activity_goods` 活动商品
 - `cci_commission_record` 分佣记录
-- sql 增量脚本：`src/main/resources/sql/cci/`
+- `cci_activity_order_relation` CCI 活动订单关联 (一行一订单: 活动快照 + 下单人/支付快照 + 分佣总额回填; 2026-12-01 由 order_activity_relation 改名升格)
+- sql 增量脚本：`src/main/resources/sql/cci/`、`src/main/resources/sql/order-activity/`
 
 ## Controller/入口端点登记
 

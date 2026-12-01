@@ -5,13 +5,13 @@ import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
-import com.newzkl.platform.plugin.activity.domain.service.OrderActivityDomain;
+import com.newzkl.platform.plugin.activity.domain.service.CciActivityOrderRelationDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionOrderDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionRecordDTO;
+import com.newzkl.platform.plugin.activity.model.dto.CciActivityOrderRelationDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciRefundFlags;
-import com.newzkl.platform.plugin.activity.model.dto.OrderActivityDTO;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
@@ -73,7 +73,7 @@ class CciCommissionDomainImplTest {
     @Mock
     private PurseApi purseApi;
     @Mock
-    private OrderActivityDomain orderActivityDomain;
+    private CciActivityOrderRelationDomain cciActivityOrderRelationDomain;
 
     @InjectMocks
     private CciCommissionDomainImpl cciCommissionDomain;
@@ -144,8 +144,8 @@ class CciCommissionDomainImplTest {
         verify(cciCommissionRecordRepository).updateState(List.of(1L, 2L, 3L, 4L, 5L), CciActivityEnum.CommissionState.ENTERED);
         ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
         ArgumentCaptor<Money> cciCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(orderApi).recordCommission(eq(ORDER_NO), balanceCaptor.capture(), cciCaptor.capture());
-        // 已入账口径回填: 余额 10+5+3+2+1=21, CCI 2+1=3
+        // 已入账口径回填关联表: 余额 10+5+3+2+1=21, CCI 2+1=3
+        verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(99L), balanceCaptor.capture(), cciCaptor.capture());
         assertEquals(21.0, balanceCaptor.getValue().getAmount().doubleValue());
         assertEquals(3.0, cciCaptor.getValue().getAmount().doubleValue());
     }
@@ -163,8 +163,8 @@ class CciCommissionDomainImplTest {
         verify(cciCommissionRecordRepository, never()).batchCreate(anyList());
         verify(accountApi, never()).ancestorChain(eq(REPORTER), anyInt());
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
-        verify(orderApi, never()).recordCommission(anyString(), any(), any());
-        verify(orderActivityDomain, never()).bind(any());
+        verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
+        verify(cciActivityOrderRelationDomain, never()).bind(any());
     }
 
     @Test
@@ -178,10 +178,15 @@ class CciCommissionDomainImplTest {
 
         assertEquals(0, cciCommissionDomain.grantCommissions(99L));
 
-        ArgumentCaptor<OrderActivityDTO> captor = ArgumentCaptor.forClass(OrderActivityDTO.class);
-        verify(orderActivityDomain).bind(captor.capture());
+        ArgumentCaptor<CciActivityOrderRelationDTO> captor = ArgumentCaptor.forClass(CciActivityOrderRelationDTO.class);
+        verify(cciActivityOrderRelationDomain).bind(captor.capture());
         assertEquals(99L, captor.getValue().getOrderId());
         assertEquals(10L, captor.getValue().getActivityId());
+        // 下单人与支付口径金额快照落关联表 (真源在订单表, 追溯/查询用)
+        assertEquals(REPORTER, captor.getValue().getReporterAccountId());
+        assertEquals(100.0, captor.getValue().getPayAmount().getAmount().doubleValue());
+        assertEquals(40.0, captor.getValue().getBalancePayAmount().getAmount().doubleValue());
+        assertEquals(6.0, captor.getValue().getCciPayAmount().getAmount().doubleValue());
         // 活动编号随绑定落关联表 (原订单 activity_no 列迁出, Base 建单链不再落)
         assertEquals("CCA20261125001", captor.getValue().getActivityNo());
         assertEquals(CciActivityEnum.SettleNode.RECEIVED, captor.getValue().getSettleNode());
@@ -199,8 +204,8 @@ class CciCommissionDomainImplTest {
 
         assertEquals(0, cciCommissionDomain.grantCommissions(99L));
 
-        ArgumentCaptor<OrderActivityDTO> captor = ArgumentCaptor.forClass(OrderActivityDTO.class);
-        verify(orderActivityDomain).bind(captor.capture());
+        ArgumentCaptor<CciActivityOrderRelationDTO> captor = ArgumentCaptor.forClass(CciActivityOrderRelationDTO.class);
+        verify(cciActivityOrderRelationDomain).bind(captor.capture());
         assertEquals(99L, captor.getValue().getOrderId());
         assertEquals(10L, captor.getValue().getActivityId());
         assertNull(captor.getValue().getActivityNo());
@@ -222,7 +227,7 @@ class CciCommissionDomainImplTest {
         int count = cciCommissionDomain.grantCommissionsForNode(99L, CciActivityEnum.SettleNode.RECEIVED);
 
         assertEquals(2, count);
-        verify(orderActivityDomain, never()).bind(any());
+        verify(cciActivityOrderRelationDomain, never()).bind(any());
     }
 
     @Test
@@ -253,7 +258,7 @@ class CciCommissionDomainImplTest {
         verify(cciCommissionRecordRepository).updateState(List.of(2L), CciActivityEnum.CommissionState.ENTERED);
         // 已入账口径回填: 仅 ENTERED 行
         ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(orderApi).recordCommission(eq(ORDER_NO), balanceCaptor.capture(), any());
+        verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(99L), balanceCaptor.capture(), any());
         assertEquals(10.0, balanceCaptor.getValue().getAmount().doubleValue());
     }
 
@@ -275,7 +280,7 @@ class CciCommissionDomainImplTest {
         // 行1 余额入账失败留 WAIT_ENTRY, 行2 正常; 行1 CCI 无奖励不入账
         verify(cciCommissionRecordRepository).updateState(List.of(2L), CciActivityEnum.CommissionState.ENTERED);
         ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(orderApi).recordCommission(eq(ORDER_NO), balanceCaptor.capture(), any());
+        verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(99L), balanceCaptor.capture(), any());
         assertEquals(5.0, balanceCaptor.getValue().getAmount().doubleValue());
     }
 
@@ -293,7 +298,7 @@ class CciCommissionDomainImplTest {
 
         verify(cciCommissionRecordRepository, never()).batchCreate(anyList());
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
-        verify(orderApi, never()).recordCommission(anyString(), any(), any());
+        verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
     }
 
     @Test
@@ -318,7 +323,7 @@ class CciCommissionDomainImplTest {
         verify(cciCommissionRecordRepository).batchCreate(anyList());
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
         verify(cciCommissionRecordRepository, never()).updateState(anyList(), any());
-        verify(orderApi, never()).recordCommission(anyString(), any(), any());
+        verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
     }
 
     @Test
@@ -454,7 +459,7 @@ class CciCommissionDomainImplTest {
 
         verify(cciCommissionRecordRepository, never()).listByOrderNo(anyString());
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
-        verify(orderApi, never()).recordCommission(anyString(), any(), any());
+        verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
     }
 
     @Test
@@ -538,9 +543,12 @@ class CciCommissionDomainImplTest {
 
     private CciCommissionOrderDTO order(Money payAmount) {
         CciCommissionOrderDTO order = new CciCommissionOrderDTO();
+        order.setOrderId(99L);
         order.setOrderNo(ORDER_NO);
         order.setReporterAccountId(REPORTER);
         order.setPayAmount(payAmount);
+        order.setBalancePayAmount(Money.of("40.00"));
+        order.setCciPayAmount(Money.of("6.00"));
         order.setActivityId(10L);
         return order;
     }

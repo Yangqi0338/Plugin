@@ -3,7 +3,7 @@ package com.newzkl.platform.plugin.activity.application;
 import com.newzkl.platform.plugin.activity.application.service.CciActivityCheckService;
 import com.newzkl.platform.plugin.activity.application.service.CciActivityGoodsService;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
-import com.newzkl.platform.plugin.activity.domain.service.OrderActivityDomain;
+import com.newzkl.platform.plugin.activity.domain.service.CciActivityOrderRelationDomain;
 import com.newzkl.platform.base.biz.market.facade.CciActivityFacade;
 import com.newzkl.platform.base.biz.market.facade.model.CciActivitySnapshotRpcVO;
 import com.newzkl.platform.base.biz.market.facade.model.CciOrderActivityRpcQuery;
@@ -11,8 +11,8 @@ import com.newzkl.platform.base.biz.market.facade.model.CciOrderActivityRpcVO;
 import com.newzkl.platform.base.biz.market.facade.model.CciOrderCheckRpcQuery;
 import com.newzkl.platform.base.biz.market.facade.model.CciSelfAwardRpcQuery;
 import com.newzkl.platform.base.biz.market.facade.model.CciSelfAwardRpcVO;
+import com.newzkl.platform.plugin.activity.model.dto.CciActivityOrderRelationDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciAwardAmountDTO;
-import com.newzkl.platform.plugin.activity.model.dto.OrderActivityDTO;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,7 +31,7 @@ public class CciActivityProvider implements CciActivityFacade {
     private final CciActivityDomain cciActivityDomain;
     private final CciActivityCheckService cciActivityCheckService;
     private final CciActivityGoodsService cciActivityGoodsService;
-    private final OrderActivityDomain orderActivityDomain;
+    private final CciActivityOrderRelationDomain cciActivityOrderRelationDomain;
 
     @Override
     public CciActivitySnapshotRpcVO checkAndSnapshot(CciOrderCheckRpcQuery query) {
@@ -64,7 +64,7 @@ public class CciActivityProvider implements CciActivityFacade {
 
     @Override
     public List<CciOrderActivityRpcVO> listOrderActivity(CciOrderActivityRpcQuery query) {
-        List<OrderActivityDTO> records = orderActivityDomain.listByOrderIds(query.getOrderIdList());
+        List<CciActivityOrderRelationDTO> records = cciActivityOrderRelationDomain.listByOrderIds(query.getOrderIdList());
         return TransferUtils.transfers(records, CciOrderActivityRpcVO.class);
     }
 }

@@ -7,14 +7,14 @@ import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
+import com.newzkl.platform.plugin.activity.domain.service.CciActivityOrderRelationDomain;
 import com.newzkl.platform.plugin.activity.domain.service.CciCommissionDomain;
-import com.newzkl.platform.plugin.activity.domain.service.OrderActivityDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionEnteredSumDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionOrderDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionRecordDTO;
-import com.newzkl.platform.plugin.activity.model.dto.OrderActivityDTO;
+import com.newzkl.platform.plugin.activity.model.dto.CciActivityOrderRelationDTO;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
  * CCI 分佣记录领域服务实现
  *
  * <p>发放编排: 支付完成预建记录挂账 (事务, WAIT_ENTRY) → 快照节点对应事件到达后逐条入账
- * (钱包幂等) → 置已入账 (事务) → 回填订单总额; 入账不在建记录事务内, 失败留 WAIT_ENTRY
+ * (钱包幂等) → 置已入账 (事务) → 回填活动订单关联表分佣总额; 入账不在建记录事务内, 失败留 WAIT_ENTRY
  * 由下次消费补偿</p>
  *
  * @author noah
@@ -53,7 +53,7 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
 
     private final CciCommissionRecordRepository cciCommissionRecordRepository;
     private final CciActivityDomain cciActivityDomain;
-    private final OrderActivityDomain orderActivityDomain;
+    private final CciActivityOrderRelationDomain cciActivityOrderRelationDomain;
     private final OrderApi orderApi;
     private final AccountApi accountApi;
     private final PurseApi purseApi;
@@ -135,8 +135,9 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
     /**
      * 支付成功事件绑定活动订单关联
      *
-     * <p>快照现查活动配置 (结算节点/售后限制, 支付时现状落库); 活动已删 (聚合缺失) 绑空快照行仅落订单关联;
-     * 幂等由 {@link OrderActivityDomain#bind} 非空补写保证, 重复事件不覆盖已落值</p>
+     * <p>快照现查活动配置 (结算节点/售后限制, 支付时现状落库) 并落支付快照 (下单人/组合支付总额/余额/CCI 实付);
+     * 活动已删 (聚合缺失) 绑空快照行仅落订单关联与支付快照;
+     * 幂等由 {@link CciActivityOrderRelationDomain#bind} 非空补写保证, 重复事件不覆盖已落值</p>
      *
      * @param order 分佣基础信息 (携订单ID与活动ID)
      */
@@ -145,9 +146,14 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             return;
         }
         CciActivityAggregateDTO aggregate = cciActivityDomain.detailAggregate(order.getActivityId());
-        OrderActivityDTO dto = new OrderActivityDTO();
+        CciActivityOrderRelationDTO dto = new CciActivityOrderRelationDTO();
         dto.setOrderId(order.getOrderId());
         dto.setActivityId(order.getActivityId());
+        // 下单人与支付口径金额快照落关联表 (真源在订单表, 追溯/查询用)
+        dto.setReporterAccountId(order.getReporterAccountId());
+        dto.setPayAmount(order.getPayAmount());
+        dto.setBalancePayAmount(order.getBalancePayAmount());
+        dto.setCciPayAmount(order.getCciPayAmount());
         if (aggregate != null && aggregate.getActivity() != null) {
             // 活动编号冗余落关联表 (原订单 activity_no 列迁出, Base 建单链不再落)
             dto.setActivityNo(aggregate.getActivity().getActivityNo());
@@ -155,7 +161,7 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             dto.setRefundLimitList(aggregate.getActivity().getRefundFlags() == null
                     ? null : aggregate.getActivity().getRefundFlags().toFlagList());
         }
-        orderActivityDomain.bind(dto);
+        cciActivityOrderRelationDomain.bind(dto);
     }
 
     /**
@@ -200,7 +206,7 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             }
         }
         markEntered(enteredIds);
-        fillCommissionTotal(order.getOrderNo());
+        fillCommissionTotal(order);
     }
 
     /**
@@ -333,12 +339,12 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
     }
 
     /**
-     * 回填订单分佣总额 (已入账口径, 幂等覆盖; 未入账部分下轮消费重算)
+     * 回填订单分佣总额至活动订单关联表 (已入账口径, 幂等覆盖; 未入账部分下轮消费重算)
      *
-     * @param orderNo 交易单号
+     * @param order 分佣基础信息 (携订单ID与单号)
      */
-    private void fillCommissionTotal(String orderNo) {
-        List<CciCommissionRecordDTO> records = listByOrderNo(orderNo);
+    private void fillCommissionTotal(CciCommissionOrderDTO order) {
+        List<CciCommissionRecordDTO> records = listByOrderNo(order.getOrderNo());
         if (records.isEmpty()) {
             return;
         }
@@ -352,7 +358,7 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
                         && r.getCciAmount() != null && r.getCciAmount().greaterThan(Money.ZERO))
                 .map(CciCommissionRecordDTO::getCciAmount)
                 .collect(Collectors.toList());
-        orderApi.recordCommission(orderNo,
+        cciActivityOrderRelationDomain.updateCommissionTotal(order.getOrderId(),
                 balances.isEmpty() ? Money.ZERO : Money.sum(balances),
                 ccis.isEmpty() ? Money.ZERO : Money.sum(ccis));
     }

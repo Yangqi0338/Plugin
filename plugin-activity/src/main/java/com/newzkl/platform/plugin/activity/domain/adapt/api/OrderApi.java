@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * 订单域跨服务出站端口 (outbound port)
  *
- * <p>分佣消费侧取订单分佣基础信息、按结算单反查订单、回填分佣总额</p>
+ * <p>分佣消费侧取订单分佣基础信息、按结算单反查订单</p>
  *
  * @author noah
  */
@@ -31,15 +31,4 @@ public interface OrderApi {
      * @return 订单主键集 (去重), 无归属订单返回空集
      */
     List<Long> orderIdsBySettleRecord(Long settleRecordId);
-
-    /**
-     * 回填订单分佣总额
-     *
-     * <p>幂等可重复覆盖, 订单不存在静默返回</p>
-     *
-     * @param orderNo      交易单号
-     * @param balanceTotal 分佣余额总额
-     * @param cciTotal     分佣 CCI 总额
-     */
-    void recordCommission(String orderNo, Money balanceTotal, Money cciTotal);
 }
