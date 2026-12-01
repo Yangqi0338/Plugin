@@ -34,6 +34,15 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-market-domain</artifactId>
         </dependency>
+        <!-- 订单创建扩展点契约 (biz-order-domain ext SPI) + 订单侧模型 (Command/Res/VO) -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-order-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-order-model</artifactId>
+        </dependency>
 
         <!-- ===== application 应用层 ===== -->
         <dependency>

@@ -4,7 +4,6 @@ import com.newzkl.platform.plugin.activity.domain.service.CciCommissionDomain;
 import com.newzkl.platform.base.biz.market.facade.CciCommissionFacade;
 import com.newzkl.platform.base.biz.market.facade.model.CciCommissionEnteredRpcQuery;
 import com.newzkl.platform.base.biz.market.facade.model.CciCommissionEnteredRpcVO;
-import com.newzkl.platform.base.biz.market.facade.model.CciCommissionGrantRpcReq;
 import com.newzkl.platform.base.biz.market.facade.model.CciCommissionSumRpcQuery;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionEnteredSumDTO;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
@@ -27,12 +26,6 @@ import java.util.stream.Collectors;
 public class CciCommissionProvider implements CciCommissionFacade {
 
     private final CciCommissionDomain cciCommissionDomain;
-
-    @Override
-    public int grantCommissions(CciCommissionGrantRpcReq req) {
-        ThrowsException.isTrue(req == null || req.getOrderId() == null, BaseErrorCode.PARAM, "订单ID不能为空");
-        return cciCommissionDomain.grantCommissions(req.getOrderId());
-    }
 
     @Override
     public Money sumPendingCommission(CciCommissionSumRpcQuery query) {

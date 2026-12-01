@@ -14,9 +14,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -24,7 +26,7 @@ import static org.mockito.Mockito.when;
 /**
  * 活动订单关联领域服务测试
  *
- * <p>覆盖绑定幂等 (同订单已存在跳过) 与按订单批量读取 (无记录空集) 语义</p>
+ * <p>覆盖绑定非空补写幂等 (重复事件/重试不重复插入, 非空字段收敛补齐) 与按订单批量读取 (无记录空集) 语义</p>
  *
  * @author noah
  */
@@ -54,16 +56,6 @@ class OrderActivityDomainImplTest {
     // ---------- bind ----------
 
     @Test
-    @DisplayName("bind 幂等: 同 orderId 已存在记录时跳过, 不再插入")
-    void bindSkipsWhenOrderAlreadyBound() {
-        when(orderActivityRepository.byOrderId(ORDER_ID)).thenReturn(dto(ORDER_ID));
-
-        orderActivityDomain.bind(dto(ORDER_ID));
-
-        verify(orderActivityRepository, never()).create(org.mockito.ArgumentMatchers.any());
-    }
-
-    @Test
     @DisplayName("bind 新订单: 不存在记录时插入, 落库数据与入参一致")
     void bindInsertsWhenAbsent() {
         OrderActivityDTO input = dto(ORDER_ID);
@@ -77,29 +69,64 @@ class OrderActivityDomainImplTest {
     }
 
     @Test
-    @DisplayName("bind 已存在且带 CCI 实扣: 不重复插入, 补齐更新 cciPayAmount (组合支付实扣回补)")
-    void bindPatchesCciPayAmountWhenExists() {
-        when(orderActivityRepository.byOrderId(ORDER_ID)).thenReturn(dto(ORDER_ID));
-        OrderActivityDTO patch = dto(ORDER_ID);
-        patch.setCciPayAmount(CCI_PAY);
-
-        orderActivityDomain.bind(patch);
-
-        verify(orderActivityRepository, never()).create(org.mockito.ArgumentMatchers.any());
-        verify(orderActivityRepository).updateCciPayAmount(ORDER_ID, CCI_PAY);
-    }
-
-    @Test
-    @DisplayName("bind 已存在且无 CCI 实扣: 幂等跳过, 不触发更新")
-    void bindSkipsUpdateWhenCciPayAmountAbsent() {
+    @DisplayName("bind 已存在且快照非空: 不重复插入, 非空补写快照 (支付事件重复到达收敛完整)")
+    void bindPatchesSnapshotWhenExists() {
         when(orderActivityRepository.byOrderId(ORDER_ID)).thenReturn(dto(ORDER_ID));
         OrderActivityDTO patch = dto(ORDER_ID);
         patch.setCciPayAmount(null);
 
         orderActivityDomain.bind(patch);
 
-        verify(orderActivityRepository, never()).create(org.mockito.ArgumentMatchers.any());
-        verify(orderActivityRepository, never()).updateCciPayAmount(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(orderActivityRepository, never()).create(any());
+        verify(orderActivityRepository).updateSnapshot(ORDER_ID,
+                CciActivityEnum.SettleNode.PAY_FINISH, List.of(CciActivityEnum.RefundFlag.NO_CANCEL));
+        verify(orderActivityRepository, never()).updateCciPayAmount(any(), any());
+    }
+
+    @Test
+    @DisplayName("bind 已存在且带 CCI 实扣: 不重复插入, 补齐更新 cciPayAmount (组合支付实扣回补)")
+    void bindPatchesCciPayAmountWhenExists() {
+        when(orderActivityRepository.byOrderId(ORDER_ID)).thenReturn(dto(ORDER_ID));
+        OrderActivityDTO patch = dto(ORDER_ID);
+        patch.setSettleNode(null);
+        patch.setRefundLimitList(null);
+
+        orderActivityDomain.bind(patch);
+
+        verify(orderActivityRepository, never()).create(any());
+        verify(orderActivityRepository).updateCciPayAmount(ORDER_ID, CCI_PAY);
+        verify(orderActivityRepository, never()).updateSnapshot(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("bind 已存在且快照与实扣全空: 纯幂等跳过, 不触发任何更新")
+    void bindSkipsUpdateWhenPatchAllAbsent() {
+        when(orderActivityRepository.byOrderId(ORDER_ID)).thenReturn(dto(ORDER_ID));
+        OrderActivityDTO patch = new OrderActivityDTO();
+        patch.setOrderId(ORDER_ID);
+        patch.setActivityId(ACTIVITY_ID);
+
+        orderActivityDomain.bind(patch);
+
+        verify(orderActivityRepository, never()).create(any());
+        verify(orderActivityRepository, never()).updateCciPayAmount(any(), any());
+        verify(orderActivityRepository, never()).updateSnapshot(any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("bind 并发首绑撞唯一键: 捕获重复键按幂等吞掉, 带 CCI 实扣时转补齐更新")
+    void bindSwallowsDuplicateKeyAndPatchesCciPayAmount() {
+        when(orderActivityRepository.byOrderId(ORDER_ID)).thenReturn(null);
+        when(orderActivityRepository.create(any()))
+                .thenThrow(new org.springframework.dao.DuplicateKeyException("uk_order_id"));
+
+        OrderActivityDTO patch = new OrderActivityDTO();
+        patch.setOrderId(ORDER_ID);
+        patch.setCciPayAmount(CCI_PAY);
+
+        assertDoesNotThrow(() -> orderActivityDomain.bind(patch));
+
+        verify(orderActivityRepository).updateCciPayAmount(ORDER_ID, CCI_PAY);
     }
 
     // ---------- listByOrderIds ----------
@@ -125,21 +152,5 @@ class OrderActivityDomainImplTest {
         List<OrderActivityDTO> result = orderActivityDomain.listByOrderIds(List.of(ORDER_ID));
 
         assertTrue(result.isEmpty());
-    }
-
-    @Test
-    @DisplayName("bind 并发首绑撞唯一键: 捕获重复键按幂等吞掉, 带 CCI 实扣时转补齐更新")
-    void bindSwallowsDuplicateKeyAndPatchesCciPayAmount() {
-        when(orderActivityRepository.byOrderId(ORDER_ID)).thenReturn(null);
-        when(orderActivityRepository.create(org.mockito.ArgumentMatchers.any()))
-                .thenThrow(new org.springframework.dao.DuplicateKeyException("uk_order_id"));
-
-        OrderActivityDTO patch = new OrderActivityDTO();
-        patch.setOrderId(ORDER_ID);
-        patch.setCciPayAmount(CCI_PAY);
-
-        org.junit.jupiter.api.Assertions.assertDoesNotThrow(() -> orderActivityDomain.bind(patch));
-
-        verify(orderActivityRepository).updateCciPayAmount(ORDER_ID, CCI_PAY);
     }
 }

@@ -5,6 +5,7 @@ import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
+import com.newzkl.platform.plugin.activity.domain.service.OrderActivityDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionOrderDTO;
@@ -77,6 +78,8 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
     private AccountApi accountApi;
     @Mock
     private PurseApi purseApi;
+    @Mock
+    private OrderActivityDomain orderActivityDomain;
 
     @InjectMocks
     private CciCommissionDomainImpl cciCommissionDomain;

@@ -32,6 +32,12 @@ public class OrderActivityDTO extends BaseDTO {
     private Long activityId;
 
     /**
+     * 活动编号
+     * @ext 支付事件绑定现查活动时冗余落表 (原订单 activity_no 列迁出), 追溯用
+     */
+    private String activityNo;
+
+    /**
      * 结算节点
      * @ext 分佣触发节点快照, 到达对应节点时发放分佣
      */
@@ -45,7 +51,7 @@ public class OrderActivityDTO extends BaseDTO {
 
     /**
      * CCI 实扣金额
-     * @ext 组合支付时 CCI 科目实扣部分, 退款按此限额
+     * @ext 组合支付时 CCI 科目实扣部分历史快照 (实扣真源回归订单表 cci_pay_amount, 本表不再回补)
      */
     private Money cciPayAmount;
 }
