@@ -49,10 +49,13 @@ public class CciActivityMonthUserBillRepositoryImpl extends RepositorySupport im
     @Override
     public int updateStat(String billMonth, Long accountId, Money personalAmount, Money directAmount,
                           Money teamAmount, BigDecimal teamRatio, Money preSettleCci) {
-        // 仅覆盖统计列, actualSettleCci 与入账状态不动 (任务重跑不碰已发资金痕迹)
+        // 仅覆盖统计列, actualSettleCci 与入账状态不动 (任务重跑不碰已发资金痕迹);
+        // 已入账 (ENTERED, 资金已发) 行整行冻结不随任务重算漂移, 更新 0 行即冻结生效
         LambdaUpdateWrapper<CciActivityMonthUserBillDO> wrapper = new LambdaUpdateWrapper<CciActivityMonthUserBillDO>()
                 .eq(CciActivityMonthUserBillDO::getBillMonth, billMonth)
                 .eq(CciActivityMonthUserBillDO::getAccountId, accountId)
+                .and(w -> w.isNull(CciActivityMonthUserBillDO::getEntryState)
+                        .or().ne(CciActivityMonthUserBillDO::getEntryState, CciActivityEnum.CommissionState.ENTERED))
                 .set(CciActivityMonthUserBillDO::getPersonalAmount, personalAmount)
                 .set(CciActivityMonthUserBillDO::getDirectAmount, directAmount)
                 .set(CciActivityMonthUserBillDO::getTeamAmount, teamAmount)

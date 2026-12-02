@@ -79,6 +79,8 @@ class CciActivityMonthBillDomainImplTest {
     @Mock
     private CciActivityOrderRelationRepository cciActivityOrderRelationRepository;
     @Mock
+    private org.springframework.transaction.PlatformTransactionManager transactionManager;
+    @Mock
     private AccountApi accountApi;
     @Mock
     private DictApi dictApi;
@@ -163,6 +165,28 @@ class CciActivityMonthBillDomainImplTest {
         assertEquals(0, domain.advanceMonthBill(BILL_MONTH));
         verify(cciActivityMonthUserBillRepository, never()).create(any());
         verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("结算竞态: 落库段内账单已流转已结算, 个人行不新增不覆盖")
+    void advanceMonthBillSettledMidRunSkipped() {
+        CciActivityMonthBillDTO settled = waitSettleBill();
+        settled.setState(CciActivityEnum.BillState.SETTLED);
+        // 扫描段读到待结算, 落库段事务内重读已流转已结算 (结算先完成)
+        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI))
+                .thenReturn(waitSettleBill(), settled);
+        when(cciActivityOrderRelationRepository.listRevenueWindow(any(), any(), anyLong(), anyInt()))
+                .thenReturn(List.of(row(1L, A, "40000")))
+                .thenReturn(List.of());
+        when(accountApi.ancestorChain(eq(A), eq(1))).thenReturn(List.of());
+        when(cciActivityOrderRelationRepository.aggregateByWindow(any(), any())).thenReturn(agg(1, "40000"));
+
+        assertEquals(0, domain.advanceMonthBill(BILL_MONTH));
+
+        verify(cciActivityMonthUserBillRepository, never()).create(any());
+        verify(cciActivityMonthUserBillRepository, never()).updateStat(anyString(), anyLong(), any(), any(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).refreshAggregation(anyString(), any(), any(), any(), any(), any());
     }
 
     @Test

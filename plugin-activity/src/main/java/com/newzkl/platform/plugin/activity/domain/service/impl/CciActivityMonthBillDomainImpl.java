@@ -8,7 +8,6 @@ import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
-import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.AccountRpcVO;
@@ -21,11 +20,7 @@ import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciActivityMo
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciActivityMonthUserBillRepository;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciActivityOrderRelationRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityMonthBillDomain;
-import com.newzkl.platform.plugin.activity.model.dto.CciActivityMonthBillDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciActivityMonthUserBillDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciActivityOrderRelationDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciMonthAggregationDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciMonthRevenueRowDTO;
+import com.newzkl.platform.plugin.activity.model.dto.*;
 import com.newzkl.platform.plugin.activity.model.query.CciActivityMonthBillQuery;
 import com.newzkl.platform.plugin.activity.model.query.CciBillOrderQuery;
 import com.newzkl.platform.plugin.activity.model.query.CciBillUserQuery;
@@ -35,16 +30,14 @@ import com.newzkl.platform.plugin.activity.model.res.CciBillUserRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 
 /**
  * CCI 活动月账单领域服务实现
@@ -73,6 +66,7 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
     private final CciActivityMonthBillRepository cciActivityMonthBillRepository;
     private final CciActivityMonthUserBillRepository cciActivityMonthUserBillRepository;
     private final CciActivityOrderRelationRepository cciActivityOrderRelationRepository;
+    private final PlatformTransactionManager transactionManager;
     private final AccountApi accountApi;
     private final DictApi dictApi;
     private final PurseApi purseApi;
@@ -151,7 +145,9 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
      * 落个人结算行并回填账单分红参数
      *
      * <p>团队业绩 = 个人 + 直推 (归属人 = 下单人 ∪ 其直接上级), 月总销售业绩 = Σ团队业绩;
-     * 占比与预结算CCI分母为 0 守卫按 0 落; 行 upsert 重算覆盖 (统计列非资金, 可覆盖)</p>
+     * 占比与预结算CCI分母为 0 守卫按 0 落; 行 upsert 重算覆盖 (统计列非资金, 可覆盖);
+     * 落库段 (批量 upsert + 汇总回填) 事务原子, 段内重读账单二次确认仍待结算,
+     * 结算并发先完成则整段跳过 (已结算账单个人行不新增不覆盖)</p>
      *
      * @param billMonth 结算周期 (yyyy-MM)
      * @param billId 所属月账单ID (个人结算行关联账单行落值)
@@ -173,21 +169,34 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
         Money totalSales = Money.sum(teamMap.values());
         BigDecimal dividendRatio = loadDividendRatio();
         Money preSettleDividend = billProjectRevenue(start, end).percent(dividendRatio.doubleValue());
-        int count = 0;
-        for (Map.Entry<Long, Money> entry : teamMap.entrySet()) {
-            BigDecimal teamRatio = totalSales.getAmount().signum() == 0 ? BigDecimal.ZERO
-                    : entry.getValue().getAmount().divide(totalSales.getAmount(), 4, RoundingMode.HALF_UP);
-            Money preSettleCci = Money.of(preSettleDividend.getAmount().multiply(teamRatio).setScale(2, RoundingMode.HALF_UP));
-            upsertUserRow(billMonth, billId, entry.getKey(), personalMap.getOrDefault(entry.getKey(), Money.ZERO),
-                    directMap.getOrDefault(entry.getKey(), Money.ZERO), entry.getValue(), teamRatio, preSettleCci);
-            count++;
-        }
-        // 回填账单行: 汇总列重算 (纠正实时累加竞态误差) + 销售总业绩与分红比例/预结算分红快照
-        CciMonthAggregationDTO agg = cciActivityOrderRelationRepository.aggregateByWindow(start, end);
-        cciActivityMonthBillRepository.refreshAggregation(billMonth, ACTIVITY_TYPE, agg.getOrderCount(),
-                agg.getGoodsCount(), agg.getUserCount(), Money.of(agg.getGoodsAmountTotal()));
-        cciActivityMonthBillRepository.fillDividend(billMonth, ACTIVITY_TYPE, dividendRatio, preSettleDividend, totalSales);
-        return count;
+        // 落库段事务原子: 个人结算行批量 upsert 与账单汇总回填同事务, 任一失败全回滚
+        // (同类私有调用, @Transactional 会被 this 调用绕过代理, 走编程式事务)
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        Integer count = transactionTemplate.execute(status -> {
+            // 落库段重读账单二次确认仍待结算: 扫描段耗时与结算并发, 结算先完成则整段跳过
+            // (个人行不新增不覆盖, 已结算账单资金口径冻结)
+            CciActivityMonthBillDTO latest = cciActivityMonthBillRepository.byMonthAndType(billMonth, ACTIVITY_TYPE);
+            if (latest == null || latest.getState() != CciActivityEnum.BillState.WAIT_SETTLE) {
+                log.info("CCI月账单落库段跳过: 账单已流转 (缺失或已结算), billMonth={}", billMonth);
+                return 0;
+            }
+            int rows = 0;
+            for (Map.Entry<Long, Money> entry : teamMap.entrySet()) {
+                BigDecimal teamRatio = totalSales.getAmount().signum() == 0 ? BigDecimal.ZERO
+                        : entry.getValue().getAmount().divide(totalSales.getAmount(), 4, RoundingMode.HALF_UP);
+                Money preSettleCci = Money.of(preSettleDividend.getAmount().multiply(teamRatio).setScale(2, RoundingMode.HALF_UP));
+                upsertUserRow(billMonth, billId, entry.getKey(), personalMap.getOrDefault(entry.getKey(), Money.ZERO),
+                        directMap.getOrDefault(entry.getKey(), Money.ZERO), entry.getValue(), teamRatio, preSettleCci);
+                rows++;
+            }
+            // 回填账单行: 汇总列重算 (纠正实时累加竞态误差) + 销售总业绩与分红比例/预结算分红快照
+            CciMonthAggregationDTO agg = cciActivityOrderRelationRepository.aggregateByWindow(start, end);
+            cciActivityMonthBillRepository.refreshAggregation(billMonth, ACTIVITY_TYPE, agg.getOrderCount(),
+                    agg.getGoodsCount(), agg.getUserCount(), Money.of(agg.getGoodsAmountTotal()));
+            cciActivityMonthBillRepository.fillDividend(billMonth, ACTIVITY_TYPE, dividendRatio, preSettleDividend, totalSales);
+            return rows;
+        });
+        return count == null ? 0 : count;
     }
 
     /**
@@ -306,7 +315,9 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
      * 逐人回填实际结算CCI并置待入账
      *
      * <p>实际结算CCI = 调整后最终值 × 快照比例 × 团队业绩占比 (分摊不强制合计=实际结算分红);
-     * 占比空值按 0 兜底, 已有入账痕迹的行同样重写 (重试场景值确定幂等)</p>
+     * 占比空值按 0 兜底, 已有入账痕迹的行同样重写 (重试场景值确定幂等);
+     * 回填段事务原子 (同类私有调用, @Transactional 会被 this 调用绕过代理, 走编程式事务);
+     * 钱包入账在事务外按 bizNo 幂等续跑</p>
      *
      * @param billMonth 结算周期 (yyyy-MM)
      * @param users 个人结算行集
@@ -315,14 +326,19 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
      */
     private void fillSettleRows(String billMonth, List<CciActivityMonthUserBillDTO> users,
                                 Money adjustedRevenue, BigDecimal ratio) {
-        for (CciActivityMonthUserBillDTO user : users) {
-            BigDecimal share = user.getTeamRatio() == null ? BigDecimal.ZERO : user.getTeamRatio();
-            Money actualCci = Money.of(adjustedRevenue.getAmount()
-                    .multiply(ratio.movePointLeft(2)).multiply(share).setScale(2, RoundingMode.HALF_UP));
-            cciActivityMonthUserBillRepository.fillSettle(billMonth, user.getAccountId(), actualCci);
-            // 同步回写内存对象, 供入账环节取金额 (落库与入账共用同一计算结果)
-            user.setActualSettleCci(actualCci);
-        }
+        // 回填段事务原子: 逐人实际结算CCI回填同事务, 任一失败全回滚
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        transactionTemplate.execute(status -> {
+            for (CciActivityMonthUserBillDTO user : users) {
+                BigDecimal share = user.getTeamRatio() == null ? BigDecimal.ZERO : user.getTeamRatio();
+                Money actualCci = Money.of(adjustedRevenue.getAmount()
+                        .multiply(ratio.movePointLeft(2)).multiply(share).setScale(2, RoundingMode.HALF_UP));
+                cciActivityMonthUserBillRepository.fillSettle(billMonth, user.getAccountId(), actualCci);
+                // 同步回写内存对象, 供入账环节取金额 (落库与入账共用同一计算结果)
+                user.setActualSettleCci(actualCci);
+            }
+            return true;
+        });
     }
 
     /**

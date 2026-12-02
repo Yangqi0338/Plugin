@@ -30,9 +30,9 @@ public class CciMonthBillTask {
     @XxlJob("cciActivityMonthBillAdvance")
     @DistributedLock(key = "'cciActivityMonthBillAdvance'")
     public void advance() {
-        // 默认统计上月; 控制台传参 (yyyy-MM) 可手动重跑指定月
+        // TODO 测试用临时默认本月 (minusMonths(0), 验证后改回 1 统计上月); 控制台传参 (yyyy-MM) 可手动重跑指定月
         String billMonth = StrUtil.blankToDefault(XxlJobHelper.getJobParam(),
-                YearMonth.now().minusMonths(1).toString());
+                YearMonth.now().minusMonths(0).toString());
         int count = cciActivityMonthBillDomain.advanceMonthBill(billMonth);
         log.info("CCI活动月账单月度任务执行完成, billMonth={}, 个人结算行数: {}", billMonth, count);
     }
