@@ -55,4 +55,24 @@ public class CciRefundFlags implements Serializable {
                 })
                 .toList();
     }
+
+    /**
+     * 从限制项枚举 list 还原标记
+     *
+     * <p>{@link #toFlagList()} 的逆向, 供守卫判定侧把快照 flag 集解释回各项布尔值</p>
+     *
+     * @param flagList 限制项枚举集合, 可为 null
+     * @return 还原后的标记, null/空集时四项均 false
+     */
+    public static CciRefundFlags fromFlagList(List<CciActivityEnum.RefundFlag> flagList) {
+        CciRefundFlags flags = new CciRefundFlags();
+        if (flagList == null || flagList.isEmpty()) {
+            return flags;
+        }
+        flags.setNoCancel(flagList.contains(CciActivityEnum.RefundFlag.NO_CANCEL));
+        flags.setNoRefundOnly(flagList.contains(CciActivityEnum.RefundFlag.NO_REFUND_ONLY));
+        flags.setNoExchange(flagList.contains(CciActivityEnum.RefundFlag.NO_EXCHANGE));
+        flags.setNoReturnRefund(flagList.contains(CciActivityEnum.RefundFlag.NO_RETURN_REFUND));
+        return flags;
+    }
 }
