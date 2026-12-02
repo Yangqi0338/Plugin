@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
+import com.newzkl.platform.plugin.activity.domain.service.CciActivityMonthBillDomain;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityOrderRelationDomain;
 import com.newzkl.platform.plugin.activity.domain.service.CciCommissionDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
@@ -25,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -54,6 +56,7 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
     private final CciCommissionRecordRepository cciCommissionRecordRepository;
     private final CciActivityDomain cciActivityDomain;
     private final CciActivityOrderRelationDomain cciActivityOrderRelationDomain;
+    private final CciActivityMonthBillDomain cciActivityMonthBillDomain;
     private final OrderApi orderApi;
     private final AccountApi accountApi;
     private final PurseApi purseApi;
@@ -150,10 +153,13 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
         dto.setOrderId(order.getOrderId());
         dto.setActivityId(order.getActivityId());
         // 下单人与支付口径金额快照落关联表 (真源在订单表, 追溯/查询用)
+        dto.setOrderNo(order.getOrderNo());
         dto.setReporterAccountId(order.getReporterAccountId());
         dto.setPayAmount(order.getPayAmount());
         dto.setBalancePayAmount(order.getBalancePayAmount());
         dto.setCciPayAmount(order.getCciPayAmount());
+        dto.setGoodsAmount(order.getGoodsAmount());
+        dto.setSpuId(order.getSpuId());
         if (aggregate != null && aggregate.getActivity() != null) {
             // 活动编号冗余落关联表 (原订单 activity_no 列迁出, Base 建单链不再落)
             dto.setActivityNo(aggregate.getActivity().getActivityNo());
@@ -161,7 +167,26 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             dto.setRefundLimitList(aggregate.getActivity().getRefundFlags() == null
                     ? null : aggregate.getActivity().getRefundFlags().toFlagList());
         }
-        cciActivityOrderRelationDomain.bind(dto);
+        // 月账单实时累加仅在首建事件触发 (重复事件 bind 补写返回 false, 增量累加天然防重)
+        if (cciActivityOrderRelationDomain.bind(dto)) {
+            accumulateMonthBill(dto);
+        }
+    }
+
+    /**
+     * 支付绑定后累加当月账单
+     *
+     * <p>附属动作: 账单增量累加失败仅记 ERROR 不阻断分佣主链路, 失败周期由月度任务
+     * 重算回填统一纠正</p>
+     *
+     * @param relation 落库后的订单关联数据 (携订单ID/下单人/SPU/商品金额快照)
+     */
+    private void accumulateMonthBill(CciActivityOrderRelationDTO relation) {
+        try {
+            cciActivityMonthBillDomain.accumulateOnBind(relation, LocalDateTime.now());
+        } catch (Exception e) {
+            log.error("CCI月账单实时累加失败, 不阻断分佣主链路, 留待月度任务重算纠正", e);
+        }
     }
 
     /**

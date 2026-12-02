@@ -15,11 +15,13 @@ public interface CciActivityOrderRelationDomain {
     /**
      * 绑定订单活动关联数据 (幂等)
      *
-     * <p>支付成功事件调用; 同 orderId 已存在记录时跳过, 非空字段收敛补写, 不抛异常</p>
+     * <p>支付成功事件调用; 同 orderId 已存在记录时跳过, 非空字段收敛补写, 不抛异常;
+     * 首建标记供月账单实时累加使用 (仅首建事件累加, 重复事件不重复计数)</p>
      *
      * @param dto 关联数据
+     * @return true = 首建成功, false = 记录已存在走补写 (重复事件/并发竞态)
      */
-    void bind(CciActivityOrderRelationDTO dto);
+    boolean bind(CciActivityOrderRelationDTO dto);
 
     /**
      * 回填分佣总额 (分佣发放后回填, 幂等可重复覆盖)

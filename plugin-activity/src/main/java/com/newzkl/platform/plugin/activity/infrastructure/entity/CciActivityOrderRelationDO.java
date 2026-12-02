@@ -53,6 +53,12 @@ public class CciActivityOrderRelationDO extends BaseDO {
     private String activityNo;
 
     /**
+     * 订单号
+     * @ext 支付事件绑定时冗余落表, 月账单订单明细展示用 (订单号真源在订单表)
+     */
+    private String orderNo;
+
+    /**
      * 下单人账号ID
      * @ext 报单人, 分佣追代起点 (generation 0 受益人)
      */
@@ -94,6 +100,20 @@ public class CciActivityOrderRelationDO extends BaseDO {
     @ColumnDefault("0")
     @ColumnType("decimal(10,2)")
     private Money cciPayAmount;
+
+    /**
+     * 订单商品金额
+     * @ext 月度账单项目月营收口径 (订单 goods_amount), 支付事件绑定时落表, 默认 0
+     */
+    @ColumnDefault("0")
+    @ColumnType("decimal(10,2)")
+    private Money goodsAmount;
+
+    /**
+     * 商品 SPU 编号
+     * @ext 月度账单结算商品数去重口径, 支付事件绑定时落表
+     */
+    private Long spuId;
 
     /**
      * 分佣余额总额

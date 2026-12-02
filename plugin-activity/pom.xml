@@ -43,6 +43,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-order-model</artifactId>
         </dependency>
+        <!-- 账单人员明细补齐用户昵称/头像 (biz-auth 留守出站端口) -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-auth-domain</artifactId>
+        </dependency>
 
         <!-- ===== application 应用层 ===== -->
         <dependency>

@@ -63,4 +63,16 @@ public class CciCommissionOrderDTO implements Serializable {
      * @ext 下单时自活动快照落库, 分佣在订单到达该节点时触发; 存量为 null, 读侧按 PAY_FINISH 兜底
      */
     private CciActivityEnum.SettleNode settleNode;
+
+    /**
+     * 订单商品金额
+     * @ext 月度账单项目月营收口径, 支付事件绑定快照落关联表
+     */
+    private Money goodsAmount;
+
+    /**
+     * 商品 SPU 编号
+     * @ext 月度账单结算商品数去重口径, 支付事件绑定快照落关联表
+     */
+    private Long spuId;
 }

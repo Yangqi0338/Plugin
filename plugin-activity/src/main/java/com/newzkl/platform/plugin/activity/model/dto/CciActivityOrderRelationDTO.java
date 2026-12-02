@@ -38,6 +38,12 @@ public class CciActivityOrderRelationDTO extends BaseDTO {
     private String activityNo;
 
     /**
+     * 订单号
+     * @ext 支付事件绑定时冗余落表, 月账单订单明细展示用 (订单号真源在订单表)
+     */
+    private String orderNo;
+
+    /**
      * 下单人账号ID
      * @ext 报单人, 分佣追代起点 (generation 0 受益人)
      */
@@ -72,6 +78,18 @@ public class CciActivityOrderRelationDTO extends BaseDTO {
      * @ext 组合支付时 CCI 科目实付快照, 默认 0 (实扣真源在订单表 cci_pay_amount)
      */
     private Money cciPayAmount;
+
+    /**
+     * 订单商品金额
+     * @ext 月度账单项目月营收口径 (订单 goods_amount), 支付事件绑定时落表
+     */
+    private Money goodsAmount;
+
+    /**
+     * 商品 SPU 编号
+     * @ext 月度账单结算商品数去重口径, 支付事件绑定时落表
+     */
+    private Long spuId;
 
     /**
      * 分佣余额总额

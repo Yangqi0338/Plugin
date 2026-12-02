@@ -1,6 +1,10 @@
 package com.newzkl.platform.plugin.activity.action.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
+import com.newzkl.platform.base.common.ddd.action.evidence.ChainEvidenceView;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.activity.application.service.CciActivityService;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityDTO;
@@ -8,21 +12,10 @@ import com.newzkl.platform.plugin.activity.model.dto.CciChannelGoodsDTO;
 import com.newzkl.platform.plugin.activity.model.query.CciActivityQuery;
 import com.newzkl.platform.plugin.activity.model.query.CciChannelGoodsQuery;
 import com.newzkl.platform.plugin.activity.model.req.CciActivitySaveReq;
-import com.newzkl.platform.base.common.core.model.res.PlatformResult;
-import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
-import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
-import com.newzkl.platform.base.common.ddd.action.evidence.ChainEvidenceView;
-import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * CCI 分销活动控制器 (管理端)

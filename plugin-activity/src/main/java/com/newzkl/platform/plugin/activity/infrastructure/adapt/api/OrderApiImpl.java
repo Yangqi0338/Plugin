@@ -40,6 +40,8 @@ public class OrderApiImpl implements OrderApi {
         dto.setCciPayAmount(res.getCciPayAmount());
         dto.setActivityId(res.getActivityId());
         dto.setSettleNode(res.getSettleNode());
+        dto.setGoodsAmount(res.getGoodsAmount());
+        dto.setSpuId(res.getSpuId());
         return dto;
     }
 
