@@ -2,8 +2,6 @@ package com.newzkl.platform.plugin.activity.model.dto;
 
 import lombok.Data;
 
-import java.math.BigDecimal;
-
 /**
  * CCI 月账单营收行数据
  *
@@ -28,7 +26,7 @@ public class CciMonthRevenueRowDTO {
 
     /**
      * 订单商品金额
-     * @ext 营收口径 (订单 goods_amount), 裸 BigDecimal 避免自定义金额类型在注解 SQL 下的映射问题
+     * @ext 营收口径 (订单 goods_amount, bigint 分), 裸 Long 避免自定义金额类型在注解 SQL 下的映射问题, Money.of 分口径回元
      */
-    private BigDecimal goodsAmount;
+    private Long goodsAmount;
 }

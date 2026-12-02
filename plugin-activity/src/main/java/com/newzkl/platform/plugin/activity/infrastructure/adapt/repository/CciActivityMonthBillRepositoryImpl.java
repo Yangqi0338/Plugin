@@ -42,10 +42,10 @@ public class CciActivityMonthBillRepositoryImpl extends RepositorySupport implem
     @Override
     public int accumulateBindDelta(String billMonth, CciActivityEnum.ActivityType activityType,
                                    int orderDelta, int goodsDelta, int userDelta, Money revenueDelta) {
-        // 注解 SQL 直传 BigDecimal/枚举码, 绕开 Money typehandler 与 IEnum 映射的注解链路适配
-        BigDecimal revenueDeltaAmount = revenueDelta == null ? BigDecimal.ZERO : revenueDelta.getAmount();
+        // 注解 SQL 直传分值/枚举码, 绕开 Money typehandler 与 IEnum 映射的注解链路适配
+        Long revenueDeltaCent = revenueDelta == null ? 0L : revenueDelta.getCent();
         return cciActivityMonthBillDAO.upsertAccumulate(SnowflakeGenerator.getSnowflakeId(), billMonth,
-                activityType.getCode(), orderDelta, goodsDelta, userDelta, revenueDeltaAmount);
+                activityType.getCode(), orderDelta, goodsDelta, userDelta, revenueDeltaCent);
     }
 
     @Override

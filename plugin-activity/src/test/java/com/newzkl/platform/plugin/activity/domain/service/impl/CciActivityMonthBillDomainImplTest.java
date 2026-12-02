@@ -360,7 +360,8 @@ class CciActivityMonthBillDomainImplTest {
         CciMonthRevenueRowDTO row = new CciMonthRevenueRowDTO();
         row.setOrderId(orderId);
         row.setReporterAccountId(buyer);
-        row.setGoodsAmount(new BigDecimal(amount));
+        // 关联表 goods_amount 为 bigint 分口径, 测试入参按元字符串换算
+        row.setGoodsAmount(Money.of(amount).getCent());
         return row;
     }
 
@@ -377,7 +378,8 @@ class CciActivityMonthBillDomainImplTest {
         agg.setOrderCount(orderCount);
         agg.setGoodsCount(orderCount);
         agg.setUserCount(orderCount);
-        agg.setGoodsAmountTotal(new BigDecimal(total));
+        // 关联表 goods_amount 求和为 bigint 分口径, 测试入参按元字符串换算
+        agg.setGoodsAmountTotal(Money.of(total).getCent());
         return agg;
     }
 

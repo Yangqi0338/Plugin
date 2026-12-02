@@ -71,7 +71,6 @@ public class CciActivityMonthBillDO extends BaseDO {
      * @ext = Σ各团队业绩 (个人业绩+直推业绩合计), 团队业绩占比的分母, 月度任务回填
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(12,2)")
     private Money totalSalesAmount;
 
     /**
@@ -79,7 +78,6 @@ public class CciActivityMonthBillDO extends BaseDO {
      * @ext 结算周期内订单关联表 goods_amount 求和
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(12,2)")
     private Money projectRevenue;
 
     /**
@@ -93,21 +91,18 @@ public class CciActivityMonthBillDO extends BaseDO {
      * 预结算分红
      * @ext = 项目月营收 × 分红比例, 月度任务回填
      */
-    @ColumnType("decimal(12,2)")
     private Money preSettleDividend;
 
     /**
      * 调整项目月营收
      * @ext 运营录入的调整后最终值 (非增量), 待结算为空
      */
-    @ColumnType("decimal(12,2)")
     private Money adjustedRevenue;
 
     /**
      * 实际结算分红
      * @ext = 调整项目月营收 × 分红比例, 结算确认后回填
      */
-    @ColumnType("decimal(12,2)")
     private Money actualSettleDividend;
 
     /**
