@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.activity.domain.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.AccountApi;
+import com.newzkl.platform.base.biz.order.model.enums.OrderTypeEnum;
 import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
@@ -145,7 +146,8 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
      * @param order 分佣基础信息 (携订单ID与活动ID)
      */
     private void bindOrderActivity(CciCommissionOrderDTO order) {
-        if (order.getActivityId() == null) {
+        // 活动订单判定读 ext_column1 订单类别 (2=CCI活动单, 字典权威 OrderTypeEnum); 活动ID在 ext_column2
+        if (!OrderTypeEnum.ACTIVITY.getCode().equals(order.getExtColumn1()) || order.getActivityId() == null) {
             return;
         }
         CciActivityAggregateDTO aggregate = cciActivityDomain.detailAggregate(order.getActivityId());
@@ -295,7 +297,6 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             return List.of();
         }
         saveRecords(records);
-        // 记录编号由 @BusinessCode 落库生成, 回读取带主键/编号的持久化行
         return listByOrderNo(order.getOrderNo());
     }
 

@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.activity.domain.service.impl;
 
 import com.newzkl.platform.base.biz.market.domain.adapt.api.AccountApi;
+import com.newzkl.platform.base.biz.order.model.enums.OrderTypeEnum;
 import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
@@ -151,9 +152,10 @@ class CciCommissionDomainImplTest {
     }
 
     @Test
-    @DisplayName("普通单 (activityId 空): ACK 跳过, 不建记录不入账不回填")
+    @DisplayName("普通单 (ext_column1=1): ACK 跳过, 不建记录不入账不回填不绑定")
     void grantCommissionsShouldSkipPlainOrder() {
         CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setExtColumn1(OrderTypeEnum.NORMAL.getCode());
         order.setActivityId(null);
         when(orderApi.commissionBase(99L)).thenReturn(order);
         when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
@@ -164,6 +166,20 @@ class CciCommissionDomainImplTest {
         verify(accountApi, never()).ancestorChain(eq(REPORTER), anyInt());
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
         verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
+        verify(cciActivityOrderRelationDomain, never()).bind(any());
+    }
+
+    @Test
+    @DisplayName("脏数据防御 (ext_column1=普通单 但 activityId 非空): 不触发活动订单绑定")
+    void bindOrderActivityShouldSkipWhenTypeNotActivityEvenWithActivityId() {
+        CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setExtColumn1(OrderTypeEnum.NORMAL.getCode());
+        order.setActivityId(10L);
+        when(orderApi.commissionBase(99L)).thenReturn(order);
+        when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
+
+        assertEquals(0, cciCommissionDomain.grantCommissions(99L));
+
         verify(cciActivityOrderRelationDomain, never()).bind(any());
     }
 
@@ -549,6 +565,7 @@ class CciCommissionDomainImplTest {
         order.setPayAmount(payAmount);
         order.setBalancePayAmount(Money.of("40.00"));
         order.setCciPayAmount(Money.of("6.00"));
+        order.setExtColumn1(OrderTypeEnum.ACTIVITY.getCode());
         order.setActivityId(10L);
         return order;
     }
