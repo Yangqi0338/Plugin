@@ -21,7 +21,7 @@ import java.time.LocalDateTime;
  *
  * <p>CCI 活动订单按结算周期 (自然月) 汇总的全局单账单: 订单支付事件绑定后按增量累加
  * 待结算行 (订单数/商品数/人数/项目月营收, upsert 首建即累加); 月度任务重算回填汇总列
- * 与分红比例/预结算分红; 运营触发结算后回填调整项目月营收 (调整后最终值) 与实际结算分红;
+ * 与销售总业绩/分红比例/预结算分红; 运营触发结算后回填调整项目月营收 (调整后最终值) 与实际结算分红;
  * 幂等键 = billMonth + activityType (联合唯一索引)</p>
  *
  * @author noah
@@ -65,6 +65,14 @@ public class CciActivityMonthBillDO extends BaseDO {
      */
     @ColumnDefault("0")
     private Integer settleUserCount;
+
+    /**
+     * 销售总业绩
+     * @ext = Σ各团队业绩 (个人业绩+直推业绩合计), 团队业绩占比的分母, 月度任务回填
+     */
+    @ColumnDefault("0")
+    @ColumnType("decimal(12,2)")
+    private Money totalSalesAmount;
 
     /**
      * 项目月营收

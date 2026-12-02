@@ -182,11 +182,11 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
                     directMap.getOrDefault(entry.getKey(), Money.ZERO), entry.getValue(), teamRatio, preSettleCci);
             count++;
         }
-        // 回填账单行: 汇总列重算 (纠正实时累加竞态误差) + 分红比例与预结算分红快照
+        // 回填账单行: 汇总列重算 (纠正实时累加竞态误差) + 销售总业绩与分红比例/预结算分红快照
         CciMonthAggregationDTO agg = cciActivityOrderRelationRepository.aggregateByWindow(start, end);
         cciActivityMonthBillRepository.refreshAggregation(billMonth, ACTIVITY_TYPE, agg.getOrderCount(),
                 agg.getGoodsCount(), agg.getUserCount(), Money.of(agg.getGoodsAmountTotal()));
-        cciActivityMonthBillRepository.fillDividend(billMonth, ACTIVITY_TYPE, dividendRatio, preSettleDividend);
+        cciActivityMonthBillRepository.fillDividend(billMonth, ACTIVITY_TYPE, dividendRatio, preSettleDividend, totalSales);
         return count;
     }
 

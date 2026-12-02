@@ -117,12 +117,15 @@ class CciActivityMonthBillDomainImplTest {
         assertUser(byAccount.get(C1), "20000", "0", "20000", "0.1250", "625.00");
         // C2: 个人 1w/直推 0/团队 1w/占比 6.25%/预结算 312.5
         assertUser(byAccount.get(C2), "10000", "0", "10000", "0.0625", "312.50");
-        // 账单回填: 快照比例 5.00, 预结算分红 = 项目月营收 10w × 5% = 5000
+        // 账单回填: 快照比例 5.00, 预结算分红 = 项目月营收 10w × 5% = 5000, 销售总业绩 = Σ团队业绩 16w
         ArgumentCaptor<BigDecimal> ratioCaptor = ArgumentCaptor.forClass(BigDecimal.class);
         ArgumentCaptor<Money> dividendCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(cciActivityMonthBillRepository).fillDividend(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI), ratioCaptor.capture(), dividendCaptor.capture());
+        ArgumentCaptor<Money> totalSalesCaptor = ArgumentCaptor.forClass(Money.class);
+        verify(cciActivityMonthBillRepository).fillDividend(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
+                ratioCaptor.capture(), dividendCaptor.capture(), totalSalesCaptor.capture());
         assertEquals(0, ratioCaptor.getValue().compareTo(new BigDecimal("5.00")));
         assertEquals(0, dividendCaptor.getValue().getAmount().compareTo(new BigDecimal("5000")));
+        assertEquals(0, totalSalesCaptor.getValue().getAmount().compareTo(new BigDecimal("160000")));
     }
 
     @Test
@@ -159,7 +162,7 @@ class CciActivityMonthBillDomainImplTest {
         when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(bill);
         assertEquals(0, domain.advanceMonthBill(BILL_MONTH));
         verify(cciActivityMonthUserBillRepository, never()).create(any());
-        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any(), any());
     }
 
     @Test
