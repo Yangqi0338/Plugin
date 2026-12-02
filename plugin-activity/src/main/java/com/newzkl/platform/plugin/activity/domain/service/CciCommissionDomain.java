@@ -49,7 +49,6 @@ public interface CciCommissionDomain {
      * @return 分佣记录数 (含历史已入账行), 跳过/无奖励返回 0
      */
     int grantCommissions(Long orderId);
-
     /**
      * 按结算节点触发分佣入账 (各节点 MQ 消费统一入口)
      *
