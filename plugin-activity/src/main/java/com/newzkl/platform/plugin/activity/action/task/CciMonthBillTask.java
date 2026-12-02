@@ -15,6 +15,7 @@ import java.time.YearMonth;
  * CCI 活动月账单月度任务
  *
  * <p>每月 1 号凌晨 1 点统计上个结算周期 (自然月) 的个人结算记录并回填账单分红参数;
+ * 另注册当月周期刷新, 控制台按短间隔调度实时纠正当月账单汇总 (短时漂移可接受, 结算前为准);
  * 已结算账单整周期跳过, XXL-Job 控制台可传参数 (yyyy-MM) 手动重跑指定月</p>
  */
 @Slf4j
@@ -30,10 +31,22 @@ public class CciMonthBillTask {
     @XxlJob("cciActivityMonthBillAdvance")
     @DistributedLock(key = "'cciActivityMonthBillAdvance'")
     public void advance() {
-        // TODO 测试用临时默认本月 (minusMonths(0), 验证后改回 1 统计上月); 控制台传参 (yyyy-MM) 可手动重跑指定月
+        // 默认统计上个结算周期 (自然月); 控制台传参 (yyyy-MM) 可手动重跑指定月
         String billMonth = StrUtil.blankToDefault(XxlJobHelper.getJobParam(),
-                YearMonth.now().minusMonths(0).toString());
+                YearMonth.now().minusMonths(1).toString());
         int count = cciActivityMonthBillDomain.advanceMonthBill(billMonth);
         log.info("CCI活动月账单月度任务执行完成, billMonth={}, 个人结算行数: {}", billMonth, count);
+    }
+
+    /**
+     * 当月账单周期刷新 (与月度结算共用同一把分布式锁互斥, 全量重算幂等, 待结算行才可覆盖)
+     */
+    @XxlJob("cciActivityMonthBillCurrentRefresh")
+    @DistributedLock(key = "'cciActivityMonthBillAdvance'")
+    public void refreshCurrent() {
+        // 默认刷新当月; 控制台传参 (yyyy-MM) 可刷新指定月
+        String billMonth = StrUtil.blankToDefault(XxlJobHelper.getJobParam(), YearMonth.now().toString());
+        int count = cciActivityMonthBillDomain.advanceMonthBill(billMonth);
+        log.info("CCI活动月账单当月刷新执行完成, billMonth={}, 个人结算行数: {}", billMonth, count);
     }
 }
