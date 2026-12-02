@@ -1,8 +1,11 @@
 package com.newzkl.platform.plugin.activity.application.service;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
+import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.plugin.activity.application.service.impl.CciActivityGoodsServiceImpl;
 import com.newzkl.platform.plugin.activity.domain.adapt.api.CciStoreGoodsApi;
+import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
@@ -19,6 +22,7 @@ import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.StoreGoodsEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -30,12 +34,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -53,8 +60,19 @@ class CciActivityGoodsServiceImplTest {
     @Mock
     private CciStoreGoodsApi storeGoodsApi;
 
+    @Mock
+    private OrderApi orderApi;
+
     @InjectMocks
     private CciActivityGoodsServiceImpl service;
+
+    /**
+     * 每例后清除线程身份上下文
+     */
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.remove();
+    }
 
     private CciActivityGoodsDTO goodsRow() {
         CciActivityGoodsDTO dto = new CciActivityGoodsDTO();
@@ -215,6 +233,51 @@ class CciActivityGoodsServiceImplTest {
         // 佣金 FIXED: 20 元直接展示; CCI PERCENT: 123.00 × 5% = 6.15 个
         assertEquals(Money.of("20.00"), result.get(0).getCommissionAmount());
         assertEquals(Money.of(12300L).percent(5.0), result.get(0).getCciAmount());
+    }
+
+    @Test
+    @DisplayName("已购标识: 登录会员按订单域已购集回填, 未购行为 false")
+    void listByIds_loggedInMarksPurchased() {
+        SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, "66");
+        CciActivityGoodsListReq req = new CciActivityGoodsListReq();
+        req.setGoodsIds(List.of(910L, 911L));
+        CciActivityGoodsDTO bought = goodsRow();
+        CciActivityGoodsDTO notBought = goodsRow();
+        notBought.setId(2L);
+        notBought.setGoodsId(911L);
+        notBought.setSpuId(11L);
+        when(cciActivityDomain.listGoodsByIds(List.of(910L, 911L))).thenReturn(List.of(bought, notBought));
+        when(cciActivityDomain.checkActivityUsable(1L)).thenReturn(true);
+        when(cciActivityDomain.detailAggregate(1L)).thenReturn(aggregateWithSelfAward(new BigDecimal("10")));
+        when(orderApi.purchasedStoreGoodsIds(66L, List.of(910L, 911L))).thenReturn(Set.of(910L));
+        Page<StoreGoodsDetailRpcVO> page = new Page<>();
+        page.setRecords(List.of(spuVo(10L), spuVo(11L)));
+        when(storeGoodsApi.pageChannelSpuDetail(any())).thenReturn(page);
+
+        List<CciActivityGoodsShowRes> result = service.listByIds(req);
+
+        assertEquals(2, result.size());
+        assertTrue(result.get(0).getPurchased());
+        assertFalse(result.get(1).getPurchased());
+    }
+
+    @Test
+    @DisplayName("已购标识: 未登录全 false 且不发起订单域查询")
+    void listByIds_noLoginSkipsPurchaseQuery() {
+        CciActivityGoodsListReq req = new CciActivityGoodsListReq();
+        req.setGoodsIds(List.of(910L));
+        when(cciActivityDomain.listGoodsByIds(List.of(910L))).thenReturn(List.of(goodsRow()));
+        when(cciActivityDomain.checkActivityUsable(1L)).thenReturn(true);
+        when(cciActivityDomain.detailAggregate(1L)).thenReturn(aggregateWithSelfAward(new BigDecimal("10")));
+        Page<StoreGoodsDetailRpcVO> page = new Page<>();
+        page.setRecords(List.of(spuVo(10L)));
+        when(storeGoodsApi.pageChannelSpuDetail(any())).thenReturn(page);
+
+        List<CciActivityGoodsShowRes> result = service.listByIds(req);
+
+        assertEquals(1, result.size());
+        assertFalse(result.get(0).getPurchased());
+        verifyNoInteractions(orderApi);
     }
 
     private Page<CciActivityDTO> activityPage(Long... ids) {

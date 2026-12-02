@@ -26,4 +26,10 @@ public class CciActivityGoodsShowRes extends CciActivityGoodsSelectRes {
      * @ext 商品销售价 × 第一代奖励配置佣金比例 / 100, 与余额发放口径一致
      */
     private Money commissionAmount;
+
+    /**
+     * 当前用户是否买过该活动商品
+     * @ext 按当前登录会员支付过的订单判定 (退款不回退), 未登录恒 false
+     */
+    private Boolean purchased;
 }

@@ -54,7 +54,8 @@ public class CciActivityGoodsController {
     /**
      * 按铺货 SPU 行 ID 集查 C 端展示行
      *
-     * <p>活动专区商品卡批量取数, 剔除无效行, CCI 与佣金按第一代奖励配置计算并带活动ID</p>
+     * <p>活动专区商品卡批量取数, 剔除无效行, CCI 与佣金按第一代奖励配置计算并带活动ID;
+     * 每行带当前用户已购标识 (支付过即算, 未登录恒 false) 供前端角标展示</p>
      *
      * @param req 铺货 SPU 行 ID 集入参
      * @return 展示行列表
