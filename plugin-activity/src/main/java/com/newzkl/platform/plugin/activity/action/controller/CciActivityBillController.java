@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.activity.action.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.activity.action.cmd.CciBillSettleCmd;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityMonthBillDomain;
@@ -33,7 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/cci/bill")
 @RequiredArgsConstructor
 @Slf4j
-@FuncPermission(value = "CCI活动账单", client = AccountEnum.Client.ADMIN)
+@FuncPermission(value = "CCI活动账单")
 public class CciActivityBillController {
 
     private final CciActivityMonthBillDomain cciActivityMonthBillDomain;
@@ -47,7 +48,8 @@ public class CciActivityBillController {
      * @return 弹窗回显数据
      */
     @PostMapping("/settleInfo")
-    @FuncPermission(value = "CCI账单结算弹窗", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI账单结算弹窗")
     public PlatformResult<CciBillSettleInfoRes> settleInfo(@RequestParam("billId") Long billId) {
         return PlatformResult.success(cciActivityMonthBillDomain.settleInfo(billId));
     }
@@ -62,7 +64,8 @@ public class CciActivityBillController {
      * @return 操作结果
      */
     @PostMapping("/settle")
-    @FuncPermission(value = "CCI账单确认结算", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI账单确认结算")
     public PlatformResult<Object> settle(@Valid @RequestBody CciBillSettleCmd.Settle cmd) {
         cciActivityMonthBillDomain.settle(cmd.getBillId(), cmd.getAdjustedRevenue());
         return PlatformResult.success();
@@ -77,7 +80,8 @@ public class CciActivityBillController {
      * @return 账单分页 (billMonth 倒序)
      */
     @PostMapping("/page")
-    @FuncPermission(value = "CCI账单分页", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI账单分页")
     public PlatformResult<Page<CciActivityMonthBillDTO>> page(@Valid @RequestBody CciActivityMonthBillQuery query) {
         return PlatformResult.success(cciActivityMonthBillDomain.pageBills(query));
     }
@@ -89,7 +93,8 @@ public class CciActivityBillController {
      * @return 人员明细分页 (团队业绩占比倒序, 含用户昵称/头像)
      */
     @PostMapping("/userPage")
-    @FuncPermission(value = "CCI账单人员明细", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI账单人员明细")
     public PlatformResult<Page<CciBillUserRes>> userPage(@Valid @RequestBody CciBillUserQuery query) {
         return PlatformResult.success(cciActivityMonthBillDomain.pageUsers(query));
     }
@@ -101,7 +106,8 @@ public class CciActivityBillController {
      * @return 订单明细分页 (orderId 倒序, 含下单人昵称)
      */
     @PostMapping("/orderPage")
-    @FuncPermission(value = "CCI账单订单明细", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI账单订单明细")
     public PlatformResult<Page<CciBillOrderRes>> orderPage(@Valid @RequestBody CciBillOrderQuery query) {
         return PlatformResult.success(cciActivityMonthBillDomain.pageOrders(query));
     }

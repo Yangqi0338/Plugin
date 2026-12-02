@@ -32,7 +32,8 @@ public interface CciActivityGoodsService {
      * 按铺货 SPU 行 ID 集查 C 端展示行
      *
      * <p>活动专区商品卡批量取数, 剔除无效行与不可用活动的行;
-     * CCI 与佣金按第一代 (下单人自返) 奖励配置计算, 顺序与入参 goodsIds 一致</p>
+     * CCI 与佣金按第一代 (下单人自返) 奖励配置计算, 顺序与入参 goodsIds 一致;
+     * 每行带当前登录会员已购标识 (支付过即算, 退款不回退, 未登录恒 false)</p>
      *
      * @param req 铺货 SPU 行 ID 集入参
      * @return 展示行列表, 无有效数据返回空列表

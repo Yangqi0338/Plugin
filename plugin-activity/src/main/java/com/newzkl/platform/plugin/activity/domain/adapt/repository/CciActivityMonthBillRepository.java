@@ -62,16 +62,17 @@ public interface CciActivityMonthBillRepository {
                            Integer settleGoodsCount, Integer settleUserCount, Money projectRevenue);
 
     /**
-     * 回填分红参数与预结算分红 (月度任务, 仅待结算行)
+     * 回填销售总业绩/分红比例快照与预结算分红 (月度任务, 仅待结算行)
      *
      * @param billMonth 结算周期 (yyyy-MM)
      * @param activityType 账单活动类型
      * @param dividendRatio 分红比例快照
      * @param preSettleDividend 预结算分红
+     * @param totalSalesAmount 销售总业绩 (Σ各团队业绩, 团队业绩占比分母)
      * @return 更新行数
      */
     int fillDividend(String billMonth, CciActivityEnum.ActivityType activityType, BigDecimal dividendRatio,
-                     Money preSettleDividend);
+                     Money preSettleDividend, Money totalSalesAmount);
 
     /**
      * 标记账单已结算 (回填调整项目月营收/实际结算分红/结算时间; 仅待结算行, 并发重复结算失效)

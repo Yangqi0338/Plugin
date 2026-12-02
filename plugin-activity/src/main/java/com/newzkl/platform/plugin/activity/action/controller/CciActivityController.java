@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.activity.action.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.action.evidence.ChainEvidenceView;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.activity.application.service.CciActivityService;
@@ -29,7 +30,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/cci/activity")
 @RequiredArgsConstructor
 @Slf4j
-@FuncPermission(value = "CCI分销活动", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+@FuncPermission(value = "CCI分销活动")
 public class CciActivityController {
 
     private final CciActivityService cciActivityService;
@@ -41,7 +42,8 @@ public class CciActivityController {
      * @return 活动分页 (含有效商品数)
      */
     @PostMapping("/page")
-    @FuncPermission(value = "CCI分销活动分页", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI分销活动分页")
     public PlatformResult<Page<CciActivityDTO>> page(@RequestBody CciActivityQuery query) {
         return PlatformResult.success(cciActivityService.page(query));
     }
@@ -55,7 +57,8 @@ public class CciActivityController {
      * @return 活动聚合 (活动 + 奖励 5 行 + 有效商品集)
      */
     @GetMapping("/detail/{id}")
-    @FuncPermission(value = "CCI分销活动详情", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI分销活动详情")
     @ChainEvidenceView
     public PlatformResult<CciActivityAggregateDTO> detail(@PathVariable("id") Long id) {
         return PlatformResult.success(cciActivityService.detail(id));
@@ -68,7 +71,8 @@ public class CciActivityController {
      * @return 新活动ID
      */
     @PostMapping("/create")
-    @FuncPermission(value = "新建CCI分销活动", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "新建CCI分销活动")
     public PlatformResult<Long> create(@Valid @RequestBody CciActivitySaveReq req) {
         return PlatformResult.success(cciActivityService.create(req));
     }
@@ -80,7 +84,8 @@ public class CciActivityController {
      * @return 操作结果
      */
     @PostMapping("/update")
-    @FuncPermission(value = "编辑CCI分销活动", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "编辑CCI分销活动")
     public PlatformResult<Object> update(@Valid @RequestBody CciActivitySaveReq req) {
         cciActivityService.update(req);
         return PlatformResult.success();
@@ -93,7 +98,8 @@ public class CciActivityController {
      * @return 操作结果
      */
     @PostMapping("/pause")
-    @FuncPermission(value = "暂停CCI分销活动", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "暂停CCI分销活动")
     public PlatformResult<Object> pause(@RequestParam("id") Long id) {
         cciActivityService.pause(id);
         return PlatformResult.success();
@@ -106,7 +112,8 @@ public class CciActivityController {
      * @return 操作结果
      */
     @PostMapping("/resume")
-    @FuncPermission(value = "恢复CCI分销活动", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "恢复CCI分销活动")
     public PlatformResult<Object> resume(@RequestParam("id") Long id) {
         cciActivityService.resume(id);
         return PlatformResult.success();
@@ -119,7 +126,8 @@ public class CciActivityController {
      * @return 操作结果
      */
     @PostMapping("/invalid")
-    @FuncPermission(value = "作废CCI分销活动", client = AccountEnum.Client.ADMIN)
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "作废CCI分销活动")
     public PlatformResult<Object> invalid(@RequestParam("id") Long id) {
         cciActivityService.invalid(id);
         return PlatformResult.success();
@@ -132,7 +140,8 @@ public class CciActivityController {
      * @return 已选 SPU 分页 (含是否已在活动标记)
      */
     @PostMapping("/goods/selectPage")
-    @FuncPermission(value = "CCI分销选品分页", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "CCI分销选品分页")
     public PlatformResult<Page<CciChannelGoodsDTO>> goodsSelectPage(@Valid @RequestBody CciChannelGoodsQuery query) {
         return PlatformResult.success(cciActivityService.channelGoods(query));
     }

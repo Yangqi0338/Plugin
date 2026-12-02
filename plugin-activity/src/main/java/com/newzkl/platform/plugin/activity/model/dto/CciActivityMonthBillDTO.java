@@ -51,6 +51,12 @@ public class CciActivityMonthBillDTO extends BaseDTO {
     private Integer settleUserCount;
 
     /**
+     * 销售总业绩
+     * @ext = Σ各团队业绩 (个人业绩+直推业绩合计), 团队业绩占比的分母, 月度任务回填
+     */
+    private Money totalSalesAmount;
+
+    /**
      * 项目月营收
      * @ext 结算周期内订单关联表 goods_amount 求和
      */

@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.activity.application.service.CciActivityGoodsService;
 import com.newzkl.platform.plugin.activity.domain.adapt.api.CciStoreGoodsApi;
+import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.plugin.activity.domain.service.CciActivityDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
@@ -19,6 +20,7 @@ import com.newzkl.platform.plugin.activity.model.res.CciActivityGoodsShowRes;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import com.newzkl.platform.base.common.ddd.model.query.PageQuery;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -53,6 +56,7 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
 
     private final CciActivityDomain cciActivityDomain;
     private final CciStoreGoodsApi storeGoodsApi;
+    private final OrderApi orderApi;
 
     @Override
     public Page<CciActivityGoodsSelectRes> select(CciActivityGoodsSelectQuery query) {
@@ -151,6 +155,8 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
         if (goodsRows.isEmpty()) {
             return List.of();
         }
+        // 已购标识批量取一次 (未登录空集短路), 回填在行装配处
+        Set<Long> purchasedIds = currentPurchasedGoodsIds(goodsIds);
         Map<Long, CciActivityGoodsShowRes> showMap = new LinkedHashMap<>();
         // 行按活动分组, 不可用活动的行整组剔除; 第一代奖励配置按活动取一次
         Map<Long, List<CciActivityGoodsDTO>> byActivity = goodsRows.stream()
@@ -163,7 +169,8 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
             // 行按渠道商分组富化 (活动商品行 channelId 必带, 正常单渠道一组)
             rows.stream()
                     .collect(Collectors.groupingBy(CciActivityGoodsDTO::getChannelId))
-                    .forEach((channelId, channelRows) -> fillChannelRows(activityId, channelId, channelRows, award, showMap));
+                    .forEach((channelId, channelRows) ->
+                            fillChannelRows(activityId, channelId, channelRows, award, purchasedIds, showMap));
         });
         // 输出顺序与入参 goodsIds 一致
         return goodsIds.stream().map(showMap::get).filter(Objects::nonNull).toList();
@@ -176,16 +183,33 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
     }
 
     /**
+     * 当前登录会员已购铺货行集
+     *
+     * <p>支付过即算退款不回退; 无登录身份返回空集由调用方回填 false, 不发订单域 RPC</p>
+     *
+     * @param goodsIds 铺货 SPU 行 ID 集
+     * @return 已购铺货行 ID 集 (入参子集), 未登录/无已购返回空集
+     */
+    private Set<Long> currentPurchasedGoodsIds(List<Long> goodsIds) {
+        Long accountId = SecurityUtils.getAccountIdOrNull();
+        if (accountId == null) {
+            return Set.of();
+        }
+        return orderApi.purchasedStoreGoodsIds(accountId, goodsIds);
+    }
+
+    /**
      * 单渠道行富化落展示集
      *
      * @param activityId 活动ID
      * @param channelId 渠道商ID
      * @param channelRows 该渠道的活动商品行
      * @param award 第一代奖励配置, 可空 (空则 CCI/佣金留空)
+     * @param purchasedIds 当前登录会员已购铺货行 ID 集
      * @param showMap 输出集 (铺货 SPU 行 ID goodsId → 展示行)
      */
     private void fillChannelRows(Long activityId, Long channelId, List<CciActivityGoodsDTO> channelRows,
-                                 CciActivityAwardDTO award, Map<Long, CciActivityGoodsShowRes> showMap) {
+                                 CciActivityAwardDTO award, Set<Long> purchasedIds, Map<Long, CciActivityGoodsShowRes> showMap) {
         CciChannelGoodsQuery channelQuery = buildChannelQuery(channelRows, null, null);
         channelQuery.setActivityId(activityId);
         channelQuery.setChannelId(channelId);
@@ -208,6 +232,7 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
             res.setSkuId(row.getSkuId());
             res.setGoodsState(row.getState());
             fillSelfAward(res, award, vo.getSellPrice());
+            res.setPurchased(purchasedIds.contains(row.getGoodsId()));
             showMap.put(row.getGoodsId(), res);
         }
     }
