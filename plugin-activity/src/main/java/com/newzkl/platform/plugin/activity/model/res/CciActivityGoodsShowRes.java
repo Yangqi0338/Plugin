@@ -7,7 +7,8 @@ import lombok.EqualsAndHashCode;
 /**
  * C 端活动商品展示行出参
  *
- * <p>活动专区商品卡, 在选择行基础上追加 CCI 与佣金角标金额, 按第一代 (下单人自返) 奖励配置计算</p>
+ * <p>活动专区商品卡, 在选择行基础上追加 CCI 与佣金角标金额, 按当前用户是否买过该活动商品切换奖励配置:
+ * 未买过 (含未登录) 按自返 (generation 0) 配置, 买过按直推 (generation 1) 配置, 无对应配置显示 0</p>
  *
  * @author noah
  */
@@ -17,19 +18,13 @@ public class CciActivityGoodsShowRes extends CciActivityGoodsSelectRes {
 
     /**
      * CCI 奖励个数
-     * @ext 第一代奖励配置的固定 cciAmount, 不随商品金额浮动, 与下单发放口径一致
+     * @ext 已购切换后代际奖励配置的固定 cciAmount, 不随商品金额浮动, 与下单发放口径一致; 无对应配置为 0
      */
     private Money cciAmount;
 
     /**
      * 佣金金额
-     * @ext 商品销售价 × 第一代奖励配置佣金比例 / 100, 与余额发放口径一致
+     * @ext 商品销售价 × 已购切换后代际奖励配置佣金比例 / 100, 与余额发放口径一致; 无对应配置为 0
      */
     private Money commissionAmount;
-
-    /**
-     * 当前用户是否买过该活动商品
-     * @ext 按当前登录会员支付过的订单判定 (退款不回退), 未登录恒 false
-     */
-    private Boolean purchased;
 }

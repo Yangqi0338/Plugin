@@ -37,8 +37,6 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -197,8 +195,8 @@ class CciActivityGoodsServiceImplTest {
     }
 
     @Test
-    @DisplayName("按 goodsId 集展示: 无奖励配置时 CCI 与佣金留空")
-    void listByIds_missingAwardLeavesBlank() {
+    @DisplayName("按 goodsId 集展示: 无奖励配置时 CCI 与佣金显示 0")
+    void listByIds_missingAwardShowsZero() {
         CciActivityGoodsListReq req = new CciActivityGoodsListReq();
         req.setGoodsIds(List.of(910L));
         when(cciActivityDomain.listGoodsByIds(List.of(910L))).thenReturn(List.of(goodsRow()));
@@ -211,8 +209,8 @@ class CciActivityGoodsServiceImplTest {
         List<CciActivityGoodsShowRes> result = service.listByIds(req);
 
         assertEquals(1, result.size());
-        assertNull(result.get(0).getCciAmount());
-        assertNull(result.get(0).getCommissionAmount());
+        assertEquals(Money.ZERO, result.get(0).getCciAmount());
+        assertEquals(Money.ZERO, result.get(0).getCommissionAmount());
     }
 
     @Test
@@ -236,8 +234,8 @@ class CciActivityGoodsServiceImplTest {
     }
 
     @Test
-    @DisplayName("已购标识: 登录会员按订单域已购集回填, 未购行为 false")
-    void listByIds_loggedInMarksPurchased() {
+    @DisplayName("已购切换配置: 买过该商品的行走直推 (gen 1), 未买过的行走自返 (gen 0)")
+    void listByIds_switchsAwardByPurchased() {
         SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, "66");
         CciActivityGoodsListReq req = new CciActivityGoodsListReq();
         req.setGoodsIds(List.of(910L, 911L));
@@ -248,7 +246,7 @@ class CciActivityGoodsServiceImplTest {
         notBought.setSpuId(11L);
         when(cciActivityDomain.listGoodsByIds(List.of(910L, 911L))).thenReturn(List.of(bought, notBought));
         when(cciActivityDomain.checkActivityUsable(1L)).thenReturn(true);
-        when(cciActivityDomain.detailAggregate(1L)).thenReturn(aggregateWithSelfAward(new BigDecimal("10")));
+        when(cciActivityDomain.detailAggregate(1L)).thenReturn(aggregateWithSelfAndDirect(new BigDecimal("10"), new BigDecimal("20")));
         when(orderApi.purchasedStoreGoodsIds(66L, List.of(910L, 911L))).thenReturn(Set.of(910L));
         Page<StoreGoodsDetailRpcVO> page = new Page<>();
         page.setRecords(List.of(spuVo(10L), spuVo(11L)));
@@ -256,19 +254,25 @@ class CciActivityGoodsServiceImplTest {
 
         List<CciActivityGoodsShowRes> result = service.listByIds(req);
 
+        // 买过 (goodsId=910): 直推 gen 1 → CCI 510 固定, 佣金 123.00 × 20%
+        // 未买过 (goodsId=911): 自返 gen 0 → CCI 255 固定, 佣金 123.00 × 10%
         assertEquals(2, result.size());
-        assertTrue(result.get(0).getPurchased());
-        assertFalse(result.get(1).getPurchased());
+        assertEquals(Money.of(510L), result.get(0).getCciAmount());
+        assertEquals(Money.of(12300L).percent(20.0), result.get(0).getCommissionAmount());
+        assertEquals(Money.of(255L), result.get(1).getCciAmount());
+        assertEquals(Money.of(12300L).percent(10.0), result.get(1).getCommissionAmount());
     }
 
     @Test
-    @DisplayName("已购标识: 未登录全 false 且不发起订单域查询")
-    void listByIds_noLoginSkipsPurchaseQuery() {
+    @DisplayName("已购但无直推 (gen 1) 配置: CCI 与佣金显示 0")
+    void listByIds_purchasedWithoutDirectAwardShowsZero() {
+        SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, "66");
         CciActivityGoodsListReq req = new CciActivityGoodsListReq();
         req.setGoodsIds(List.of(910L));
         when(cciActivityDomain.listGoodsByIds(List.of(910L))).thenReturn(List.of(goodsRow()));
         when(cciActivityDomain.checkActivityUsable(1L)).thenReturn(true);
         when(cciActivityDomain.detailAggregate(1L)).thenReturn(aggregateWithSelfAward(new BigDecimal("10")));
+        when(orderApi.purchasedStoreGoodsIds(66L, List.of(910L))).thenReturn(Set.of(910L));
         Page<StoreGoodsDetailRpcVO> page = new Page<>();
         page.setRecords(List.of(spuVo(10L)));
         when(storeGoodsApi.pageChannelSpuDetail(any())).thenReturn(page);
@@ -276,7 +280,27 @@ class CciActivityGoodsServiceImplTest {
         List<CciActivityGoodsShowRes> result = service.listByIds(req);
 
         assertEquals(1, result.size());
-        assertFalse(result.get(0).getPurchased());
+        assertEquals(Money.ZERO, result.get(0).getCciAmount());
+        assertEquals(Money.ZERO, result.get(0).getCommissionAmount());
+    }
+
+    @Test
+    @DisplayName("未登录等价未买过: 全走自返配置且不发起订单域查询")
+    void listByIds_noLoginUsesSelfAwardSkipsPurchaseQuery() {
+        CciActivityGoodsListReq req = new CciActivityGoodsListReq();
+        req.setGoodsIds(List.of(910L));
+        when(cciActivityDomain.listGoodsByIds(List.of(910L))).thenReturn(List.of(goodsRow()));
+        when(cciActivityDomain.checkActivityUsable(1L)).thenReturn(true);
+        when(cciActivityDomain.detailAggregate(1L)).thenReturn(aggregateWithSelfAndDirect(new BigDecimal("10"), new BigDecimal("20")));
+        Page<StoreGoodsDetailRpcVO> page = new Page<>();
+        page.setRecords(List.of(spuVo(10L)));
+        when(storeGoodsApi.pageChannelSpuDetail(any())).thenReturn(page);
+
+        List<CciActivityGoodsShowRes> result = service.listByIds(req);
+
+        assertEquals(1, result.size());
+        assertEquals(Money.of(255L), result.get(0).getCciAmount());
+        assertEquals(Money.of(12300L).percent(10.0), result.get(0).getCommissionAmount());
         verifyNoInteractions(orderApi);
     }
 
@@ -315,6 +339,29 @@ class CciActivityGoodsServiceImplTest {
         award.setCommissionRate(rate);
         award.setCciAmount(Money.of(255L));
         aggregate.setAwards(List.of(award));
+        return aggregate;
+    }
+
+    /**
+     * 双代际奖励配置: 自返 (gen 0) + 直推 (gen 1)
+     *
+     * @param selfCommissionRate 自返佣金比例数 (%), CCI 固定 255 个
+     * @param directCommissionRate 直推佣金比例数 (%), CCI 固定 510 个
+     */
+    private CciActivityAggregateDTO aggregateWithSelfAndDirect(BigDecimal selfCommissionRate, BigDecimal directCommissionRate) {
+        CciActivityDTO activity = new CciActivityDTO();
+        activity.setId(1L);
+        CciActivityAggregateDTO aggregate = new CciActivityAggregateDTO();
+        aggregate.setActivity(activity);
+        CciActivityAwardDTO self = new CciActivityAwardDTO();
+        self.setGeneration(0);
+        self.setCommissionRate(selfCommissionRate);
+        self.setCciAmount(Money.of(255L));
+        CciActivityAwardDTO direct = new CciActivityAwardDTO();
+        direct.setGeneration(1);
+        direct.setCommissionRate(directCommissionRate);
+        direct.setCciAmount(Money.of(510L));
+        aggregate.setAwards(List.of(self, direct));
         return aggregate;
     }
 

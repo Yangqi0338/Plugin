@@ -32,8 +32,9 @@ public interface CciActivityGoodsService {
      * 按铺货 SPU 行 ID 集查 C 端展示行
      *
      * <p>活动专区商品卡批量取数, 剔除无效行与不可用活动的行;
-     * CCI 与佣金按第一代 (下单人自返) 奖励配置计算, 顺序与入参 goodsIds 一致;
-     * 每行带当前登录会员已购标识 (支付过即算, 退款不回退, 未登录恒 false)</p>
+     * CCI 与佣金角标按当前用户是否买过该活动商品切换配置: 未买过 (含未登录) 按自返 (generation 0) 配置,
+     * 买过按直推 (generation 1) 配置, 无对应配置显示 0 (已购判定支付过即算, 退款不回退);
+     * 顺序与入参 goodsIds 一致</p>
      *
      * @param req 铺货 SPU 行 ID 集入参
      * @return 展示行列表, 无有效数据返回空列表
@@ -41,14 +42,14 @@ public interface CciActivityGoodsService {
     List<CciActivityGoodsShowRes> listByIds(CciActivityGoodsListReq req);
 
     /**
-     * 按第一代 (下单人自返) 奖励配置算商品展示奖励金额
+     * 按自返 (generation 0) 奖励配置算商品展示奖励金额
      *
-     * <p>商品详情等单商品展示场景复用, 计算口径与 {@link #listByIds} 完全一致;
+     * <p>商品详情等单商品展示场景复用, 折算口径与 {@link #listByIds} 一致 (固定走自返配置, 不按已购切换);
      * 活动不可用/商品归属等前置校验由调用方负责</p>
      *
      * @param activityId 活动ID
      * @param sellPrice 商品销售价 (展示基数)
-     * @return 奖励金额, 无第一代奖励配置返回 null
+     * @return 奖励金额, 无自返奖励配置返回 null
      */
     CciAwardAmountDTO selfAwardAmounts(Long activityId, Money sellPrice);
 }
