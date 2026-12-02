@@ -30,6 +30,7 @@
         <module>plugin-notification</module>
         <module>plugin-wxapp</module>
         <module>plugin-activity</module>
+        <module>plugin-appmarket</module>
     </modules>
 
     <properties>
@@ -128,6 +129,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-activity</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-appmarket</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
 
