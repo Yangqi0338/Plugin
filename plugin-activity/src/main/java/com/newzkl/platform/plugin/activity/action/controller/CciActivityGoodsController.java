@@ -45,7 +45,7 @@ public class CciActivityGoodsController {
      * @return 活动商品分页 (铺货侧富化信息)
      */
     @PostMapping("/select")
-    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL,AccountEnum.Client.MMT_CHANNEL})
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.CHANNEL, AccountEnum.Client.MMT_CHANNEL})
     @ChainEvidenceView
     public PlatformResult<Page<CciActivityGoodsSelectRes>> select(@Valid @RequestBody CciActivityGoodsSelectQuery query) {
         return PlatformResult.success(cciActivityGoodsService.select(query));
