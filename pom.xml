@@ -31,6 +31,7 @@
         <module>plugin-notification</module>
         <module>plugin-wxapp</module>
         <module>plugin-platform</module>
+        <module>plugin-appmarket</module>
     </modules>
 
     <properties>
@@ -135,6 +136,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-platform</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-appmarket</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
             <dependency>
