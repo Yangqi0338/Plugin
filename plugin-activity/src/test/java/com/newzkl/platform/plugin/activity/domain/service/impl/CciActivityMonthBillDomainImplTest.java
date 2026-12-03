@@ -318,10 +318,10 @@ class CciActivityMonthBillDomainImplTest {
     @Test
     @DisplayName("结算算例: 调整后最终值 8w × 结算时点配置比例 5% = 实际分红 4000, 比例快照随结算落库")
     void settleComputesAndCredits() {
-        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill());
+        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill("130000"));
         when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
         when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH)).thenReturn(List.of(
-                user(A, "0.4375"), user(B1, "0.3125"), user(B2, "0.0625")));
+                user(A, "0.4375", "70000"), user(B1, "0.3125", "50000"), user(B2, "0.0625", "10000")));
 
         domain.settle(BILL_ID, Money.of("80000"));
 
@@ -351,10 +351,10 @@ class CciActivityMonthBillDomainImplTest {
     @Test
     @DisplayName("入账单条失败: 抛错终止, 账单保持待结算, 已入账行已标记")
     void settleCreditFailureKeepsWaitSettle() {
-        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill());
+        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill("120000"));
         when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
         when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH)).thenReturn(List.of(
-                user(A, "0.4375"), user(B1, "0.3125")));
+                user(A, "0.4375", "70000"), user(B1, "0.3125", "50000")));
         doNothing().when(purseApi).purseAdd(anyString(), anyLong(), any(), any(), any());
         doThrow(new RuntimeException("purse down"))
                 .when(purseApi).purseAdd(eq("BILL:2026-11:200"), eq(B1), any(), any(), any());
@@ -368,17 +368,55 @@ class CciActivityMonthBillDomainImplTest {
     @Test
     @DisplayName("重试幂等续跑: 已入账 (ENTERED) 行跳过入账, 待入账行续跑")
     void settleRetrySkipsEntered() {
-        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill());
+        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill("120000"));
         when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
-        CciActivityMonthUserBillDTO entered = user(A, "0.4375");
+        CciActivityMonthUserBillDTO entered = user(A, "0.4375", "70000");
         entered.setEntryState(CciActivityEnum.CommissionState.ENTERED);
         when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH)).thenReturn(List.of(
-                entered, user(B1, "0.3125")));
+                entered, user(B1, "0.3125", "50000")));
 
         domain.settle(BILL_ID, Money.of("80000"));
 
         verify(purseApi, times(1)).purseAdd(anyString(), anyLong(), any(), any(), any());
         verify(purseApi).purseAdd(eq("BILL:2026-11:200"), eq(B1), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("兜底1: 个人行缺失且账单有营收 → 锁内自动补跑月度任务生成后正常结算")
+    void settleAutoRunsAdvanceWhenUserRowsMissing() {
+        CciActivityMonthBillDTO bill = waitSettleBill("40000");
+        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(bill);
+        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(bill);
+        when(cciActivityOrderRelationRepository.listRevenueWindow(any(), any(), anyLong(), anyInt()))
+                .thenReturn(List.of(row(1L, A, "40000")))
+                .thenReturn(List.of());
+        when(accountApi.ancestorChain(eq(A), eq(1))).thenReturn(List.of());
+        when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
+        when(cciActivityOrderRelationRepository.aggregateByWindow(any(), any())).thenReturn(agg(1, "40000"));
+        when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH))
+                .thenReturn(List.of())
+                .thenReturn(List.of(user(A, "1.0000", "40000")));
+
+        domain.settle(BILL_ID, Money.of("40000"));
+
+        // 补跑生成了个人行, 并正常完成结算入账
+        verify(cciActivityMonthUserBillRepository).create(any());
+        verify(purseApi, times(1)).purseAdd(eq("BILL:2026-11:100"), eq(A), any(), any(), any());
+        verify(cciActivityMonthBillRepository).markSettled(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
+                any(), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("兜底2: Σ个人行团队业绩 ≠ 账单销售总业绩 → 拦截提示重跑, 不入账不结算")
+    void settleTeamSumMismatchRejected() {
+        when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill("130000"));
+        when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH)).thenReturn(List.of(
+                user(A, "0.4375", "70000"), user(B1, "0.3125", "50000")));
+
+        assertThrows(BusinessException.class, () -> domain.settle(BILL_ID, Money.of("80000")));
+
+        verify(purseApi, never()).purseAdd(anyString(), anyLong(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).markSettled(anyString(), any(), any(), any(), any(), any());
     }
 
     // ---------- 工具 ----------
@@ -391,6 +429,12 @@ class CciActivityMonthBillDomainImplTest {
         // 分红比例未结算行不落库 (结算时才落快照), 故不设置
         bill.setPreSettleDividend(Money.of("5000"));
         bill.setState(CciActivityEnum.BillState.WAIT_SETTLE);
+        return bill;
+    }
+
+    private CciActivityMonthBillDTO waitSettleBill(String totalSales) {
+        CciActivityMonthBillDTO bill = waitSettleBill();
+        bill.setTotalSalesAmount(Money.of(totalSales));
         return bill;
     }
 
@@ -453,11 +497,12 @@ class CciActivityMonthBillDomainImplTest {
         assertEquals(0, revenueCaptor.getValue().getAmount().compareTo(new BigDecimal(revenue)));
     }
 
-    private CciActivityMonthUserBillDTO user(Long accountId, String ratio) {
+    private CciActivityMonthUserBillDTO user(Long accountId, String ratio, String teamAmount) {
         CciActivityMonthUserBillDTO dto = new CciActivityMonthUserBillDTO();
         dto.setBillMonth(BILL_MONTH);
         dto.setAccountId(accountId);
         dto.setTeamRatio(new BigDecimal(ratio));
+        dto.setTeamAmount(Money.of(teamAmount));
         return dto;
     }
 

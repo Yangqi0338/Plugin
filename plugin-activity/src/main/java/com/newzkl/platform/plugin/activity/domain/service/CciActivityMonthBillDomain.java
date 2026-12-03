@@ -70,9 +70,6 @@ public interface CciActivityMonthBillDomain {
     /**
      * 确认结算 (按结算单ID)
      *
-     * <p>实际结算分红 = 调整后最终值 × 账单快照分红比例, 逐人实际结算CCI = 本值按团队业绩占比分摊;
-     * 钱包入账按 bizNo 幂等, 单条失败抛错终止 (账单保持待结算), 重试对已入账行幂等续跑</p>
-     *
      * @param billId 结算单ID (账单行主键)
      * @param adjustedRevenue 调整项目月营收 (调整后最终值, 非增量)
      */
@@ -81,8 +78,6 @@ public interface CciActivityMonthBillDomain {
     /**
      * 账单分页 (billMonth 倒序, 活动类型为展示常量)
      *
-     * @param query 账单查询 (条件只留周期/状态, office-hours 分歧1 裁定)
-     * @return 账单分页
      */
     Page<CciActivityMonthBillDTO> pageBills(CciActivityMonthBillQuery query);
 

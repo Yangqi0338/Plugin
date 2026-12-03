@@ -373,9 +373,23 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
         ThrowsException.isTrue(billMonth.compareTo(YearMonth.now().toString()) >= 0,
                 BaseErrorCode.CUSTOM, "当月账单不可结算");
         List<CciActivityMonthUserBillDTO> users = cciActivityMonthUserBillRepository.listByBillMonth(billMonth);
-        // 个人记录未生成且账单有营收 → 先跑月度任务再结算 (防止按空业绩入账)
-        ThrowsException.isTrue(users.isEmpty() && bill.getProjectRevenue().greaterThanZero(),
-                BaseErrorCode.CUSTOM, "个人结算记录未生成, 请先执行月度结算任务");
+        // 兜底1: 有营收但个人行缺失 → 锁内自动补跑月度任务 (重算覆盖, 口径最新), 补跑后仍缺失才拦
+        if (users.isEmpty() && bill.getProjectRevenue().greaterThanZero()) {
+            advanceMonthBill(billMonth);
+            users = cciActivityMonthUserBillRepository.listByBillMonth(billMonth);
+            ThrowsException.isTrue(users.isEmpty(),
+                    BaseErrorCode.CUSTOM, "个人结算记录生成失败, 请检查月度结算任务日志");
+        }
+        // 兜底2: 对账守卫 — Σ个人行团队业绩 = 账单销售总业绩, 个人行过时/缺行/脏数据拦下人工确认, 防止按旧口径分钱
+        if (!users.isEmpty()) {
+            Money teamSum = Money.sum(users.stream()
+                    .map(u -> u.getTeamAmount() == null ? Money.ZERO : u.getTeamAmount()).toList());
+            CciActivityMonthBillDTO latest = cciActivityMonthBillRepository.byId(billId);
+            Money totalSales = latest == null ? null : latest.getTotalSalesAmount();
+            ThrowsException.isTrue(totalSales == null || Money.isNull(totalSales)
+                            || teamSum.getAmount().compareTo(totalSales.getAmount()) != 0,
+                    BaseErrorCode.CUSTOM, "个人结算行与账单销售总业绩不一致, 请重跑月度结算任务后再结算");
+        }
         // 结算计算取当前配置比例 (未结算账单不落比例快照, 结算时点才落库)
         BigDecimal ratio = loadDividendRatio();
         Money actualSettleDividend = adjustedRevenue.percent(ratio.doubleValue());
@@ -488,7 +502,15 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
 
     @Override
     public Page<CciActivityMonthBillDTO> pageBills(CciActivityMonthBillQuery query) {
-        return cciActivityMonthBillRepository.pageBill(query);
+        Page<CciActivityMonthBillDTO> page = cciActivityMonthBillRepository.pageBill(query);
+        // 未结算行不落比例快照, 列表展示按当前配置实时补齐 (整页只读一次配置)
+        BigDecimal configRatio = loadDividendRatio();
+        page.getRecords().forEach(bill -> {
+            if (bill.getState() == CciActivityEnum.BillState.WAIT_SETTLE && bill.getDividendRatio() == null) {
+                bill.setDividendRatio(configRatio);
+            }
+        });
+        return page;
     }
 
     @Override
