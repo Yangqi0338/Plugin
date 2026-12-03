@@ -45,12 +45,17 @@ public interface CciCommissionDomain {
     /**
      * 分佣发放 (支付成功事件入口, 支付即挂账)
      *
+     * <p>绑定关联/落记录/入账/状态流转整笔同一事务, 任一记录入账失败即抛出整体回滚
+     * (全部成功才算成功), 由 MQ 重试补偿; 钱包入账按记录编号 bizNo 幂等, 重试不重复入账</p>
+     *
      * @param orderId 订单主键 (支付成功事件携带)
      * @return 分佣记录数 (含历史已入账行), 跳过/无奖励返回 0
      */
     int grantCommissions(Long orderId);
     /**
      * 按结算节点触发分佣入账 (各节点 MQ 消费统一入口)
+     *
+     * <p>入账整笔同一事务, 任一记录入账失败即抛出整体回滚 (全部成功才算成功), 由 MQ 重试补偿</p>
      *
      * @param orderId 订单主键
      * @param node    本次到达的结算节点
