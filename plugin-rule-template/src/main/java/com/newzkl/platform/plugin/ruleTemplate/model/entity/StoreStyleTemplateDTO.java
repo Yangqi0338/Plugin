@@ -73,6 +73,11 @@ public class StoreStyleTemplateDTO extends BaseDTO {
     private String modelShopCode;
 
     /**
+     * 导航配置 (前端生成的 JSON 字符串, 原样存储)
+     */
+    private String navConfig;
+
+    /**
      * 是否是样板店模板
      */
     private CommonEnum.YesOrNo isModelShop;

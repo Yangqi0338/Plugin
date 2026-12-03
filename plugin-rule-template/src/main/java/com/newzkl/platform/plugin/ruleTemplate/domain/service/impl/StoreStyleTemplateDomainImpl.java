@@ -372,9 +372,10 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         // 记录原始状态
         StoreStyleTemplateEnum.State originalState = template.getState();
 
-        // 更新模板名称、描述与状态
+        // 更新模板名称、描述、导航配置与状态
         template.setName(req.getName());
         template.setDescription(req.getDescription());
+        template.setNavConfig(req.getNavConfig());
 
         // 若修改发布的模板（state=ACTIVE），强制变为非活跃（state=DISABLE）
         // 用户需要重新发布才能生效，以保证内外部状态一致
