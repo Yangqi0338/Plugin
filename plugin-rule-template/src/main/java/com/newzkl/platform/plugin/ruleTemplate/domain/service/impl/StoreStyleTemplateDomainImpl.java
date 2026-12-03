@@ -362,15 +362,33 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(StoreStyleTemplateReq req) {
-        // 检查模板可修改：非引用模板，且状态为启用或禁用
+        // 检查模板可修改：非引用模板，且状态为启用、禁用或活跃
         StoreStyleTemplateDTO template = detail(req.getCode());
         ThrowsException.isTrue(template.getType() == StoreStyleTemplateEnum.Type.REFERENCE, BaseErrorCode.PARAM, "引用模板不可修改");
-        ThrowsException.isTrue(template.getState() != StoreStyleTemplateEnum.State.ENABLE && template.getState() != StoreStyleTemplateEnum.State.DISABLE, BaseErrorCode.PARAM, "错误的模板状态");
+        ThrowsException.isTrue(template.getState() != StoreStyleTemplateEnum.State.ENABLE
+                && template.getState() != StoreStyleTemplateEnum.State.DISABLE
+                && template.getState() != StoreStyleTemplateEnum.State.ACTIVE, BaseErrorCode.PARAM, "错误的模板状态");
+
+        // 记录原始状态
+        StoreStyleTemplateEnum.State originalState = template.getState();
 
         // 更新模板名称、描述与状态
         template.setName(req.getName());
         template.setDescription(req.getDescription());
-        template.setState(req.getState());
+
+        // 若修改发布的模板（state=ACTIVE），强制变为非活跃（state=DISABLE）
+        // 用户需要重新发布才能生效，以保证内外部状态一致
+        if (originalState == StoreStyleTemplateEnum.State.ACTIVE) {
+            template.setState(StoreStyleTemplateEnum.State.DISABLE);
+            // 同时降级绑定的样式状态
+            StyleDTO home = styleRepository.detail(template.getStyleCode());
+            if (home != null && home.getState() == StoreStyleEnum.State.ACTIVE) {
+                home.setState(StoreStyleEnum.State.DISABLE);
+                styleRepository.update(home);
+            }
+        } else {
+            template.setState(req.getState());
+        }
 
         // 保存模板信息与状态
         templateRepository.save(template);
