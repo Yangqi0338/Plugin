@@ -59,7 +59,9 @@ public class CciActivityGoodsRepositoryImpl extends RepositorySupport implements
             return 0;
         }
         List<CciActivityGoodsDO> entityList = TransferUtils.transfers(list, CciActivityGoodsDO.class);
-        cciActivityGoodsDAO.insert(entityList);
+        // 逐条 insert 走事务绑定的 SqlSession: MP insert(Collection) 批量方法在独立 BATCH session 执行,
+        // 不会清当前事务 SqlSession 的一级缓存, 落库后同参重查会命中插入前的缓存空列表
+        entityList.forEach(cciActivityGoodsDAO::insert);
         return entityList.size();
     }
 
