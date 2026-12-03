@@ -48,6 +48,18 @@ public interface CciActivityMonthBillDomain {
     int advanceMonthBill(String billMonth);
 
     /**
+     * 当月周期刷新: 只回填账单汇总行, 个人结算行不生成 (留给下月 1 号月度结算任务)
+     *
+     * <p>与月度结算同口径的全量重算 (窗口 [周期首日 00:00, 次月首日 00:00) 按关联表 create_time),
+     * 回填订单数/商品数/人数/项目月营收与销售总业绩/分红比例/预结算分红, 待结算行才可覆盖;
+     * 账单行缺失 (当月无订单) 空跑, 已结算账单跳过不覆盖</p>
+     *
+     * @param billMonth 结算周期 (yyyy-MM)
+     * @return 回填完成标记 (0 = 空跑或跳过)
+     */
+    int refreshBillSummary(String billMonth);
+
+    /**
      * 结算弹窗查询 (按结算单ID)
      *
      * @param billId 结算单ID (账单行主键)

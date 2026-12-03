@@ -119,13 +119,11 @@ class CciActivityMonthBillDomainImplTest {
         assertUser(byAccount.get(C1), "20000", "0", "20000", "0.1250", "625.00");
         // C2: 个人 1w/直推 0/团队 1w/占比 6.25%/预结算 312.5
         assertUser(byAccount.get(C2), "10000", "0", "10000", "0.0625", "312.50");
-        // 账单回填: 快照比例 5.00, 预结算分红 = 项目月营收 10w × 5% = 5000, 销售总业绩 = Σ团队业绩 16w
-        ArgumentCaptor<BigDecimal> ratioCaptor = ArgumentCaptor.forClass(BigDecimal.class);
+        // 账单回填: 预结算分红 = 项目月营收 10w × 5% = 5000, 销售总业绩 = Σ团队业绩 16w (比例不落库)
         ArgumentCaptor<Money> dividendCaptor = ArgumentCaptor.forClass(Money.class);
         ArgumentCaptor<Money> totalSalesCaptor = ArgumentCaptor.forClass(Money.class);
         verify(cciActivityMonthBillRepository).fillDividend(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
-                ratioCaptor.capture(), dividendCaptor.capture(), totalSalesCaptor.capture());
-        assertEquals(0, ratioCaptor.getValue().compareTo(new BigDecimal("5.00")));
+                dividendCaptor.capture(), totalSalesCaptor.capture());
         assertEquals(0, dividendCaptor.getValue().getAmount().compareTo(new BigDecimal("5000")));
         assertEquals(0, totalSalesCaptor.getValue().getAmount().compareTo(new BigDecimal("160000")));
     }
@@ -164,7 +162,7 @@ class CciActivityMonthBillDomainImplTest {
         when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(bill);
         assertEquals(0, domain.advanceMonthBill(BILL_MONTH));
         verify(cciActivityMonthUserBillRepository, never()).create(any());
-        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any());
     }
 
     @Test
@@ -185,7 +183,7 @@ class CciActivityMonthBillDomainImplTest {
 
         verify(cciActivityMonthUserBillRepository, never()).create(any());
         verify(cciActivityMonthUserBillRepository, never()).updateStat(anyString(), anyLong(), any(), any(), any(), any(), any());
-        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any());
         verify(cciActivityMonthBillRepository, never()).refreshAggregation(anyString(), any(), any(), any(), any(), any());
     }
 
@@ -203,6 +201,50 @@ class CciActivityMonthBillDomainImplTest {
         assertEquals(1, domain.advanceMonthBill(BILL_MONTH));
         Map<Long, CciActivityMonthUserBillDTO> byAccount = captureCreatedUsers(1);
         assertEquals(0, byAccount.get(A).getPreSettleCci().getAmount().compareTo(BigDecimal.ZERO));
+    }
+
+    // ---------- refreshBillSummary 当月周期刷新 (只回填汇总, 不落个人行) ----------
+
+    @Test
+    @DisplayName("当月刷新只回填汇总列: 销售总业绩/预结算分红落账单, 个人结算行不生成")
+    void refreshBillSummaryOnlyBackfillNoUserRows() {
+        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(waitSettleBill());
+        when(cciActivityOrderRelationRepository.listRevenueWindow(any(), any(), anyLong(), anyInt()))
+                .thenReturn(exampleRows())
+                .thenReturn(List.of());
+        stubExampleTree();
+        when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
+        when(cciActivityOrderRelationRepository.aggregateByWindow(any(), any())).thenReturn(agg(5, "100000"));
+
+        assertEquals(1, domain.refreshBillSummary(BILL_MONTH));
+
+        // 个人结算行完全不动
+        verify(cciActivityMonthUserBillRepository, never()).create(any());
+        verify(cciActivityMonthUserBillRepository, never()).updateStat(anyString(), anyLong(), any(), any(), any(), any(), any());
+        // 汇总回填: 预结算分红 5000, 销售总业绩 = Σ团队业绩 16w (比例不落库)
+        ArgumentCaptor<Money> dividendCaptor = ArgumentCaptor.forClass(Money.class);
+        ArgumentCaptor<Money> totalSalesCaptor = ArgumentCaptor.forClass(Money.class);
+        verify(cciActivityMonthBillRepository).fillDividend(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
+                dividendCaptor.capture(), totalSalesCaptor.capture());
+        assertEquals(0, dividendCaptor.getValue().getAmount().compareTo(new BigDecimal("5000")));
+        assertEquals(0, totalSalesCaptor.getValue().getAmount().compareTo(new BigDecimal("160000")));
+        verify(cciActivityMonthBillRepository).refreshAggregation(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
+                eq(5), any(), any(), any());
+    }
+
+    @Test
+    @DisplayName("当月刷新: 账单行缺失空跑, 已结算账单跳过")
+    void refreshBillSummaryEmptyAndSettledSkipped() {
+        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(null);
+        assertEquals(0, domain.refreshBillSummary(BILL_MONTH));
+        verify(cciActivityOrderRelationRepository, never()).listRevenueWindow(any(), any(), anyLong(), anyInt());
+
+        CciActivityMonthBillDTO settled = waitSettleBill();
+        settled.setState(CciActivityEnum.BillState.SETTLED);
+        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(settled);
+        assertEquals(0, domain.refreshBillSummary(BILL_MONTH));
+        verify(cciActivityOrderRelationRepository, never()).listRevenueWindow(any(), any(), anyLong(), anyInt());
+        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any());
     }
 
     // ---------- accumulateOnBind 增量累加 ----------
@@ -260,7 +302,7 @@ class CciActivityMonthBillDomainImplTest {
         currentMonthBill.setBillMonth(YearMonth.now().toString());
         when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(currentMonthBill);
         assertThrows(BusinessException.class, () -> domain.settle(BILL_ID, Money.of("80000")));
-        verify(cciActivityMonthBillRepository, never()).markSettled(anyString(), any(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).markSettled(anyString(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -274,9 +316,10 @@ class CciActivityMonthBillDomainImplTest {
     }
 
     @Test
-    @DisplayName("结算算例: 调整后最终值 8w × 快照比例 5% = 实际分红 4000, 逐人按占比分摊入 CCI")
+    @DisplayName("结算算例: 调整后最终值 8w × 结算时点配置比例 5% = 实际分红 4000, 比例快照随结算落库")
     void settleComputesAndCredits() {
         when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill());
+        when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
         when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH)).thenReturn(List.of(
                 user(A, "0.4375"), user(B1, "0.3125"), user(B2, "0.0625")));
 
@@ -295,10 +338,12 @@ class CciActivityMonthBillDomainImplTest {
                     "实际结算CCI: bizNo=" + bizNoCaptor.getAllValues().get(i));
         }
         verify(cciActivityMonthUserBillRepository, times(3)).markEntered(eq(BILL_MONTH), anyLong());
+        ArgumentCaptor<BigDecimal> ratioCaptor = ArgumentCaptor.forClass(BigDecimal.class);
         ArgumentCaptor<Money> revenueCaptor = ArgumentCaptor.forClass(Money.class);
         ArgumentCaptor<Money> dividendCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(cciActivityMonthBillRepository).markSettled(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI), revenueCaptor.capture(),
-                dividendCaptor.capture(), any());
+        verify(cciActivityMonthBillRepository).markSettled(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI), ratioCaptor.capture(),
+                revenueCaptor.capture(), dividendCaptor.capture(), any());
+        assertEquals(0, ratioCaptor.getValue().compareTo(new BigDecimal("5.00")));
         assertEquals(0, revenueCaptor.getValue().getAmount().compareTo(new BigDecimal("80000")));
         assertEquals(0, dividendCaptor.getValue().getAmount().compareTo(new BigDecimal("4000")));
     }
@@ -307,6 +352,7 @@ class CciActivityMonthBillDomainImplTest {
     @DisplayName("入账单条失败: 抛错终止, 账单保持待结算, 已入账行已标记")
     void settleCreditFailureKeepsWaitSettle() {
         when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill());
+        when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
         when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH)).thenReturn(List.of(
                 user(A, "0.4375"), user(B1, "0.3125")));
         doNothing().when(purseApi).purseAdd(anyString(), anyLong(), any(), any(), any());
@@ -316,13 +362,14 @@ class CciActivityMonthBillDomainImplTest {
         assertThrows(RuntimeException.class, () -> domain.settle(BILL_ID, Money.of("80000")));
 
         verify(cciActivityMonthUserBillRepository, times(1)).markEntered(eq(BILL_MONTH), anyLong());
-        verify(cciActivityMonthBillRepository, never()).markSettled(anyString(), any(), any(), any(), any());
+        verify(cciActivityMonthBillRepository, never()).markSettled(anyString(), any(), any(), any(), any(), any());
     }
 
     @Test
     @DisplayName("重试幂等续跑: 已入账 (ENTERED) 行跳过入账, 待入账行续跑")
     void settleRetrySkipsEntered() {
         when(cciActivityMonthBillRepository.byId(BILL_ID)).thenReturn(waitSettleBill());
+        when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
         CciActivityMonthUserBillDTO entered = user(A, "0.4375");
         entered.setEntryState(CciActivityEnum.CommissionState.ENTERED);
         when(cciActivityMonthUserBillRepository.listByBillMonth(BILL_MONTH)).thenReturn(List.of(
@@ -341,7 +388,7 @@ class CciActivityMonthBillDomainImplTest {
         bill.setId(BILL_ID);
         bill.setBillMonth(BILL_MONTH);
         bill.setProjectRevenue(Money.of("100000"));
-        bill.setDividendRatio(new BigDecimal("5.00"));
+        // 分红比例未结算行不落库 (结算时才落快照), 故不设置
         bill.setPreSettleDividend(Money.of("5000"));
         bill.setState(CciActivityEnum.BillState.WAIT_SETTLE);
         return bill;

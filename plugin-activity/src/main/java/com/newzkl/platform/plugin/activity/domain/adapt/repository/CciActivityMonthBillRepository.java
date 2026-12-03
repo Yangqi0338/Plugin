@@ -62,30 +62,32 @@ public interface CciActivityMonthBillRepository {
                            Integer settleGoodsCount, Integer settleUserCount, Money projectRevenue);
 
     /**
-     * 回填销售总业绩/分红比例快照与预结算分红 (月度任务, 仅待结算行)
+     * 回填销售总业绩与预结算分红 (任务回填/当月刷新, 仅待结算行)
+     *
+     * <p>分红比例不落库: 未结算账单按当前配置实时取, 结算时才落快照 (markSettled)</p>
      *
      * @param billMonth 结算周期 (yyyy-MM)
      * @param activityType 账单活动类型
-     * @param dividendRatio 分红比例快照
      * @param preSettleDividend 预结算分红
      * @param totalSalesAmount 销售总业绩 (Σ各团队业绩, 团队业绩占比分母)
      * @return 更新行数
      */
-    int fillDividend(String billMonth, CciActivityEnum.ActivityType activityType, BigDecimal dividendRatio,
+    int fillDividend(String billMonth, CciActivityEnum.ActivityType activityType,
                      Money preSettleDividend, Money totalSalesAmount);
 
     /**
-     * 标记账单已结算 (回填调整项目月营收/实际结算分红/结算时间; 仅待结算行, 并发重复结算失效)
+     * 标记账单已结算 (回填分红比例快照/调整项目月营收/实际结算分红/结算时间; 仅待结算行, 并发重复结算失效)
      *
      * @param billMonth 结算周期 (yyyy-MM)
      * @param activityType 账单活动类型
+     * @param dividendRatio 分红比例快照 (结算时点配置)
      * @param adjustedRevenue 调整项目月营收 (调整后最终值)
      * @param actualSettleDividend 实际结算分红
      * @param settleTime 结算时间
      * @return 更新行数 (0 = 账单非待结算)
      */
-    int markSettled(String billMonth, CciActivityEnum.ActivityType activityType, Money adjustedRevenue,
-                    Money actualSettleDividend, LocalDateTime settleTime);
+    int markSettled(String billMonth, CciActivityEnum.ActivityType activityType, BigDecimal dividendRatio,
+                    Money adjustedRevenue, Money actualSettleDividend, LocalDateTime settleTime);
 
     /**
      * 账单分页 (billMonth 倒序)

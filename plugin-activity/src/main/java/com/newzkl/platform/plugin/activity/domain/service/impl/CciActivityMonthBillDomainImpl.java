@@ -44,7 +44,8 @@ import java.util.*;
  *
  * <p>实时累加采用增量 upsert: 支付首绑事件按增量累加当月账单 (订单数 +1, 人数/商品数窗口去重,
  * 营收累加商品金额), 非幂等由关联绑定层首建守卫挡重复事件, 竞态少量重复由月度任务重算回填纠正;
- * 月度任务游标分批累计个人/直推业绩后按占比落个人结算行并重算回填汇总列</p>
+ * 月度任务游标分批累计个人/直推业绩后按占比落个人结算行并重算回填汇总列;
+ * 当月周期刷新只回填账单汇总列不落个人结算行, 用户账单由下月 1 号月度结算任务生成</p>
  *
  * @author noah
  */
@@ -109,6 +110,49 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
         LocalDateTime end = month.plusMonths(1).atDay(1).atStartOfDay();
         Map<Long, Money> personalMap = new HashMap<>();
         Map<Long, Money> directMap = new HashMap<>();
+        scanWindowRevenue(start, end, personalMap, directMap);
+        if (personalMap.isEmpty()) {
+            log.info("CCI月账单月度任务空跑: 周期无有效营收行, billMonth={}", billMonth);
+            return 0;
+        }
+        return settleUserRows(billMonth, bill.getId(), start, end, personalMap, directMap);
+    }
+
+    @Override
+    public int refreshBillSummary(String billMonth) {
+        CciActivityMonthBillDTO bill = cciActivityMonthBillRepository.byMonthAndType(billMonth, ACTIVITY_TYPE);
+        if (bill == null) {
+            log.info("CCI月账单当月刷新空跑: 周期无订单无账单行, billMonth={}", billMonth);
+            return 0;
+        }
+        if (bill.getState() == CciActivityEnum.BillState.SETTLED) {
+            // 已结算账单资金已发, 整周期跳过不覆盖 (重跑幂等红线)
+            log.info("CCI月账单当月刷新跳过: 账单已结算, billMonth={}", billMonth);
+            return 0;
+        }
+        YearMonth month = YearMonth.parse(billMonth);
+        LocalDateTime start = month.atDay(1).atStartOfDay();
+        LocalDateTime end = month.plusMonths(1).atDay(1).atStartOfDay();
+        Map<Long, Money> personalMap = new HashMap<>();
+        Map<Long, Money> directMap = new HashMap<>();
+        scanWindowRevenue(start, end, personalMap, directMap);
+        if (personalMap.isEmpty()) {
+            log.info("CCI月账单当月刷新空跑: 周期无有效营收行, billMonth={}", billMonth);
+            return 0;
+        }
+        return backfillSummary(billMonth, start, end, personalMap, directMap);
+    }
+
+    /**
+     * 游标分批扫描结算窗口营收行, 累计下单人个人业绩与其直接上级直推业绩
+     *
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @param personalMap 下单人个人业绩累计 (出参)
+     * @param directMap 直接上级直推业绩累计 (出参)
+     */
+    private void scanWindowRevenue(LocalDateTime start, LocalDateTime end,
+                                   Map<Long, Money> personalMap, Map<Long, Money> directMap) {
         Map<Long, Long> parentCache = new HashMap<>();
         long lastOrderId = 0L;
         while (true) {
@@ -134,11 +178,6 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
                 break;
             }
         }
-        if (personalMap.isEmpty()) {
-            log.info("CCI月账单月度任务空跑: 周期无有效营收行, billMonth={}", billMonth);
-            return 0;
-        }
-        return settleUserRows(billMonth, bill.getId(), start, end, personalMap, directMap);
     }
 
     /**
@@ -159,13 +198,7 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
      */
     private int settleUserRows(String billMonth, Long billId, LocalDateTime start, LocalDateTime end,
                                Map<Long, Money> personalMap, Map<Long, Money> directMap) {
-        Set<Long> accountIds = new HashSet<>(personalMap.keySet());
-        accountIds.addAll(directMap.keySet());
-        Map<Long, Money> teamMap = new HashMap<>();
-        for (Long accountId : accountIds) {
-            teamMap.put(accountId, Money.add(personalMap.getOrDefault(accountId, Money.ZERO),
-                    directMap.getOrDefault(accountId, Money.ZERO)));
-        }
+        Map<Long, Money> teamMap = buildTeamMap(personalMap, directMap);
         Money totalSales = Money.sum(teamMap.values());
         BigDecimal dividendRatio = loadDividendRatio();
         Money preSettleDividend = billProjectRevenue(start, end).percent(dividendRatio.doubleValue());
@@ -189,14 +222,82 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
                         directMap.getOrDefault(entry.getKey(), Money.ZERO), entry.getValue(), teamRatio, preSettleCci);
                 rows++;
             }
-            // 回填账单行: 汇总列重算 (纠正实时累加竞态误差) + 销售总业绩与分红比例/预结算分红快照
-            CciMonthAggregationDTO agg = cciActivityOrderRelationRepository.aggregateByWindow(start, end);
-            cciActivityMonthBillRepository.refreshAggregation(billMonth, ACTIVITY_TYPE, agg.getOrderCount(),
-                    agg.getGoodsCount(), agg.getUserCount(), Money.of(agg.getGoodsAmountTotal()));
-            cciActivityMonthBillRepository.fillDividend(billMonth, ACTIVITY_TYPE, dividendRatio, preSettleDividend, totalSales);
+            // 回填账单行: 汇总列重算 (纠正实时累加竞态误差) + 销售总业绩/预结算分红快照
+            refreshSummaryColumns(billMonth, start, end, preSettleDividend, totalSales);
             return rows;
         });
         return count == null ? 0 : count;
+    }
+
+    /**
+     * 回填账单汇总行 (当月刷新专用, 只刷汇总列, 不落个人结算行)
+     *
+     * <p>销售总业绩 = Σ团队业绩 (个人 + 直推), 与个人结算行落库段同一口径;
+     * 落库段事务原子 (同类私有调用, @Transactional 会被 this 调用绕过代理, 走编程式事务),
+     * 段内重读账单二次确认仍待结算, 已结算则整段跳过 (资金口径冻结)</p>
+     *
+     * @param billMonth 结算周期 (yyyy-MM)
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @param personalMap 下单人个人业绩累计
+     * @param directMap 直接上级直推业绩累计
+     * @return 回填完成标记 (0 = 账单已流转跳过)
+     */
+    private int backfillSummary(String billMonth, LocalDateTime start, LocalDateTime end,
+                                Map<Long, Money> personalMap, Map<Long, Money> directMap) {
+        Map<Long, Money> teamMap = buildTeamMap(personalMap, directMap);
+        Money totalSales = Money.sum(teamMap.values());
+        BigDecimal dividendRatio = loadDividendRatio();
+        Money preSettleDividend = billProjectRevenue(start, end).percent(dividendRatio.doubleValue());
+        TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
+        Integer done = transactionTemplate.execute(status -> {
+            CciActivityMonthBillDTO latest = cciActivityMonthBillRepository.byMonthAndType(billMonth, ACTIVITY_TYPE);
+            if (latest == null || latest.getState() != CciActivityEnum.BillState.WAIT_SETTLE) {
+                log.info("CCI月账单汇总回填跳过: 账单已流转 (缺失或已结算), billMonth={}", billMonth);
+                return 0;
+            }
+            refreshSummaryColumns(billMonth, start, end, preSettleDividend, totalSales);
+            return 1;
+        });
+        return done == null ? 0 : done;
+    }
+
+    /**
+     * 汇总列回填: 订单数/商品数/人数/项目月营收重算与销售总业绩/预结算分红快照
+     *
+     * <p>分红比例不落库 (未结算账单按当前配置实时取, 结算时才落快照);
+     * 须在待结算守卫的事务段内调用 (仓库层 update 亦带 state=WAIT_SETTLE 条件)</p>
+     *
+     * @param billMonth 结算周期 (yyyy-MM)
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @param preSettleDividend 预结算分红 (项目月营收 × 分红比例)
+     * @param totalSales 月总销售业绩 (Σ团队业绩)
+     */
+    private void refreshSummaryColumns(String billMonth, LocalDateTime start, LocalDateTime end,
+                                       Money preSettleDividend, Money totalSales) {
+        CciMonthAggregationDTO agg = cciActivityOrderRelationRepository.aggregateByWindow(start, end);
+        cciActivityMonthBillRepository.refreshAggregation(billMonth, ACTIVITY_TYPE, agg.getOrderCount(),
+                agg.getGoodsCount(), agg.getUserCount(), Money.of(agg.getGoodsAmountTotal()));
+        cciActivityMonthBillRepository.fillDividend(billMonth, ACTIVITY_TYPE, preSettleDividend, totalSales);
+    }
+
+    /**
+     * 汇总团队业绩: 归属人 = 下单人 ∪ 其直接上级, 团队业绩 = 个人 + 直推
+     *
+     * @param personalMap 下单人个人业绩累计
+     * @param directMap 直接上级直推业绩累计
+     * @return 归属人团队业绩映射
+     */
+    private Map<Long, Money> buildTeamMap(Map<Long, Money> personalMap, Map<Long, Money> directMap) {
+        Set<Long> accountIds = new HashSet<>(personalMap.keySet());
+        accountIds.addAll(directMap.keySet());
+        Map<Long, Money> teamMap = new HashMap<>();
+        for (Long accountId : accountIds) {
+            teamMap.put(accountId, Money.add(personalMap.getOrDefault(accountId, Money.ZERO),
+                    directMap.getOrDefault(accountId, Money.ZERO)));
+        }
+        return teamMap;
     }
 
     /**
@@ -275,13 +376,13 @@ public class CciActivityMonthBillDomainImpl implements CciActivityMonthBillDomai
         // 个人记录未生成且账单有营收 → 先跑月度任务再结算 (防止按空业绩入账)
         ThrowsException.isTrue(users.isEmpty() && bill.getProjectRevenue().greaterThanZero(),
                 BaseErrorCode.CUSTOM, "个人结算记录未生成, 请先执行月度结算任务");
-        // 结算计算按任务回填的快照比例 (口径与预结算分红一致, 不取实时配置)
-        BigDecimal ratio = bill.getDividendRatio() == null ? BigDecimal.ZERO : bill.getDividendRatio();
+        // 结算计算取当前配置比例 (未结算账单不落比例快照, 结算时点才落库)
+        BigDecimal ratio = loadDividendRatio();
         Money actualSettleDividend = adjustedRevenue.percent(ratio.doubleValue());
         fillSettleRows(billMonth, users, adjustedRevenue, ratio);
         creditUserRows(billMonth, users);
-        // 全部入账成功后落账单已结算 (条件更新, 并发第二次更新 0 行)
-        cciActivityMonthBillRepository.markSettled(billMonth, ACTIVITY_TYPE, adjustedRevenue, actualSettleDividend, LocalDateTime.now());
+        // 全部入账成功后落账单已结算 (比例快照/条件更新, 并发第二次更新 0 行)
+        cciActivityMonthBillRepository.markSettled(billMonth, ACTIVITY_TYPE, ratio, adjustedRevenue, actualSettleDividend, LocalDateTime.now());
         log.info("CCI月账单结算完成: billId={}, billMonth={}, adjustedRevenue={}, actualSettleDividend={}, 人数={}",
                 billId, billMonth, adjustedRevenue.getAmount(), actualSettleDividend.getAmount(), users.size());
     }

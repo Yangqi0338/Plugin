@@ -64,26 +64,26 @@ public class CciActivityMonthBillRepositoryImpl extends RepositorySupport implem
     }
 
     @Override
-    public int fillDividend(String billMonth, CciActivityEnum.ActivityType activityType, BigDecimal dividendRatio,
+    public int fillDividend(String billMonth, CciActivityEnum.ActivityType activityType,
                             Money preSettleDividend, Money totalSalesAmount) {
         LambdaUpdateWrapper<CciActivityMonthBillDO> wrapper = new LambdaUpdateWrapper<CciActivityMonthBillDO>()
                 .eq(CciActivityMonthBillDO::getBillMonth, billMonth)
                 .eq(CciActivityMonthBillDO::getActivityType, activityType)
                 .eq(CciActivityMonthBillDO::getState, CciActivityEnum.BillState.WAIT_SETTLE)
-                .set(CciActivityMonthBillDO::getDividendRatio, dividendRatio)
                 .set(CciActivityMonthBillDO::getPreSettleDividend, preSettleDividend)
                 .set(CciActivityMonthBillDO::getTotalSalesAmount, totalSalesAmount);
         return cciActivityMonthBillDAO.update(null, wrapper);
     }
 
     @Override
-    public int markSettled(String billMonth, CciActivityEnum.ActivityType activityType, Money adjustedRevenue,
-                           Money actualSettleDividend, LocalDateTime settleTime) {
+    public int markSettled(String billMonth, CciActivityEnum.ActivityType activityType, BigDecimal dividendRatio,
+                           Money adjustedRevenue, Money actualSettleDividend, LocalDateTime settleTime) {
         // 仅待结算行可流转已结算, 并发重复结算第二次更新 0 行
         LambdaUpdateWrapper<CciActivityMonthBillDO> wrapper = new LambdaUpdateWrapper<CciActivityMonthBillDO>()
                 .eq(CciActivityMonthBillDO::getBillMonth, billMonth)
                 .eq(CciActivityMonthBillDO::getActivityType, activityType)
                 .eq(CciActivityMonthBillDO::getState, CciActivityEnum.BillState.WAIT_SETTLE)
+                .set(CciActivityMonthBillDO::getDividendRatio, dividendRatio)
                 .set(CciActivityMonthBillDO::getAdjustedRevenue, adjustedRevenue)
                 .set(CciActivityMonthBillDO::getActualSettleDividend, actualSettleDividend)
                 .set(CciActivityMonthBillDO::getState, CciActivityEnum.BillState.SETTLED)
