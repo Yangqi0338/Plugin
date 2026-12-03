@@ -3,20 +3,20 @@ package com.newzkl.platform.plugin.appmarket.model.dto;
 import lombok.Data;
 
 /**
- * 应用活动商品关系
+ * 应用商品关系
  *
  * @author noah
  */
 @Data
-public class AppMarketActivityGoodsDTO {
+public class AppMarketAppGoodsDTO {
 
     /**
-     * 活动ID
+     * 应用ID
      */
-    private Long activityId;
+    private Long appId;
 
     /**
-     * 活动商品ID
+     * 商品ID
      * @ext storegoods 主键
      */
     private Long goodsId;

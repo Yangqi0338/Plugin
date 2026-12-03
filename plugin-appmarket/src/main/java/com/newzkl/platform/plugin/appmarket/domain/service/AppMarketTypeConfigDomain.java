@@ -29,6 +29,14 @@ public interface AppMarketTypeConfigDomain {
     AppMarketBaseConfig baseConfig(AppMarketEnum.AppType appType);
 
     /**
+     * 按编码查询类型基础配置
+     *
+     * @param appTypeCode 应用类型编码
+     * @return 基础配置, 未配置返回 null
+     */
+    AppMarketBaseConfig baseConfig(Integer appTypeCode);
+
+    /**
      * 保存类型基础配置
      *
      * @param appTypeCode 应用类型编码

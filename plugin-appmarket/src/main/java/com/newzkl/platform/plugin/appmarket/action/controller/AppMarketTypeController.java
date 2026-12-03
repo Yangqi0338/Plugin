@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketTypeConfigSaveCommand;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketTypeConfigDomain;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketBaseConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketTypeDTO;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -40,6 +42,18 @@ public class AppMarketTypeController {
     @FuncPermission(value = "应用市场类型列表", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
     public PlatformResult<List<AppMarketTypeDTO>> list() {
         return PlatformResult.success(appMarketTypeConfigDomain.typeList());
+    }
+
+    /**
+     * 按应用类型查询基础配置
+     *
+     * @param appType 应用类型编码
+     * @return 类型基础配置, 未配置时为空
+     */
+    @GetMapping("/config")
+    @FuncPermission(value = "查询应用市场类型基础配置", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    public PlatformResult<AppMarketBaseConfig> config(@RequestParam("appType") Integer appType) {
+        return PlatformResult.success(appMarketTypeConfigDomain.baseConfig(appType));
     }
 
     /**
