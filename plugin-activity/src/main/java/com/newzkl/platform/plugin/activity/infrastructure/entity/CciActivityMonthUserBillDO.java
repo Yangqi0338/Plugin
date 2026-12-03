@@ -55,7 +55,6 @@ public class CciActivityMonthUserBillDO extends BaseDO {
      * @ext 结算周期内本人下单的订单商品金额合计
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(12,2)")
     private Money personalAmount;
 
     /**
@@ -63,7 +62,6 @@ public class CciActivityMonthUserBillDO extends BaseDO {
      * @ext 结算周期内直接下级 (邀请树 depth=1 子节点) 下单的订单商品金额合计
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(12,2)")
     private Money directAmount;
 
     /**
@@ -71,7 +69,6 @@ public class CciActivityMonthUserBillDO extends BaseDO {
      * @ext = 个人业绩 + 直推业绩, 月总销售业绩的分项
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(12,2)")
     private Money teamAmount;
 
     /**
@@ -86,14 +83,12 @@ public class CciActivityMonthUserBillDO extends BaseDO {
      * @ext = 项目月营收 × 分红比例 × 团队业绩占比, 月度任务回填
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(12,2)")
     private Money preSettleCci;
 
     /**
      * 实际结算CCI
      * @ext 结算确认后按占比重算回填, 待结算为空
      */
-    @ColumnType("decimal(12,2)")
     private Money actualSettleCci;
 
     /**

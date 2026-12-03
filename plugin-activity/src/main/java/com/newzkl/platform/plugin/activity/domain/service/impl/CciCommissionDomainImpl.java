@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.activity.domain.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.NumberUtil;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.AccountApi;
+import com.newzkl.platform.base.biz.order.model.enums.OrderTypeEnum;
 import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
@@ -85,7 +86,11 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
         return cciCommissionRecordRepository.updateState(ids, CciActivityEnum.CommissionState.ENTERED);
     }
 
+    /**
+     * 分佣发放 (支付成功事件入口, 支付即挂账)
+     */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int grantCommissions(Long orderId) {
         CciCommissionOrderDTO order = orderApi.commissionBase(orderId);
         if (order == null) {
@@ -109,6 +114,7 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public int grantCommissionsForNode(Long orderId, CciActivityEnum.SettleNode node) {
         if (orderId == null || node == null) {
             log.warn("CCI分佣跳过: 结算节点事件缺少订单ID或节点, orderId={}, node={}", orderId, node);
@@ -145,7 +151,8 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
      * @param order 分佣基础信息 (携订单ID与活动ID)
      */
     private void bindOrderActivity(CciCommissionOrderDTO order) {
-        if (order.getActivityId() == null) {
+        // 活动订单判定读 ext_column1 订单类别 (2=CCI活动单, 字典权威 OrderTypeEnum); 活动ID在 ext_column2
+        if (!OrderTypeEnum.ACTIVITY.getCode().equals(order.getExtColumn1()) || order.getActivityId() == null) {
             return;
         }
         CciActivityAggregateDTO aggregate = cciActivityDomain.detailAggregate(order.getActivityId());
@@ -209,26 +216,17 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
     /**
      * 待入账记录逐条入账并置已入账, 回填订单分佣总额
      *
-     * <p>入账不在建记录事务内, 钱包按记录编号 bizNo 幂等; 单条入账失败留 WAIT_ENTRY
-     * 记 ERROR, 下次节点事件补偿续发; 已入账行跳过</p>
-     *
      * @param order   分佣基础信息
      * @param records 待处理的分佣记录集
      */
     private void creditRecords(CciCommissionOrderDTO order, List<CciCommissionRecordDTO> records) {
-        // 幂等二层: 入账按记录编号 bizNo 幂等, 成功才置已入账; 失败留 WAIT_ENTRY 下轮补偿
         List<Long> enteredIds = new ArrayList<>();
         for (CciCommissionRecordDTO record : records) {
             if (record.getState() == CciActivityEnum.CommissionState.ENTERED) {
                 continue;
             }
-            try {
-                creditRecord(record);
-                enteredIds.add(record.getId());
-            } catch (Exception e) {
-                log.error("CCI分佣入账失败, 留待下次消费补偿: orderNo={}, recordNo={}, generation={}",
-                        order.getOrderNo(), record.getRecordNo(), record.getGeneration(), e);
-            }
+            creditRecord(record);
+            enteredIds.add(record.getId());
         }
         markEntered(enteredIds);
         fillCommissionTotal(order);
@@ -295,7 +293,6 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             return List.of();
         }
         saveRecords(records);
-        // 记录编号由 @BusinessCode 落库生成, 回读取带主键/编号的持久化行
         return listByOrderNo(order.getOrderNo());
     }
 

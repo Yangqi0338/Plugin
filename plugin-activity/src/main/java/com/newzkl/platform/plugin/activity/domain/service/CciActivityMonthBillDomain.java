@@ -48,6 +48,18 @@ public interface CciActivityMonthBillDomain {
     int advanceMonthBill(String billMonth);
 
     /**
+     * 当月周期刷新: 只回填账单汇总行, 个人结算行不生成 (留给下月 1 号月度结算任务)
+     *
+     * <p>与月度结算同口径的全量重算 (窗口 [周期首日 00:00, 次月首日 00:00) 按关联表 create_time),
+     * 回填订单数/商品数/人数/项目月营收与销售总业绩/分红比例/预结算分红, 待结算行才可覆盖;
+     * 账单行缺失 (当月无订单) 空跑, 已结算账单跳过不覆盖</p>
+     *
+     * @param billMonth 结算周期 (yyyy-MM)
+     * @return 回填完成标记 (0 = 空跑或跳过)
+     */
+    int refreshBillSummary(String billMonth);
+
+    /**
      * 结算弹窗查询 (按结算单ID)
      *
      * @param billId 结算单ID (账单行主键)
@@ -58,9 +70,6 @@ public interface CciActivityMonthBillDomain {
     /**
      * 确认结算 (按结算单ID)
      *
-     * <p>实际结算分红 = 调整后最终值 × 账单快照分红比例, 逐人实际结算CCI = 本值按团队业绩占比分摊;
-     * 钱包入账按 bizNo 幂等, 单条失败抛错终止 (账单保持待结算), 重试对已入账行幂等续跑</p>
-     *
      * @param billId 结算单ID (账单行主键)
      * @param adjustedRevenue 调整项目月营收 (调整后最终值, 非增量)
      */
@@ -69,8 +78,6 @@ public interface CciActivityMonthBillDomain {
     /**
      * 账单分页 (billMonth 倒序, 活动类型为展示常量)
      *
-     * @param query 账单查询 (条件只留周期/状态, office-hours 分歧1 裁定)
-     * @return 账单分页
      */
     Page<CciActivityMonthBillDTO> pageBills(CciActivityMonthBillQuery query);
 

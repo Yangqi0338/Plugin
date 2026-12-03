@@ -3,7 +3,6 @@ package com.newzkl.platform.plugin.activity.model.dto;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 
 /**
  * CCI 月度订单聚合数据
@@ -34,7 +33,7 @@ public class CciMonthAggregationDTO implements Serializable {
 
     /**
      * 商品金额合计
-     * @ext 订单关联表 goods_amount 求和, 项目月营收口径
+     * @ext 订单关联表 goods_amount 求和 (bigint 分), 项目月营收口径
      */
-    private BigDecimal goodsAmountTotal;
+    private Long goodsAmountTotal;
 }

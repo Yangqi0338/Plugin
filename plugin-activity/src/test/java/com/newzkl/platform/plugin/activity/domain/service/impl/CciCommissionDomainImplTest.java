@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.activity.domain.service.impl;
 
 import com.newzkl.platform.base.biz.market.domain.adapt.api.AccountApi;
+import com.newzkl.platform.base.biz.order.model.enums.OrderTypeEnum;
 import com.newzkl.platform.plugin.activity.domain.adapt.api.OrderApi;
 import com.newzkl.platform.base.biz.market.domain.adapt.api.PurseApi;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
@@ -28,10 +29,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -151,9 +154,10 @@ class CciCommissionDomainImplTest {
     }
 
     @Test
-    @DisplayName("普通单 (activityId 空): ACK 跳过, 不建记录不入账不回填")
+    @DisplayName("普通单 (ext_column1=1): ACK 跳过, 不建记录不入账不回填不绑定")
     void grantCommissionsShouldSkipPlainOrder() {
         CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setExtColumn1(OrderTypeEnum.NORMAL.getCode());
         order.setActivityId(null);
         when(orderApi.commissionBase(99L)).thenReturn(order);
         when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
@@ -164,6 +168,20 @@ class CciCommissionDomainImplTest {
         verify(accountApi, never()).ancestorChain(eq(REPORTER), anyInt());
         verify(purseApi, never()).purseAdd(anyString(), any(), any(), any(), any());
         verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
+        verify(cciActivityOrderRelationDomain, never()).bind(any());
+    }
+
+    @Test
+    @DisplayName("脏数据防御 (ext_column1=普通单 但 activityId 非空): 不触发活动订单绑定")
+    void bindOrderActivityShouldSkipWhenTypeNotActivityEvenWithActivityId() {
+        CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setExtColumn1(OrderTypeEnum.NORMAL.getCode());
+        order.setActivityId(10L);
+        when(orderApi.commissionBase(99L)).thenReturn(order);
+        when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
+
+        assertEquals(0, cciCommissionDomain.grantCommissions(99L));
+
         verify(cciActivityOrderRelationDomain, never()).bind(any());
     }
 
@@ -263,25 +281,22 @@ class CciCommissionDomainImplTest {
     }
 
     @Test
-    @DisplayName("入账失败该条留 WAIT_ENTRY: markEntered 只含成功行, 回填只含已入账行")
-    void grantCommissionsShouldLeaveFailedRecordWaiting() {
+    @DisplayName("入账失败整笔回滚: 异常上抛, 不置态不回填, 后续行不再尝试 (全部成功才算成功)")
+    void grantCommissionsShouldRollBackOnCreditFailure() {
         List<CciCommissionRecordDTO> existing = List.of(
                 record(1L, "CCR1", 0, 9000L, GEN0_BALANCE, null, CciActivityEnum.CommissionState.WAIT_ENTRY),
                 record(2L, "CCR2", 1, 500L, GEN1_BALANCE, null, CciActivityEnum.CommissionState.WAIT_ENTRY));
         when(orderApi.commissionBase(99L)).thenReturn(order(Money.of("100")));
         when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(existing);
-        markEnteredMutates(existing);
         doThrow(new RuntimeException("钱包不可用")).when(purseApi)
                 .purseAdd(eq("CCR1"), eq(9000L), eq(PurseEnum.Type.BALANCE), eq(PurseEnum.AlterType.COMMISSION), same(GEN0_BALANCE));
 
-        int count = cciCommissionDomain.grantCommissions(99L);
+        assertThrows(RuntimeException.class, () -> cciCommissionDomain.grantCommissions(99L));
 
-        assertEquals(2, count);
-        // 行1 余额入账失败留 WAIT_ENTRY, 行2 正常; 行1 CCI 无奖励不入账
-        verify(cciCommissionRecordRepository).updateState(List.of(2L), CciActivityEnum.CommissionState.ENTERED);
-        ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(99L), balanceCaptor.capture(), any());
-        assertEquals(5.0, balanceCaptor.getValue().getAmount().doubleValue());
+        // 行1 余额入账失败即终止: 不置态不回填, 行2 不再入账; 事务回滚后重试按 bizNo 幂等续跑
+        verify(cciCommissionRecordRepository, never()).updateState(anyList(), any());
+        verify(cciActivityOrderRelationDomain, never()).updateCommissionTotal(any(), any(), any());
+        verify(purseApi, never()).purseAdd(eq("CCR2"), anyLong(), any(), any(), any());
     }
 
     @Test
@@ -549,6 +564,7 @@ class CciCommissionDomainImplTest {
         order.setPayAmount(payAmount);
         order.setBalancePayAmount(Money.of("40.00"));
         order.setCciPayAmount(Money.of("6.00"));
+        order.setExtColumn1(OrderTypeEnum.ACTIVITY.getCode());
         order.setActivityId(10L);
         return order;
     }

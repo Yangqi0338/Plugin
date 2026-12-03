@@ -9,8 +9,6 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-import java.math.BigDecimal;
-
 /**
  * CCI 活动月账单 DAO
  *
@@ -60,12 +58,12 @@ public interface CciActivityMonthBillDAO extends BaseMapper<CciActivityMonthBill
      * @param orderDelta 订单数增量
      * @param goodsDelta 商品数增量
      * @param userDelta 人数增量
-     * @param revenueDelta 项目月营收增量
+     * @param revenueDeltaCent 项目月营收增量 (bigint 分口径)
      * @return 影响行数 (1 = 首建, 2 = 命中累加)
      */
     @Insert("INSERT INTO cci_activity_month_bill "
             + "(id, bill_month, activity_type, settle_order_count, settle_goods_count, settle_user_count, project_revenue, state, del_flag, create_time, update_time) "
-            + "VALUES (#{id}, #{billMonth}, #{activityType}, #{orderDelta}, #{goodsDelta}, #{userDelta}, #{revenueDelta}, 0, 0, NOW(), NOW()) "
+            + "VALUES (#{id}, #{billMonth}, #{activityType}, #{orderDelta}, #{goodsDelta}, #{userDelta}, #{revenueDeltaCent}, 0, 0, NOW(), NOW()) "
             + "ON DUPLICATE KEY UPDATE "
             + "settle_order_count = IF(state = 0, settle_order_count + VALUES(settle_order_count), settle_order_count), "
             + "settle_goods_count = IF(state = 0, settle_goods_count + VALUES(settle_goods_count), settle_goods_count), "
@@ -74,5 +72,5 @@ public interface CciActivityMonthBillDAO extends BaseMapper<CciActivityMonthBill
     int upsertAccumulate(@Param("id") Long id, @Param("billMonth") String billMonth,
                          @Param("activityType") Integer activityType, @Param("orderDelta") int orderDelta,
                          @Param("goodsDelta") int goodsDelta, @Param("userDelta") int userDelta,
-                         @Param("revenueDelta") BigDecimal revenueDelta);
+                         @Param("revenueDeltaCent") Long revenueDeltaCent);
 }

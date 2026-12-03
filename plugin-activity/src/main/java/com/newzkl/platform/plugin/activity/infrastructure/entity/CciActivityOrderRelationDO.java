@@ -9,7 +9,6 @@ import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.dromara.autotable.annotation.ColumnDefault;
-import org.dromara.autotable.annotation.ColumnType;
 import org.dromara.autotable.annotation.Index;
 import org.dromara.autotable.annotation.TableIndex;
 import org.dromara.autotable.annotation.TableIndexes;
@@ -82,7 +81,6 @@ public class CciActivityOrderRelationDO extends BaseDO {
      * @ext 订单应付总额快照 (三方 + CCI + 余额实付), 支付事件绑定时落表, 默认 0
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(10,2)")
     private Money payAmount;
 
     /**
@@ -90,7 +88,6 @@ public class CciActivityOrderRelationDO extends BaseDO {
      * @ext 组合支付时余额科目实付快照, 默认 0
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(10,2)")
     private Money balancePayAmount;
 
     /**
@@ -98,7 +95,6 @@ public class CciActivityOrderRelationDO extends BaseDO {
      * @ext 组合支付时 CCI 科目实付快照, 默认 0 (实扣真源在订单表 cci_pay_amount, 本表为追溯快照)
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(10,2)")
     private Money cciPayAmount;
 
     /**
@@ -106,7 +102,6 @@ public class CciActivityOrderRelationDO extends BaseDO {
      * @ext 月度账单项目月营收口径 (订单 goods_amount), 支付事件绑定时落表, 默认 0
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(10,2)")
     private Money goodsAmount;
 
     /**
@@ -120,7 +115,6 @@ public class CciActivityOrderRelationDO extends BaseDO {
      * @ext 分佣发放后回填, 默认 0
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(10,2)")
     private Money commissionBalanceTotal;
 
     /**
@@ -128,6 +122,5 @@ public class CciActivityOrderRelationDO extends BaseDO {
      * @ext 分佣发放后回填, 默认 0
      */
     @ColumnDefault("0")
-    @ColumnType("decimal(10,2)")
     private Money commissionCciTotal;
 }

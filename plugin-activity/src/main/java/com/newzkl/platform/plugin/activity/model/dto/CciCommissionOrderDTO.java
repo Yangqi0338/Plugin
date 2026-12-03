@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.activity.model.dto;
 
+import com.newzkl.platform.base.biz.order.model.enums.OrderTypeEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import lombok.Data;
@@ -53,8 +54,15 @@ public class CciCommissionOrderDTO implements Serializable {
     private Money cciPayAmount;
 
     /**
+     * 扩展列1 订单类别
+     * @ext 订单表 ext_column1 泛化扩展列透传, 1=普通订单, 2=CCI活动订单
+     *      (字典权威 biz-order {@link OrderTypeEnum}); 活动订单判定以此为准
+     */
+    private Integer extColumn1;
+
+    /**
      * CCI 分销活动ID
-     * @ext 普通单为 null, 分佣编排按 null 跳过
+     * @ext 读订单 ext_column2 (泛化扩展列, 活动ID唯一真源), 普通单为 null
      */
     private Long activityId;
 

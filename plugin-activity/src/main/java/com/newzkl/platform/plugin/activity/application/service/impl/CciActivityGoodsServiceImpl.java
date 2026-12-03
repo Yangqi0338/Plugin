@@ -54,6 +54,11 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
      */
     static final int SELF_GENERATION = 0;
 
+    /**
+     * 直推 (一代) 代际 (对齐 {@code CciCommissionDomainImpl} generation 1 口径)
+     */
+    static final int DIRECT_GENERATION = 1;
+
     private final CciActivityDomain cciActivityDomain;
     private final CciStoreGoodsApi storeGoodsApi;
     private final OrderApi orderApi;
@@ -155,22 +160,23 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
         if (goodsRows.isEmpty()) {
             return List.of();
         }
-        // 已购标识批量取一次 (未登录空集短路), 回填在行装配处
+        // 已购标识批量取一次 (未登录空集短路, 未登录等价未买过全走自返配置), 行装配处按行选配置
         Set<Long> purchasedIds = currentPurchasedGoodsIds(goodsIds);
         Map<Long, CciActivityGoodsShowRes> showMap = new LinkedHashMap<>();
-        // 行按活动分组, 不可用活动的行整组剔除; 第一代奖励配置按活动取一次
+        // 行按活动分组, 不可用活动的行整组剔除; 自返 (gen 0) 与直推 (gen 1) 奖励配置按活动各取一次
         Map<Long, List<CciActivityGoodsDTO>> byActivity = goodsRows.stream()
                 .collect(Collectors.groupingBy(CciActivityGoodsDTO::getActivityId, LinkedHashMap::new, Collectors.toList()));
         byActivity.forEach((activityId, rows) -> {
             if (!cciActivityDomain.checkActivityUsable(activityId)) {
                 return;
             }
-            CciActivityAwardDTO award = selfAward(activityId);
+            CciActivityAwardDTO selfAward = generationAward(activityId, SELF_GENERATION);
+            CciActivityAwardDTO directAward = generationAward(activityId, DIRECT_GENERATION);
             // 行按渠道商分组富化 (活动商品行 channelId 必带, 正常单渠道一组)
             rows.stream()
                     .collect(Collectors.groupingBy(CciActivityGoodsDTO::getChannelId))
                     .forEach((channelId, channelRows) ->
-                            fillChannelRows(activityId, channelId, channelRows, award, purchasedIds, showMap));
+                            fillChannelRows(activityId, channelId, channelRows, selfAward, directAward, purchasedIds, showMap));
         });
         // 输出顺序与入参 goodsIds 一致
         return goodsIds.stream().map(showMap::get).filter(Objects::nonNull).toList();
@@ -178,7 +184,7 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
 
     @Override
     public CciAwardAmountDTO selfAwardAmounts(Long activityId, Money sellPrice) {
-        CciActivityAwardDTO award = selfAward(activityId);
+        CciActivityAwardDTO award = generationAward(activityId, SELF_GENERATION);
         return award == null ? null : calcSelfAward(award, sellPrice);
     }
 
@@ -204,12 +210,14 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
      * @param activityId 活动ID
      * @param channelId 渠道商ID
      * @param channelRows 该渠道的活动商品行
-     * @param award 第一代奖励配置, 可空 (空则 CCI/佣金留空)
+     * @param selfAward 自返 (generation 0) 奖励配置, 可空
+     * @param directAward 直推 (generation 1) 奖励配置, 可空
      * @param purchasedIds 当前登录会员已购铺货行 ID 集
      * @param showMap 输出集 (铺货 SPU 行 ID goodsId → 展示行)
      */
     private void fillChannelRows(Long activityId, Long channelId, List<CciActivityGoodsDTO> channelRows,
-                                 CciActivityAwardDTO award, Set<Long> purchasedIds, Map<Long, CciActivityGoodsShowRes> showMap) {
+                                 CciActivityAwardDTO selfAward, CciActivityAwardDTO directAward,
+                                 Set<Long> purchasedIds, Map<Long, CciActivityGoodsShowRes> showMap) {
         CciChannelGoodsQuery channelQuery = buildChannelQuery(channelRows, null, null);
         channelQuery.setActivityId(activityId);
         channelQuery.setChannelId(channelId);
@@ -231,8 +239,9 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
             res.setActivityId(activityId);
             res.setSkuId(row.getSkuId());
             res.setGoodsState(row.getState());
+            // 角标按行选配置: 买过走直推 (gen 1), 未买过走自返 (gen 0)
+            CciActivityAwardDTO award = purchasedIds.contains(row.getGoodsId()) ? directAward : selfAward;
             fillSelfAward(res, award, vo.getSellPrice());
-            res.setPurchased(purchasedIds.contains(row.getGoodsId()));
             showMap.put(row.getGoodsId(), res);
         }
     }
@@ -278,36 +287,40 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
     }
 
     /**
-     * 取活动第一代 (下单人自返) 奖励配置
+     * 取活动指定代际的奖励配置
      *
      * @param activityId 活动ID
-     * @return 第一代奖励配置, 无配置返回 null
+     * @param generation 代际 (0=自返, 1=直推)
+     * @return 该代际奖励配置, 无配置返回 null
      */
-    private CciActivityAwardDTO selfAward(Long activityId) {
+    private CciActivityAwardDTO generationAward(Long activityId, int generation) {
         CciActivityAggregateDTO aggregate = cciActivityDomain.detailAggregate(activityId);
         if (aggregate == null || CollUtil.isEmpty(aggregate.getAwards())) {
-            log.warn("CCI活动奖励配置缺失, CCI/佣金角标留空: activityId={}", activityId);
+            log.warn("CCI活动奖励配置缺失, CCI/佣金角标按无配置处理: activityId={}", activityId);
             return null;
         }
         return aggregate.getAwards().stream()
-                .filter(item -> item.getGeneration() != null && item.getGeneration() == SELF_GENERATION)
+                .filter(item -> item.getGeneration() != null && item.getGeneration() == generation)
                 .findFirst()
                 .orElse(null);
     }
 
     /**
-     * 按第一代奖励配置回填 CCI 与佣金角标 (按单位折算)
+     * 按已购切换后的代际奖励配置回填 CCI 与佣金角标 (按单位折算)
      *
      * <p>佣金: PERCENT = 销售价 × 比例 / 100, FIXED = 配置金额直接展示; CCI: FIXED = 固定个数,
      * PERCENT = 销售价 × 比例 / 100 作为个数; 折算口径与 {@code CciCommissionDomainImpl} 发放一致
-     * (发放基数是订单实付, 展示基数是销售价, 均为"单价 × 单位口径")</p>
+     * (发放基数是订单实付, 展示基数是销售价, 均为"单价 × 单位口径");
+     * 无对应代际配置时两字段显示 0</p>
      *
      * @param res 展示行
-     * @param award 第一代奖励配置, 可空 (空则 CCI/佣金留空)
+     * @param award 已购切换后的代际奖励配置, 可空 (空则 CCI/佣金为 0)
      * @param sellPrice 商品销售价
      */
     private void fillSelfAward(CciActivityGoodsShowRes res, CciActivityAwardDTO award, Money sellPrice) {
         if (award == null) {
+            res.setCciAmount(Money.ZERO);
+            res.setCommissionAmount(Money.ZERO);
             return;
         }
         CciAwardAmountDTO amounts = calcSelfAward(award, sellPrice);
@@ -316,13 +329,13 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
     }
 
     /**
-     * 按第一代奖励配置算展示奖励金额 (按单位折算)
+     * 按代际奖励配置算展示奖励金额 (按单位折算)
      *
      * <p>佣金: PERCENT = 销售价 × 比例 / 100, FIXED = 配置金额直接展示; CCI: FIXED = 固定个数,
      * PERCENT = 销售价 × 比例 / 100 作为个数; 折算口径与 {@code CciCommissionDomainImpl} 发放一致
      * (发放基数是订单实付, 展示基数是销售价, 均为"单价 × 单位口径")</p>
      *
-     * @param award 第一代奖励配置, 非空
+     * @param award 代际奖励配置, 非空
      * @param sellPrice 商品销售价
      * @return 奖励金额
      */
