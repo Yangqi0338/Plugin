@@ -1,17 +1,18 @@
 package com.newzkl.platform.plugin.appmarket.model.dto;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.Data;
 
 import java.time.LocalDateTime;
 
 /**
- * 应用活动展示/持久化对象
+ * 应用市场应用展示/持久化对象
  *
  * @author noah
  */
 @Data
-public class AppMarketActivityDTO {
+public class AppMarketAppDTO {
 
     /**
      * 主键ID
@@ -24,23 +25,34 @@ public class AppMarketActivityDTO {
     private AppMarketEnum.AppType appType;
 
     /**
-     * 活动名称
+     * 应用名称
      */
     private String name;
 
     /**
+     * 应用说明
+     * @ext 可空, 不限长度
+     */
+    private String description;
+
+    /**
      * 状态
      */
-    private AppMarketEnum.Status status;
+    private CommonEnum.YesOrNo status;
+
+    /**
+     * 生效时间
+     */
+    private LocalDateTime effectiveTime;
 
     /**
      * 详细配置
      */
-    private AppMarketActivityConfig detailConfig;
+    private AppMarketAppDetailConfig detailConfig;
 
     /**
      * 类型基础配置
-     * @ext 仅详情组装返回, 不落活动表
+     * @ext 仅详情组装返回, 不落应用表
      */
     private AppMarketBaseConfig baseConfig;
 

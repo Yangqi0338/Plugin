@@ -1,0 +1,54 @@
+package com.newzkl.platform.plugin.appmarket.domain.adapt.repository;
+
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
+import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
+import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
+
+/**
+ * 应用市场应用仓储
+ *
+ * @author noah
+ */
+public interface AppMarketAppRepository {
+
+    /**
+     * 按主键查询应用
+     *
+     * @param id 应用ID
+     * @return 应用, 不存在返回 null
+     */
+    AppMarketAppDTO get(Long id);
+
+    /**
+     * 新增应用
+     *
+     * @param app 应用
+     * @return 新记录主键
+     */
+    Long save(AppMarketAppDTO app);
+
+    /**
+     * 更新应用
+     *
+     * @param app 应用
+     * @return 影响行数
+     */
+    int update(AppMarketAppDTO app);
+
+    /**
+     * 分页查询应用
+     *
+     * @param query 查询条件
+     * @return 应用分页
+     */
+    Page<AppMarketAppDTO> page(AppMarketAppQuery query);
+
+    /**
+     * 判断指定应用类型下是否已有应用
+     *
+     * @param appType 应用类型
+     * @return 存在返回 true
+     */
+    boolean existsByAppType(AppMarketEnum.AppType appType);
+}
