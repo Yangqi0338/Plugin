@@ -15,7 +15,6 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRoleReward;
 import com.newzkl.platform.plugin.appmarket.model.dto.CciRewardInstallment;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
-import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -374,17 +373,5 @@ class AppMarketAppConfigValidationTest {
                 .getRewardScopes().get(0).getRewardRule().getSnapshot();
         assertEquals(2, snapshot.getCciRules().size());
         assertEquals(0, snapshot.getCciRules().get(0).getRatio().compareTo(new BigDecimal("60")));
-    }
-
-    @Test
-    @DisplayName("分页不组装基础配置")
-    void page_doesNotAssembleBaseConfig() {
-        AppMarketAppQuery query = new AppMarketAppQuery();
-        com.baomidou.mybatisplus.extension.plugins.pagination.Page<AppMarketAppDTO> page =
-                new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>();
-        page.setRecords(List.of(AppMarketAppTestSupport.app(1L, AppMarketEnum.AppType.PARTNER_ORDER, null)));
-        when(appMarketAppRepository.page(query)).thenReturn(page);
-
-        assertNull(appMarketAppDomain.page(query).getRecords().get(0).getBaseConfig());
     }
 }

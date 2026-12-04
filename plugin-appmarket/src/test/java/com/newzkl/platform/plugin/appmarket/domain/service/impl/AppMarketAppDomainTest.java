@@ -10,6 +10,7 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketRew
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketTypeConfigDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketBaseConfig;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
@@ -311,13 +312,25 @@ class AppMarketAppDomainTest {
     }
 
     @Test
-    @DisplayName("分页委托仓储")
-    void page_delegatesToRepository() {
+    @DisplayName("分页转为应用摘要")
+    void page_convertsToListItem() {
         AppMarketAppQuery query = new AppMarketAppQuery();
+        AppMarketAppDTO app = AppMarketAppTestSupport.app(5L, AppMarketEnum.AppType.PARTNER_ORDER,
+                AppMarketAppTestSupport.activityConfig());
+        app.setDescription("活动说明");
         Page<AppMarketAppDTO> page = new Page<>();
+        page.setRecords(List.of(app));
         when(appMarketAppRepository.page(query)).thenReturn(page);
 
-        assertSame(page, appMarketAppDomain.page(query));
+        Page<AppMarketAppListDTO> result = appMarketAppDomain.page(query);
+
+        assertEquals(1, result.getRecords().size());
+        AppMarketAppListDTO item = result.getRecords().get(0);
+        assertEquals(5L, item.getId());
+        assertEquals("应用5", item.getName());
+        assertEquals("活动说明", item.getDescription());
+        assertEquals(AppMarketEnum.AppType.PARTNER_ORDER, item.getAppType());
+        verifyNoInteractions(appMarketAppGoodsRepository);
     }
 
     @Test

@@ -1,9 +1,11 @@
 package com.newzkl.platform.plugin.appmarket.action.controller;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -14,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -82,12 +86,22 @@ class AppMarketAppControllerTest {
     @Test
     @DisplayName("分页委托领域服务")
     void page_delegates() throws Exception {
-        when(appMarketAppDomain.page(any())).thenReturn(new com.baomidou.mybatisplus.extension.plugins.pagination.Page<>());
+        AppMarketAppListDTO item = new AppMarketAppListDTO();
+        item.setId(5L);
+        item.setName("应用A");
+        item.setDescription("活动说明");
+        Page<AppMarketAppListDTO> page = new Page<>();
+        page.setRecords(List.of(item));
+        when(appMarketAppDomain.page(any())).thenReturn(page);
 
         mockMvc.perform(post("/appmarket/app/page")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].id").value(5))
+                .andExpect(jsonPath("$.data.records[0].description").value("活动说明"))
+                .andExpect(jsonPath("$.data.records[0].detailConfig").doesNotExist())
+                .andExpect(jsonPath("$.data.records[0].baseConfig").doesNotExist());
 
         verify(appMarketAppDomain).page(any());
     }

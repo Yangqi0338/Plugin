@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.appmarket.domain.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
 
 import java.time.LocalDateTime;
@@ -46,9 +47,9 @@ public interface AppMarketAppDomain {
      * 分页查询应用
      *
      * @param query 查询条件
-     * @return 应用分页
+     * @return 应用摘要分页
      */
-    Page<AppMarketAppDTO> page(AppMarketAppQuery query);
+    Page<AppMarketAppListDTO> page(AppMarketAppQuery query);
 
     /**
      * 查询应用详情
