@@ -11,7 +11,7 @@ class WxappStoreGoodsChainEvidenceTest {
     @Test
     void anonymousDistributionDetailIsMarkedForChainEvidence() throws NoSuchMethodException {
         assertNotNull(WxappStoreGoodsController.class
-                .getMethod("getDistributionGoodsDetail", Long.class, Long.class, Long.class)
+                .getMethod("getDistributionGoodsDetail", Long.class, Long.class)
                 .getAnnotation(ChainEvidenceView.class));
     }
 

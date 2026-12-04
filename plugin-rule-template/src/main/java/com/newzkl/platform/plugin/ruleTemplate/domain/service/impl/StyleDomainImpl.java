@@ -1,24 +1,21 @@
 package com.newzkl.platform.plugin.ruleTemplate.domain.service.impl;
 
-import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
-import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
-
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
-import com.newzkl.platform.base.common.core.model.exception.PlatformException;
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StoreApi;
-import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTemplateRepository;
+import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleTemplateDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.query.StoreStyleTemplateQuery;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StyleQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleReq;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleUpdateReq;
@@ -26,6 +23,7 @@ import com.newzkl.platform.plugin.ruleTemplate.model.res.StyleRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -79,6 +77,9 @@ public class StyleDomainImpl implements StyleDomain {
         StoreStyleTemplateDTO template = templateDetail(req.getTemplateCode());
         ThrowsException.isTrue(req.getPageType() == null, BaseErrorCode.PARAM, "页面类型不能为空");
 
+        // 目标类型为个人中心页时校验模板下唯一
+        checkMinePageUnique(template.getCode(), req.getPageType(), null);
+
         // 新建独立样式：清主键、绑定模板、置启用态，并把铺货记录解析为SPU集合
         StyleDTO style = TransferUtils.transfer(req, StyleDTO::new);
         style.clear();
@@ -123,6 +124,9 @@ public class StyleDomainImpl implements StyleDomain {
         StyleDTO old = styleRepository.detail(req.getCode());
         ThrowsException.isTrue(old == null, BaseErrorCode.PARAM, "样式不存在");
 
+        // 目标类型为个人中心页时校验模板下唯一（排除自身，允许改出个人中心类型）
+        checkMinePageUnique(old.getTemplateCode(), req.getPageType(), old.getCode());
+
         // 在用状态只由模板发布流程置位，请求里带过来的ACTIVE忽略
         if (req.getState() == StoreStyleEnum.State.ACTIVE) {
             req.setState(null);
@@ -137,6 +141,26 @@ public class StyleDomainImpl implements StyleDomain {
 
         // 更新样式落库
         styleRepository.update(update);
+    }
+
+    /**
+     * 校验模板下个人中心页唯一
+     *
+     * @param templateCode 模板编码
+     * @param pageType 目标页面类型, 非 MINE_PAGE 跳过校验
+     * @param excludeStyleCode 查重时排除的样式编码, 新建场景传 null
+     */
+    private void checkMinePageUnique(String templateCode, StoreStyleEnum.PageType pageType, String excludeStyleCode) {
+        if (pageType != StoreStyleEnum.PageType.MINE_PAGE) {
+            return;
+        }
+        StyleQuery query = new StyleQuery();
+        query.setTemplateCode(templateCode);
+        query.setPageType(pageType);
+        List<StyleDTO> styles = styleRepository.page(query).getRecords();
+        // 排除自身后仍存在个人中心页即冲突
+        boolean exists = styles.stream().anyMatch(style -> !Objects.equals(style.getCode(), excludeStyleCode));
+        ThrowsException.isTrue(exists, BaseErrorCode.PARAM, "该模板已有个人中心页");
     }
 
     /**

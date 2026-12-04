@@ -222,7 +222,10 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
      * {@inheritDoc}
      */
     @Override
-    public StoreStyleAppDetailRes getStyle(Long accountId) {
+    public StoreStyleAppDetailRes getStyle(Long accountId, StoreStyleEnum.PageType pageType) {
+        // 非个人中心页的入参归一化为不传, 保持已上线首页链路行为不变
+        boolean minePage = pageType == StoreStyleEnum.PageType.MINE_PAGE;
+
         Long storeId = null;
         if (SecurityUtils.getClient() == AccountEnum.Client.USER) {
             storeId = storeApi.defaultStoreId(accountId);
@@ -235,8 +238,9 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         StoreStyleTemplateDTO template;
         String styleCode = store.getStyleCode();
         if (StrUtil.isNotBlank(styleCode)) {
+            // 门店绑定首页须为在用(已发布)态, 个人中心页的模板定位口径与取首页一致
             style = styleDomain.getActiveStyle(styleCode);
-            template = ownerTemplate(styleCode);
+            template = style == null ? null : ownerTemplate(styleCode);
         } else {
             StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
             query.setFilter(CommonEnum.YesOrNo.NO);
@@ -244,6 +248,10 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
             query.resetQuerySingle();
             template = CollUtil.getFirst(templateRepository.page(query).getRecords());
             style = template == null ? null : styleRepository.detail(template.getStyleCode());
+        }
+        // 个人中心页改取模板下的个人中心类型页面
+        if (minePage) {
+            style = template == null ? null : mineStyle(template);
         }
         if (style == null) {
             return null;
@@ -270,6 +278,22 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         query.setStyleCode(styleCode);
         query.setFilter(CommonEnum.YesOrNo.NO);
         return CollUtil.getFirst(templateRepository.page(query).getRecords());
+    }
+
+    /**
+     * 查询模板下的个人中心页
+     *
+     * <p>个人中心页不参与发布激活, 不能按在用态过滤, 仅排除停用态</p>
+     *
+     * @param template 归属模板
+     * @return 个人中心样式, 未命中返回 null
+     */
+    private StyleDTO mineStyle(StoreStyleTemplateDTO template) {
+        StyleQuery query = new StyleQuery();
+        query.setTemplateCode(template.getCode());
+        query.setPageType(StoreStyleEnum.PageType.MINE_PAGE);
+        query.setStateNot(StoreStyleEnum.State.DISABLE);
+        return CollUtil.getFirst(styleRepository.page(query).getRecords());
     }
 
 }

@@ -42,7 +42,7 @@ class WxappStyleTemplateControllerTest {
         StoreStyleAppDetailRes style = new StoreStyleAppDetailRes();
         style.setStyleCode("DEFAULT");
         SecurityContextHolder.set(TokenConstants.REQUEST_CLIENT, AccountEnum.Client.USER.getCode());
-        when(templateService.getStyle(null)).thenAnswer(invocation -> {
+        when(templateService.getStyle(null, null)).thenAnswer(invocation -> {
             assertEquals(AccountEnum.Client.USER, SecurityUtils.getClient());
             return style;
         });
@@ -51,7 +51,7 @@ class WxappStyleTemplateControllerTest {
         mockMvc.perform(get("/wxapi/store/styleTemplate/getStyle"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.styleCode").value("DEFAULT"));
-        verify(templateService).getStyle(null);
+        verify(templateService).getStyle(null, null);
     }
 
     private Object newController() {
