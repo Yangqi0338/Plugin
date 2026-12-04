@@ -8,6 +8,7 @@ import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketAppCreateCommand
 import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketAppUpdateCommand;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -66,11 +67,11 @@ public class AppMarketAppController {
      * 应用分页
      *
      * @param query 查询条件
-     * @return 应用分页
+     * @return 应用摘要分页, 不含详细配置
      */
     @PostMapping("/page")
     @FuncPermission(value = "应用市场应用分页", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
-    public PlatformResult<Page<AppMarketAppDTO>> page(@RequestBody AppMarketAppQuery query) {
+    public PlatformResult<Page<AppMarketAppListDTO>> page(@RequestBody AppMarketAppQuery query) {
         return PlatformResult.success(appMarketAppDomain.page(query));
     }
 

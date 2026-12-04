@@ -9,6 +9,7 @@ import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketTypeConfigDo
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
 import org.junit.jupiter.api.BeforeEach;
@@ -209,21 +210,18 @@ class AppMarketAppGoodsTest {
     }
 
     @Test
-    @DisplayName("分页批量回填商品")
-    void page_fillsGoods() {
+    @DisplayName("分页不查询商品关系")
+    void page_doesNotQueryGoods() {
         AppMarketAppQuery query = new AppMarketAppQuery();
         Page<AppMarketAppDTO> page = new Page<>();
         page.setRecords(List.of(AppMarketAppTestSupport.app(1L, AppMarketEnum.AppType.PARTNER_ORDER,
                 AppMarketAppTestSupport.activityConfig())));
         when(appMarketAppRepository.page(query)).thenReturn(page);
-        when(appMarketAppGoodsRepository.listByAppIds(List.of(1L))).thenReturn(List.of(
-                goodsRow(1L, 2L),
-                goodsRow(1L, 1L)));
 
-        Page<AppMarketAppDTO> result = appMarketAppDomain.page(query);
+        Page<AppMarketAppListDTO> result = appMarketAppDomain.page(query);
 
-        assertEquals(List.of(2L, 1L), result.getRecords().get(0).getDetailConfig()
-                .getRewardScopes().get(0).getStoreGoodsIds());
+        assertEquals(1L, result.getRecords().get(0).getId());
+        verifyNoInteractions(appMarketAppGoodsRepository);
     }
 
     @Test

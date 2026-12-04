@@ -176,6 +176,53 @@ public class AppMarketEnum {
         @JsonValue
         private final Integer code;
         private final String value;
+
+        /**
+         * 映射分红条件到权益类型
+         *
+         * <p>分红参与人认定与权益发放共用同一映射, 收敛此处避免口径分叉</p>
+         *
+         * @return 对应权益类型
+         */
+        public RightsType toRightsType() {
+            return this == PARTNER ? RightsType.PARTNER_IDENTITY : RightsType.DIGITAL_STORE_PERMISSION;
+        }
+    }
+
+    /**
+     * 应用订单结算状态
+     *
+     * <p>权益发放不推进该状态, 由后续分佣结算切片推进</p>
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum AppOrderStatus implements IEnum<Integer> {
+        /** 待结算 */
+        PENDING_SETTLE(1, "待结算"),
+        /** 已结算 */
+        SETTLED(2, "已结算"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
+    }
+
+    /**
+     * 权益获得来源方式
+     *
+     * <p>当前仅应用权益发放一种来源, 其他来源后续切片再扩</p>
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum GrantSource implements IEnum<Integer> {
+        /** 应用权益发放 */
+        APP_RIGHTS(1, "应用权益发放"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
     }
 
     /**

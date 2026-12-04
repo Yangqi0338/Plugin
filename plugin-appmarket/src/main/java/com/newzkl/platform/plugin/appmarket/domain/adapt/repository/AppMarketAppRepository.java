@@ -5,6 +5,8 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
 
+import java.util.List;
+
 /**
  * 应用市场应用仓储
  *
@@ -19,6 +21,14 @@ public interface AppMarketAppRepository {
      * @return 应用, 不存在返回 null
      */
     AppMarketAppDTO get(Long id);
+
+    /**
+     * 按主键批量查询应用
+     *
+     * @param ids 应用ID集
+     * @return 应用列表, 无则空列表
+     */
+    List<AppMarketAppDTO> listByIds(List<Long> ids);
 
     /**
      * 新增应用

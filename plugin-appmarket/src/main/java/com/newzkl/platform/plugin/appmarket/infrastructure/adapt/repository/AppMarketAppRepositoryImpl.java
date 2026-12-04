@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import cn.hutool.core.collection.CollUtil;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
@@ -12,6 +13,9 @@ import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
+
+import java.util.Collections;
+import java.util.List;
 
 /**
  * 应用市场应用仓储实现
@@ -27,6 +31,14 @@ public class AppMarketAppRepositoryImpl extends RepositorySupport implements App
     @Override
     public AppMarketAppDTO get(Long id) {
         return TransferUtils.transfer(appMarketAppDAO.selectById(id), AppMarketAppDTO.class);
+    }
+
+    @Override
+    public List<AppMarketAppDTO> listByIds(List<Long> ids) {
+        if (CollUtil.isEmpty(ids)) {
+            return Collections.emptyList();
+        }
+        return TransferUtils.transfers(appMarketAppDAO.selectByIds(ids), AppMarketAppDTO.class);
     }
 
     @Override
