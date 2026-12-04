@@ -365,10 +365,6 @@ public class StoreStyleTemplateDomainImpl implements StoreStyleTemplateDomain {
         // 检查模板可修改：非引用模板，且状态为启用、禁用或活跃
         StoreStyleTemplateDTO template = detail(req.getCode());
         ThrowsException.isTrue(template.getType() == StoreStyleTemplateEnum.Type.REFERENCE, BaseErrorCode.PARAM, "引用模板不可修改");
-        ThrowsException.isTrue(template.getState() != StoreStyleTemplateEnum.State.ENABLE
-                && template.getState() != StoreStyleTemplateEnum.State.DISABLE
-                && template.getState() != StoreStyleTemplateEnum.State.ACTIVE, BaseErrorCode.PARAM, "错误的模板状态");
-
         // 记录原始状态
         StoreStyleTemplateEnum.State originalState = template.getState();
 

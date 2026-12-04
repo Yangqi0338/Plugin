@@ -232,16 +232,18 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
 
         StoreInfoRpcVO store = storeApi.store(storeId);
         StyleDTO style;
+        StoreStyleTemplateDTO template;
         String styleCode = store.getStyleCode();
         if (StrUtil.isNotBlank(styleCode)) {
             style = styleDomain.getActiveStyle(styleCode);
+            template = ownerTemplate(styleCode);
         } else {
             StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
             query.setFilter(CommonEnum.YesOrNo.NO);
             query.setState(StoreStyleTemplateEnum.State.DEFAULT);
             query.resetQuerySingle();
-            StoreStyleTemplateDTO defaultTemplate = CollUtil.getFirst(templateRepository.page(query).getRecords());
-            style = defaultTemplate == null ? null : styleRepository.detail(defaultTemplate.getStyleCode());
+            template = CollUtil.getFirst(templateRepository.page(query).getRecords());
+            style = template == null ? null : styleRepository.detail(template.getStyleCode());
         }
         if (style == null) {
             return null;
@@ -251,7 +253,23 @@ public class StoreStyleTemplateServiceImpl implements StoreStyleTemplateService 
         StoreStyleAppDetailRes transfer = TransferUtils.transfer(style, StoreStyleAppDetailRes.class);
         transfer.setStyleCode(style.getCode());
         transfer.setStyleName(style.getName());
+        transfer.setNavConfig(template == null ? null : template.getNavConfig());
         return transfer;
+    }
+
+    /**
+     * 按首页样式编码查询归属模板
+     *
+     * <p>放行账号过滤, 供小程序兼容响应补回模板级字段</p>
+     *
+     * @param styleCode 模板绑定的首页样式编码
+     * @return 归属模板, 未命中返回 null
+     */
+    private StoreStyleTemplateDTO ownerTemplate(String styleCode) {
+        StoreStyleTemplateQuery query = new StoreStyleTemplateQuery();
+        query.setStyleCode(styleCode);
+        query.setFilter(CommonEnum.YesOrNo.NO);
+        return CollUtil.getFirst(templateRepository.page(query).getRecords());
     }
 
 }
