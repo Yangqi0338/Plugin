@@ -203,60 +203,28 @@ class CciActivityMonthBillDomainImplTest {
         assertEquals(0, byAccount.get(A).getPreSettleCci().getAmount().compareTo(BigDecimal.ZERO));
     }
 
-    // ---------- refreshBillSummary 当月周期刷新 (只回填汇总, 不落个人行) ----------
-
-    @Test
-    @DisplayName("当月刷新只回填汇总列: 销售总业绩/预结算分红落账单, 个人结算行不生成")
-    void refreshBillSummaryOnlyBackfillNoUserRows() {
-        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(waitSettleBill());
-        when(cciActivityOrderRelationRepository.listRevenueWindow(any(), any(), anyLong(), anyInt()))
-                .thenReturn(exampleRows())
-                .thenReturn(List.of());
-        stubExampleTree();
-        when(dictApi.get(anyLong())).thenReturn("{\"monthlyDividendRatio\":5.00}");
-        when(cciActivityOrderRelationRepository.aggregateByWindow(any(), any())).thenReturn(agg(5, "100000"));
-
-        assertEquals(1, domain.refreshBillSummary(BILL_MONTH));
-
-        // 个人结算行完全不动
-        verify(cciActivityMonthUserBillRepository, never()).create(any());
-        verify(cciActivityMonthUserBillRepository, never()).updateStat(anyString(), anyLong(), any(), any(), any(), any(), any());
-        // 汇总回填: 预结算分红 5000, 销售总业绩 = Σ团队业绩 16w (比例不落库)
-        ArgumentCaptor<Money> dividendCaptor = ArgumentCaptor.forClass(Money.class);
-        ArgumentCaptor<Money> totalSalesCaptor = ArgumentCaptor.forClass(Money.class);
-        verify(cciActivityMonthBillRepository).fillDividend(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
-                dividendCaptor.capture(), totalSalesCaptor.capture());
-        assertEquals(0, dividendCaptor.getValue().getAmount().compareTo(new BigDecimal("5000")));
-        assertEquals(0, totalSalesCaptor.getValue().getAmount().compareTo(new BigDecimal("160000")));
-        verify(cciActivityMonthBillRepository).refreshAggregation(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
-                eq(5), any(), any(), any());
-    }
-
-    @Test
-    @DisplayName("当月刷新: 账单行缺失空跑, 已结算账单跳过")
-    void refreshBillSummaryEmptyAndSettledSkipped() {
-        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(null);
-        assertEquals(0, domain.refreshBillSummary(BILL_MONTH));
-        verify(cciActivityOrderRelationRepository, never()).listRevenueWindow(any(), any(), anyLong(), anyInt());
-
-        CciActivityMonthBillDTO settled = waitSettleBill();
-        settled.setState(CciActivityEnum.BillState.SETTLED);
-        when(cciActivityMonthBillRepository.byMonthAndType(BILL_MONTH, CciActivityEnum.ActivityType.CCI)).thenReturn(settled);
-        assertEquals(0, domain.refreshBillSummary(BILL_MONTH));
-        verify(cciActivityOrderRelationRepository, never()).listRevenueWindow(any(), any(), anyLong(), anyInt());
-        verify(cciActivityMonthBillRepository, never()).fillDividend(anyString(), any(), any(), any());
-    }
-
     // ---------- accumulateOnBind 增量累加 ----------
 
     @Test
-    @DisplayName("窗口首单首建累加: 订单/人数/商品数各 +1, 营收累加商品金额")
+    @DisplayName("窗口首单首建累加: 订单/人数/商品数各 +1, 营收累加商品金额, 无上级销售总业绩计个人一份")
     void accumulateOnBindFirstOrderDeltas() {
         stubWindowNoDuplicate();
+        when(accountApi.ancestorChain(eq(A), eq(1))).thenReturn(List.of());
 
         domain.accumulateOnBind(relation(1L, A, "40000"), LocalDateTime.of(2026, 11, 5, 10, 0));
 
-        verifyDeltas(1, 1, 1, "40000");
+        verifyDeltas(1, 1, 1, "40000", "40000");
+    }
+
+    @Test
+    @DisplayName("下单人有直接上级: 销售总业绩计个人与直推两份 (Σ个人 + Σ直推口径)")
+    void accumulateOnBindWithParentSalesDouble() {
+        stubWindowNoDuplicate();
+        when(accountApi.ancestorChain(eq(B1), eq(1))).thenReturn(List.of(A));
+
+        domain.accumulateOnBind(relation(1L, B1, "20000"), LocalDateTime.of(2026, 11, 8, 10, 0));
+
+        verifyDeltas(1, 1, 1, "20000", "40000");
     }
 
     @Test
@@ -264,10 +232,11 @@ class CciActivityMonthBillDomainImplTest {
     void accumulateOnBindExistingBuyerAndSpu() {
         when(cciActivityOrderRelationRepository.existsBuyerInWindow(any(), any(), anyLong(), anyLong())).thenReturn(1);
         when(cciActivityOrderRelationRepository.existsSpuInWindow(any(), any(), anyLong(), anyLong())).thenReturn(1);
+        when(accountApi.ancestorChain(eq(A), eq(1))).thenReturn(List.of());
 
         domain.accumulateOnBind(relation(1L, A, "20000"), LocalDateTime.of(2026, 11, 8, 10, 0));
 
-        verifyDeltas(1, 0, 0, "20000");
+        verifyDeltas(1, 0, 0, "20000", "20000");
     }
 
     @Test
@@ -277,7 +246,7 @@ class CciActivityMonthBillDomainImplTest {
 
         verify(cciActivityOrderRelationRepository, never()).existsBuyerInWindow(any(), any(), anyLong(), anyLong());
         verify(cciActivityOrderRelationRepository, never()).existsSpuInWindow(any(), any(), anyLong(), anyLong());
-        verifyDeltas(1, 0, 0, "0");
+        verifyDeltas(1, 0, 0, "0", "0");
     }
 
     // ---------- settleInfo / settle ----------
@@ -490,11 +459,13 @@ class CciActivityMonthBillDomainImplTest {
         when(cciActivityOrderRelationRepository.existsSpuInWindow(any(), any(), anyLong(), anyLong())).thenReturn(0);
     }
 
-    private void verifyDeltas(int orderDelta, int goodsDelta, int userDelta, String revenue) {
+    private void verifyDeltas(int orderDelta, int goodsDelta, int userDelta, String revenue, String sales) {
         ArgumentCaptor<Money> revenueCaptor = ArgumentCaptor.forClass(Money.class);
+        ArgumentCaptor<Money> salesCaptor = ArgumentCaptor.forClass(Money.class);
         verify(cciActivityMonthBillRepository).accumulateBindDelta(eq(BILL_MONTH), eq(CciActivityEnum.ActivityType.CCI),
-                eq(orderDelta), eq(goodsDelta), eq(userDelta), revenueCaptor.capture());
+                eq(orderDelta), eq(goodsDelta), eq(userDelta), revenueCaptor.capture(), salesCaptor.capture());
         assertEquals(0, revenueCaptor.getValue().getAmount().compareTo(new BigDecimal(revenue)));
+        assertEquals(0, salesCaptor.getValue().getAmount().compareTo(new BigDecimal(sales)));
     }
 
     private CciActivityMonthUserBillDTO user(Long accountId, String ratio, String teamAmount) {

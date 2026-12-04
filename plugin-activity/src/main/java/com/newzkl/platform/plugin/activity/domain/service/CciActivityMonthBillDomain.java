@@ -26,7 +26,8 @@ public interface CciActivityMonthBillDomain {
     /**
      * 订单支付绑定后累加当月账单 (仅首建事件调用)
      *
-     * <p>增量累加非重算: 订单数 +1, 人数/商品数按窗口内是否已出现去重累加, 项目月营收累加订单商品金额;
+     * <p>增量累加非重算: 订单数 +1, 人数/商品数按窗口内是否已出现去重累加, 项目月营收累加订单商品金额,
+     * 销售总业绩累加个人业绩与直推业绩 (有直接上级再加一份商品金额, 与月度任务同口径);
      * 落库走 upsert (行不存在首建即累加, 撞 uk_month_activity 转累加), 已结算行不累加;
      * 竞态导致的少量重复计数由月度任务重算回填纠正</p>
      *
@@ -46,18 +47,6 @@ public interface CciActivityMonthBillDomain {
      * @return 落库个人结算行数 (0 = 空跑或跳过)
      */
     int advanceMonthBill(String billMonth);
-
-    /**
-     * 当月周期刷新: 只回填账单汇总行, 个人结算行不生成 (留给下月 1 号月度结算任务)
-     *
-     * <p>与月度结算同口径的全量重算 (窗口 [周期首日 00:00, 次月首日 00:00) 按关联表 create_time),
-     * 回填订单数/商品数/人数/项目月营收与销售总业绩/分红比例/预结算分红, 待结算行才可覆盖;
-     * 账单行缺失 (当月无订单) 空跑, 已结算账单跳过不覆盖</p>
-     *
-     * @param billMonth 结算周期 (yyyy-MM)
-     * @return 回填完成标记 (0 = 空跑或跳过)
-     */
-    int refreshBillSummary(String billMonth);
 
     /**
      * 结算弹窗查询 (按结算单ID)

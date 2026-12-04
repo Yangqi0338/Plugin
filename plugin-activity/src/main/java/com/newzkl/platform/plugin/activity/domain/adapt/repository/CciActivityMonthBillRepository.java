@@ -42,10 +42,11 @@ public interface CciActivityMonthBillRepository {
      * @param goodsDelta 商品数增量
      * @param userDelta 人数增量
      * @param revenueDelta 项目月营收增量
+     * @param salesDelta 销售总业绩增量 (个人业绩 + 直推业绩)
      * @return 影响行数 (1 = 首建, 2 = 命中累加)
      */
     int accumulateBindDelta(String billMonth, CciActivityEnum.ActivityType activityType,
-                            int orderDelta, int goodsDelta, int userDelta, Money revenueDelta);
+                            int orderDelta, int goodsDelta, int userDelta, Money revenueDelta, Money salesDelta);
 
     /**
      * 重刷汇总列 (订单数/商品数/人数/项目月营收; 仅待结算行, 已结算行不动)
