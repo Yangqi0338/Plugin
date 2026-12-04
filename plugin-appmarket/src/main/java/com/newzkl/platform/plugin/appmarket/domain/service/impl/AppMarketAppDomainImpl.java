@@ -17,6 +17,7 @@ import com.newzkl.platform.plugin.appmarket.domain.service.support.AppMarketRati
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardRuleRef;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardRuleTemplateConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardRuleTemplateDTO;
@@ -32,7 +33,6 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -108,26 +108,8 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
     }
 
     @Override
-    public Page<AppMarketAppDTO> page(AppMarketAppQuery query) {
-        Page<AppMarketAppDTO> page = appMarketAppRepository.page(query);
-        List<AppMarketAppDTO> records = page.getRecords();
-        List<Long> appIds = records.stream()
-                .filter(record -> record.getDetailConfig() != null)
-                .map(AppMarketAppDTO::getId)
-                .toList();
-        if (appIds.isEmpty()) {
-            return page;
-        }
-        Map<Long, List<AppMarketAppGoodsDTO>> rowsByApp = new HashMap<>();
-        for (AppMarketAppGoodsDTO row : appMarketAppGoodsRepository.listByAppIds(appIds)) {
-            rowsByApp.computeIfAbsent(row.getAppId(), key -> new ArrayList<>()).add(row);
-        }
-        for (AppMarketAppDTO record : records) {
-            if (record.getDetailConfig() != null) {
-                fillGoods(record.getDetailConfig(), rowsByApp.getOrDefault(record.getId(), List.of()));
-            }
-        }
-        return page;
+    public Page<AppMarketAppListDTO> page(AppMarketAppQuery query) {
+        return TransferUtils.transferPage(appMarketAppRepository.page(query), AppMarketAppListDTO.class);
     }
 
     @Override

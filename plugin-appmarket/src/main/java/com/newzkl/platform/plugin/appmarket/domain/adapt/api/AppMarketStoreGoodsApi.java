@@ -1,0 +1,22 @@
+package com.newzkl.platform.plugin.appmarket.domain.adapt.api;
+
+import java.util.List;
+
+/**
+ * 铺货商品换算出站端口
+ *
+ * <p>订单商品携带铺货 SKU 行主键, 与应用商品集合的铺货 SPU 行主键口径不同,
+ * 由本端口统一换码, 隔离具体查询来源</p>
+ *
+ * @author noah
+ */
+public interface AppMarketStoreGoodsApi {
+
+    /**
+     * 按铺货行主键批量换算铺货 SPU 行主键
+     *
+     * @param storeGoodsIds 铺货行主键列表 (SKU 行或 SPU 行)
+     * @return 去重后的铺货 SPU 行主键列表, 无有效行返回空列表
+     */
+    List<Long> spuGoodsIdsByStoreGoodsIds(List<Long> storeGoodsIds);
+}

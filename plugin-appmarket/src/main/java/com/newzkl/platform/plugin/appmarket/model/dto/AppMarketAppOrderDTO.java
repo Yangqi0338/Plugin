@@ -1,0 +1,96 @@
+package com.newzkl.platform.plugin.appmarket.model.dto;
+
+import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
+import lombok.Data;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+/**
+ * 应用订单 (订单 × 应用事实)
+ *
+ * @author noah
+ */
+@Data
+public class AppMarketAppOrderDTO {
+
+    /**
+     * 主键ID
+     */
+    private Long id;
+
+    /**
+     * 订单主键
+     */
+    private Long orderId;
+
+    /**
+     * 交易单号
+     */
+    private String orderNo;
+
+    /**
+     * 命中的应用ID
+     */
+    private Long appId;
+
+    /**
+     * 应用类型快照
+     */
+    private AppMarketEnum.AppType appType;
+
+    /**
+     * 下单会员账号 (权益受领人)
+     */
+    private Long accountId;
+
+    /**
+     * 渠道商账号
+     */
+    private Long channelId;
+
+    /**
+     * 门店主键
+     */
+    private Long storeId;
+
+    /**
+     * 该应用命中订单行的货款金额合计
+     * @ext 不含运费/优惠/服务费, 后续奖励基数
+     */
+    private Money goodsAmount;
+
+    /**
+     * 命中明细快照
+     * @ext JSON 列, 每行一个 SKU 订单行
+     */
+    private List<AppMarketAppOrderItemDTO> itemSnapshot;
+
+    /**
+     * 订单来源应用类型
+     * @ext 活动类来源行必填, 模板行为空
+     */
+    private AppMarketEnum.AppType sourceAppType;
+
+    /**
+     * 订单来源应用ID
+     * @ext 活动类来源行必填, 模板行为空
+     */
+    private Long sourceAppId;
+
+    /**
+     * 分佣结算节点快照
+     */
+    private AppMarketEnum.SettlementTime settlementTime;
+
+    /**
+     * 结算状态
+     */
+    private AppMarketEnum.AppOrderStatus status;
+
+    /**
+     * 支付时间
+     */
+    private LocalDateTime payTime;
+}
