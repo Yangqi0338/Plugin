@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.appmarket.application.service.impl;
 import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.appmarket.application.service.AppMarketRewardSettlementService;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppOrderDomain;
+import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketPerformanceDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRewardDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRewardIssueDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRightsGrantDomain;
@@ -27,6 +28,7 @@ import java.util.List;
 public class AppMarketRewardSettlementServiceImpl implements AppMarketRewardSettlementService {
 
     private final AppMarketAppOrderDomain appMarketAppOrderDomain;
+    private final AppMarketPerformanceDomain appMarketPerformanceDomain;
     private final AppMarketRightsGrantDomain appMarketRightsGrantDomain;
     private final AppMarketRewardDomain appMarketRewardDomain;
     private final AppMarketRewardIssueDomain appMarketRewardIssueDomain;
@@ -41,9 +43,10 @@ public class AppMarketRewardSettlementServiceImpl implements AppMarketRewardSett
     public AppMarketAppOrderDTO handlePaySuccess(OrderGoodsSoldEvent event) {
         AppMarketAppOrderDTO appOrder = appMarketAppOrderDomain.handlePaySuccess(event);
         if (appOrder == null) {
-            log.info("[appmarket][reward] 支付成功未命中应用, 仍按库内待结算应用订单结算, orderId={}",
+            log.debug("[appmarket][reward] 支付成功未命中应用, 仍按库内待结算应用订单结算, orderId={}",
                     event.getOrderId());
         } else {
+            appMarketPerformanceDomain.recordPayment(appOrder);
             log.info("[appmarket][reward] 应用订单匹配, orderId={}, appId={}, appType={}, sourceAppId={}, accountId={}, goodsAmount={}, persist={}",
                     event.getOrderId(), appOrder.getAppId(), appOrder.getAppType(), appOrder.getSourceAppId(),
                     appOrder.getAccountId(), appOrder.getGoodsAmount(),

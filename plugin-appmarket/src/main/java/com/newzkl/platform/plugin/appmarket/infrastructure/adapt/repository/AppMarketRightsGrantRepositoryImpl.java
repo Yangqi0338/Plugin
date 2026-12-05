@@ -11,6 +11,9 @@ import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 /**
  * 权益发放台账仓储实现
  *
@@ -63,5 +66,22 @@ public class AppMarketRightsGrantRepositoryImpl extends RepositorySupport implem
         Long count = appMarketRightsGrantDAO.selectCount(new LambdaQueryWrapper<AppMarketRightsGrantDO>()
                 .eq(AppMarketRightsGrantDO::getRightType, rightType));
         return count == null ? 0L : count;
+    }
+
+    /**
+     * 列出指定权益类型在截止时间前获权的账号
+     *
+     * @param rightType 权益类型
+     * @param cutoff 获权时间截止 (不含)
+     * @return 去重账号列表, 无记录返回空列表
+     */
+    @Override
+    public List<Long> listAccountIds(AppMarketEnum.RightsType rightType, LocalDateTime cutoff) {
+        List<AppMarketRightsGrantDO> rows = appMarketRightsGrantDAO.selectList(
+                new LambdaQueryWrapper<AppMarketRightsGrantDO>()
+                        .select(AppMarketRightsGrantDO::getAccountId)
+                        .eq(AppMarketRightsGrantDO::getRightType, rightType)
+                        .lt(AppMarketRightsGrantDO::getGrantTime, cutoff));
+        return rows.stream().map(AppMarketRightsGrantDO::getAccountId).toList();
     }
 }

@@ -3,6 +3,9 @@ package com.newzkl.platform.plugin.appmarket.domain.adapt.repository;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsGrantDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 /**
  * 权益发放台账仓储
  *
@@ -36,4 +39,13 @@ public interface AppMarketRightsGrantRepository {
      * @return 去重账号数, 无记录返回 0
      */
     long countAccounts(AppMarketEnum.RightsType rightType);
+
+    /**
+     * 列出指定权益类型在截止时间前获权的账号
+     *
+     * @param rightType 权益类型
+     * @param cutoff 获权时间截止 (不含)
+     * @return 去重账号列表, 无记录返回空列表
+     */
+    List<Long> listAccountIds(AppMarketEnum.RightsType rightType, LocalDateTime cutoff);
 }
