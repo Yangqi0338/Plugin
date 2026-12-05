@@ -17,7 +17,6 @@ import com.newzkl.platform.plugin.openapi.model.util.SignatureUtil;
 import com.newzkl.platform.plugin.openapi.model.vo.DeveloperRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -102,7 +101,7 @@ public class DeveloperNotifyCompensator implements ThirdPartyCompensator {
 			return false;
 		}
 
-		if (StringUtils.isEmpty(responseBody)) {
+		if (StrUtil.isEmpty(responseBody)) {
 			log.info("响应体为空，判定为通知失败。");
 			return false;
 		}
@@ -121,7 +120,7 @@ public class DeveloperNotifyCompensator implements ThirdPartyCompensator {
 			return false;
 		} catch (Exception e) {
 			log.info("响应体不是有效的 JSON 格式，尝试检查 'ok' 字符串。");
-			if (StringUtils.containsIgnoreCase(responseBody.trim(), "ok")) {
+			if (StrUtil.containsIgnoreCase(responseBody.trim(), "ok")) {
 				log.info("响应体包含 'ok' 字符串，判定为通知成功。");
 				return true;
 			}

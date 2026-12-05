@@ -1,9 +1,10 @@
 package com.newzkl.platform.plugin.wxapp.action.controller;
 
-import com.newzkl.platform.base.biz.goods.action.cmd.RecommendCmd;
+
 import com.newzkl.platform.base.biz.goods.domain.recommend.service.RecommendDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.recommend.RecommendGoodsVO;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
+import com.newzkl.platform.plugin.wxapp.action.cmd.RecommendCmd;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,7 +32,7 @@ public class WxappRecommendController {
      */
     @PostMapping("/recommendList")
     public PlatformResult<List<RecommendGoodsVO>> recommendList(
-            @Validated @RequestBody RecommendCmd.ListCommand command) {
+            @Validated @RequestBody RecommendCmd command) {
         return PlatformResult.success(recommendDomain.recommendList(command.getType()));
     }
 }

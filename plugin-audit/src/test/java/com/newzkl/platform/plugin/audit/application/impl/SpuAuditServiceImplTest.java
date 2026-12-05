@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
+import com.newzkl.platform.base.biz.finance.application.purse.service.GoodsSeatService;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
@@ -51,13 +52,13 @@ class SpuAuditServiceImplTest {
     private GoodsQueryService goodsQueryService;
 
     @Mock
-    private GoodsSeatApi goodsSeatApi;
+    private GoodsSeatService goodsSeatService;
 
     private SpuAuditServiceImpl spuAuditService;
 
     @BeforeEach
     void setUp() {
-        spuAuditService = new SpuAuditServiceImpl(spuDomain, goodsQueryService, goodsSeatApi);
+        spuAuditService = new SpuAuditServiceImpl(spuDomain, goodsQueryService, goodsSeatService);
         // SecurityUtils.getAccountId 以 String 取值后转 Long, 故上下文存字符串
         SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, String.valueOf(SUPPLIER_ID));
     }
@@ -80,9 +81,9 @@ class SpuAuditServiceImplTest {
 
         spuAuditService.submit(SPU_ID);
 
-        InOrder inOrder = inOrder(spuDomain, goodsSeatApi);
+        InOrder inOrder = inOrder(spuDomain, goodsSeatService);
         inOrder.verify(spuDomain).spuSubmit(SPU_ID);
-        inOrder.verify(goodsSeatApi).subGoodsSeatForSpuSubmit(SUPPLIER_ID, SPU_CODE);
+        inOrder.verify(goodsSeatService).supplierSubmitSubGoodsSeat(SUPPLIER_ID, SPU_CODE);
     }
 
     /**
@@ -98,7 +99,7 @@ class SpuAuditServiceImplTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> spuAuditService.submit(SPU_ID));
 
         assertTrue(ex.equalsCode(SpuErrorCode.AUDIT_STATE));
-        verify(goodsSeatApi, never()).subGoodsSeatForSpuSubmit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(goodsSeatService, never()).supplierSubmitSubGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     /**
@@ -112,9 +113,9 @@ class SpuAuditServiceImplTest {
 
         spuAuditService.refuse(SPU_ID, "图片不清晰");
 
-        InOrder inOrder = inOrder(spuDomain, goodsSeatApi);
+        InOrder inOrder = inOrder(spuDomain, goodsSeatService);
         inOrder.verify(spuDomain).spuAuditFail(spu, "图片不清晰");
-        inOrder.verify(goodsSeatApi).addGoodsSeatForAuditFail(SUPPLIER_ID, SPU_CODE);
+        inOrder.verify(goodsSeatService).goodsAuditFailAddGoodsSeat(SUPPLIER_ID, SPU_CODE);
     }
 
     /**
@@ -132,7 +133,7 @@ class SpuAuditServiceImplTest {
                 () -> spuAuditService.refuse(SPU_ID, "图片不清晰"));
 
         assertTrue(ex.equalsCode(SpuErrorCode.AUDIT_STATE));
-        verify(goodsSeatApi, never()).addGoodsSeatForAuditFail(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(goodsSeatService, never()).goodsAuditFailAddGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     /**
@@ -146,9 +147,9 @@ class SpuAuditServiceImplTest {
 
         spuAuditService.stop(SPU_ID);
 
-        InOrder inOrder = inOrder(spuDomain, goodsSeatApi);
+        InOrder inOrder = inOrder(spuDomain, goodsSeatService);
         inOrder.verify(spuDomain).spuAuditStop(spu);
-        inOrder.verify(goodsSeatApi).addGoodsSeatForAuditFail(SUPPLIER_ID, SPU_CODE);
+        inOrder.verify(goodsSeatService).goodsAuditFailAddGoodsSeat(SUPPLIER_ID, SPU_CODE);
     }
 
     /**
@@ -163,8 +164,8 @@ class SpuAuditServiceImplTest {
         spuAuditService.pass(SPU_ID, Map.of());
 
         verify(spuDomain).spuAuditSuccess(spu, Map.of());
-        verify(goodsSeatApi, never()).subGoodsSeatForSpuSubmit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        verify(goodsSeatApi, never()).addGoodsSeatForAuditFail(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(goodsSeatService, never()).supplierSubmitSubGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(goodsSeatService, never()).goodsAuditFailAddGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     /**

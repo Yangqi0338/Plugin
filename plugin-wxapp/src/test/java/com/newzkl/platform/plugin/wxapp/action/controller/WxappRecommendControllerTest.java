@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.wxapp.action.controller;
 
-import com.newzkl.platform.base.biz.goods.action.cmd.RecommendCmd;
 import com.newzkl.platform.base.biz.goods.domain.recommend.service.RecommendDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.recommend.RecommendGoodsVO;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.RecommendEnum;

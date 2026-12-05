@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.wxapp.action.controller;
 
-import com.newzkl.platform.base.biz.content.action.config.BannerProperties;
+
 import com.newzkl.platform.base.biz.content.domain.service.BannerDomain;
 import com.newzkl.platform.base.biz.content.model.query.BannerQuery;
 import com.newzkl.platform.base.biz.content.model.res.BannerRes;
@@ -23,7 +23,6 @@ import java.util.List;
 public class WxappBannerController {
 
     private final BannerDomain bannerDomain;
-    private final BannerProperties bannerProperties;
 
     /**
      * 查询已启用轮播图
@@ -33,7 +32,6 @@ public class WxappBannerController {
      */
     @PostMapping("/list")
     public PlatformResult<List<BannerRes>> list(@Valid @RequestBody BannerQuery query) {
-        return PlatformResult.success(bannerDomain.listEnabled(query.getBizType(),
-                bannerProperties.maxEnabledCount(query.getBizType())));
+        return PlatformResult.success(bannerDomain.listEnabled(query.getBizType()));
     }
 }
