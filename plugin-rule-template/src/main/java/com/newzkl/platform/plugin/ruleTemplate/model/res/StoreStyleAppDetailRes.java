@@ -41,6 +41,10 @@ public class StoreStyleAppDetailRes extends BaseDTO {
      */
     private String styleContent;
     /**
+     * 导航配置 (前端生成的 JSON 字符串, 原样存储)
+     */
+    private String navConfig;
+    /**
      * 商品ID集合
      */
     private List<Long> goodsIdList;

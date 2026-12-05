@@ -11,6 +11,7 @@ import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleAppDetailRes;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleTemplateAppRes;
 import java.util.List;
@@ -181,18 +182,21 @@ public class StoreStyleTemplateController {
     }
 
     /**
-     * 查询当前账号的已发布首页样式
+     * 查询当前账号门店的页面样式
      *
      * <p>会员取绑定的默认门店，渠道商取自身门店；未绑定样式编码时沿用历史 DEFAULT 兜底
-     * 保留无入参及历史响应字段，styleContent 仍为 JSON 字符串</p>
+     * pageType 不传或非 MINE_PAGE 时取已发布首页, 行为与历史一致, 传 MINE_PAGE 取同模板下的个人中心页
+     * styleContent 仍为 JSON 字符串</p>
      *
      * <p>主数据 Style，副数据 StoreStyleTemplate（兼容名称、描述及关联编码，无再关联）</p>
      *
-     * @return 门店首页样式；未找到可用样式时数据为空
+     * @param pageType 页面类型, 可选
+     * @return 门店页面样式；未找到可用样式时数据为空
      */
     @GetMapping("/getStyle")
-    public PlatformResult<StoreStyleAppDetailRes> getStyle() {
-        return PlatformResult.success(templateService.getStyle(SecurityUtils.getAccountId()));
+    public PlatformResult<StoreStyleAppDetailRes> getStyle(
+            @RequestParam(required = false) StoreStyleEnum.PageType pageType) {
+        return PlatformResult.success(templateService.getStyle(SecurityUtils.getAccountId(), pageType));
     }
 
     /**
