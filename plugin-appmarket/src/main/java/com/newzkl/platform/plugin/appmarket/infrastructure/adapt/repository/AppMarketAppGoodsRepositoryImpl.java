@@ -44,16 +44,6 @@ public class AppMarketAppGoodsRepositoryImpl extends RepositorySupport implement
     }
 
     @Override
-    public List<AppMarketAppGoodsDTO> listByGoodsIds(List<Long> goodsIds) {
-        if (goodsIds == null || goodsIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-        LambdaQueryWrapper<AppMarketAppGoodsDO> wrapper = new LambdaQueryWrapper<AppMarketAppGoodsDO>()
-                .in(AppMarketAppGoodsDO::getGoodsId, goodsIds);
-        return TransferUtils.transfers(appMarketAppGoodsDAO.selectList(wrapper), AppMarketAppGoodsDTO.class);
-    }
-
-    @Override
     public int deleteByAppId(Long appId) {
         LambdaQueryWrapper<AppMarketAppGoodsDO> wrapper = new LambdaQueryWrapper<AppMarketAppGoodsDO>()
                 .eq(AppMarketAppGoodsDO::getAppId, appId);

@@ -66,4 +66,19 @@ public class AppMarketAppRepositoryImpl extends RepositorySupport implements App
                 .eq(AppMarketAppDO::getAppType, appType));
         return count != null && count > 0;
     }
+
+    /**
+     * 查询指定时点生效的模板应用
+     *
+     * @param at 判定时点
+     * @return 模板应用列表, 无则空列表
+     */
+    @Override
+    public List<AppMarketAppDTO> listEffectiveTemplates(java.time.LocalDateTime at) {
+        List<AppMarketAppDO> rows = appMarketAppDAO.selectList(new LambdaQueryWrapper<AppMarketAppDO>()
+                .eq(AppMarketAppDO::getAppType, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE)
+                .eq(AppMarketAppDO::getStatus, com.newzkl.platform.base.common.core.model.enums.CommonEnum.YesOrNo.YES)
+                .le(AppMarketAppDO::getEffectiveTime, at));
+        return TransferUtils.transfers(rows, AppMarketAppDTO.class);
+    }
 }

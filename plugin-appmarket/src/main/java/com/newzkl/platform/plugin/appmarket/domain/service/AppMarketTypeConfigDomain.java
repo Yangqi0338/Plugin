@@ -1,10 +1,7 @@
 package com.newzkl.platform.plugin.appmarket.domain.service;
 
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketBaseConfig;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketTypeDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
-
-import java.util.List;
 
 /**
  * 应用类型基础配置领域服务
@@ -12,13 +9,6 @@ import java.util.List;
  * @author noah
  */
 public interface AppMarketTypeConfigDomain {
-
-    /**
-     * 查询全部应用类型及其基础配置
-     *
-     * @return 应用类型列表, 未配置的类型基础配置为空
-     */
-    List<AppMarketTypeDTO> typeList();
 
     /**
      * 查询类型基础配置

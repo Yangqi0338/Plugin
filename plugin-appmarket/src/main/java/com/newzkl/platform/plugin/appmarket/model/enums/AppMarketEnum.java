@@ -265,6 +265,42 @@ public class AppMarketEnum {
     }
 
     /**
+     * 发放奖励类型
+     *
+     * <p>与分佣/权益的奖励类型不同, 按受益人实际到账形态区分</p>
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum RewardKind implements IEnum<Integer> {
+        /** 金豆 */
+        JINDOU(1, "金豆"),
+        /** CCI 币 */
+        CCI(2, "CCI"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
+    }
+
+    /**
+     * 发放计划状态
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum PlanStatus implements IEnum<Integer> {
+        /** 待发放 */
+        PENDING_ISSUE(1, "待发放"),
+        /** 已发放 */
+        ISSUED(2, "已发放"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
+    }
+
+    /**
      * 售后限制编码
      *
      * <p>与一期 CciRefundFlags 的四项对齐: noCancel/noRefundOnly/noExchange/noReturnRefund;

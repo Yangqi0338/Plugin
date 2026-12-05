@@ -6,7 +6,6 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketTyp
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketBaseConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRoleAward;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketTypeConfigDTO;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketTypeDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -23,7 +22,6 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -301,27 +299,6 @@ class AppMarketTypeConfigDomainTest {
 
         verify(appMarketTypeConfigRepository).save(argThat(dto ->
                 dto.getBaseConfig().getDividendCondition() == AppMarketEnum.DividendCondition.STORE_OWNER));
-    }
-
-    @Test
-    @DisplayName("类型列表返回三类及已配置基础配置")
-    void typeList_returnsThreeTypesWithConfigs() {
-        AppMarketTypeConfigDTO partner = new AppMarketTypeConfigDTO();
-        partner.setAppType(AppMarketEnum.AppType.PARTNER_ORDER);
-        partner.setBaseConfig(config("5", "生态共建回馈激励"));
-        when(appMarketTypeConfigRepository.getByAppType(AppMarketEnum.AppType.PARTNER_ORDER)).thenReturn(partner);
-        when(appMarketTypeConfigRepository.getByAppType(AppMarketEnum.AppType.ONLINE_STORE_OWNER)).thenReturn(null);
-        when(appMarketTypeConfigRepository.getByAppType(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE)).thenReturn(null);
-
-        List<AppMarketTypeDTO> result = appMarketTypeConfigDomain.typeList();
-
-        assertEquals(3, result.size());
-        assertEquals(AppMarketEnum.AppType.PARTNER_ORDER, result.get(0).getAppType());
-        assertTrue(result.get(0).getBaseConfig().getMonthlyDividendRatio().compareTo(new BigDecimal("5")) == 0);
-        assertEquals(AppMarketEnum.AppType.ONLINE_STORE_OWNER, result.get(1).getAppType());
-        assertNull(result.get(1).getBaseConfig());
-        assertEquals(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, result.get(2).getAppType());
-        assertNull(result.get(2).getBaseConfig());
     }
 
     @Test

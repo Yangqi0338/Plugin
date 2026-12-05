@@ -2,7 +2,9 @@ package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.store.facade.StoreFacade;
 import com.newzkl.platform.base.biz.store.facade.model.StoreChannelRpcQuery;
+import com.newzkl.platform.base.biz.store.facade.model.StoreInfoRpcVO;
 import com.newzkl.platform.base.biz.store.facade.model.StoreRegisterReq;
+import com.newzkl.platform.base.biz.store.facade.model.StoreRpcQuery;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import org.springframework.stereotype.Service;
@@ -27,6 +29,21 @@ public class AppMarketStoreApiImpl implements AppMarketStoreApi {
     @Override
     public boolean storeExists(Long channelId) {
         return storeFacade.storeByChannelId(StoreChannelRpcQuery.of(channelId)) != null;
+    }
+
+    /**
+     * 查询门店归属账号
+     *
+     * @param storeId 门店主键
+     * @return 门店归属账号ID, 门店不存在或无归属返回 null
+     */
+    @Override
+    public Long storeOwnerId(Long storeId) {
+        if (storeId == null) {
+            return null;
+        }
+        StoreInfoRpcVO store = storeFacade.storeById(StoreRpcQuery.of(storeId));
+        return store == null ? null : store.getChannelId();
     }
 
     /**
