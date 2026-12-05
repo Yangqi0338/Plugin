@@ -4,6 +4,7 @@ import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldEvent;
 import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldItem;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketGoodsRegionApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
@@ -27,13 +28,10 @@ import org.mockito.quality.Strictness;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Map;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -75,6 +73,8 @@ class AppMarketAppOrderDomainTest {
     private AppMarketAppGoodsRepository appMarketAppGoodsRepository;
     @Mock
     private AppMarketAppOrderRepository appMarketAppOrderRepository;
+    @Mock
+    private AppMarketGoodsRegionApi appMarketGoodsRegionApi;
 
     @InjectMocks
     private AppMarketAppOrderDomainImpl appMarketAppOrderDomain;
@@ -93,12 +93,11 @@ class AppMarketAppOrderDomainTest {
                 .thenReturn(List.of(goodsRow(APP_ID, 9001L), goodsRow(APP_ID, 9002L)));
         when(appMarketAppOrderRepository.save(any())).thenReturn(90001L);
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO order = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "{\"appId\":" + APP_ID + "}",
                         item(1L, 9001L, "50.00"), item(2L, 9002L, "30.00")));
 
-        assertEquals(1, result.size());
-        AppMarketAppOrderDTO order = result.get(0);
+        assertNotNull(order);
         assertEquals(90001L, order.getId());
         assertEquals(APP_ID, order.getAppId());
         assertEquals(AppMarketEnum.AppType.PARTNER_ORDER, order.getAppType());
@@ -126,14 +125,14 @@ class AppMarketAppOrderDomainTest {
                 .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1)));
         when(appMarketAppGoodsRepository.listByAppId(APP_ID))
                 .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
-        when(appMarketAppGoodsRepository.listByGoodsIds(anyList())).thenReturn(List.of());
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "{\"appId\":" + APP_ID + "}",
                         item(1L, 9001L, "50.00"), item(2L, 9999L, "30.00")));
 
-        assertTrue(result.isEmpty());
+        assertNull(result);
         verify(appMarketAppOrderRepository, never()).save(any());
+        verify(appMarketAppRepository, never()).listEffectiveTemplates(any());
     }
 
     @Test
@@ -141,13 +140,13 @@ class AppMarketAppOrderDomainTest {
     void handlePaySuccess_activityDisabled_skips() {
         when(appMarketAppRepository.get(APP_ID))
                 .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.NO, PAY_TIME.minusDays(1)));
-        when(appMarketAppGoodsRepository.listByGoodsIds(anyList())).thenReturn(List.of());
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
 
-        assertTrue(result.isEmpty());
+        assertNull(result);
         verify(appMarketAppOrderRepository, never()).save(any());
+        verify(appMarketAppRepository, never()).listEffectiveTemplates(any());
     }
 
     @Test
@@ -155,12 +154,11 @@ class AppMarketAppOrderDomainTest {
     void handlePaySuccess_activityNotEffectiveAtPayTime_skips() {
         when(appMarketAppRepository.get(APP_ID))
                 .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.plusMinutes(1)));
-        when(appMarketAppGoodsRepository.listByGoodsIds(anyList())).thenReturn(List.of());
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
 
-        assertTrue(result.isEmpty());
+        assertNull(result);
     }
 
     @Test
@@ -171,39 +169,40 @@ class AppMarketAppOrderDomainTest {
         when(appMarketAppGoodsRepository.listByAppId(APP_ID))
                 .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
 
-        assertEquals(1, result.size());
+        assertNotNull(result);
     }
 
     @Test
-    @DisplayName("来源参数非法: 活动类不匹配")
+    @DisplayName("来源参数非法: 活动订单不匹配, 也不回落模板")
     void handlePaySuccess_invalidSourceParam_skipsActivity() {
-        when(appMarketAppGoodsRepository.listByGoodsIds(anyList())).thenReturn(List.of());
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "oops", item(1L, 9001L, "50.00")));
 
-        assertTrue(result.isEmpty());
+        assertNull(result);
         verify(appMarketAppRepository, never()).get(any());
+        verify(appMarketAppRepository, never()).listEffectiveTemplates(any());
     }
 
     @Test
-    @DisplayName("无业务类型: 活动类不匹配, 模板照常按商品命中")
+    @DisplayName("无业务类型: 活动类不匹配, 模板按商品区间命中")
     void handlePaySuccess_noBizType_templateMatched() {
-        when(appMarketAppGoodsRepository.listByGoodsIds(List.of(9001L, 9002L, 9003L)))
-                .thenReturn(List.of(goodsRow(TEMPLATE_APP_ID, 9001L), goodsRow(TEMPLATE_APP_ID, 9002L)));
-        when(appMarketAppRepository.listByIds(List.of(TEMPLATE_APP_ID)))
-                .thenReturn(List.of(app(TEMPLATE_APP_ID, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE,
-                        CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1))));
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME))
+                .thenReturn(List.of(templateApp(PAY_TIME.minusDays(1),
+                        AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL)));
+        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        when(appMarketGoodsRegionApi.regionOf(9002L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        when(appMarketGoodsRegionApi.regionOf(9003L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED);
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event(null, null,
                         item(1L, 9001L, "50.00"), item(2L, 9002L, "30.00"), item(3L, 9003L, "20.00")));
 
-        assertEquals(1, result.size());
-        AppMarketAppOrderDTO order = result.get(0);
+        assertNotNull(result);
+        AppMarketAppOrderDTO order = result;
         assertEquals(TEMPLATE_APP_ID, order.getAppId());
         assertEquals(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, order.getAppType());
         assertAmount("80", order.getGoodsAmount());
@@ -214,46 +213,37 @@ class AppMarketAppOrderDomainTest {
     }
 
     @Test
-    @DisplayName("来源应用与模板应用同单命中: 各落一行")
-    void handlePaySuccess_activityAndTemplate_bothRecorded() {
+    @DisplayName("活动来源订单: 只落活动应用订单, 不再匹配模板应用")
+    void handlePaySuccess_activityOrder_notTemplateMatched() {
         when(appMarketAppRepository.get(APP_ID))
                 .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1)));
         when(appMarketAppGoodsRepository.listByAppId(APP_ID))
                 .thenReturn(List.of(goodsRow(APP_ID, 9001L), goodsRow(APP_ID, 9002L)));
-        when(appMarketAppGoodsRepository.listByGoodsIds(List.of(9001L, 9002L)))
-                .thenReturn(List.of(goodsRow(TEMPLATE_APP_ID, 9001L)));
-        when(appMarketAppRepository.listByIds(List.of(TEMPLATE_APP_ID)))
-                .thenReturn(List.of(app(TEMPLATE_APP_ID, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE,
-                        CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1))));
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "{\"appId\":" + APP_ID + "}",
                         item(1L, 9001L, "50.00"), item(2L, 9002L, "30.00")));
 
-        assertEquals(2, result.size());
-        Map<Long, AppMarketAppOrderDTO> byAppId = result.stream()
-                .collect(Collectors.toMap(AppMarketAppOrderDTO::getAppId, Function.identity()));
-        assertAmount("80", byAppId.get(APP_ID).getGoodsAmount());
-        assertEquals(APP_ID, byAppId.get(APP_ID).getSourceAppId());
-        assertAmount("50", byAppId.get(TEMPLATE_APP_ID).getGoodsAmount());
-        assertEquals(1, byAppId.get(TEMPLATE_APP_ID).getItemSnapshot().size());
-        verify(appMarketAppOrderRepository).save(byAppId.get(APP_ID));
-        verify(appMarketAppOrderRepository).save(byAppId.get(TEMPLATE_APP_ID));
+        assertNotNull(result);
+        assertEquals(APP_ID, result.getAppId());
+        assertAmount("80", result.getGoodsAmount());
+        verify(appMarketAppRepository, never()).listEffectiveTemplates(any());
+        verify(appMarketGoodsRegionApi, never()).regionOf(anyLong());
+        verify(appMarketAppOrderRepository).save(result);
     }
 
     @Test
     @DisplayName("模板应用停用: 不处理")
     void handlePaySuccess_templateDisabled_skips() {
-        when(appMarketAppGoodsRepository.listByGoodsIds(anyList()))
-                .thenReturn(List.of(goodsRow(TEMPLATE_APP_ID, 9001L)));
-        when(appMarketAppRepository.listByIds(List.of(TEMPLATE_APP_ID)))
-                .thenReturn(List.of(app(TEMPLATE_APP_ID, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE,
-                        CommonEnum.YesOrNo.NO, PAY_TIME.minusDays(1))));
+        AppMarketAppDTO disabled = templateApp(PAY_TIME.minusDays(1),
+                AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        disabled.setStatus(CommonEnum.YesOrNo.NO);
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME)).thenReturn(List.of(disabled));
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event(null, null, item(1L, 9001L, "50.00")));
 
-        assertTrue(result.isEmpty());
+        assertNull(result);
         verify(appMarketAppOrderRepository, never()).save(any());
     }
 
@@ -264,14 +254,13 @@ class AppMarketAppOrderDomainTest {
                 .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1)));
         when(appMarketAppGoodsRepository.listByAppId(APP_ID))
                 .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
-        when(appMarketAppGoodsRepository.listByGoodsIds(anyList())).thenReturn(List.of());
         when(appMarketAppOrderRepository.exists(ORDER_ID, APP_ID)).thenReturn(true);
 
-        List<AppMarketAppOrderDTO> result = appMarketAppOrderDomain.handlePaySuccess(
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
                 event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
 
-        assertEquals(1, result.size());
-        assertNull(result.get(0).getId());
+        assertNotNull(result);
+        assertNull(result.getId());
         verify(appMarketAppOrderRepository, never()).save(any());
     }
 
@@ -295,6 +284,101 @@ class AppMarketAppOrderDomainTest {
         assertEquals(9201L, item.getSkuId());
         assertEquals(1, item.getCount());
         assertAmount("50", item.getGoodsAmount());
+    }
+
+    @Test
+    @DisplayName("纯普通区间模板: 无指定商品关系也命中")
+    void handlePaySuccess_pureRegionTemplate_hit() {
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME))
+                .thenReturn(List.of(templateApp(PAY_TIME.minusDays(1),
+                        AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL)));
+        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00")));
+
+        assertNotNull(result);
+        assertEquals(TEMPLATE_APP_ID, result.getAppId());
+        assertAmount("50", result.getGoodsAmount());
+    }
+
+    @Test
+    @DisplayName("授权类型缺失: 双区间模板按普通区间命中")
+    void handlePaySuccess_authorizedMissing_normalFallback() {
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME))
+                .thenReturn(List.of(templateApp(PAY_TIME.minusDays(1),
+                        AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL,
+                        AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED)));
+        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00")));
+
+        assertNotNull(result);
+    }
+
+    @Test
+    @DisplayName("双区间行合并一条应用订单")
+    void handlePaySuccess_dualRegions_mergedSingleOrder() {
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME))
+                .thenReturn(List.of(templateApp(PAY_TIME.minusDays(1),
+                        AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL,
+                        AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED)));
+        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED);
+        when(appMarketGoodsRegionApi.regionOf(9002L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00"), item(2L, 9002L, "30.00")));
+
+        assertNotNull(result);
+        assertAmount("80", result.getGoodsAmount());
+        assertEquals(2, result.getItemSnapshot().size());
+    }
+
+    @Test
+    @DisplayName("模板未生效: 不命中")
+    void handlePaySuccess_templateNotEffective_notHit() {
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME)).thenReturn(List.of());
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00")));
+
+        assertNull(result);
+        verify(appMarketGoodsRegionApi, never()).regionOf(anyLong());
+    }
+
+    @Test
+    @DisplayName("多模板返回: 当期只取第一条模板参与匹配")
+    void handlePaySuccess_multipleTemplates_usesFirst() {
+        AppMarketAppDTO first = templateApp(PAY_TIME.minusDays(1),
+                AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        first.setId(301L);
+        AppMarketAppDTO second = templateApp(PAY_TIME.minusDays(1),
+                AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        second.setId(302L);
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME)).thenReturn(List.of(first, second));
+        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00")));
+
+        assertNotNull(result);
+        assertEquals(301L, result.getAppId());
+    }
+
+    private AppMarketAppDTO templateApp(LocalDateTime effectiveTime, AppMarketEnum.RewardScopeType... scopeTypes) {
+        AppMarketAppDTO app = app(TEMPLATE_APP_ID, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE,
+                CommonEnum.YesOrNo.YES, effectiveTime);
+        AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
+        config.setSettlementTime(AppMarketEnum.SettlementTime.SETTLED);
+        config.setRewardScopes(java.util.Arrays.stream(scopeTypes).map(scopeType -> {
+            com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig scope =
+                    new com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig();
+            scope.setScopeType(scopeType);
+            return scope;
+        }).toList());
+        app.setDetailConfig(config);
+        return app;
     }
 
     private void assertAmount(String yuan, Money money) {

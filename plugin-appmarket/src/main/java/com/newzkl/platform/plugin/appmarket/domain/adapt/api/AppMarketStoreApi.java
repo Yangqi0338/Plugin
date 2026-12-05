@@ -18,6 +18,14 @@ public interface AppMarketStoreApi {
     boolean storeExists(Long channelId);
 
     /**
+     * 查询门店归属账号
+     *
+     * @param storeId 门店主键
+     * @return 门店归属账号ID, 门店不存在或无归属返回 null
+     */
+    Long storeOwnerId(Long storeId);
+
+    /**
      * 为渠道商开通门店
      *
      * @param channelId 渠道商账号ID

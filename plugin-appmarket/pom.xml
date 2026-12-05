@@ -48,6 +48,21 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-account-facade</artifactId>
         </dependency>
+        <!-- 结算完成事件按结算单反查订单 (订单域门面) -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-order-facade</artifactId>
+        </dependency>
+        <!-- CCI 换算领域 (单模块插件按规范直接引用 biz domain) -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-finance-domain</artifactId>
+        </dependency>
+        <!-- XXL-Job 兜底任务 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base.core</groupId>
+            <artifactId>core-job-infrastructure</artifactId>
+        </dependency>
         <dependency>
             <groupId>cn.hutool</groupId>
             <artifactId>hutool-all</artifactId>

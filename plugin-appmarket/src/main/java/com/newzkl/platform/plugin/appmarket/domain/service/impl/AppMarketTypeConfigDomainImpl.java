@@ -10,7 +10,6 @@ import com.newzkl.platform.plugin.appmarket.domain.service.support.AppMarketRati
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketBaseConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRoleAward;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketTypeConfigDTO;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketTypeDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -31,21 +30,6 @@ import java.util.Map;
 public class AppMarketTypeConfigDomainImpl implements AppMarketTypeConfigDomain {
 
     private final AppMarketTypeConfigRepository appMarketTypeConfigRepository;
-
-    @Override
-    public List<AppMarketTypeDTO> typeList() {
-        List<AppMarketTypeDTO> result = new ArrayList<>();
-        for (AppMarketEnum.AppType appType : AppMarketEnum.AppType.values()) {
-            AppMarketTypeDTO dto = new AppMarketTypeDTO();
-            dto.setAppType(appType);
-            AppMarketTypeConfigDTO config = appMarketTypeConfigRepository.getByAppType(appType);
-            if (config != null) {
-                dto.setBaseConfig(config.getBaseConfig());
-            }
-            result.add(dto);
-        }
-        return result;
-    }
 
     @Override
     public AppMarketBaseConfig baseConfig(AppMarketEnum.AppType appType) {
