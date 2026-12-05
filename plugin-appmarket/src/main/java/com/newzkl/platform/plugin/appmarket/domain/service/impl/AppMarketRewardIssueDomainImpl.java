@@ -80,7 +80,7 @@ public class AppMarketRewardIssueDomainImpl implements AppMarketRewardIssueDomai
             }
         } else {
             Money quantity = plan.getCciQuantity();
-            if (quantity == null) {
+            if (Money.isNull(quantity)) {
                 quantity = convertCci(plan, issuedTime);
                 plan.setCciQuantity(quantity);
             }

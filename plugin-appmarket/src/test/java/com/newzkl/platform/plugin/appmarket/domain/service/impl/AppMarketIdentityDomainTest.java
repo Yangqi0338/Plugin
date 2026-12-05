@@ -14,6 +14,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -42,6 +45,8 @@ class AppMarketIdentityDomainTest {
     private static final Long APP_ID = 88L;
     /** 订单ID */
     private static final Long ORDER_ID = 7001L;
+    /** 获权截止时间 */
+    private static final LocalDateTime CUTOFF = LocalDateTime.of(2026, 12, 1, 0, 0);
 
     @Mock
     private AppMarketRightsGrantRepository appMarketRightsGrantRepository;
@@ -62,6 +67,27 @@ class AppMarketIdentityDomainTest {
         when(appMarketRightsGrantRepository.exists(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY))
                 .thenReturn(false);
         assertFalse(appMarketIdentityDomain.has(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY));
+    }
+
+    @Test
+    @DisplayName("合伙人名单按台账截止时间列出")
+    void holderAccounts_partnerByLedgerBeforeCutoff() {
+        when(appMarketRightsGrantRepository.listAccountIds(AppMarketEnum.RightsType.PARTNER_IDENTITY, CUTOFF))
+                .thenReturn(List.of(ACCOUNT_ID));
+
+        assertEquals(List.of(ACCOUNT_ID),
+                appMarketIdentityDomain.holderAccounts(AppMarketEnum.RightsType.PARTNER_IDENTITY, CUTOFF));
+        verify(appMarketRightsGrantRepository)
+                .listAccountIds(AppMarketEnum.RightsType.PARTNER_IDENTITY, CUTOFF);
+    }
+
+    @Test
+    @DisplayName("数字门店权限不可枚举: 返回空列表")
+    void holderAccounts_digitalStoreEmpty() {
+        assertTrue(appMarketIdentityDomain.holderAccounts(
+                AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION, CUTOFF).isEmpty());
+        verify(appMarketRightsGrantRepository, never())
+                .listAccountIds(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION, CUTOFF);
     }
 
     @Test
