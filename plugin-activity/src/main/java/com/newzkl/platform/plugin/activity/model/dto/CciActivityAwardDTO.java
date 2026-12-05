@@ -37,7 +37,7 @@ public class CciActivityAwardDTO implements Serializable {
 
     /**
      * 佣金奖励值
-     * @ext 余额奖励按 commissionUnit 折算: PERCENT 时为比例数 (余额奖励 = 订单实付 × 值 / 100), FIXED 时为余额奖励金额
+     * @ext 余额奖励按 commissionUnit 折算: PERCENT 时为比例数 (余额奖励 = 订单商品金额 × 值 / 100), FIXED 时为余额奖励金额
      */
     private BigDecimal commissionRate;
 
@@ -55,7 +55,7 @@ public class CciActivityAwardDTO implements Serializable {
 
     /**
      * CCI 奖励比例数 (%)
-     * @ext 仅 cciUnit=PERCENT 时使用, CCI 个数 = 订单实付 × 值 / 100; FIXED 口径见 cciAmount
+     * @ext 仅 cciUnit=PERCENT 时使用, CCI 个数 = 订单商品金额 × 值 / 100; FIXED 口径见 cciAmount
      */
     private BigDecimal cciRate;
 

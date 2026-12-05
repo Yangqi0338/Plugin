@@ -43,7 +43,7 @@ import static org.mockito.Mockito.when;
  * 验证佣金按活动奖励配置折算落待入账记录, 结算节点事件到达后入账钱包并置已入账</p>
  *
  * <p>奖励配置对齐 cci_activity.awards 现行口径 (gen0/gen1 均为百分比):
- * PERCENT = 订单实付 × rate / 100, FIXED = 配置值直发; 若库中配置调整,
+ * PERCENT = 订单商品金额 × rate / 100, FIXED = 配置值直发; 若库中配置调整,
  * 同步改 fixture 的 rate/cci 配置再跑</p>
  */
 @ExtendWith(MockitoExtension.class)
@@ -61,11 +61,13 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
 
     /** 订单实付 100 元 */
     private static final Money PAY_AMOUNT = Money.of("100.00");
-    /** gen0 (下单人本人) 佣金 10%, CCI 固定 2 个 */
-    private static final Money GEN0_BALANCE = Money.of("10.00");
+    /** 订单商品金额 80 元 (% 奖励折算基数, 与实付刻意区分) */
+    private static final Money GOODS_AMOUNT = Money.of("80.00");
+    /** gen0 (下单人本人) 佣金 10% × 商品金额 80, CCI 固定 2 个 */
+    private static final Money GEN0_BALANCE = Money.of("8.00");
     private static final Money GEN0_CCI = Money.of("2.00");
-    /** gen1 (直接邀请人) 佣金 5%, CCI 固定 1 个 */
-    private static final Money GEN1_BALANCE = Money.of("5.00");
+    /** gen1 (直接邀请人) 佣金 5% × 商品金额 80, CCI 固定 1 个 */
+    private static final Money GEN1_BALANCE = Money.of("4.00");
     private static final Money GEN1_CCI = Money.of("1.00");
 
     @Mock
@@ -105,11 +107,11 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         verify(purseApi).purseAdd(eq("CCR2"), eq(INVITER), eq(PurseEnum.Type.BALANCE), eq(PurseEnum.AlterType.COMMISSION), same(GEN1_BALANCE));
         verify(purseApi).purseAdd(eq("CCR2"), eq(INVITER), eq(PurseEnum.Type.CCI), eq(PurseEnum.AlterType.COMMISSION), same(GEN1_CCI));
         verify(cciCommissionRecordRepository).updateState(List.of(1L, 2L), CciActivityEnum.CommissionState.ENTERED);
-        // 回填关联表分佣总额: 余额 10+5=15, CCI 2+1=3
+        // 回填关联表分佣总额: 余额 8+4=12, CCI 2+1=3
         ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
         ArgumentCaptor<Money> cciCaptor = ArgumentCaptor.forClass(Money.class);
         verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(ORDER_ID), balanceCaptor.capture(), cciCaptor.capture());
-        assertEquals(15.0, balanceCaptor.getValue().getAmount().doubleValue());
+        assertEquals(12.0, balanceCaptor.getValue().getAmount().doubleValue());
         assertEquals(3.0, cciCaptor.getValue().getAmount().doubleValue());
     }
 
@@ -147,7 +149,7 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         ArgumentCaptor<Money> balanceCaptor = ArgumentCaptor.forClass(Money.class);
         ArgumentCaptor<Money> cciCaptor = ArgumentCaptor.forClass(Money.class);
         verify(cciActivityOrderRelationDomain).updateCommissionTotal(eq(ORDER_ID), balanceCaptor.capture(), cciCaptor.capture());
-        assertEquals(15.0, balanceCaptor.getValue().getAmount().doubleValue());
+        assertEquals(12.0, balanceCaptor.getValue().getAmount().doubleValue());
         assertEquals(3.0, cciCaptor.getValue().getAmount().doubleValue());
     }
 
@@ -187,6 +189,7 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         order.setOrderNo(ORDER_NO);
         order.setReporterAccountId(REPORTER);
         order.setPayAmount(PAY_AMOUNT);
+        order.setGoodsAmount(GOODS_AMOUNT);
         order.setActivityId(ACTIVITY_ID);
         order.setSettleNode(settleNode);
         return order;
@@ -235,7 +238,7 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         return record;
     }
 
-    /** 断言建记录落库内容: 归属人按邀请树取向, 金额按实付百分比折算, 状态待入账 */
+    /** 断言建记录落库内容: 归属人按邀请树取向, 金额按商品金额百分比折算, 状态待入账 */
     private void assertBuiltRecords() {
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<CciCommissionRecordDTO>> captor =
@@ -243,18 +246,18 @@ class CciCommissionDomainImplInviteTreeScenarioTest {
         verify(cciCommissionRecordRepository).batchCreate(captor.capture());
         List<CciCommissionRecordDTO> built = captor.getValue();
         assertEquals(2, built.size());
-        // gen0 = 下单人本人 841333562827845, 10% × 100 = 10 元
+        // gen0 = 下单人本人 841333562827845, 10% × 商品金额 80 = 8 元
         CciCommissionRecordDTO r0 = built.get(0);
         assertEquals(0, r0.getGeneration());
         assertEquals(REPORTER, r0.getBenefitAccountId());
         assertEquals(ACTIVITY_ID, r0.getActivityId());
-        assertEquals(10.0, r0.getBalanceAmount().getAmount().doubleValue());
+        assertEquals(8.0, r0.getBalanceAmount().getAmount().doubleValue());
         assertEquals(2.0, r0.getCciAmount().getAmount().doubleValue());
-        // gen1 = 直接邀请人 842100139267589, 5% × 100 = 5 元
+        // gen1 = 直接邀请人 842100139267589, 5% × 商品金额 80 = 4 元
         CciCommissionRecordDTO r1 = built.get(1);
         assertEquals(1, r1.getGeneration());
         assertEquals(INVITER, r1.getBenefitAccountId());
-        assertEquals(5.0, r1.getBalanceAmount().getAmount().doubleValue());
+        assertEquals(4.0, r1.getBalanceAmount().getAmount().doubleValue());
         assertEquals(1.0, r1.getCciAmount().getAmount().doubleValue());
         // 全量落库为待入账 (待结算)
         assertEquals(CciActivityEnum.CommissionState.WAIT_ENTRY, r0.getState());

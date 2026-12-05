@@ -333,7 +333,7 @@ public class CciActivityGoodsServiceImpl implements CciActivityGoodsService {
      *
      * <p>佣金: PERCENT = 销售价 × 比例 / 100, FIXED = 配置金额直接展示; CCI: FIXED = 固定个数,
      * PERCENT = 销售价 × 比例 / 100 作为个数; 折算口径与 {@code CciCommissionDomainImpl} 发放一致
-     * (发放基数是订单实付, 展示基数是销售价, 均为"单价 × 单位口径")</p>
+     * (发放基数是订单商品金额, 展示基数是单件销售价, 均为"单价 × 单位口径")</p>
      *
      * @param award 代际奖励配置, 非空
      * @param sellPrice 商品销售价
