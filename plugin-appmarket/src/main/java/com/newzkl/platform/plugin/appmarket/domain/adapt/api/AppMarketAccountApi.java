@@ -4,10 +4,12 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAccountBriefDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketChannelRegisterDTO;
 
+import java.util.List;
+
 /**
  * 账号与渠道身份出站端口
  *
- * <p>隔离账号域门面: 渠道身份判定、开户资料读取与渠道身份注册</p>
+ * <p>隔离账号域门面: 渠道身份判定、开户资料读取、渠道身份注册与邀请链查询</p>
  *
  * @author noah
  */
@@ -40,4 +42,13 @@ public interface AppMarketAccountApi {
      * @return 注册成功返回 true
      */
     boolean registerChannel(AppMarketChannelRegisterDTO register);
+
+    /**
+     * 查询邀请祖先链
+     *
+     * @param accountId 被邀请账号ID
+     * @param maxDepth 最大追溯深度
+     * @return 祖先账号ID序列, 按代际升序; 无邀请链返回空列表
+     */
+    List<Long> inviteChain(Long accountId, Integer maxDepth);
 }

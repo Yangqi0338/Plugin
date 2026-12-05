@@ -61,4 +61,14 @@ public interface AppMarketAppRepository {
      * @return 存在返回 true
      */
     boolean existsByAppType(AppMarketEnum.AppType appType);
+
+    /**
+     * 查询指定时点生效的模板应用
+     *
+     * <p>启用且生效时间不晚于指定时点的店铺分佣模板, 供支付匹配按商品区间命中</p>
+     *
+     * @param at 判定时点
+     * @return 模板应用列表, 无则空列表
+     */
+    List<AppMarketAppDTO> listEffectiveTemplates(java.time.LocalDateTime at);
 }

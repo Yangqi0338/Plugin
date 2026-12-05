@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.api;
 
 import com.newzkl.platform.base.biz.account.facade.AccountFacade;
 import com.newzkl.platform.base.biz.account.facade.model.AccountIdRpcQuery;
+import com.newzkl.platform.base.biz.account.facade.model.InviteChainRpcQuery;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.facade.AccountGroupVO;
 import com.newzkl.platform.base.common.ddd.facade.ChannelRegisterReq;
@@ -11,6 +12,8 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketAccountApi
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAccountBriefDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketChannelRegisterDTO;
 import org.springframework.stereotype.Service;
+
+import java.util.List;
 
 /**
  * 账号与渠道身份出站端口实现
@@ -72,5 +75,18 @@ public class AppMarketAccountApiImpl implements AppMarketAccountApi {
         req.setContactName(register.getContactName());
         req.setContactPhone(register.getContactPhone());
         return accountFacade.registerChannel(req);
+    }
+
+    /**
+     * 查询邀请祖先链
+     *
+     * @param accountId 被邀请账号ID
+     * @param maxDepth 最大追溯深度
+     * @return 祖先账号ID序列, 按代际升序; 无邀请链返回空列表
+     */
+    @Override
+    public List<Long> inviteChain(Long accountId, Integer maxDepth) {
+        List<Long> chain = accountFacade.inviteChain(InviteChainRpcQuery.of(accountId, maxDepth));
+        return chain == null ? List.of() : chain;
     }
 }

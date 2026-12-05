@@ -5,6 +5,7 @@ import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldEvent;
 import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldItem;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketGoodsRegionApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
@@ -13,6 +14,7 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderItemDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.support.AppMarketOrderBizSource;
 import lombok.RequiredArgsConstructor;
@@ -20,12 +22,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -41,43 +40,44 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
     private final AppMarketAppRepository appMarketAppRepository;
     private final AppMarketAppGoodsRepository appMarketAppGoodsRepository;
     private final AppMarketAppOrderRepository appMarketAppOrderRepository;
+    private final AppMarketGoodsRegionApi appMarketGoodsRegionApi;
 
     /**
      * 支付成功后匹配应用并落应用订单事实
      *
-     * <p>活动类按来源应用直查且要求商品全命中, 模板类按订单商品反查且仅计命中行;
-     * 同订单 × 应用已存在时跳过落库, 匹配结果照常返回供权益步骤使用</p>
+     * <p>订单归属互斥: 携带活动来源的订单只按活动应用匹配, 商品全命中才生成应用订单;
+     * 其余订单只按店铺模板应用匹配, 按商品区间命中订单行; 同订单 × 应用已存在时跳过落库,
+     * 匹配结果照常返回供权益步骤使用</p>
      *
      * @param event 订单商品售出事件 (支付成功)
-     * @return 命中的应用订单列表 (含已落库与已存在), 无命中返回空列表
+     * @return 命中的应用订单 (含已落库与已存在), 无命中返回 null
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public List<AppMarketAppOrderDTO> handlePaySuccess(OrderGoodsSoldEvent event) {
-        List<AppMarketAppOrderDTO> matched = new ArrayList<>();
-        AppMarketAppOrderDTO activityOrder = matchActivity(event);
-        if (activityOrder != null) {
-            matched.add(activityOrder);
+    public AppMarketAppOrderDTO handlePaySuccess(OrderGoodsSoldEvent event) {
+        AppMarketAppOrderDTO appOrder;
+        if (AppMarketOrderBizSource.claims(event.getBizType())) {
+            // 订单归属活动应用, 不再匹配店铺模板应用
+            appOrder = matchActivity(event);
+        } else {
+            appOrder = matchTemplate(event);
         }
-        matched.addAll(matchTemplate(event, matched));
-        for (AppMarketAppOrderDTO appOrder : matched) {
-            if (!appMarketAppOrderRepository.exists(appOrder.getOrderId(), appOrder.getAppId())) {
-                appOrder.setId(appMarketAppOrderRepository.save(appOrder));
-            }
+        if (appOrder == null) {
+            return null;
         }
-        return matched;
+        if (!appMarketAppOrderRepository.exists(appOrder.getOrderId(), appOrder.getAppId())) {
+            appOrder.setId(appMarketAppOrderRepository.save(appOrder));
+        }
+        return appOrder;
     }
 
     /**
      * 活动类匹配: 按来源应用直查, 不反查生效应用列表
      *
-     * @param event 支付成功事件
-     * @return 命中的应用订单, 未认领来源/应用不可用/商品未全命中返回 null
+     * @param event 支付成功事件 (已确认携带活动来源)
+     * @return 命中的应用订单, 来源参数非法/应用不可用/商品未全命中返回 null
      */
     private AppMarketAppOrderDTO matchActivity(OrderGoodsSoldEvent event) {
-        if (!AppMarketOrderBizSource.claims(event.getBizType())) {
-            return null;
-        }
         Long appId = AppMarketOrderBizSource.parseAppId(event.getBizParam());
         if (appId == null) {
             return null;
@@ -97,47 +97,52 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
     }
 
     /**
-     * 模板类匹配: 按订单商品反查模板应用商品关系, 命中即纳入
+     * 模板类匹配: 按支付时间取启用且在生效期内的模板应用, 按商品区间命中订单行
      *
-     * @param event 支付成功事件
-     * @param matched 已命中的来源应用订单 (同应用不重复)
-     * @return 命中的模板应用订单列表, 无命中返回空列表
+     * <p>TODO 当期仅支持单模板, 取查询结果第一条参与匹配; 多模板的命中优先级、合并规则
+     * 等待后续需求明确后再实现; 店铺模板暂不支持指定商品配置, 后续需要时再补指定商品作用域</p>
+     *
+     * @param event 支付成功事件 (未携带活动来源)
+     * @return 命中的模板应用订单, 无模板/未命中返回 null
      */
-    private List<AppMarketAppOrderDTO> matchTemplate(OrderGoodsSoldEvent event, List<AppMarketAppOrderDTO> matched) {
-        List<Long> storeSpuIds = CollUtil.emptyIfNull(event.getOrderItemList()).stream()
-                .map(OrderGoodsSoldItem::getStoreSpuId)
-                .filter(Objects::nonNull)
-                .distinct()
+    private AppMarketAppOrderDTO matchTemplate(OrderGoodsSoldEvent event) {
+        List<OrderGoodsSoldItem> items = CollUtil.emptyIfNull(event.getOrderItemList());
+        if (CollUtil.isEmpty(items)) {
+            return null;
+        }
+        AppMarketAppDTO template = CollUtil.getFirst(
+                appMarketAppRepository.listEffectiveTemplates(resolvePayTime(event)));
+        if (template == null || !isAvailableAt(template, event)) {
+            return null;
+        }
+        Set<AppMarketEnum.RewardScopeType> regionScopes = regionScopesOf(template);
+        if (regionScopes.isEmpty()) {
+            return null;
+        }
+        List<OrderGoodsSoldItem> hitItems = items.stream()
+                .filter(item -> regionScopes.contains(appMarketGoodsRegionApi.regionOf(item.getStoreSpuId())))
                 .toList();
-        if (CollUtil.isEmpty(storeSpuIds)) {
-            return List.of();
+        if (hitItems.isEmpty()) {
+            return null;
         }
-        Map<Long, Set<Long>> goodsIdsByApp = new HashMap<>();
-        for (AppMarketAppGoodsDTO row : appMarketAppGoodsRepository.listByGoodsIds(storeSpuIds)) {
-            goodsIdsByApp.computeIfAbsent(row.getAppId(), key -> new HashSet<>()).add(row.getGoodsId());
+        return buildAppOrder(event, template, hitItems, null);
+    }
+
+    /**
+     * 解析模板应用配置的商品区间作用域
+     *
+     * @param app 模板应用
+     * @return 普通 / 授权区间集, 未配置返回空集
+     */
+    private Set<AppMarketEnum.RewardScopeType> regionScopesOf(AppMarketAppDTO app) {
+        if (app.getDetailConfig() == null || CollUtil.isEmpty(app.getDetailConfig().getRewardScopes())) {
+            return Collections.emptySet();
         }
-        if (goodsIdsByApp.isEmpty()) {
-            return List.of();
-        }
-        Set<Long> matchedAppIds = matched.stream().map(AppMarketAppOrderDTO::getAppId)
+        return app.getDetailConfig().getRewardScopes().stream()
+                .map(AppMarketRewardScopeConfig::getScopeType)
+                .filter(scope -> scope == AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL
+                        || scope == AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED)
                 .collect(Collectors.toSet());
-        List<AppMarketAppOrderDTO> orders = new ArrayList<>();
-        for (AppMarketAppDTO app : appMarketAppRepository.listByIds(new ArrayList<>(goodsIdsByApp.keySet()))) {
-            if (app.getAppType() != AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE
-                    || matchedAppIds.contains(app.getId())
-                    || !isAvailableAt(app, event)) {
-                continue;
-            }
-            Set<Long> hitGoodsIds = goodsIdsByApp.get(app.getId());
-            List<OrderGoodsSoldItem> hitItems = event.getOrderItemList().stream()
-                    .filter(item -> hitGoodsIds.contains(item.getStoreSpuId()))
-                    .toList();
-            if (hitItems.isEmpty()) {
-                continue;
-            }
-            orders.add(buildAppOrder(event, app, hitItems, null));
-        }
-        return orders;
     }
 
     /**

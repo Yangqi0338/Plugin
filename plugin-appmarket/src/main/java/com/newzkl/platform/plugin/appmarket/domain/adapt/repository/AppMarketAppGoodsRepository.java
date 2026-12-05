@@ -28,14 +28,6 @@ public interface AppMarketAppGoodsRepository {
     List<AppMarketAppGoodsDTO> listByAppIds(List<Long> appIds);
 
     /**
-     * 按商品反查命中应用商品关系
-     *
-     * @param goodsIds 铺货表 SPU 行主键集
-     * @return 商品关系列表, 无序; 无则空列表
-     */
-    List<AppMarketAppGoodsDTO> listByGoodsIds(List<Long> goodsIds);
-
-    /**
      * 删除应用全部商品关系
      *
      * <p>应用编辑整体替换用, 逻辑删</p>

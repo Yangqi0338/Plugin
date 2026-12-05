@@ -1,14 +1,18 @@
 package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.infrastructure.dao.AppMarketAppOrderDAO;
 import com.newzkl.platform.plugin.appmarket.infrastructure.entity.AppMarketAppOrderDO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
+import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
+
+import java.util.List;
 
 /**
  * 应用订单仓储实现
@@ -47,5 +51,47 @@ public class AppMarketAppOrderRepositoryImpl extends RepositorySupport implement
         AppMarketAppOrderDO orderDO = TransferUtils.transfer(appOrder, AppMarketAppOrderDO.class);
         appMarketAppOrderDAO.insert(orderDO);
         return orderDO.getId();
+    }
+
+    /**
+     * 查询订单下待结算的应用订单
+     *
+     * @param orderId 订单主键
+     * @return 待结算应用订单列表, 无则空列表
+     */
+    @Override
+    public List<AppMarketAppOrderDTO> listPendingByOrderId(Long orderId) {
+        List<AppMarketAppOrderDO> rows = appMarketAppOrderDAO.selectList(new LambdaQueryWrapper<AppMarketAppOrderDO>()
+                .eq(AppMarketAppOrderDO::getOrderId, orderId)
+                .eq(AppMarketAppOrderDO::getStatus, AppMarketEnum.AppOrderStatus.PENDING_SETTLE));
+        return TransferUtils.transfers(rows, AppMarketAppOrderDTO.class);
+    }
+
+    /**
+     * 判断订单是否已有应用订单
+     *
+     * @param orderId 订单主键
+     * @return 已存在返回 true
+     */
+    @Override
+    public boolean existsByOrderId(Long orderId) {
+        Long count = appMarketAppOrderDAO.selectCount(new LambdaQueryWrapper<AppMarketAppOrderDO>()
+                .eq(AppMarketAppOrderDO::getOrderId, orderId));
+        return count != null && count > 0;
+    }
+
+    /**
+     * 条件推进应用订单为已结算
+     *
+     * @param id 应用订单主键
+     * @return 本次推进成功返回 true, 已结算返回 false
+     */
+    @Override
+    public boolean markSettled(Long id) {
+        int updated = appMarketAppOrderDAO.update(null, new LambdaUpdateWrapper<AppMarketAppOrderDO>()
+                .eq(AppMarketAppOrderDO::getId, id)
+                .eq(AppMarketAppOrderDO::getStatus, AppMarketEnum.AppOrderStatus.PENDING_SETTLE)
+                .set(AppMarketAppOrderDO::getStatus, AppMarketEnum.AppOrderStatus.SETTLED));
+        return updated > 0;
     }
 }
