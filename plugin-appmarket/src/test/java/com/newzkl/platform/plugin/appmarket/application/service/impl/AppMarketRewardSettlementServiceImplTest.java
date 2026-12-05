@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.appmarket.application.service.impl;
 
 import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldEvent;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppOrderDomain;
+import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketPerformanceDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRewardDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRewardIssueDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRightsGrantDomain;
@@ -49,6 +50,8 @@ class AppMarketRewardSettlementServiceImplTest {
 
     @Mock
     private AppMarketAppOrderDomain appMarketAppOrderDomain;
+    @Mock
+    private AppMarketPerformanceDomain appMarketPerformanceDomain;
     @Mock
     private AppMarketRightsGrantDomain appMarketRightsGrantDomain;
     @Mock

@@ -341,4 +341,59 @@ public class AppMarketEnum {
             return null;
         }
     }
+
+    /**
+     * 业绩类型
+     *
+     * <p>按业绩归属口径区分, 行存在即代表写入时点具备店主资格</p>
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum PerformanceType implements IEnum<Integer> {
+        /** 个人业绩 */
+        PERSONAL(1, "个人业绩"),
+        /** 直推业绩 */
+        DIRECT(2, "直推业绩"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
+    }
+
+    /**
+     * 业绩来源
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum PerformanceSource implements IEnum<Integer> {
+        /** 订单支付 */
+        ORDER_PAYMENT(1, "订单支付"),
+        /** 退款冲正 (预留, 本期不写) */
+        REFUND_REVERSAL(2, "退款冲正"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
+    }
+
+    /**
+     * 分红账单状态
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum DividendBillState implements IEnum<Integer> {
+        /** 预结算 */
+        PRE_SETTLED(1, "预结算"),
+        /** 已调整 */
+        ADJUSTED(2, "已调整"),
+        /** 已结算发放 */
+        SETTLED(3, "已结算发放"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
+    }
 }

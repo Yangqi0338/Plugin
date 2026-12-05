@@ -132,6 +132,26 @@ class AppMarketRewardIssueDomainTest {
     }
 
     @Test
+    @DisplayName("CCI 发放: cci_quantity 为 DB NULL 哨兵时照常换算并入账")
+    void issue_cciNullSentinel_convertAndCredit() {
+        AppMarketRewardPlanDTO plan = plan(AppMarketEnum.RewardKind.CCI, "10");
+        plan.setCciQuantity(Money.nullVal());
+        CciIncomeConvertRes res = new CciIncomeConvertRes();
+        res.setQuantity(new BigDecimal("560.00"));
+        res.setUnitPrice(new BigDecimal("1.42857143"));
+        when(cciIncomeDomain.convert(any())).thenReturn(res);
+        when(appMarketRewardPlanRepository.markIssued(eq(PLAN_ID), any())).thenReturn(true);
+
+        assertTrue(appMarketRewardIssueDomain.issue(plan));
+
+        verify(cciIncomeDomain).convert(any());
+        verify(appMarketRewardPlanRepository).updateCciResult(PLAN_ID, Money.of("560.00"),
+                new BigDecimal("1.42857143"));
+        verify(appMarketPurseApi).purseAdd(RECORD_NO, BENEFIT_ID, PurseEnum.Type.CCI_COIN,
+                PurseEnum.AlterType.APPMARKET_REWARD, Money.of("560.00"));
+    }
+
+    @Test
     @DisplayName("CCI 换算 0.00: 不产生钱包账务, 照常置已发放")
     void issue_cciZeroQuantity_marksIssued() {
         AppMarketRewardPlanDTO plan = plan(AppMarketEnum.RewardKind.CCI, "10");

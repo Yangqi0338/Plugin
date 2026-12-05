@@ -3,6 +3,9 @@ package com.newzkl.platform.plugin.appmarket.domain.service;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsGrantDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 /**
  * 统一身份领域服务
  *
@@ -33,6 +36,18 @@ public interface AppMarketIdentityDomain {
      * @return 去重账号数, 无记录返回 0
      */
     long holderCount(AppMarketEnum.RightsType rightType);
+
+    /**
+     * 列出指定权益类型在截止时间前获权的账号
+     *
+     * <p>仅台账型权益可枚举 (合伙人身份); 数字门店权限无全量枚举能力, 返回空列表;
+     * 截止时间为不含边界, 用于按账单周期末认定分红参与人</p>
+     *
+     * @param rightType 权益类型
+     * @param cutoff 获权时间截止 (不含)
+     * @return 获权账号列表, 无记录返回空列表
+     */
+    List<Long> holderAccounts(AppMarketEnum.RightsType rightType, LocalDateTime cutoff);
 
     /**
      * 写入权益发放台账

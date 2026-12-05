@@ -1,7 +1,9 @@
 package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
@@ -12,6 +14,8 @@ import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -93,5 +97,25 @@ public class AppMarketAppOrderRepositoryImpl extends RepositorySupport implement
                 .eq(AppMarketAppOrderDO::getStatus, AppMarketEnum.AppOrderStatus.PENDING_SETTLE)
                 .set(AppMarketAppOrderDO::getStatus, AppMarketEnum.AppOrderStatus.SETTLED));
         return updated > 0;
+    }
+
+    /**
+     * 汇总应用类型在支付时间窗口内的货款金额
+     *
+     * @param appType 应用类型
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @return 货款金额合计, 无数据返回 0
+     */
+    @Override
+    public Money sumGoodsAmount(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end) {
+        QueryWrapper<AppMarketAppOrderDO> wrapper = new QueryWrapper<>();
+        wrapper.select("COALESCE(SUM(goods_amount), 0)")
+                .eq("app_type", appType.getCode())
+                .ge("pay_time", start)
+                .lt("pay_time", end);
+        List<Object> values = appMarketAppOrderDAO.selectObjs(wrapper);
+        Object value = values.isEmpty() ? null : values.get(0);
+        return Money.of(value == null ? 0L : new BigDecimal(value.toString()).longValue());
     }
 }

@@ -1,7 +1,10 @@
 package com.newzkl.platform.plugin.appmarket.domain.adapt.repository;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
+import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -51,4 +54,14 @@ public interface AppMarketAppOrderRepository {
      * @return 本次推进成功返回 true, 已结算返回 false
      */
     boolean markSettled(Long id);
+
+    /**
+     * 汇总应用类型在支付时间窗口内的货款金额
+     *
+     * @param appType 应用类型
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @return 货款金额合计, 无数据返回 0
+     */
+    Money sumGoodsAmount(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end);
 }
