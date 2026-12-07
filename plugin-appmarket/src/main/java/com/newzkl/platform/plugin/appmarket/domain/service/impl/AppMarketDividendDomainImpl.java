@@ -75,6 +75,8 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
     /**
      * 生成指定应用类型与结算周期的预结算账单
      *
+     * <p>参与人存在时即使分红池为 0 也快照人员明细与占比, 供结算调整营收后按快照权重重算</p>
+     *
      * @param appType 应用类型
      * @param billMonth 结算周期 (yyyy-MM)
      */
@@ -116,16 +118,19 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
             List<Long> partners = appMarketIdentityDomain.holderAccounts(
                     AppMarketEnum.RightsType.PARTNER_IDENTITY, end);
             participantCount = partners.size();
-            if (participantCount > 0 && pool.greaterThanZero()) {
+            if (participantCount > 0) {
                 BigDecimal shareRatio = BigDecimal.ONE.divide(BigDecimal.valueOf(participantCount),
                         SHARE_SCALE, RoundingMode.HALF_UP);
                 for (Long accountId : partners) {
                     userBills.add(userBill(appType, billMonth, accountId, Money.ZERO, Money.ZERO, Money.ZERO,
                             shareRatio));
                 }
-                Map<Long, Money> allocated = allocate(pool, userBills,
-                        userBills.stream().map(row -> 1L).toList());
-                userBills.forEach(row -> row.setPreSettleAmount(allocated.get(row.getAccountId())));
+                if (pool.greaterThanZero()) {
+                    Map<Long, Money> allocated = allocate(pool, userBills,
+                            userBills.stream().map(row -> 1L).toList());
+                    userBills.forEach(row -> row.setPreSettleAmount(
+                            allocated.getOrDefault(row.getAccountId(), Money.ZERO)));
+                }
             }
         } else {
             List<AppMarketPerformanceSummaryDTO> participants = appMarketPerformanceRepository
@@ -135,7 +140,7 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
                     .toList();
             participantCount = participants.size();
             totalSales = Money.sum(participants.stream().map(AppMarketPerformanceSummaryDTO::getTeamAmount).toList());
-            if (participantCount > 0 && totalSales.greaterThanZero() && pool.greaterThanZero()) {
+            if (participantCount > 0 && totalSales.greaterThanZero()) {
                 for (AppMarketPerformanceSummaryDTO summary : participants) {
                     BigDecimal shareRatio = BigDecimal.valueOf(summary.getTeamAmount().getCent())
                             .divide(BigDecimal.valueOf(totalSales.getCent()), SHARE_SCALE, RoundingMode.HALF_UP);
@@ -143,9 +148,12 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
                             summary.getPersonalAmount(), summary.getDirectAmount(), summary.getTeamAmount(),
                             shareRatio));
                 }
-                Map<Long, Money> allocated = allocate(pool, userBills,
-                        userBills.stream().map(row -> row.getTeamAmount().getCent()).toList());
-                userBills.forEach(row -> row.setPreSettleAmount(allocated.get(row.getAccountId())));
+                if (pool.greaterThanZero()) {
+                    Map<Long, Money> allocated = allocate(pool, userBills,
+                            userBills.stream().map(row -> row.getTeamAmount().getCent()).toList());
+                    userBills.forEach(row -> row.setPreSettleAmount(
+                            allocated.getOrDefault(row.getAccountId(), Money.ZERO)));
+                }
             }
         }
         AppMarketDividendBillDTO bill = existing == null ? new AppMarketDividendBillDTO() : existing;
