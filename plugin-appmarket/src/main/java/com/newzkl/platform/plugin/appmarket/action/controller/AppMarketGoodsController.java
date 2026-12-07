@@ -3,6 +3,8 @@ package com.newzkl.platform.plugin.appmarket.action.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.action.evidence.ChainEvidenceView;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketGoodsDomain;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketGoodsSelectQuery;
@@ -29,7 +31,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/appmarket/goods")
 @RequiredArgsConstructor
-@FuncPermission(value = "应用市场商品查询", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
 public class AppMarketGoodsController {
 
     private final AppMarketGoodsDomain appMarketGoodsDomain;
@@ -45,6 +46,8 @@ public class AppMarketGoodsController {
      */
     @PostMapping("/select")
     @FuncPermission(value = "应用市场商品选品", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    @ChainEvidenceView
     public PlatformResult<Page<AppMarketGoodsSelectRes>> select(@Valid @RequestBody AppMarketGoodsSelectQuery query) {
         return PlatformResult.success(appMarketGoodsDomain.select(query));
     }
@@ -60,6 +63,7 @@ public class AppMarketGoodsController {
      * @return 商品卡行列表, 顺序与入参一致
      */
     @PostMapping("/listByIds")
+    @ChainEvidenceView
     public PlatformResult<List<AppMarketGoodsCardRes>> listByIds(@Valid @RequestBody AppMarketGoodsCardListReq req) {
         return PlatformResult.success(appMarketGoodsDomain.listCards(req.getItems()));
     }
