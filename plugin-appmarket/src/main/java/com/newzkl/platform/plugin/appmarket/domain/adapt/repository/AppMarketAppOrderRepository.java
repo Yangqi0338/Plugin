@@ -64,4 +64,24 @@ public interface AppMarketAppOrderRepository {
      * @return 货款金额合计, 无数据返回 0
      */
     Money sumGoodsAmount(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * 统计应用类型在支付时间窗口内的去重订单数
+     *
+     * @param appType 应用类型
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @return 去重订单数, 无数据返回 0
+     */
+    int countOrders(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * 列应用类型在支付时间窗口内的商品 SPU 去重集合
+     *
+     * @param appType 应用类型
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @return SPU 主键集合, 无数据返回空列表
+     */
+    List<Long> listSpuIds(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end);
 }

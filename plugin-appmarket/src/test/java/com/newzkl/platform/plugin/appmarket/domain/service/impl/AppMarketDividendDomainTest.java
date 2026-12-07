@@ -44,6 +44,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -96,6 +97,10 @@ class AppMarketDividendDomainTest {
                 .thenReturn(List.of(101L, 102L, 103L));
         when(appMarketAppOrderRepository.sumGoodsAmount(AppMarketEnum.AppType.PARTNER_ORDER, START, END))
                 .thenReturn(Money.of("10000"));
+        when(appMarketAppOrderRepository.countOrders(AppMarketEnum.AppType.PARTNER_ORDER, START, END))
+                .thenReturn(2);
+        when(appMarketAppOrderRepository.listSpuIds(AppMarketEnum.AppType.PARTNER_ORDER, START, END))
+                .thenReturn(List.of(9101L, 9102L, 9103L));
         when(appMarketDividendBillRepository.save(any())).thenReturn(BILL_ID);
 
         appMarketDividendDomain.generate(AppMarketEnum.AppType.PARTNER_ORDER, BILL_MONTH);
@@ -109,6 +114,8 @@ class AppMarketDividendDomainTest {
         assertEquals(Long.valueOf(1000000L), bill.getProjectRevenue().getCent());
         assertEquals(Long.valueOf(50000L), bill.getPreSettleDividend().getCent());
         assertEquals(Long.valueOf(0L), bill.getTotalSalesAmount().getCent());
+        assertEquals(2, bill.getSettleOrderCount());
+        assertEquals(3, bill.getSettleGoodsCount());
         assertEquals(3, bill.getParticipantCount());
         assertEquals(AppMarketEnum.DividendBillState.PRE_SETTLED, bill.getState());
 
@@ -192,6 +199,10 @@ class AppMarketDividendDomainTest {
                 .thenReturn(config("5", AppMarketEnum.DividendCondition.STORE_OWNER));
         when(appMarketAppOrderRepository.sumGoodsAmount(
                 AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, START, END)).thenReturn(Money.of("10000"));
+        when(appMarketAppOrderRepository.countOrders(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, START, END))
+                .thenReturn(2);
+        when(appMarketAppOrderRepository.listSpuIds(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, START, END))
+                .thenReturn(List.of(9101L, 9102L));
         when(appMarketPerformanceRepository.summarize(
                 AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, BILL_MONTH))
                 .thenReturn(List.of(summary(201L, "6000", "0"), summary(202L, "0", "4000")));
@@ -202,6 +213,8 @@ class AppMarketDividendDomainTest {
         AppMarketDividendBillDTO bill = capturedBill();
         assertEquals(Long.valueOf(50000L), bill.getPreSettleDividend().getCent());
         assertEquals(Long.valueOf(1000000L), bill.getTotalSalesAmount().getCent());
+        assertEquals(2, bill.getSettleOrderCount());
+        assertEquals(2, bill.getSettleGoodsCount());
         assertEquals(2, bill.getParticipantCount());
         List<AppMarketDividendUserBillDTO> rows = capturedUserRows();
         AppMarketDividendUserBillDTO first = rows.stream().filter(row -> row.getAccountId() == 201L)
@@ -249,11 +262,18 @@ class AppMarketDividendDomainTest {
                 .thenReturn(List.of(101L));
         when(appMarketAppOrderRepository.sumGoodsAmount(AppMarketEnum.AppType.PARTNER_ORDER, START, END))
                 .thenReturn(Money.of("10000"));
+        when(appMarketAppOrderRepository.countOrders(AppMarketEnum.AppType.PARTNER_ORDER, START, END))
+                .thenReturn(1);
+        when(appMarketAppOrderRepository.listSpuIds(AppMarketEnum.AppType.PARTNER_ORDER, START, END))
+                .thenReturn(List.of(9101L));
 
         appMarketDividendDomain.generate(AppMarketEnum.AppType.PARTNER_ORDER, BILL_MONTH);
 
         verify(appMarketDividendBillRepository, never()).save(any());
-        verify(appMarketDividendBillRepository).update(any());
+        ArgumentCaptor<AppMarketDividendBillDTO> billCaptor = ArgumentCaptor.forClass(AppMarketDividendBillDTO.class);
+        verify(appMarketDividendBillRepository).update(billCaptor.capture());
+        assertEquals(1, billCaptor.getValue().getSettleOrderCount());
+        assertEquals(1, billCaptor.getValue().getSettleGoodsCount());
         verify(appMarketDividendUserBillRepository).deleteByBillId(BILL_ID);
         verify(appMarketDividendUserBillRepository).saveBatch(any());
     }
@@ -294,38 +314,47 @@ class AppMarketDividendDomainTest {
     }
 
     @Test
-    @DisplayName("调整营收: 按快照权重重算加权人员金额")
-    void adjust_weighted_recomputesActualAmounts() {
+    @DisplayName("结算携带调整营收: 按快照权重重算加权人员金额并落调整营收")
+    void settle_adjustedRevenue_recomputesActualAmounts() {
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill(
                 AppMarketEnum.DividendCondition.STORE_OWNER));
         AppMarketDividendUserBillDTO first = userRow(1L, 201L, "6000", "0");
         AppMarketDividendUserBillDTO second = userRow(2L, 202L, "0", "4000");
-        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID)).thenReturn(List.of(first, second));
-        when(appMarketDividendBillRepository.markAdjusted(any(), any(), any())).thenReturn(true);
+        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID))
+                .thenReturn(List.of(first, second))
+                .thenReturn(List.of(issued(first), issued(second)));
+        when(cciIncomeDomain.convert(any())).thenReturn(convertRes("10", "1.2"));
+        when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.adjust(BILL_ID, Money.of("12000"));
+        appMarketDividendDomain.settle(BILL_ID, Money.of("12000"));
 
+        verifyNoInteractions(appMarketAppOrderRepository);
         ArgumentCaptor<Money> amounts = ArgumentCaptor.forClass(Money.class);
         verify(appMarketDividendUserBillRepository, times(2)).updateActualAmount(any(), amounts.capture());
         assertEquals(List.of(36000L, 24000L),
                 amounts.getAllValues().stream().map(Money::getCent).toList());
         ArgumentCaptor<Money> revenue = ArgumentCaptor.forClass(Money.class);
-        ArgumentCaptor<Money> pool = ArgumentCaptor.forClass(Money.class);
-        verify(appMarketDividendBillRepository).markAdjusted(eq(BILL_ID), revenue.capture(), pool.capture());
+        verify(appMarketDividendBillRepository).markSettleStart(eq(BILL_ID), revenue.capture(), any());
         assertEquals(Long.valueOf(1200000L), revenue.getValue().getCent());
+        ArgumentCaptor<Money> pool = ArgumentCaptor.forClass(Money.class);
+        verify(appMarketDividendBillRepository).markSettled(eq(BILL_ID), pool.capture(), any());
         assertEquals(Long.valueOf(60000L), pool.getValue().getCent());
     }
 
     @Test
-    @DisplayName("调整营收: 合伙人按人数平分")
-    void adjust_partner_splitsEqually() {
+    @DisplayName("结算携带调整营收: 合伙人按人数平分")
+    void settle_adjustedRevenue_partnerSplitsEqually() {
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill(
                 AppMarketEnum.DividendCondition.PARTNER));
-        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID)).thenReturn(List.of(
-                userRow(1L, 101L, "0", "0"), userRow(2L, 102L, "0", "0")));
-        when(appMarketDividendBillRepository.markAdjusted(any(), any(), any())).thenReturn(true);
+        AppMarketDividendUserBillDTO first = userRow(1L, 101L, "0", "0");
+        AppMarketDividendUserBillDTO second = userRow(2L, 102L, "0", "0");
+        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID))
+                .thenReturn(List.of(first, second))
+                .thenReturn(List.of(issued(first), issued(second)));
+        when(cciIncomeDomain.convert(any())).thenReturn(convertRes("10", "1.2"));
+        when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.adjust(BILL_ID, Money.of("10000"));
+        appMarketDividendDomain.settle(BILL_ID, Money.of("10000"));
 
         ArgumentCaptor<Money> amounts = ArgumentCaptor.forClass(Money.class);
         verify(appMarketDividendUserBillRepository, times(2)).updateActualAmount(any(), amounts.capture());
@@ -334,77 +363,101 @@ class AppMarketDividendDomainTest {
     }
 
     @Test
-    @DisplayName("调整营收为 0: 人员实际金额置零")
-    void adjust_zeroRevenue_setsActualZero() {
+    @DisplayName("结算调整营收为 0: 人员实际金额置零且不产生钱包入账")
+    void settle_adjustedRevenueZero_setsActualZero() {
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill(
                 AppMarketEnum.DividendCondition.STORE_OWNER));
-        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID)).thenReturn(List.of(
-                userRow(1L, 201L, "6000", "0"), userRow(2L, 202L, "0", "4000")));
-        when(appMarketDividendBillRepository.markAdjusted(any(), any(), any())).thenReturn(true);
+        AppMarketDividendUserBillDTO first = userRow(1L, 201L, "6000", "0");
+        AppMarketDividendUserBillDTO second = userRow(2L, 202L, "0", "4000");
+        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID))
+                .thenReturn(List.of(first, second))
+                .thenReturn(List.of(issued(first), issued(second)));
+        when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.adjust(BILL_ID, Money.ZERO);
+        appMarketDividendDomain.settle(BILL_ID, Money.ZERO);
 
         ArgumentCaptor<Money> amounts = ArgumentCaptor.forClass(Money.class);
         verify(appMarketDividendUserBillRepository, times(2)).updateActualAmount(any(), amounts.capture());
         assertEquals(List.of(0L, 0L), amounts.getAllValues().stream().map(Money::getCent).toList());
+        verifyNoInteractions(cciIncomeDomain, appMarketPurseApi);
     }
 
     @Test
-    @DisplayName("调整营收为负: 参数错误且不落库")
-    void adjust_negative_throws() {
+    @DisplayName("结算传入负调整营收: 参数错误且不落库")
+    void settle_negativeAdjustedRevenue_throws() {
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill(
                 AppMarketEnum.DividendCondition.PARTNER));
 
-        assertThrows(BusinessException.class, () -> appMarketDividendDomain.adjust(BILL_ID, Money.of("-1")));
+        assertThrows(BusinessException.class, () -> appMarketDividendDomain.settle(BILL_ID, Money.of("-1")));
 
-        verifyNoInteractions(appMarketDividendUserBillRepository);
-        verify(appMarketDividendBillRepository, never()).markAdjusted(any(), any(), any());
+        verifyNoInteractions(appMarketDividendUserBillRepository, cciIncomeDomain, appMarketPurseApi);
+        verify(appMarketDividendBillRepository, never()).markSettleStart(any(), any(), any());
     }
 
     @Test
-    @DisplayName("已结算账单不可调整")
-    void adjust_settled_throws() {
-        AppMarketDividendBillDTO bill = bill(AppMarketEnum.DividendCondition.PARTNER);
-        bill.setState(AppMarketEnum.DividendBillState.SETTLED);
-        when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill);
-
-        assertThrows(BusinessException.class, () -> appMarketDividendDomain.adjust(BILL_ID, Money.of("10000")));
-
-        verifyNoInteractions(appMarketDividendUserBillRepository);
-    }
-
-    @Test
-    @DisplayName("已发起发放的账单不可调整")
-    void adjust_partiallyIssued_throws() {
-        when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill(
-                AppMarketEnum.DividendCondition.STORE_OWNER));
-        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID)).thenReturn(List.of(
-                issued(userRow(1L, 201L, "6000", "0"))));
-
-        assertThrows(BusinessException.class, () -> appMarketDividendDomain.adjust(BILL_ID, Money.of("10000")));
-
-        verify(appMarketDividendBillRepository, never()).markAdjusted(any(), any(), any());
-    }
-
-    @Test
-    @DisplayName("账单已发起结算: 不可调整")
-    void adjust_settleInitiated_throws() {
+    @DisplayName("账单已发起结算: 不可更改调整营收")
+    void settle_changedRevenueAfterStart_throws() {
         AppMarketDividendBillDTO bill = bill(AppMarketEnum.DividendCondition.PARTNER);
         bill.setSettleTime(LocalDateTime.of(2026, 12, 3, 10, 0));
+        bill.setAdjustedRevenue(Money.of("10000"));
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill);
 
-        assertThrows(BusinessException.class, () -> appMarketDividendDomain.adjust(BILL_ID, Money.of("10000")));
+        assertThrows(BusinessException.class, () -> appMarketDividendDomain.settle(BILL_ID, Money.of("12000")));
 
-        verifyNoInteractions(appMarketDividendUserBillRepository);
-        verify(appMarketDividendBillRepository, never()).markAdjusted(any(), any(), any());
+        verifyNoInteractions(appMarketDividendUserBillRepository, cciIncomeDomain, appMarketPurseApi);
+        verify(appMarketDividendBillRepository, never()).markSettleStart(any(), any(), any());
     }
 
     @Test
-    @DisplayName("账单不存在: 调整报错")
-    void adjust_missingBill_throws() {
+    @DisplayName("账单已发起结算: 携带相同调整营收重试继续续发")
+    void settle_resumeWithSameRevenue_proceeds() {
+        AppMarketDividendBillDTO bill = bill(AppMarketEnum.DividendCondition.PARTNER);
+        bill.setSettleTime(LocalDateTime.of(2026, 12, 3, 10, 0));
+        bill.setAdjustedRevenue(Money.of("10000"));
+        when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill);
+        AppMarketDividendUserBillDTO first = userRow(1L, 101L, "0", "0");
+        AppMarketDividendUserBillDTO second = userRow(2L, 102L, "0", "0");
+        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID))
+                .thenReturn(List.of(first, second))
+                .thenReturn(List.of(issued(first), issued(second)));
+        when(cciIncomeDomain.convert(any())).thenReturn(convertRes("10", "1.2"));
+        when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
+
+        appMarketDividendDomain.settle(BILL_ID, Money.of("10000"));
+
+        ArgumentCaptor<Money> pool = ArgumentCaptor.forClass(Money.class);
+        verify(appMarketDividendBillRepository).markSettled(eq(BILL_ID), pool.capture(), any());
+        assertEquals(Long.valueOf(50000L), pool.getValue().getCent());
+    }
+
+    @Test
+    @DisplayName("结算未传调整营收: 按已记录调整营收计算")
+    void settle_persistedAdjustedRevenue_usedWhenAbsent() {
+        AppMarketDividendBillDTO bill = bill(AppMarketEnum.DividendCondition.STORE_OWNER);
+        bill.setAdjustedRevenue(Money.of("12000"));
+        when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill);
+        AppMarketDividendUserBillDTO first = userRow(1L, 201L, "6000", "0");
+        AppMarketDividendUserBillDTO second = userRow(2L, 202L, "0", "4000");
+        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID))
+                .thenReturn(List.of(first, second))
+                .thenReturn(List.of(issued(first), issued(second)));
+        when(cciIncomeDomain.convert(any())).thenReturn(convertRes("10", "1.2"));
+        when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
+
+        appMarketDividendDomain.settle(BILL_ID, null);
+
+        ArgumentCaptor<Money> pool = ArgumentCaptor.forClass(Money.class);
+        verify(appMarketDividendBillRepository).markSettled(eq(BILL_ID), pool.capture(), any());
+        assertEquals(Long.valueOf(60000L), pool.getValue().getCent());
+        verify(appMarketDividendBillRepository).markSettleStart(eq(BILL_ID), isNull(), any());
+    }
+
+    @Test
+    @DisplayName("账单不存在: 结算报错")
+    void settle_missingBill_throws() {
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(null);
 
-        assertThrows(BusinessException.class, () -> appMarketDividendDomain.adjust(BILL_ID, Money.of("10000")));
+        assertThrows(BusinessException.class, () -> appMarketDividendDomain.settle(BILL_ID, Money.of("10000")));
     }
 
     @Test
@@ -427,22 +480,25 @@ class AppMarketDividendDomainTest {
     }
 
     @Test
-    @DisplayName("调整营收分红池向下取整: 0.995 分不得进位")
-    void adjust_poolFloor_boundaryDoesNotRoundUp() {
+    @DisplayName("结算调整营收分红池向下取整: 0.995 分不得进位")
+    void settle_adjustedRevenue_poolFloor_boundaryDoesNotRoundUp() {
         AppMarketDividendBillDTO bill = bill(AppMarketEnum.DividendCondition.PARTNER);
         bill.setDividendRatio(new BigDecimal("99.5"));
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill);
-        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID)).thenReturn(List.of(
-                userRow(1L, 101L, "0", "0")));
-        when(appMarketDividendBillRepository.markAdjusted(any(), any(), any())).thenReturn(true);
+        AppMarketDividendUserBillDTO row = userRow(1L, 101L, "0", "0");
+        when(appMarketDividendUserBillRepository.listByBillId(BILL_ID))
+                .thenReturn(List.of(row))
+                .thenReturn(List.of(issued(row)));
+        when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.adjust(BILL_ID, Money.of("0.01"));
+        appMarketDividendDomain.settle(BILL_ID, Money.of("0.01"));
 
         ArgumentCaptor<Money> amounts = ArgumentCaptor.forClass(Money.class);
         verify(appMarketDividendUserBillRepository).updateActualAmount(any(), amounts.capture());
         assertEquals(Long.valueOf(0L), amounts.getValue().getCent());
+        verifyNoInteractions(cciIncomeDomain, appMarketPurseApi);
         ArgumentCaptor<Money> pool = ArgumentCaptor.forClass(Money.class);
-        verify(appMarketDividendBillRepository).markAdjusted(eq(BILL_ID), any(), pool.capture());
+        verify(appMarketDividendBillRepository).markSettled(eq(BILL_ID), pool.capture(), any());
         assertEquals(Long.valueOf(0L), pool.getValue().getCent());
     }
 
@@ -459,7 +515,7 @@ class AppMarketDividendDomainTest {
                 .thenReturn(List.of(issued(row)));
         when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.settle(BILL_ID);
+        appMarketDividendDomain.settle(BILL_ID, null);
 
         verifyNoInteractions(cciIncomeDomain, appMarketPurseApi);
         ArgumentCaptor<Money> pool = ArgumentCaptor.forClass(Money.class);
@@ -513,7 +569,7 @@ class AppMarketDividendDomainTest {
         when(cciIncomeDomain.convert(any())).thenReturn(convertRes("10", "1.2"));
         when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.settle(BILL_ID);
+        appMarketDividendDomain.settle(BILL_ID, null);
 
         verify(cciIncomeDomain, times(2)).convert(any());
         verify(appMarketPurseApi, times(2)).purseAdd(anyString(), anyLong(),
@@ -537,7 +593,7 @@ class AppMarketDividendDomainTest {
         when(cciIncomeDomain.convert(any())).thenReturn(convertRes("10", "1.2"));
         when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.settle(BILL_ID);
+        appMarketDividendDomain.settle(BILL_ID, null);
 
         verify(cciIncomeDomain).convert(any());
         ArgumentCaptor<Money> quantity = ArgumentCaptor.forClass(Money.class);
@@ -561,7 +617,7 @@ class AppMarketDividendDomainTest {
         when(cciIncomeDomain.convert(argThat(req -> req != null && req.getAmount() != null && req.getAmount().getCent() == 20000L)))
                 .thenReturn(convertRes("10", "1.2"));
 
-        appMarketDividendDomain.settle(BILL_ID);
+        appMarketDividendDomain.settle(BILL_ID, null);
 
         verify(appMarketDividendBillRepository, never()).markSettled(any(), any(), any());
         verify(appMarketDividendUserBillRepository, never()).markIssued(eq(1L), any());
@@ -576,7 +632,7 @@ class AppMarketDividendDomainTest {
                 .thenReturn(convertRes("10", "1.2"));
         when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.settle(BILL_ID);
+        appMarketDividendDomain.settle(BILL_ID, null);
 
         verify(appMarketDividendBillRepository).markSettled(eq(BILL_ID), any(), any());
         verify(appMarketPurseApi).purseAdd(eq(retriedFirst.getRecordNo()), eq(201L),
@@ -590,7 +646,7 @@ class AppMarketDividendDomainTest {
         bill.setBillMonth(YearMonth.now().toString());
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill);
 
-        assertThrows(BusinessException.class, () -> appMarketDividendDomain.settle(BILL_ID));
+        assertThrows(BusinessException.class, () -> appMarketDividendDomain.settle(BILL_ID, null));
 
         verifyNoInteractions(appMarketDividendUserBillRepository, cciIncomeDomain, appMarketPurseApi);
     }
@@ -602,7 +658,7 @@ class AppMarketDividendDomainTest {
         bill.setState(AppMarketEnum.DividendBillState.SETTLED);
         when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill);
 
-        assertThrows(BusinessException.class, () -> appMarketDividendDomain.settle(BILL_ID));
+        assertThrows(BusinessException.class, () -> appMarketDividendDomain.settle(BILL_ID, null));
 
         verifyNoInteractions(appMarketDividendUserBillRepository, cciIncomeDomain, appMarketPurseApi);
     }
@@ -620,7 +676,7 @@ class AppMarketDividendDomainTest {
                 .thenReturn(List.of(issued(first), issued(second)));
         when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.settle(BILL_ID);
+        appMarketDividendDomain.settle(BILL_ID, null);
 
         verifyNoInteractions(cciIncomeDomain, appMarketPurseApi);
         verify(appMarketDividendUserBillRepository, times(2)).markIssued(any(), any());
@@ -637,7 +693,7 @@ class AppMarketDividendDomainTest {
         when(appMarketDividendUserBillRepository.listByBillId(BILL_ID)).thenReturn(List.of());
         when(appMarketDividendBillRepository.markSettled(any(), any(), any())).thenReturn(true);
 
-        appMarketDividendDomain.settle(BILL_ID);
+        appMarketDividendDomain.settle(BILL_ID, null);
 
         verifyNoInteractions(cciIncomeDomain, appMarketPurseApi);
         verify(appMarketDividendBillRepository).markSettled(eq(BILL_ID), any(), any());

@@ -2,7 +2,6 @@ package com.newzkl.platform.plugin.appmarket.action.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.money.Money;
-import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketDividendAdjustCommand;
 import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketDividendSettleCommand;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketDividendDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendBillDTO;
@@ -79,34 +78,27 @@ class AppMarketDividendControllerTest {
     }
 
     @Test
-    @DisplayName("调整营收委派领域")
-    void adjust_delegates() {
-        AppMarketDividendAdjustCommand command = new AppMarketDividendAdjustCommand();
+    @DisplayName("结算携带调整营收委派领域")
+    void settle_delegatesWithAdjustedRevenue() {
+        AppMarketDividendSettleCommand command = new AppMarketDividendSettleCommand();
         command.setBillId(10L);
         command.setAdjustedRevenue(Money.of("10000"));
 
-        appMarketDividendController.adjust(command);
+        appMarketDividendController.settle(command);
 
-        verify(appMarketDividendDomain).adjust(10L, command.getAdjustedRevenue());
+        verify(appMarketDividendDomain).settle(10L, command.getAdjustedRevenue());
     }
 
     @Test
-    @DisplayName("结算委派领域")
-    void settle_delegates() {
+    @DisplayName("结算不带调整营收: 调整营收可为空")
+    void settleCommand_optionalAdjustedRevenue_valid() {
         AppMarketDividendSettleCommand command = new AppMarketDividendSettleCommand();
         command.setBillId(10L);
 
         appMarketDividendController.settle(command);
 
-        verify(appMarketDividendDomain).settle(10L);
-    }
-
-    @Test
-    @DisplayName("调整命令缺少账单ID或营收: 校验失败")
-    void adjustCommand_missingFields_invalid() {
-        AppMarketDividendAdjustCommand command = new AppMarketDividendAdjustCommand();
-
-        assertFalse(validator.validate(command).isEmpty());
+        verify(appMarketDividendDomain).settle(10L, null);
+        assertTrue(validator.validate(command).isEmpty());
     }
 
     @Test

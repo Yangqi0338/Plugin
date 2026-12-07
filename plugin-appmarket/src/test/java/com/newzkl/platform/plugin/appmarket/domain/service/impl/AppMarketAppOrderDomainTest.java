@@ -265,6 +265,55 @@ class AppMarketAppOrderDomainTest {
     }
 
     @Test
+    @DisplayName("活动类命中: 命中明细 SPU 去重写入")
+    void handlePaySuccess_activityMatched_recordsDistinctSpuIds() {
+        when(appMarketAppRepository.get(APP_ID))
+                .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1)));
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L), goodsRow(APP_ID, 9002L)));
+
+        AppMarketAppOrderDTO order = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}",
+                        item(1L, 9001L, "50.00"), item(2L, 9002L, "30.00")));
+
+        assertEquals(List.of(9101L, 9102L), order.getSpuIds());
+    }
+
+    @Test
+    @DisplayName("命中多行同一 SPU: 商品集合去重")
+    void handlePaySuccess_duplicateSpu_linesDeduped() {
+        when(appMarketAppRepository.get(APP_ID))
+                .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1)));
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L), goodsRow(APP_ID, 9002L)));
+        OrderGoodsSoldItem first = item(1L, 9001L, "50.00");
+        OrderGoodsSoldItem second = item(2L, 9002L, "30.00");
+        second.setSpuId(first.getSpuId());
+
+        AppMarketAppOrderDTO order = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}", first, second));
+
+        assertEquals(List.of(9101L), order.getSpuIds());
+    }
+
+    @Test
+    @DisplayName("命中明细无 SPU: 商品集合为空列表")
+    void handlePaySuccess_nullSpu_emptySpuIds() {
+        when(appMarketAppRepository.get(APP_ID))
+                .thenReturn(app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1)));
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
+        OrderGoodsSoldItem line = item(1L, 9001L, "50.00");
+        line.setSpuId(null);
+
+        AppMarketAppOrderDTO order = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}", line));
+
+        assertNotNull(order.getSpuIds());
+        assertEquals(0, order.getSpuIds().size());
+    }
+
+    @Test
     @DisplayName("命中明细快照完整")
     void handlePaySuccess_itemSnapshotComplete() {
         when(appMarketAppRepository.get(APP_ID))
