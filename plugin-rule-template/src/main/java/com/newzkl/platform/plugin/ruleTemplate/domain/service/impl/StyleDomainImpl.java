@@ -14,6 +14,7 @@ import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTempl
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleTemplateDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleActivityGoodsDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StyleQuery;
@@ -86,6 +87,10 @@ public class StyleDomainImpl implements StyleDomain {
         style.setCode(null);
         style.setTemplateCode(template.getCode());
         style.setState(StoreStyleEnum.State.ENABLE);
+        // 携带应用级卡片上下文时, 以其商品去重集合作为商品清单
+        if (style.getActivityGoodsList() != null) {
+            style.setGoodsIdList(distinctGoodsIds(style.getActivityGoodsList()));
+        }
         style.setSpuIdList(resolveSpuIds(style.getGoodsIdList()));
         style = styleRepository.create(style);
 
@@ -134,8 +139,13 @@ public class StyleDomainImpl implements StyleDomain {
 
         // 按请求组装更新对象
         StyleDTO update = TransferUtils.transfer(req, StyleDTO::new);
-        // 未携带商品清单的更新不改动既有 SPU 集合
-        if (req.getGoodsIdList() != null) {
+        // 携带卡片上下文时以其商品去重集合作为商品清单; 未携带则沿用既有商品清单语义
+        if (req.getActivityGoodsList() != null) {
+            List<Long> goodsIds = distinctGoodsIds(req.getActivityGoodsList());
+            update.setGoodsIdList(goodsIds);
+            update.setSpuIdList(resolveSpuIds(goodsIds));
+        } else if (req.getGoodsIdList() != null) {
+            // 未携带商品清单的更新不改动既有 SPU 集合
             update.setSpuIdList(resolveSpuIds(req.getGoodsIdList()));
         }
 
@@ -161,6 +171,20 @@ public class StyleDomainImpl implements StyleDomain {
         // 排除自身后仍存在个人中心页即冲突
         boolean exists = styles.stream().anyMatch(style -> !Objects.equals(style.getCode(), excludeStyleCode));
         ThrowsException.isTrue(exists, BaseErrorCode.PARAM, "该模板已有个人中心页");
+    }
+
+    /**
+     * 卡片上下文的商品清单 (去重保序)
+     *
+     * @param activityGoodsList 应用级卡片上下文
+     * @return 铺货 SPU 行 ID 集合
+     */
+    private List<Long> distinctGoodsIds(List<StyleActivityGoodsDTO> activityGoodsList) {
+        return activityGoodsList.stream()
+                .map(StyleActivityGoodsDTO::getGoodsId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
     }
 
     /**

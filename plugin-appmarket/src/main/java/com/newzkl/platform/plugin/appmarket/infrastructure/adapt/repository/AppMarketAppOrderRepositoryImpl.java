@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -160,5 +161,24 @@ public class AppMarketAppOrderRepositoryImpl extends RepositorySupport implement
                 .flatMap(row -> CollUtil.emptyIfNull(row.getSpuIds()).stream())
                 .distinct()
                 .toList();
+    }
+
+    /**
+     * 按会员与指定应用批量查询应用订单
+     *
+     * @param accountId 会员账号ID
+     * @param appIds 应用ID集
+     * @return 应用订单列表, 无则空列表
+     */
+    @Override
+    public List<AppMarketAppOrderDTO> listByAccountIdAndAppIds(Long accountId, List<Long> appIds) {
+        if (accountId == null || CollUtil.isEmpty(appIds)) {
+            return Collections.emptyList();
+        }
+        List<AppMarketAppOrderDO> rows = appMarketAppOrderDAO.selectList(
+                new LambdaQueryWrapper<AppMarketAppOrderDO>()
+                        .eq(AppMarketAppOrderDO::getAccountId, accountId)
+                        .in(AppMarketAppOrderDO::getAppId, appIds));
+        return TransferUtils.transfers(rows, AppMarketAppOrderDTO.class);
     }
 }

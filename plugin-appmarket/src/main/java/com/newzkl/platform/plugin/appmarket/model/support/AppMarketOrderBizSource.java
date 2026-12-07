@@ -41,6 +41,21 @@ public final class AppMarketOrderBizSource {
     }
 
     /**
+     * 生成携带应用ID的业务参数 JSON 文本
+     *
+     * <p>与 {@link #parseAppId(String)} 同源, 查询侧下发与下单侧解析共用同一值域</p>
+     *
+     * @param appId 应用ID
+     * @return JSON 文本, appId 为空返回 null
+     */
+    public static String buildBizParam(Long appId) {
+        if (appId == null) {
+            return null;
+        }
+        return OBJECT_MAPPER.createObjectNode().put(KEY_APP_ID, appId).toString();
+    }
+
+    /**
      * 解析业务参数中的应用ID
      *
      * @param bizParam 业务参数 JSON 文本, 可空

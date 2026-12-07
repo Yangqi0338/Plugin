@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.repository;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import cn.hutool.core.collection.CollUtil;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
@@ -14,6 +15,7 @@ import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 
@@ -79,6 +81,24 @@ public class AppMarketAppRepositoryImpl extends RepositorySupport implements App
                 .eq(AppMarketAppDO::getAppType, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE)
                 .eq(AppMarketAppDO::getStatus, com.newzkl.platform.base.common.core.model.enums.CommonEnum.YesOrNo.YES)
                 .le(AppMarketAppDO::getEffectiveTime, at));
+        return TransferUtils.transfers(rows, AppMarketAppDTO.class);
+    }
+
+    /**
+     * 查询当前生效且启用的应用
+     *
+     * @param appType 应用类型, 可空
+     * @param appId 应用ID, 可空
+     * @return 应用列表, 无则空列表
+     */
+    @Override
+    public List<AppMarketAppDTO> listEffectiveApps(AppMarketEnum.AppType appType, Long appId) {
+        List<AppMarketAppDO> rows = appMarketAppDAO.selectList(new LambdaQueryWrapper<AppMarketAppDO>()
+                .eq(AppMarketAppDO::getStatus, CommonEnum.YesOrNo.YES)
+                .le(AppMarketAppDO::getEffectiveTime, LocalDateTime.now())
+                .eq(appType != null, AppMarketAppDO::getAppType, appType)
+                .eq(appId != null, AppMarketAppDO::getId, appId)
+                .orderByAsc(AppMarketAppDO::getId));
         return TransferUtils.transfers(rows, AppMarketAppDTO.class);
     }
 }
