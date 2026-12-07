@@ -7,7 +7,10 @@ import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketAccountApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketPurseApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketDividendBillRepository;
@@ -16,6 +19,7 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketPer
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketDividendDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketIdentityDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketTypeConfigDomain;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAccountBriefDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketBaseConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendBillDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendUserBillDTO;
@@ -23,6 +27,7 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketPerformanceSummar
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendBillQuery;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendUserBillQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketDividendUserBillRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -65,6 +70,7 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
     private final AppMarketDividendUserBillRepository appMarketDividendUserBillRepository;
     private final CciIncomeDomain cciIncomeDomain;
     private final AppMarketPurseApi appMarketPurseApi;
+    private final AppMarketAccountApi appMarketAccountApi;
 
     /**
      * 生成指定应用类型与结算周期的预结算账单
@@ -234,13 +240,23 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
      * 分红人员明细分页
      *
      * @param query 查询条件
-     * @return 人员明细分页
+     * @return 人员明细分页, 含账号昵称与头像
      */
     @Override
-    public Page<AppMarketDividendUserBillDTO> pageUsers(AppMarketDividendUserBillQuery query) {
+    public Page<AppMarketDividendUserBillRes> pageUsers(AppMarketDividendUserBillQuery query) {
         ThrowsException.isNull(appMarketDividendBillRepository.get(query.getBillId()),
                 BaseErrorCode.CUSTOM, "账单不存在");
-        return appMarketDividendUserBillRepository.pageByBillId(query);
+        Page<AppMarketDividendUserBillRes> resPage = TransferUtils.transferPage(
+                appMarketDividendUserBillRepository.pageByBillId(query), AppMarketDividendUserBillRes.class);
+        resPage.getRecords().forEach(row -> {
+            AppMarketAccountBriefDTO brief = appMarketAccountApi.accountBrief(row.getAccountId(),
+                    AccountEnum.Client.USER);
+            if (brief != null) {
+                row.setNickname(brief.getNickname());
+                row.setHead(brief.getHead());
+            }
+        });
+        return resPage;
     }
 
     /**

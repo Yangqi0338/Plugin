@@ -5,7 +5,9 @@ import com.newzkl.platform.base.biz.finance.domain.cci.service.CciIncomeDomain;
 import com.newzkl.platform.base.biz.finance.model.cci.res.CciIncomeConvertRes;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketAccountApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketPurseApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketDividendBillRepository;
@@ -13,6 +15,7 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketDiv
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketPerformanceRepository;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketIdentityDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketTypeConfigDomain;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAccountBriefDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketBaseConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendBillDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendUserBillDTO;
@@ -20,6 +23,7 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketPerformanceSummar
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendBillQuery;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendUserBillQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketDividendUserBillRes;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,6 +42,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -84,6 +89,8 @@ class AppMarketDividendDomainTest {
     private CciIncomeDomain cciIncomeDomain;
     @Mock
     private AppMarketPurseApi appMarketPurseApi;
+    @Mock
+    private AppMarketAccountApi appMarketAccountApi;
 
     @InjectMocks
     private AppMarketDividendDomainImpl appMarketDividendDomain;
@@ -554,6 +561,46 @@ class AppMarketDividendDomainTest {
         when(appMarketDividendUserBillRepository.pageByBillId(query)).thenReturn(page);
 
         assertEquals(1, appMarketDividendDomain.pageUsers(query).getTotal());
+    }
+
+    @Test
+    @DisplayName("人员明细分页: 按账号补齐昵称与头像")
+    void pageUsers_enrichesNicknameAndHead() {
+        AppMarketDividendUserBillQuery query = new AppMarketDividendUserBillQuery();
+        query.setBillId(BILL_ID);
+        when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill(
+                AppMarketEnum.DividendCondition.PARTNER));
+        Page<AppMarketDividendUserBillDTO> page = new Page<>(1, 10, 1);
+        page.setRecords(List.of(userRow(1L, 101L, "0", "0")));
+        when(appMarketDividendUserBillRepository.pageByBillId(query)).thenReturn(page);
+        AppMarketAccountBriefDTO brief = new AppMarketAccountBriefDTO();
+        brief.setNickname("张三");
+        brief.setHead("https://img.example.com/a.png");
+        when(appMarketAccountApi.accountBrief(101L, AccountEnum.Client.USER)).thenReturn(brief);
+
+        Page<AppMarketDividendUserBillRes> res = appMarketDividendDomain.pageUsers(query);
+
+        assertEquals(Long.valueOf(101L), res.getRecords().get(0).getAccountId());
+        assertEquals("张三", res.getRecords().get(0).getNickname());
+        assertEquals("https://img.example.com/a.png", res.getRecords().get(0).getHead());
+    }
+
+    @Test
+    @DisplayName("人员明细分页: 账号缺失时昵称头像留空")
+    void pageUsers_missingAccount_fieldsNull() {
+        AppMarketDividendUserBillQuery query = new AppMarketDividendUserBillQuery();
+        query.setBillId(BILL_ID);
+        when(appMarketDividendBillRepository.get(BILL_ID)).thenReturn(bill(
+                AppMarketEnum.DividendCondition.PARTNER));
+        Page<AppMarketDividendUserBillDTO> page = new Page<>(1, 10, 1);
+        page.setRecords(List.of(userRow(1L, 101L, "0", "0")));
+        when(appMarketDividendUserBillRepository.pageByBillId(query)).thenReturn(page);
+        when(appMarketAccountApi.accountBrief(101L, AccountEnum.Client.USER)).thenReturn(null);
+
+        Page<AppMarketDividendUserBillRes> res = appMarketDividendDomain.pageUsers(query);
+
+        assertNull(res.getRecords().get(0).getNickname());
+        assertNull(res.getRecords().get(0).getHead());
     }
 
     @Test

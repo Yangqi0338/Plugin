@@ -3,10 +3,10 @@ package com.newzkl.platform.plugin.appmarket.domain.service;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendBillDTO;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendUserBillDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendBillQuery;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendUserBillQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketDividendUserBillRes;
 
 /**
  * 应用市场月度分红领域服务
@@ -52,7 +52,7 @@ public interface AppMarketDividendDomain {
      * 分红人员明细分页
      *
      * @param query 查询条件
-     * @return 人员明细分页
+     * @return 人员明细分页, 含账号昵称与头像
      */
-    Page<AppMarketDividendUserBillDTO> pageUsers(AppMarketDividendUserBillQuery query);
+    Page<AppMarketDividendUserBillRes> pageUsers(AppMarketDividendUserBillQuery query);
 }

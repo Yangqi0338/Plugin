@@ -5,9 +5,9 @@ import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketDividendSettleCommand;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketDividendDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendBillDTO;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendUserBillDTO;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendBillQuery;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendUserBillQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketDividendUserBillRes;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeAll;
@@ -70,8 +70,8 @@ class AppMarketDividendControllerTest {
     void userPage_delegates() {
         AppMarketDividendUserBillQuery query = new AppMarketDividendUserBillQuery();
         query.setBillId(10L);
-        Page<AppMarketDividendUserBillDTO> page = new Page<>(1, 10, 1);
-        page.setRecords(List.of(new AppMarketDividendUserBillDTO()));
+        Page<AppMarketDividendUserBillRes> page = new Page<>(1, 10, 1);
+        page.setRecords(List.of(new AppMarketDividendUserBillRes()));
         when(appMarketDividendDomain.pageUsers(query)).thenReturn(page);
 
         assertEquals(1, appMarketDividendController.userPage(query).getData().getRecords().size());
