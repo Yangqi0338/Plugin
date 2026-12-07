@@ -15,6 +15,7 @@ import org.mockito.quality.Strictness;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -47,12 +48,12 @@ class AppMarketDividendIssueTaskTest {
         AppMarketDividendBillDTO failed = bill(11L);
         AppMarketDividendBillDTO ok = bill(12L);
         when(appMarketDividendBillRepository.listSettleResume(200)).thenReturn(List.of(failed, ok));
-        doThrow(new IllegalStateException("换算不可用")).when(appMarketDividendDomain).settle(11L);
+        doThrow(new IllegalStateException("换算不可用")).when(appMarketDividendDomain).settle(11L, null);
 
         assertDoesNotThrow(() -> appMarketDividendIssueTask.issue());
 
-        verify(appMarketDividendDomain).settle(11L);
-        verify(appMarketDividendDomain).settle(12L);
+        verify(appMarketDividendDomain).settle(11L, null);
+        verify(appMarketDividendDomain).settle(12L, null);
     }
 
     @Test
@@ -62,7 +63,7 @@ class AppMarketDividendIssueTaskTest {
 
         appMarketDividendIssueTask.issue();
 
-        verify(appMarketDividendDomain, never()).settle(anyLong());
+        verify(appMarketDividendDomain, never()).settle(anyLong(), any());
     }
 
     private AppMarketDividendBillDTO bill(Long id) {

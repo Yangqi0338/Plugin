@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.repository;
 
+import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
@@ -117,5 +118,47 @@ public class AppMarketAppOrderRepositoryImpl extends RepositorySupport implement
         List<Object> values = appMarketAppOrderDAO.selectObjs(wrapper);
         Object value = values.isEmpty() ? null : values.get(0);
         return Money.of(value == null ? 0L : new BigDecimal(value.toString()).longValue());
+    }
+
+    /**
+     * 统计应用类型在支付时间窗口内的去重订单数
+     *
+     * @param appType 应用类型
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @return 去重订单数, 无数据返回 0
+     */
+    @Override
+    public int countOrders(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end) {
+        QueryWrapper<AppMarketAppOrderDO> wrapper = new QueryWrapper<>();
+        wrapper.select("COUNT(DISTINCT order_id)")
+                .eq("app_type", appType.getCode())
+                .ge("pay_time", start)
+                .lt("pay_time", end);
+        List<Object> values = appMarketAppOrderDAO.selectObjs(wrapper);
+        Object value = values.isEmpty() ? null : values.get(0);
+        return value == null ? 0 : new BigDecimal(value.toString()).intValue();
+    }
+
+    /**
+     * 列应用类型在支付时间窗口内的商品 SPU 去重集合
+     *
+     * @param appType 应用类型
+     * @param start 窗口起点 (含)
+     * @param end 窗口终点 (不含)
+     * @return SPU 主键集合, 无数据返回空列表
+     */
+    @Override
+    public List<Long> listSpuIds(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end) {
+        List<AppMarketAppOrderDO> rows = appMarketAppOrderDAO.selectList(
+                new LambdaQueryWrapper<AppMarketAppOrderDO>()
+                        .select(AppMarketAppOrderDO::getId, AppMarketAppOrderDO::getSpuIds)
+                        .eq(AppMarketAppOrderDO::getAppType, appType)
+                        .ge(AppMarketAppOrderDO::getPayTime, start)
+                        .lt(AppMarketAppOrderDO::getPayTime, end));
+        return rows.stream()
+                .flatMap(row -> CollUtil.emptyIfNull(row.getSpuIds()).stream())
+                .distinct()
+                .toList();
     }
 }

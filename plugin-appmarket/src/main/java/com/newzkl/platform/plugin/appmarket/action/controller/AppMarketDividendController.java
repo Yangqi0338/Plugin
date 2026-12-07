@@ -4,7 +4,6 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketDividendAdjustCommand;
 import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketDividendSettleCommand;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketDividendDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendBillDTO;
@@ -59,28 +58,15 @@ public class AppMarketDividendController {
     }
 
     /**
-     * 调整项目月营收并重算
-     *
-     * @param command 调整命令
-     * @return 操作结果
-     */
-    @PostMapping("/adjust")
-    @FuncPermission(value = "调整分红营收", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
-    public PlatformResult<Object> adjust(@Valid @RequestBody AppMarketDividendAdjustCommand command) {
-        appMarketDividendDomain.adjust(command.getBillId(), command.getAdjustedRevenue());
-        return PlatformResult.success();
-    }
-
-    /**
      * 人工结算并发放 CCI
      *
-     * @param command 结算命令
+     * @param command 结算命令, 可携带调整后项目月营收
      * @return 操作结果
      */
     @PostMapping("/settle")
     @FuncPermission(value = "分红账单结算", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
     public PlatformResult<Object> settle(@Valid @RequestBody AppMarketDividendSettleCommand command) {
-        appMarketDividendDomain.settle(command.getBillId());
+        appMarketDividendDomain.settle(command.getBillId(), command.getAdjustedRevenue());
         return PlatformResult.success();
     }
 }

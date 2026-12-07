@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -195,6 +196,11 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
         appOrder.setStoreId(event.getStoreId());
         appOrder.setGoodsAmount(Money.sumBy(hitItems, OrderGoodsSoldItem::getGoodsAmount));
         appOrder.setItemSnapshot(hitItems.stream().map(this::toItemSnapshot).toList());
+        appOrder.setSpuIds(hitItems.stream()
+                .map(OrderGoodsSoldItem::getSpuId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList());
         if (sourceApp != null) {
             appOrder.setSourceAppType(sourceApp.getAppType());
             appOrder.setSourceAppId(sourceApp.getId());

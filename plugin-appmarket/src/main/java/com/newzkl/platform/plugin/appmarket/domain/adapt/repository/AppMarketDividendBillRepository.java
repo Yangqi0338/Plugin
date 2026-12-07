@@ -58,23 +58,14 @@ public interface AppMarketDividendBillRepository {
     Page<AppMarketDividendBillDTO> page(AppMarketDividendBillQuery query);
 
     /**
-     * 条件回填调整营收并置已调整
+     * 首次结算发起时落结算时间与调整营收
      *
      * @param id 账单ID
-     * @param adjustedRevenue 调整后项目月营收
-     * @param actualSettleDividend 调整后分红池
-     * @return 本次更新成功返回 true, 已结算返回 false
-     */
-    boolean markAdjusted(Long id, Money adjustedRevenue, Money actualSettleDividend);
-
-    /**
-     * 首次结算发起时落结算时间
-     *
-     * @param id 账单ID
+     * @param adjustedRevenue 调整后项目月营收, 未调整不覆盖
      * @param settleTime 结算发起时间
      * @return 影响行数
      */
-    int markSettleTimeIfAbsent(Long id, LocalDateTime settleTime);
+    int markSettleStart(Long id, Money adjustedRevenue, LocalDateTime settleTime);
 
     /**
      * 条件置为已结算发放

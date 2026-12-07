@@ -56,6 +56,18 @@ public class AppMarketDividendBillDTO {
     private Money adjustedRevenue;
 
     /**
+     * 结算订单数
+     * @ext 账单周期内应用类型支付成功的去重订单数
+     */
+    private Integer settleOrderCount;
+
+    /**
+     * 结算商品数
+     * @ext 账单周期内应用订单命中明细的商品 SPU 去重数
+     */
+    private Integer settleGoodsCount;
+
+    /**
      * 预结算分红池
      */
     private Money preSettleDividend;

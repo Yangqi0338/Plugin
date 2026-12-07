@@ -100,37 +100,20 @@ public class AppMarketDividendBillRepositoryImpl extends RepositorySupport imple
     }
 
     /**
-     * 条件回填调整营收并置已调整
+     * 首次结算发起时落结算时间与调整营收
      *
      * @param id 账单ID
-     * @param adjustedRevenue 调整后项目月营收
-     * @param actualSettleDividend 调整后分红池
-     * @return 本次更新成功返回 true, 已结算返回 false
-     */
-    @Override
-    public boolean markAdjusted(Long id, Money adjustedRevenue, Money actualSettleDividend) {
-        int updated = appMarketDividendBillDAO.update(null, new LambdaUpdateWrapper<AppMarketDividendBillDO>()
-                .eq(AppMarketDividendBillDO::getId, id)
-                .ne(AppMarketDividendBillDO::getState, AppMarketEnum.DividendBillState.SETTLED)
-                .set(AppMarketDividendBillDO::getAdjustedRevenue, adjustedRevenue)
-                .set(AppMarketDividendBillDO::getActualSettleDividend, actualSettleDividend)
-                .set(AppMarketDividendBillDO::getState, AppMarketEnum.DividendBillState.ADJUSTED));
-        return updated > 0;
-    }
-
-    /**
-     * 首次结算发起时落结算时间
-     *
-     * @param id 账单ID
+     * @param adjustedRevenue 调整后项目月营收, 未调整不覆盖
      * @param settleTime 结算发起时间
      * @return 影响行数
      */
     @Override
-    public int markSettleTimeIfAbsent(Long id, LocalDateTime settleTime) {
+    public int markSettleStart(Long id, Money adjustedRevenue, LocalDateTime settleTime) {
         return appMarketDividendBillDAO.update(null, new LambdaUpdateWrapper<AppMarketDividendBillDO>()
                 .eq(AppMarketDividendBillDO::getId, id)
                 .ne(AppMarketDividendBillDO::getState, AppMarketEnum.DividendBillState.SETTLED)
                 .isNull(AppMarketDividendBillDO::getSettleTime)
+                .set(!Money.isNull(adjustedRevenue), AppMarketDividendBillDO::getAdjustedRevenue, adjustedRevenue)
                 .set(AppMarketDividendBillDO::getSettleTime, settleTime));
     }
 

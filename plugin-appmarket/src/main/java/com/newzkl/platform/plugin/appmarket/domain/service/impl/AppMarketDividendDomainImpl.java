@@ -43,7 +43,7 @@ import java.util.Map;
  * 应用市场月度分红领域服务实现
  *
  * <p>月初一次性生成预结算快照: 平均分红取合伙人台账名单平分, 加权分红取业绩账按团队业绩占比分池;
- * 金额按最大余额法分到分, 已调整 / 已结算 / 已发起结算的账单不再重建</p>
+ * 金额按最大余额法分到分, 已结算 / 已发起结算的账单不再重建</p>
  *
  * @author noah
  */
@@ -100,6 +100,8 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
         LocalDateTime start = month.atDay(1).atStartOfDay();
         LocalDateTime end = month.plusMonths(1).atDay(1).atStartOfDay();
         Money projectRevenue = appMarketAppOrderRepository.sumGoodsAmount(appType, start, end);
+        int settleOrderCount = appMarketAppOrderRepository.countOrders(appType, start, end);
+        int settleGoodsCount = appMarketAppOrderRepository.listSpuIds(appType, start, end).size();
         Money pool = dividendPool(projectRevenue, config.getMonthlyDividendRatio());
         List<AppMarketDividendUserBillDTO> userBills = new ArrayList<>();
         Money totalSales = Money.ZERO;
@@ -147,6 +149,8 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
         bill.setDividendCondition(config.getDividendCondition());
         bill.setDividendAwardName(config.getDividendAwardName());
         bill.setProjectRevenue(projectRevenue);
+        bill.setSettleOrderCount(settleOrderCount);
+        bill.setSettleGoodsCount(settleGoodsCount);
         bill.setPreSettleDividend(userBills.isEmpty() ? Money.ZERO : pool);
         bill.setTotalSalesAmount(totalSales);
         bill.setParticipantCount(participantCount);
@@ -163,59 +167,35 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
             userBills.forEach(row -> row.setBillId(billId));
             appMarketDividendUserBillRepository.saveBatch(userBills);
         }
-        log.info("[appmarket][dividend] 预结算账单生成完成, appType={}, billMonth={}, revenue={}, pool={}, "
-                        + "participants={}, totalSales={}", appType, billMonth, projectRevenue.getAmount(),
+        log.info("[appmarket][dividend] 预结算账单生成完成, appType={}, billMonth={}, revenue={}, orders={}, "
+                        + "goods={}, pool={}, participants={}, totalSales={}", appType, billMonth,
+                projectRevenue.getAmount(), settleOrderCount, settleGoodsCount,
                 bill.getPreSettleDividend().getAmount(), participantCount, totalSales.getAmount());
-    }
-
-    /**
-     * 调整账单项目月营收并重算人员实际结算金额
-     *
-     * @param billId 账单ID
-     * @param adjustedRevenue 调整后项目月营收
-     */
-    @Override
-    @Transactional(rollbackFor = Exception.class)
-    @DistributedLock(key = "'appMarketDividend:' + #billId", waitTime = 10, leaseTime = 120)
-    public void adjust(Long billId, Money adjustedRevenue) {
-        AppMarketDividendBillDTO bill = appMarketDividendBillRepository.get(billId);
-        ThrowsException.isNull(bill, BaseErrorCode.CUSTOM, "账单不存在");
-        ThrowsException.isTrue(bill.getState() == AppMarketEnum.DividendBillState.SETTLED,
-                BaseErrorCode.CUSTOM, "账单已结算, 不可调整");
-        ThrowsException.isTrue(bill.getSettleTime() != null,
-                BaseErrorCode.CUSTOM, "账单已发起结算, 不可调整");
-        ThrowsException.isTrue(Money.isNull(adjustedRevenue) || adjustedRevenue.smallerThanZero(),
-                BaseErrorCode.PARAM, "调整后项目月营收不能小于 0");
-        List<AppMarketDividendUserBillDTO> userBills = appMarketDividendUserBillRepository.listByBillId(billId);
-        ThrowsException.isTrue(userBills.stream()
-                        .anyMatch(row -> row.getStatus() == AppMarketEnum.PlanStatus.ISSUED),
-                BaseErrorCode.CUSTOM, "账单已发起发放, 不可调整");
-        Money actualPool = recalculateActualAmounts(bill, userBills, adjustedRevenue);
-        boolean updated = appMarketDividendBillRepository.markAdjusted(billId, adjustedRevenue, actualPool);
-        ThrowsException.isTrue(!updated, BaseErrorCode.CUSTOM, "账单已结算, 不可调整");
-        log.info("[appmarket][dividend] 账单调整完成, billId={}, adjustedRevenue={}, actualPool={}",
-                billId, adjustedRevenue.getAmount(), actualPool.getAmount());
     }
 
     /**
      * 人工结算并按 CCI 一次性发放
      *
      * @param billId 账单ID
+     * @param adjustedRevenue 调整后项目月营收, 未调整传 null
      */
     @Override
     @DistributedLock(key = "'appMarketDividend:' + #billId", waitTime = 10, leaseTime = 300)
-    public void settle(Long billId) {
+    public void settle(Long billId, Money adjustedRevenue) {
         AppMarketDividendBillDTO bill = appMarketDividendBillRepository.get(billId);
         ThrowsException.isNull(bill, BaseErrorCode.CUSTOM, "账单不存在");
         ThrowsException.isTrue(bill.getState() == AppMarketEnum.DividendBillState.SETTLED,
                 BaseErrorCode.CUSTOM, "账单已结算, 不可重复结算");
         ThrowsException.isTrue(bill.getBillMonth().compareTo(YearMonth.now().toString()) >= 0,
                 BaseErrorCode.CUSTOM, "当月账单不可结算");
+        Money revenue = Money.isNull(adjustedRevenue) ? billRevenue(bill) : adjustedRevenue;
+        ThrowsException.isTrue(revenue.smallerThanZero(),
+                BaseErrorCode.PARAM, "调整后项目月营收不能小于 0");
+        ThrowsException.isTrue(bill.getSettleTime() != null && revenue.getCent() != billRevenue(bill).getCent(),
+                BaseErrorCode.CUSTOM, "账单已发起结算, 不可更改调整营收");
         LocalDateTime now = LocalDateTime.now();
-        appMarketDividendBillRepository.markSettleTimeIfAbsent(billId, now);
+        appMarketDividendBillRepository.markSettleStart(billId, adjustedRevenue, now);
         List<AppMarketDividendUserBillDTO> userBills = appMarketDividendUserBillRepository.listByBillId(billId);
-        Money revenue = Money.isNull(bill.getAdjustedRevenue())
-                ? bill.getProjectRevenue() : bill.getAdjustedRevenue();
         Money actualPool = recalculateActualAmounts(bill, userBills, revenue);
         for (AppMarketDividendUserBillDTO userBill : userBills) {
             if (userBill.getStatus() == AppMarketEnum.PlanStatus.ISSUED) {
@@ -261,6 +241,16 @@ public class AppMarketDividendDomainImpl implements AppMarketDividendDomain {
         ThrowsException.isNull(appMarketDividendBillRepository.get(query.getBillId()),
                 BaseErrorCode.CUSTOM, "账单不存在");
         return appMarketDividendUserBillRepository.pageByBillId(query);
+    }
+
+    /**
+     * 结算采用的营收: 已记录调整营收优先, 否则取统计营收
+     *
+     * @param bill 账单
+     * @return 结算营收
+     */
+    private Money billRevenue(AppMarketDividendBillDTO bill) {
+        return Money.isNull(bill.getAdjustedRevenue()) ? bill.getProjectRevenue() : bill.getAdjustedRevenue();
     }
 
     /**
