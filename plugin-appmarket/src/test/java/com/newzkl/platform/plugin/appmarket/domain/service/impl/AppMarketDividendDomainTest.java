@@ -181,8 +181,8 @@ class AppMarketDividendDomainTest {
     }
 
     @Test
-    @DisplayName("零营收: 有合伙人但账单金额为 0")
-    void generate_zeroRevenue_zeroBill() {
+    @DisplayName("零营收: 有合伙人时照常生成人员明细, 金额为 0 且保留占比")
+    void generate_zeroRevenue_keepsParticipantSnapshot() {
         when(appMarketTypeConfigDomain.baseConfig(AppMarketEnum.AppType.PARTNER_ORDER))
                 .thenReturn(config("5", AppMarketEnum.DividendCondition.PARTNER));
         when(appMarketIdentityDomain.holderAccounts(AppMarketEnum.RightsType.PARTNER_IDENTITY, END))
@@ -196,7 +196,11 @@ class AppMarketDividendDomainTest {
         AppMarketDividendBillDTO bill = capturedBill();
         assertEquals(Long.valueOf(0L), bill.getPreSettleDividend().getCent());
         assertEquals(2, bill.getParticipantCount());
-        verify(appMarketDividendUserBillRepository, never()).saveBatch(any());
+        List<AppMarketDividendUserBillDTO> rows = capturedUserRows();
+        assertEquals(2, rows.size());
+        assertEquals(Long.valueOf(0L),
+                rows.stream().mapToLong(row -> row.getPreSettleAmount().getCent()).sum());
+        assertEquals(0, rows.get(0).getShareRatio().compareTo(new BigDecimal("0.50000000")));
     }
 
     @Test
@@ -253,6 +257,31 @@ class AppMarketDividendDomainTest {
         assertEquals(Long.valueOf(0L), bill.getTotalSalesAmount().getCent());
         assertEquals(0, bill.getParticipantCount());
         verify(appMarketDividendUserBillRepository, never()).saveBatch(any());
+    }
+
+    @Test
+    @DisplayName("零营收: 有店主参与人时照常生成人员明细并保留业绩占比")
+    void generate_weightedZeroRevenue_keepsParticipantSnapshot() {
+        when(appMarketTypeConfigDomain.baseConfig(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE))
+                .thenReturn(config("5", AppMarketEnum.DividendCondition.STORE_OWNER));
+        when(appMarketAppOrderRepository.sumGoodsAmount(
+                AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, START, END)).thenReturn(Money.ZERO);
+        when(appMarketPerformanceRepository.summarize(
+                AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, BILL_MONTH))
+                .thenReturn(List.of(summary(201L, "6000", "0"), summary(202L, "0", "4000")));
+        when(appMarketDividendBillRepository.save(any())).thenReturn(BILL_ID);
+
+        appMarketDividendDomain.generate(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, BILL_MONTH);
+
+        AppMarketDividendBillDTO bill = capturedBill();
+        assertEquals(Long.valueOf(0L), bill.getPreSettleDividend().getCent());
+        assertEquals(2, bill.getParticipantCount());
+        List<AppMarketDividendUserBillDTO> rows = capturedUserRows();
+        assertEquals(2, rows.size());
+        assertEquals(0, rows.stream().filter(row -> row.getAccountId() == 201L).findFirst().orElseThrow()
+                .getShareRatio().compareTo(new BigDecimal("0.60000000")));
+        assertEquals(Long.valueOf(0L),
+                rows.stream().mapToLong(row -> row.getPreSettleAmount().getCent()).sum());
     }
 
     @Test
@@ -483,7 +512,9 @@ class AppMarketDividendDomainTest {
         AppMarketDividendBillDTO bill = capturedBill();
         assertEquals(Long.valueOf(0L), bill.getPreSettleDividend().getCent());
         assertEquals(1, bill.getParticipantCount());
-        verify(appMarketDividendUserBillRepository, never()).saveBatch(any());
+        List<AppMarketDividendUserBillDTO> rows = capturedUserRows();
+        assertEquals(1, rows.size());
+        assertEquals(Long.valueOf(0L), rows.get(0).getPreSettleAmount().getCent());
     }
 
     @Test
