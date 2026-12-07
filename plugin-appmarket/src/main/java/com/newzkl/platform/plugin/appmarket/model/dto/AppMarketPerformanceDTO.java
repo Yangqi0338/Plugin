@@ -1,8 +1,10 @@
 package com.newzkl.platform.plugin.appmarket.model.dto;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 import java.time.LocalDateTime;
 
@@ -13,13 +15,9 @@ import java.time.LocalDateTime;
  *
  * @author noah
  */
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class AppMarketPerformanceDTO {
-
-    /**
-     * 主键ID
-     */
-    private Long id;
+public class AppMarketPerformanceDTO extends BaseDTO {
 
     /**
      * 订单主键

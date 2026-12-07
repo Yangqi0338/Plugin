@@ -52,7 +52,9 @@ public class AppMarketAppRepositoryImpl extends RepositorySupport implements App
 
     @Override
     public int update(AppMarketAppDTO app) {
-        return appMarketAppDAO.updateById(TransferUtils.transfer(app, AppMarketAppDO.class));
+        AppMarketAppDO appDO = TransferUtils.transfer(app, AppMarketAppDO.class);
+        appDO.preUpdate();
+        return appMarketAppDAO.updateById(appDO);
     }
 
     @Override
