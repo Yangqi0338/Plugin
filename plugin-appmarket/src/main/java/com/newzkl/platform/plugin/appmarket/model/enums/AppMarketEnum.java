@@ -386,8 +386,6 @@ public class AppMarketEnum {
     public enum DividendBillState implements IEnum<Integer> {
         /** 预结算 */
         PRE_SETTLED(1, "预结算"),
-        /** 已调整 */
-        ADJUSTED(2, "已调整"),
         /** 已结算发放 */
         SETTLED(3, "已结算发放"),
         ;

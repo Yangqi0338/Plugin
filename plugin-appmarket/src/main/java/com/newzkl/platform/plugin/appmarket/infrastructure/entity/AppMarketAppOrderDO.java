@@ -91,6 +91,13 @@ public class AppMarketAppOrderDO extends BaseDO {
     private List<AppMarketAppOrderItemDTO> itemSnapshot;
 
     /**
+     * 命中商品 SPU 主键集合
+     * @ext 与 itemSnapshot 同源, 结算商品数去重统计用
+     */
+    @JsonSerializable
+    private List<Long> spuIds;
+
+    /**
      * 订单来源应用类型
      * @ext 活动类来源行必填, 模板行为空
      */

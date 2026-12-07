@@ -41,7 +41,7 @@ public class AppMarketDividendIssueTask {
         int failed = 0;
         for (AppMarketDividendBillDTO bill : bills) {
             try {
-                appMarketDividendDomain.settle(bill.getId());
+                appMarketDividendDomain.settle(bill.getId(), null);
             } catch (Exception e) {
                 failed++;
                 log.error("[appmarket][dividend] 账单续发失败, 留待下轮重试, billId={}", bill.getId(), e);
