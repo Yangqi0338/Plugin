@@ -84,4 +84,15 @@ public interface AppMarketAppOrderRepository {
      * @return SPU 主键集合, 无数据返回空列表
      */
     List<Long> listSpuIds(AppMarketEnum.AppType appType, LocalDateTime start, LocalDateTime end);
+
+    /**
+     * 按会员与指定应用批量查询应用订单
+     *
+     * <p>应用订单行存在即已支付, 供商品卡已购状态判定</p>
+     *
+     * @param accountId 会员账号ID
+     * @param appIds 应用ID集
+     * @return 应用订单列表, 无则空列表
+     */
+    List<AppMarketAppOrderDTO> listByAccountIdAndAppIds(Long accountId, List<Long> appIds);
 }

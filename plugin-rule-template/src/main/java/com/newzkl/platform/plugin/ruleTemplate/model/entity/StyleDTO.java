@@ -55,6 +55,12 @@ public class StyleDTO extends BaseDTO {
     private List<Long> goodsIdList;
 
     /**
+     * 应用级卡片上下文
+     * @ext 应用 × 铺货行; 同一商品多应用时并存, 供 C 端按应用上下文查询商品卡
+     */
+    private List<StyleActivityGoodsDTO> activityGoodsList;
+
+    /**
      * 商品spu id集合，由 goodsIdList 按样式所属渠道商映射得出
      */
     private List<Long> spuIdList;

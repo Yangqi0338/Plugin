@@ -5,6 +5,7 @@ import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
 import com.newzkl.platform.base.biz.store.facade.model.StoreGoodsIdsRpcQuery;
 import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
+import com.newzkl.platform.base.common.ddd.model.enums.goods.StoreGoodsEnum;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreGoodsApi;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +38,24 @@ public class AppMarketStoreGoodsApiImpl implements AppMarketStoreGoodsApi {
                 .map(StoreGoodsDetailRpcVO::getGoodsId)
                 .filter(Objects::nonNull)
                 .distinct()
+                .toList();
+    }
+
+    /**
+     * 按铺货 SPU 行主键批量查询铺货富化明细
+     *
+     * <p>只保留上架铺货行 (state = LISTED): 下架或状态为空的行剔除, 选品与商品卡查询同口径</p>
+     *
+     * @param goodsIds 铺货 SPU 行主键列表
+     * @return 上架铺货富化明细, 无有效行返回空列表
+     */
+    @Override
+    public List<StoreGoodsDetailRpcVO> listDetailByGoodsIds(List<Long> goodsIds) {
+        if (CollUtil.isEmpty(goodsIds)) {
+            return List.of();
+        }
+        return storeGoodsFacade.listByIdList(StoreGoodsIdsRpcQuery.of(goodsIds)).stream()
+                .filter(vo -> vo.getState() == StoreGoodsEnum.State.LISTED)
                 .toList();
     }
 }

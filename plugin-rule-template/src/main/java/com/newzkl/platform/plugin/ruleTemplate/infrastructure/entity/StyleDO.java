@@ -7,11 +7,13 @@ import com.newzkl.platform.base.common.core.mybatis.handler.NumberCommaListTypeH
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCode;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleActivityGoodsDTO;
 
 import lombok.Data;
 import org.dromara.autotable.annotation.ColumnType;
 import org.dromara.autotable.annotation.Index;
 import org.dromara.autotable.annotation.mysql.MysqlTypeConstant;
+import org.dromara.mpe.autofill.annotation.JsonSerializable;
 
 import java.util.List;
 
@@ -72,6 +74,14 @@ public class StyleDO extends BaseDO {
      */
     @TableField(typeHandler = NumberCommaListTypeHandler.class)
     private List<Long> spuIdList;
+
+    /**
+     * 应用级卡片上下文
+     * @ext JSON 列 [{appId, goodsId}]: 应用市场活动卡片, 同一商品多应用并存; 为空表示未配置
+     */
+    @JsonSerializable
+    @ColumnType(value = MysqlTypeConstant.TEXT)
+    private List<StyleActivityGoodsDTO> activityGoodsList;
 
     /**
      * 预览图

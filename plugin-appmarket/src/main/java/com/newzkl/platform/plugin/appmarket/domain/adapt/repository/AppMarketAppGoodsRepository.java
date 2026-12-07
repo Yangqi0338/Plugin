@@ -28,6 +28,17 @@ public interface AppMarketAppGoodsRepository {
     List<AppMarketAppGoodsDTO> listByAppIds(List<Long> appIds);
 
     /**
+     * 批量查询应用商品关系 (受限行数)
+     *
+     * <p>按关系行主键升序取前 limit 行, 供选品候选上限使用</p>
+     *
+     * @param appIds 应用ID集
+     * @param limit 最大行数
+     * @return 商品关系列表, 无则空列表
+     */
+    List<AppMarketAppGoodsDTO> listByAppIds(List<Long> appIds, int limit);
+
+    /**
      * 删除应用全部商品关系
      *
      * <p>应用编辑整体替换用, 逻辑删</p>
