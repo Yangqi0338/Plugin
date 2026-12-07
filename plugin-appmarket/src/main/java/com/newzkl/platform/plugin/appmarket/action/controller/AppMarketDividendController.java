@@ -7,9 +7,9 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.appmarket.action.cmd.AppMarketDividendSettleCommand;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketDividendDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendBillDTO;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketDividendUserBillDTO;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendBillQuery;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketDividendUserBillQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketDividendUserBillRes;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,11 +48,11 @@ public class AppMarketDividendController {
      * 分红人员明细分页
      *
      * @param query 查询条件
-     * @return 人员明细分页
+     * @return 人员明细分页, 含账号昵称与头像
      */
     @PostMapping("/userPage")
     @FuncPermission(value = "分红人员明细分页", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
-    public PlatformResult<Page<AppMarketDividendUserBillDTO>> userPage(
+    public PlatformResult<Page<AppMarketDividendUserBillRes>> userPage(
             @Valid @RequestBody AppMarketDividendUserBillQuery query) {
         return PlatformResult.success(appMarketDividendDomain.pageUsers(query));
     }

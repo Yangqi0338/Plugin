@@ -52,6 +52,7 @@ public class AppMarketAccountApiImpl implements AppMarketAccountApi {
         }
         AppMarketAccountBriefDTO brief = new AppMarketAccountBriefDTO();
         brief.setNickname(account.getNickname());
+        brief.setHead(account.getHead());
         brief.setPhone(account.getPhone());
         return brief;
     }
