@@ -44,8 +44,10 @@ public class AppMarketRewardRuleTemplateRepositoryImpl extends RepositorySupport
 
     @Override
     public int update(AppMarketRewardRuleTemplateDTO template) {
-        return appMarketRewardRuleTemplateDAO.updateById(
-                TransferUtils.transfer(template, AppMarketRewardRuleTemplateDO.class));
+        AppMarketRewardRuleTemplateDO templateDO =
+                TransferUtils.transfer(template, AppMarketRewardRuleTemplateDO.class);
+        templateDO.preUpdate();
+        return appMarketRewardRuleTemplateDAO.updateById(templateDO);
     }
 
     @Override

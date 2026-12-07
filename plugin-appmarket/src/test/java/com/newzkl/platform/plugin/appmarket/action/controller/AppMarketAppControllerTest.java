@@ -3,6 +3,8 @@ package com.newzkl.platform.plugin.appmarket.action.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.base.common.ddd.model.dto.ExecutorDTO;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
@@ -17,7 +19,10 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -119,6 +124,64 @@ class AppMarketAppControllerTest {
                 .andExpect(jsonPath("$.data.id").value(5));
 
         verify(appMarketAppDomain).detail(5L);
+    }
+
+    @Test
+    @DisplayName("分页返回操作元信息")
+    void page_returnsOperatorMetadata() throws Exception {
+        Page<AppMarketAppListDTO> page = new Page<>();
+        page.setRecords(List.of(metadataItem()));
+        when(appMarketAppDomain.page(any())).thenReturn(page);
+
+        mockMvc.perform(post("/appmarket/app/page")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].creatorId").value(100))
+                .andExpect(jsonPath("$.data.records[0].createTime").exists())
+                .andExpect(jsonPath("$.data.records[0].updateTime").exists())
+                .andExpect(jsonPath("$.data.records[0].creatorName").value("张三"))
+                .andExpect(jsonPath("$.data.records[0].updater").value(200))
+                .andExpect(jsonPath("$.data.records[0].updaterName").value("李四"))
+                .andExpect(jsonPath("$.data.records[0].executor").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("详情返回操作元信息")
+    void detail_returnsOperatorMetadata() throws Exception {
+        Map<String, Object> values = metadataValues();
+        AppMarketAppDTO app = TransferUtils.transfer(values, AppMarketAppDTO::new);
+        when(appMarketAppDomain.detail(5L)).thenReturn(app);
+
+        mockMvc.perform(get("/appmarket/app/detail").param("id", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.creatorId").value(100))
+                .andExpect(jsonPath("$.data.createTime").exists())
+                .andExpect(jsonPath("$.data.updateTime").exists())
+                .andExpect(jsonPath("$.data.creatorName").value("张三"))
+                .andExpect(jsonPath("$.data.updater").value(200))
+                .andExpect(jsonPath("$.data.updaterName").value("李四"))
+                .andExpect(jsonPath("$.data.executor").doesNotExist());
+    }
+
+    private AppMarketAppListDTO metadataItem() {
+        return TransferUtils.transfer(metadataValues(), AppMarketAppListDTO::new);
+    }
+
+    private Map<String, Object> metadataValues() {
+        ExecutorDTO executor = new ExecutorDTO();
+        executor.setCreatorName("张三");
+        executor.setUpdater(200L);
+        executor.setUpdaterName("李四");
+        Map<String, Object> values = new HashMap<>();
+        values.put("id", 5L);
+        values.put("name", "应用A");
+        values.put("description", "活动说明");
+        values.put("creatorId", 100L);
+        values.put("createTime", LocalDateTime.of(2026, 12, 1, 0, 0));
+        values.put("updateTime", LocalDateTime.of(2026, 12, 2, 0, 0));
+        values.put("executor", executor);
+        return values;
     }
 
     @Test

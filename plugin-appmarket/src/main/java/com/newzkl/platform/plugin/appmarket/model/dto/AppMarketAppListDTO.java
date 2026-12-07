@@ -1,8 +1,10 @@
 package com.newzkl.platform.plugin.appmarket.model.dto;
 
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 
 import java.time.LocalDateTime;
 
@@ -13,13 +15,9 @@ import java.time.LocalDateTime;
  *
  * @author noah
  */
+@EqualsAndHashCode(callSuper = true)
 @Data
-public class AppMarketAppListDTO {
-
-    /**
-     * 主键ID
-     */
-    private Long id;
+public class AppMarketAppListDTO extends BaseDTO {
 
     /**
      * 应用类型
@@ -46,11 +44,6 @@ public class AppMarketAppListDTO {
      * 生效时间
      */
     private LocalDateTime effectiveTime;
-
-    /**
-     * 创建时间
-     */
-    private LocalDateTime createTime;
 
     /**
      * 应用类型名称
