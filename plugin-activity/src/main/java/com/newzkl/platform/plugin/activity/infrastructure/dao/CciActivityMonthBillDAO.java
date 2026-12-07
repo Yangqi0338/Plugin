@@ -59,18 +59,20 @@ public interface CciActivityMonthBillDAO extends BaseMapper<CciActivityMonthBill
      * @param goodsDelta 商品数增量
      * @param userDelta 人数增量
      * @param revenueDeltaCent 项目月营收增量 (bigint 分口径)
+     * @param salesDeltaCent 销售总业绩增量 (bigint 分口径, 个人业绩 + 直推业绩)
      * @return 影响行数 (1 = 首建, 2 = 命中累加)
      */
     @Insert("INSERT INTO cci_activity_month_bill "
-            + "(id, bill_month, activity_type, settle_order_count, settle_goods_count, settle_user_count, project_revenue, state, del_flag, create_time, update_time) "
-            + "VALUES (#{id}, #{billMonth}, #{activityType}, #{orderDelta}, #{goodsDelta}, #{userDelta}, #{revenueDeltaCent}, 0, 0, NOW(), NOW()) "
+            + "(id, bill_month, activity_type, settle_order_count, settle_goods_count, settle_user_count, project_revenue, total_sales_amount, state, del_flag, create_time, update_time) "
+            + "VALUES (#{id}, #{billMonth}, #{activityType}, #{orderDelta}, #{goodsDelta}, #{userDelta}, #{revenueDeltaCent}, #{salesDeltaCent}, 0, 0, NOW(), NOW()) "
             + "ON DUPLICATE KEY UPDATE "
             + "settle_order_count = IF(state = 0, settle_order_count + VALUES(settle_order_count), settle_order_count), "
             + "settle_goods_count = IF(state = 0, settle_goods_count + VALUES(settle_goods_count), settle_goods_count), "
             + "settle_user_count = IF(state = 0, settle_user_count + VALUES(settle_user_count), settle_user_count), "
-            + "project_revenue = IF(state = 0, project_revenue + VALUES(project_revenue), project_revenue)")
+            + "project_revenue = IF(state = 0, project_revenue + VALUES(project_revenue), project_revenue), "
+            + "total_sales_amount = IF(state = 0, IFNULL(total_sales_amount, 0) + VALUES(total_sales_amount), total_sales_amount)")
     int upsertAccumulate(@Param("id") Long id, @Param("billMonth") String billMonth,
                          @Param("activityType") Integer activityType, @Param("orderDelta") int orderDelta,
                          @Param("goodsDelta") int goodsDelta, @Param("userDelta") int userDelta,
-                         @Param("revenueDeltaCent") Long revenueDeltaCent);
+                         @Param("revenueDeltaCent") Long revenueDeltaCent, @Param("salesDeltaCent") Long salesDeltaCent);
 }

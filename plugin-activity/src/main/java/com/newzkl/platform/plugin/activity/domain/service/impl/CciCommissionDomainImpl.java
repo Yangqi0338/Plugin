@@ -253,7 +253,8 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
         }
         Map<Integer, CciActivityAwardDTO> awardMap = aggregate.getAwards().stream()
                 .collect(Collectors.toMap(CciActivityAwardDTO::getGeneration, Function.identity(), (a, b) -> a));
-        Money payAmount = Money.isNull(order.getPayAmount()) ? Money.ZERO : order.getPayAmount();
+        // % 奖励折算基数 = 订单商品金额 (空归零), 与月账单项目月营收同口径; 商品金额缺失按 0 计不发 % 奖励
+        Money goodsAmount = Money.isNull(order.getGoodsAmount()) ? Money.ZERO : order.getGoodsAmount();
         // generation 0 = 报单人本人, 1-4 = 邀请树祖先链深度升序 (1=直接邀请人, 链不足缺几代跳几代)
         List<Long> ancestors = accountApi.ancestorChain(order.getReporterAccountId(), MAX_GENERATION);
         List<CciCommissionRecordDTO> records = new ArrayList<>();
@@ -269,8 +270,8 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
             }
             CciActivityEnum.AwardUnit commissionUnit = resolveUnit(award.getCommissionUnit(), CciActivityEnum.AwardUnit.PERCENT);
             CciActivityEnum.AwardUnit cciUnit = resolveUnit(award.getCciUnit(), CciActivityEnum.AwardUnit.FIXED);
-            Money balanceAmount = balanceReward(award, payAmount, commissionUnit);
-            Money cciAmount = cciReward(award, payAmount, cciUnit);
+            Money balanceAmount = balanceReward(award, goodsAmount, commissionUnit);
+            Money cciAmount = cciReward(award, goodsAmount, cciUnit);
             if (!balanceAmount.greaterThan(Money.ZERO) && !cciAmount.greaterThan(Money.ZERO)) {
                 continue;
             }
@@ -299,36 +300,36 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
     /**
      * 余额奖励折算 (按佣金单位)
      *
-     * <p>PERCENT = 订单实付 × 值 / 100, FIXED = 配置金额直接作为奖励, 值缺省记零</p>
+     * <p>PERCENT = 订单商品金额 × 值 / 100, FIXED = 配置金额直接作为奖励, 值缺省记零</p>
      *
      * @param award 单代际奖励配置
-     * @param payAmount 订单实付
+     * @param goodsAmount 订单商品金额 (折算基数, 空已归零)
      * @param unit 佣金奖励单位 (已解析有效值)
      * @return 余额奖励金额
      */
-    private Money balanceReward(CciActivityAwardDTO award, Money payAmount, CciActivityEnum.AwardUnit unit) {
+    private Money balanceReward(CciActivityAwardDTO award, Money goodsAmount, CciActivityEnum.AwardUnit unit) {
         if (unit == CciActivityEnum.AwardUnit.FIXED) {
             return award.getCommissionRate() == null ? Money.ZERO : Money.of(award.getCommissionRate());
         }
         return award.getCommissionRate() == null
-                ? Money.ZERO : payAmount.percent(award.getCommissionRate().doubleValue());
+                ? Money.ZERO : goodsAmount.percent(award.getCommissionRate().doubleValue());
     }
 
     /**
      * CCI 奖励折算 (按 CCI 单位)
      *
-     * <p>FIXED = 配置值直接作为奖励个数 (与现金 1:1 计价), PERCENT = 订单实付 × 值 / 100
+     * <p>FIXED = 配置值直接作为奖励个数 (与现金 1:1 计价), PERCENT = 订单商品金额 × 值 / 100
      * 作为 CCI 个数, 值缺省记零</p>
      *
      * @param award 单代际奖励配置
-     * @param payAmount 订单实付
+     * @param goodsAmount 订单商品金额 (折算基数, 空已归零)
      * @param unit CCI 奖励单位 (已解析有效值)
      * @return CCI 奖励个数
      */
-    private Money cciReward(CciActivityAwardDTO award, Money payAmount, CciActivityEnum.AwardUnit unit) {
+    private Money cciReward(CciActivityAwardDTO award, Money goodsAmount, CciActivityEnum.AwardUnit unit) {
         if (unit == CciActivityEnum.AwardUnit.PERCENT) {
             return award.getCciRate() == null
-                    ? Money.ZERO : payAmount.percent(award.getCciRate().doubleValue());
+                    ? Money.ZERO : goodsAmount.percent(award.getCciRate().doubleValue());
         }
         return Money.isNull(award.getCciAmount()) ? Money.ZERO : award.getCciAmount();
     }

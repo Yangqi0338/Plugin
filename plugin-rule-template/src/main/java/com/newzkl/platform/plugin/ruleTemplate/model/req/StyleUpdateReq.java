@@ -56,5 +56,10 @@ public class StyleUpdateReq {
      * 预览图
      */
     private String previewImage;
+
+    /**
+     * 页面类型
+     */
+    private StoreStyleEnum.PageType pageType;
 }
 

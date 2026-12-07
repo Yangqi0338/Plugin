@@ -34,6 +34,10 @@ public class StoreStyleTemplateReq implements Serializable {
      */
     private String modelShopCode;
     /**
+     * 导航配置 (前端生成的 JSON 字符串, 原样存储)
+     */
+    private String navConfig;
+    /**
      * 模板状态
      */
     private StoreStyleTemplateEnum.State state;

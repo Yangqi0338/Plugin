@@ -317,6 +317,55 @@ class CciCommissionDomainImplTest {
     }
 
     @Test
+    @DisplayName("商品金额为空 (存量单): % 奖励按 0 计不落记录, 佣金 FIXED 奖项照常发放")
+    void grantCommissionsShouldSkipPercentWhenGoodsAmountNull() {
+        CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setGoodsAmount(null);
+        when(orderApi.commissionBase(99L)).thenReturn(order);
+        when(accountApi.ancestorChain(REPORTER, CciCommissionDomainImpl.MAX_GENERATION)).thenReturn(List.of(500L));
+        when(cciActivityDomain.detailAggregate(10L)).thenReturn(aggregate(
+                award(0, "10", null),
+                fixedCommissionAward(1, "8")));
+        when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<CciCommissionRecordDTO>> captor =
+                ArgumentCaptor.forClass((Class<List<CciCommissionRecordDTO>>) (Class<?>) List.class);
+        when(cciCommissionRecordRepository.batchCreate(anyList())).thenReturn(1);
+
+        cciCommissionDomain.grantCommissions(99L);
+
+        verify(cciCommissionRecordRepository).batchCreate(captor.capture());
+        assertEquals(1, captor.getValue().size());
+        assertEquals(1, captor.getValue().get(0).getGeneration());
+        // gen1 佣金 FIXED 8 元直接发放, 不受商品金额缺失影响
+        assertEquals(8.0, captor.getValue().get(0).getBalanceAmount().getAmount().doubleValue());
+    }
+
+    @Test
+    @DisplayName("商品金额为 0: % 奖励按 0 计不落记录, 佣金 FIXED 奖项照常发放")
+    void grantCommissionsShouldSkipPercentWhenGoodsAmountZero() {
+        CciCommissionOrderDTO order = order(Money.of("100"));
+        order.setGoodsAmount(Money.ZERO);
+        when(orderApi.commissionBase(99L)).thenReturn(order);
+        when(accountApi.ancestorChain(REPORTER, CciCommissionDomainImpl.MAX_GENERATION)).thenReturn(List.of(500L));
+        when(cciActivityDomain.detailAggregate(10L)).thenReturn(aggregate(
+                award(0, "10", null),
+                fixedCommissionAward(1, "8")));
+        when(cciCommissionRecordRepository.listByOrderNo(ORDER_NO)).thenReturn(List.of());
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<CciCommissionRecordDTO>> captor =
+                ArgumentCaptor.forClass((Class<List<CciCommissionRecordDTO>>) (Class<?>) List.class);
+        when(cciCommissionRecordRepository.batchCreate(anyList())).thenReturn(1);
+
+        cciCommissionDomain.grantCommissions(99L);
+
+        verify(cciCommissionRecordRepository).batchCreate(captor.capture());
+        assertEquals(1, captor.getValue().size());
+        assertEquals(1, captor.getValue().get(0).getGeneration());
+        assertEquals(8.0, captor.getValue().get(0).getBalanceAmount().getAmount().doubleValue());
+    }
+
+    @Test
     @DisplayName("非 PAY_FINISH 配置: 支付完成只建 WAIT_ENTRY 记录挂账, 不入账不置态不回填")
     void grantCommissionsShouldBuildOnlyWhenSnapshotNotPayFinish() {
         CciCommissionOrderDTO order = order(Money.of("100"));
@@ -342,7 +391,7 @@ class CciCommissionDomainImplTest {
     }
 
     @Test
-    @DisplayName("单位口径: 佣金 FIXED 取配置金额, CCI PERCENT 按实付折算, 记录行落单位")
+    @DisplayName("单位口径: 佣金 FIXED 取配置金额, CCI PERCENT 按商品金额折算, 记录行落单位")
     void grantCommissionsShouldHonorAwardUnits() {
         when(orderApi.commissionBase(99L)).thenReturn(order(Money.of("100")));
         when(accountApi.ancestorChain(REPORTER, CciCommissionDomainImpl.MAX_GENERATION)).thenReturn(List.of(500L));
@@ -360,22 +409,22 @@ class CciCommissionDomainImplTest {
         cciCommissionDomain.grantCommissions(99L);
 
         verify(cciCommissionRecordRepository).batchCreate(captor.capture());
-        // gen0: 佣金 FIXED 20 元直接发放, CCI PERCENT 10% × 100 = 10 个; 单位随配置落记录行
+        // gen0: 佣金 FIXED 20 元直接发放, CCI PERCENT 10% × 商品金额 80 = 8 个; 单位随配置落记录行
         CciCommissionRecordDTO r0 = captor.getValue().get(0);
         assertEquals(20.0, r0.getBalanceAmount().getAmount().doubleValue());
-        assertEquals(10.0, r0.getCciAmount().getAmount().doubleValue());
+        assertEquals(8.0, r0.getCciAmount().getAmount().doubleValue());
         assertEquals(CciActivityEnum.AwardUnit.FIXED, r0.getCommissionUnit());
         assertEquals(CciActivityEnum.AwardUnit.PERCENT, r0.getCciUnit());
-        // gen1: 佣金 PERCENT 5% × 100 = 5, CCI FIXED 1 个
+        // gen1: 佣金 PERCENT 5% × 商品金额 80 = 4, CCI FIXED 1 个
         CciCommissionRecordDTO r1 = captor.getValue().get(1);
-        assertEquals(5.0, r1.getBalanceAmount().getAmount().doubleValue());
+        assertEquals(4.0, r1.getBalanceAmount().getAmount().doubleValue());
         assertEquals(1.0, r1.getCciAmount().getAmount().doubleValue());
         assertEquals(CciActivityEnum.AwardUnit.PERCENT, r1.getCommissionUnit());
         assertEquals(CciActivityEnum.AwardUnit.FIXED, r1.getCciUnit());
     }
 
     @Test
-    @DisplayName("单位缺省 (存量数据): 佣金按 PERCENT 折算与改造前一致, CCI 取固定个数")
+    @DisplayName("单位缺省 (存量数据): 佣金按 PERCENT × 商品金额折算, CCI 取固定个数")
     void grantCommissionsShouldFallBackLegacyUnits() {
         when(orderApi.commissionBase(99L)).thenReturn(order(Money.of("100")));
         when(accountApi.ancestorChain(REPORTER, CciCommissionDomainImpl.MAX_GENERATION)).thenReturn(List.of(500L));
@@ -390,7 +439,8 @@ class CciCommissionDomainImplTest {
 
         verify(cciCommissionRecordRepository).batchCreate(captor.capture());
         CciCommissionRecordDTO r0 = captor.getValue().get(0);
-        assertEquals(10.0, r0.getBalanceAmount().getAmount().doubleValue());
+        // 佣金 PERCENT 10% × 商品金额 80 = 8, CCI FIXED 2 个
+        assertEquals(8.0, r0.getBalanceAmount().getAmount().doubleValue());
         assertEquals(2.0, r0.getCciAmount().getAmount().doubleValue());
         assertEquals(CciActivityEnum.AwardUnit.PERCENT, r0.getCommissionUnit());
         assertEquals(CciActivityEnum.AwardUnit.FIXED, r0.getCciUnit());
@@ -561,7 +611,9 @@ class CciCommissionDomainImplTest {
         order.setOrderId(99L);
         order.setOrderNo(ORDER_NO);
         order.setReporterAccountId(REPORTER);
+        // payAmount=100 与 goodsAmount=80 刻意区分: % 奖励折算基数断言只能命中商品金额口径
         order.setPayAmount(payAmount);
+        order.setGoodsAmount(Money.of("80.00"));
         order.setBalancePayAmount(Money.of("40.00"));
         order.setCciPayAmount(Money.of("6.00"));
         order.setExtColumn1(OrderTypeEnum.ACTIVITY.getCode());
@@ -594,6 +646,13 @@ class CciCommissionDomainImplTest {
         award.setAwardName("gen" + generation + "奖");
         award.setCommissionRate(rate == null ? null : new BigDecimal(rate));
         award.setCciAmount(cciAmount == null ? null : Money.of(cciAmount));
+        return award;
+    }
+
+    /** 佣金 FIXED 奖项 (固定元, 不随折算基数变) */
+    private CciActivityAwardDTO fixedCommissionAward(int generation, String fixedAmount) {
+        CciActivityAwardDTO award = award(generation, fixedAmount, null);
+        award.setCommissionUnit(CciActivityEnum.AwardUnit.FIXED);
         return award;
     }
 
