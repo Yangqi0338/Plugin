@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.ruleTemplate.model.req;
 
 import com.newzkl.platform.base.common.core.model.check.UpdateCommand;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleActivityGoodsDTO;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -46,6 +47,12 @@ public class StyleUpdateReq {
      * 商品id集合
      */
     private List<Long> goodsIdList;
+
+    /**
+     * 应用级卡片上下文
+     * @ext 可空; 携带时以其 goodsId 去重集合作为商品清单, 空列表表示清空
+     */
+    private List<StyleActivityGoodsDTO> activityGoodsList;
 
     /**
      * 状态

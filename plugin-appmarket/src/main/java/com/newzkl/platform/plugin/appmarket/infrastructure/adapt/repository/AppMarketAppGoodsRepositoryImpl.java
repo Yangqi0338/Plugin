@@ -43,6 +43,25 @@ public class AppMarketAppGoodsRepositoryImpl extends RepositorySupport implement
         return TransferUtils.transfers(appMarketAppGoodsDAO.selectList(wrapper), AppMarketAppGoodsDTO.class);
     }
 
+    /**
+     * 按应用ID集批量查询商品关系 (受限行数)
+     *
+     * @param appIds 应用ID集
+     * @param limit 最大行数
+     * @return 商品关系列表, 无则空列表
+     */
+    @Override
+    public List<AppMarketAppGoodsDTO> listByAppIds(List<Long> appIds, int limit) {
+        if (appIds == null || appIds.isEmpty() || limit <= 0) {
+            return Collections.emptyList();
+        }
+        LambdaQueryWrapper<AppMarketAppGoodsDO> wrapper = new LambdaQueryWrapper<AppMarketAppGoodsDO>()
+                .in(AppMarketAppGoodsDO::getAppId, appIds)
+                .orderByAsc(AppMarketAppGoodsDO::getId)
+                .last("LIMIT " + limit);
+        return TransferUtils.transfers(appMarketAppGoodsDAO.selectList(wrapper), AppMarketAppGoodsDTO.class);
+    }
+
     @Override
     public int deleteByAppId(Long appId) {
         LambdaQueryWrapper<AppMarketAppGoodsDO> wrapper = new LambdaQueryWrapper<AppMarketAppGoodsDO>()

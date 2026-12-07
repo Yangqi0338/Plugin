@@ -71,4 +71,15 @@ public interface AppMarketAppRepository {
      * @return 模板应用列表, 无则空列表
      */
     List<AppMarketAppDTO> listEffectiveTemplates(java.time.LocalDateTime at);
+
+    /**
+     * 查询当前生效且启用的应用
+     *
+     * <p>状态启用且生效时间不晚于当前时间; 可选按应用类型与应用ID过滤, 供装修选品使用</p>
+     *
+     * @param appType 应用类型, 可空
+     * @param appId 应用ID, 可空
+     * @return 应用列表, 无则空列表
+     */
+    List<AppMarketAppDTO> listEffectiveApps(AppMarketEnum.AppType appType, Long appId);
 }

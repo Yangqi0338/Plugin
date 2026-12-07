@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.appmarket.domain.adapt.api;
 
+import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
+
 import java.util.List;
 
 /**
@@ -19,4 +21,12 @@ public interface AppMarketStoreGoodsApi {
      * @return 去重后的铺货 SPU 行主键列表, 无有效行返回空列表
      */
     List<Long> spuGoodsIdsByStoreGoodsIds(List<Long> storeGoodsIds);
+
+    /**
+     * 按铺货 SPU 行主键批量查询铺货富化明细
+     *
+     * @param goodsIds 铺货 SPU 行主键列表
+     * @return 铺货富化明细, 无有效行返回空列表
+     */
+    List<StoreGoodsDetailRpcVO> listDetailByGoodsIds(List<Long> goodsIds);
 }
