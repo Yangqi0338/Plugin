@@ -16,6 +16,12 @@ public class AppMarketAccountBriefDTO {
     private String nickname;
 
     /**
+     * 头像
+     * @ext 账号资料缺失时为空
+     */
+    private String head;
+
+    /**
      * 手机号
      */
     private String phone;
