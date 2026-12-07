@@ -77,7 +77,9 @@ public class AppMarketDividendBillRepositoryImpl extends RepositorySupport imple
      */
     @Override
     public int update(AppMarketDividendBillDTO bill) {
-        return appMarketDividendBillDAO.updateById(TransferUtils.transfer(bill, AppMarketDividendBillDO.class));
+        AppMarketDividendBillDO billDO = TransferUtils.transfer(bill, AppMarketDividendBillDO.class);
+        billDO.preUpdate();
+        return appMarketDividendBillDAO.updateById(billDO);
     }
 
     /**

@@ -1,7 +1,11 @@
 package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.repository;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.dto.ExecutorDTO;
 import com.newzkl.platform.plugin.appmarket.infrastructure.dao.AppMarketPerformanceRecordDAO;
 import com.newzkl.platform.plugin.appmarket.infrastructure.entity.AppMarketPerformanceRecordDO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketPerformanceDTO;
@@ -25,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
@@ -40,6 +45,8 @@ import static org.mockito.Mockito.doReturn;
 @MockitoSettings(strictness = Strictness.LENIENT)
 @DisplayName("业绩记录仓储")
 class AppMarketPerformanceRepositoryImplTest {
+
+    private static final ObjectMapper METADATA_MAPPER = new ObjectMapper().registerModule(new JavaTimeModule());
 
     @Mock
     private AppMarketPerformanceRecordDAO appMarketPerformanceRecordDAO;
@@ -126,6 +133,61 @@ class AppMarketPerformanceRepositoryImplTest {
         assertEquals(7001L, dto.getOrderId());
         assertEquals(AppMarketEnum.PerformanceType.PERSONAL, dto.getPerfType());
         assertEquals(Long.valueOf(10000L), dto.getAmount().getCent());
+    }
+
+    @Test
+    @DisplayName("账户明细: 转换时带出操作元信息")
+    void pageAccount_carriesOperatorMetadata() {
+        AppMarketPerformanceRecordDO record = new AppMarketPerformanceRecordDO();
+        record.setOrderId(7001L);
+        record.setPayTime(LocalDateTime.of(2026, 12, 5, 10, 0));
+        record.setCreatorId(100L);
+        record.setCreateTime(LocalDateTime.of(2026, 12, 1, 0, 0));
+        record.setUpdateTime(LocalDateTime.of(2026, 12, 2, 0, 0));
+        ExecutorDTO executor = new ExecutorDTO();
+        executor.setCreatorName("张三");
+        executor.setUpdater(200L);
+        executor.setUpdaterName("李四");
+        record.setExecutor(executor);
+        Page<AppMarketPerformanceRecordDO> doPage = new Page<>(1, 10, 1);
+        doPage.setRecords(List.of(record));
+        doReturn(doPage).when(appMarketPerformanceRecordDAO).selectPage(any(), any());
+
+        AppMarketPerformanceAccountQuery query = new AppMarketPerformanceAccountQuery();
+        query.setAccountId(1001L);
+        AppMarketPerformanceDTO dto = appMarketPerformanceRepository.pageAccount(query).getRecords().get(0);
+
+        JsonNode node = METADATA_MAPPER.valueToTree(dto);
+        assertEquals(100L, node.path("creatorId").asLong());
+        assertFalse(node.path("createTime").isMissingNode());
+        assertFalse(node.path("updateTime").isMissingNode());
+        assertEquals("张三", node.path("creatorName").asText());
+        assertEquals(200L, node.path("updater").asLong());
+        assertEquals("李四", node.path("updaterName").asText());
+        assertFalse(node.has("executor"));
+    }
+
+    @Test
+    @DisplayName("全员汇总: 响应不包含操作元信息")
+    void summaryPage_noOperatorMetadata() {
+        Map<String, Object> row = new HashMap<>();
+        row.put("benefit_account_id", 1001L);
+        row.put("personal_amount", new BigDecimal("10000"));
+        row.put("direct_amount", new BigDecimal("5000"));
+        Page<Map<String, Object>> rawPage = new Page<>(1, 10, 1);
+        rawPage.setRecords(List.of(row));
+        doReturn(rawPage).when(appMarketPerformanceRecordDAO).selectMapsPage(any(), any());
+
+        AppMarketPerformanceSummaryDTO summary = appMarketPerformanceRepository.summaryPage(summaryQuery())
+                .getRecords().get(0);
+
+        JsonNode node = METADATA_MAPPER.valueToTree(summary);
+        assertFalse(node.has("creatorId"));
+        assertFalse(node.has("createTime"));
+        assertFalse(node.has("updateTime"));
+        assertFalse(node.has("creatorName"));
+        assertFalse(node.has("updater"));
+        assertFalse(node.has("updaterName"));
     }
 
     private AppMarketPerformanceSummaryQuery summaryQuery() {
