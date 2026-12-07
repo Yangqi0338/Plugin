@@ -1,6 +1,9 @@
 package com.newzkl.platform.plugin.appmarket.model.res;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.annotation.ChainBizNoField;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.StoreGoodsEnum;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
@@ -45,8 +48,9 @@ public class AppMarketGoodsSelectRes {
     private Long goodsId;
 
     /**
-     * SPU ID
+     * SPU ID (存证业务编号, 商品审核通过存证以 spuId 取号)
      */
+    @ChainBizNoField(bizType = BlockchainEnum.BizType.GOODS_AUDIT, accountType = PurseEnum.User.SUPPLIER)
     private Long spuId;
 
     /**
