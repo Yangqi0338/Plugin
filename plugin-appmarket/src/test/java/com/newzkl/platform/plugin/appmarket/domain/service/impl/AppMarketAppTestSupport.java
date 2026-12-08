@@ -62,6 +62,7 @@ final class AppMarketAppTestSupport {
         AppMarketRewardScopeConfig scope = new AppMarketRewardScopeConfig();
         scope.setScopeType(AppMarketEnum.RewardScopeType.GOODS);
         scope.setStoreGoodsIds(goodsIds);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION));
         scope.setRewardRule(ruleRef(10L));
         scope.setRoleRewards(activityRoles());
         return scope;
@@ -71,6 +72,7 @@ final class AppMarketAppTestSupport {
         AppMarketRewardScopeConfig scope = new AppMarketRewardScopeConfig();
         scope.setScopeType(scopeType);
         scope.setStoreGoodsIds(goodsIds);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION));
         scope.setRewardRule(ruleRef(10L));
         scope.setRoleRewards(templateRoles());
         return scope;
@@ -80,7 +82,6 @@ final class AppMarketAppTestSupport {
         AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
         config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
         config.setRefundRestrictions(List.of());
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION));
         config.setRewardScopes(List.of(activityScope(List.of(1L, 2L))));
         return config;
     }
@@ -89,7 +90,6 @@ final class AppMarketAppTestSupport {
         AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
         config.setSettlementTime(AppMarketEnum.SettlementTime.SETTLED);
         config.setRefundRestrictions(List.of());
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION));
         config.setRewardScopes(List.of(
                 templateScope(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL, null)));
         return config;

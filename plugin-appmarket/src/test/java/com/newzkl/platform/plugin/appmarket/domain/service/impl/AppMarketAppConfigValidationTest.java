@@ -94,12 +94,12 @@ class AppMarketAppConfigValidationTest {
     void create_commission_saves() {
         AppMarketAppDTO saved = save(AppMarketAppTestSupport.activityConfig());
 
-        assertEquals(List.of(AppMarketEnum.RewardType.COMMISSION), saved.getDetailConfig().getRewardTypes());
         assertEquals(1, saved.getDetailConfig().getRewardScopes().size());
         AppMarketRewardScopeConfig scope = saved.getDetailConfig().getRewardScopes().get(0);
         assertEquals(AppMarketEnum.RewardScopeType.GOODS, scope.getScopeType());
+        assertEquals(List.of(AppMarketEnum.RewardType.COMMISSION), scope.getRewardTypes());
         assertEquals(FissionEnum.Role.values().length, scope.getRoleRewards().size());
-        assertNull(saved.getDetailConfig().getRights());
+        assertNull(scope.getRights());
         assertNotNull(scope.getRewardRule().getSnapshot());
         assertEquals(0, scope.getRewardRule().getSnapshot().getJindouRatio().compareTo(new BigDecimal("100")));
     }
@@ -108,9 +108,9 @@ class AppMarketAppConfigValidationTest {
     @DisplayName("仅权益可保存")
     void create_rightOnly_saves() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
-        config.setRights(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY));
         AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        scope.setRights(List.of(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY)));
         scope.setRewardRule(null);
         scope.setRoleRewards(null);
 
@@ -119,28 +119,51 @@ class AppMarketAppConfigValidationTest {
         AppMarketRewardScopeConfig savedScope = saved.getDetailConfig().getRewardScopes().get(0);
         assertNull(savedScope.getRewardRule());
         assertNull(savedScope.getRoleRewards());
-        assertEquals(AppMarketEnum.RightsType.PARTNER_IDENTITY, saved.getDetailConfig().getRights().getRightType());
+        assertEquals(AppMarketEnum.RightsType.PARTNER_IDENTITY,
+                savedScope.getRights().get(0).getRightType());
     }
 
     @Test
     @DisplayName("分佣与权益同时配置可保存")
     void create_commissionAndRight_saves() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION, AppMarketEnum.RewardType.RIGHT));
-        config.setRights(rights(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION));
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION, AppMarketEnum.RewardType.RIGHT));
+        scope.setRights(List.of(rights(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION)));
 
         AppMarketAppDTO saved = save(config);
 
-        assertEquals(2, saved.getDetailConfig().getRewardTypes().size());
-        assertNotNull(saved.getDetailConfig().getRights());
-        assertNotNull(saved.getDetailConfig().getRewardScopes().get(0).getRewardRule());
+        AppMarketRewardScopeConfig savedScope = saved.getDetailConfig().getRewardScopes().get(0);
+        assertEquals(2, savedScope.getRewardTypes().size());
+        assertNotNull(savedScope.getRights());
+        assertNotNull(savedScope.getRewardRule());
+    }
+
+    @Test
+    @DisplayName("权益多选可保存")
+    void create_multipleRights_saves() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        scope.setRights(List.of(
+                rights(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION),
+                rights(AppMarketEnum.RightsType.PARTNER_IDENTITY)));
+        scope.setRewardRule(null);
+        scope.setRoleRewards(null);
+
+        AppMarketAppDTO saved = save(config);
+
+        assertEquals(List.of(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION,
+                        AppMarketEnum.RightsType.PARTNER_IDENTITY),
+                saved.getDetailConfig().getRewardScopes().get(0).getRights().stream()
+                        .map(AppMarketRightsConfig::getRightType).toList());
     }
 
     @Test
     @DisplayName("奖励类型为空拒绝")
     void create_emptyRewardTypes_rejected() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
-        config.setRewardTypes(List.of());
+        config.getRewardScopes().get(0).setRewardTypes(List.of());
 
         assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
                 EFFECTIVE_TIME, config));
@@ -209,10 +232,45 @@ class AppMarketAppConfigValidationTest {
     }
 
     @Test
-    @DisplayName("启用分佣但无作用域拒绝")
-    void create_commissionWithoutScopes_rejected() {
+    @DisplayName("奖励作用域为空拒绝")
+    void create_scopesEmpty_rejected() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
         config.setRewardScopes(List.of());
+
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
+                EFFECTIVE_TIME, config));
+        verifyNoInteractions(appMarketAppRepository);
+    }
+
+    @Test
+    @DisplayName("多个作用域各自奖励类型可保存")
+    void create_multipleScopesWithOwnRewardTypes_saves() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        AppMarketRewardScopeConfig rightsScope = AppMarketAppTestSupport.templateScope(
+                AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL, null);
+        rightsScope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        rightsScope.setRights(List.of(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY)));
+        rightsScope.setRewardRule(null);
+        rightsScope.setRoleRewards(null);
+        config.setRewardScopes(List.of(
+                AppMarketAppTestSupport.activityScope(List.of(1L, 2L)), rightsScope));
+
+        AppMarketAppDTO saved = save(config);
+
+        assertEquals(List.of(AppMarketEnum.RewardType.COMMISSION),
+                saved.getDetailConfig().getRewardScopes().get(0).getRewardTypes());
+        assertEquals(List.of(AppMarketEnum.RewardType.RIGHT),
+                saved.getDetailConfig().getRewardScopes().get(1).getRewardTypes());
+        assertNotNull(saved.getDetailConfig().getRewardScopes().get(1).getRights());
+    }
+
+    @Test
+    @DisplayName("未启用分佣却配置分佣规则拒绝")
+    void create_ruleWithoutCommission_rejected() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        scope.setRights(List.of(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY)));
 
         assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
                 EFFECTIVE_TIME, config));
@@ -268,9 +326,10 @@ class AppMarketAppConfigValidationTest {
     @DisplayName("权益类型缺失拒绝")
     void create_rightsMissing_rejected() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
-        config.getRewardScopes().get(0).setRewardRule(null);
-        config.getRewardScopes().get(0).setRoleRewards(null);
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        scope.setRewardRule(null);
+        scope.setRoleRewards(null);
 
         assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
                 EFFECTIVE_TIME, config));
@@ -281,7 +340,24 @@ class AppMarketAppConfigValidationTest {
     @DisplayName("未启用权益却配置权益拒绝")
     void create_rightsUnexpected_rejected() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
-        config.setRights(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY));
+        config.getRewardScopes().get(0).setRights(List.of(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY)));
+
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
+                EFFECTIVE_TIME, config));
+        verifyNoInteractions(appMarketAppRepository);
+    }
+
+    @Test
+    @DisplayName("权益类型重复拒绝")
+    void create_rightsDuplicate_rejected() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        scope.setRights(List.of(
+                rights(AppMarketEnum.RightsType.PARTNER_IDENTITY),
+                rights(AppMarketEnum.RightsType.PARTNER_IDENTITY)));
+        scope.setRewardRule(null);
+        scope.setRoleRewards(null);
 
         assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
                 EFFECTIVE_TIME, config));
@@ -292,11 +368,12 @@ class AppMarketAppConfigValidationTest {
     @DisplayName("权益门槛字段拒绝")
     void create_rightsThreshold_rejected() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
-        config.setRights(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY));
-        config.getRights().putUnknownField("thresholdAmount", 100);
-        config.getRewardScopes().get(0).setRewardRule(null);
-        config.getRewardScopes().get(0).setRoleRewards(null);
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        scope.setRights(List.of(rights(AppMarketEnum.RightsType.PARTNER_IDENTITY)));
+        scope.getRights().get(0).putUnknownField("thresholdAmount", 100);
+        scope.setRewardRule(null);
+        scope.setRoleRewards(null);
 
         assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
                 EFFECTIVE_TIME, config));

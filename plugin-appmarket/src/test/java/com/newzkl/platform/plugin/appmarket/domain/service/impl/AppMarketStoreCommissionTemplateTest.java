@@ -87,12 +87,12 @@ class AppMarketStoreCommissionTemplateTest {
         AppMarketAppDTO saved = saveTemplate(AppMarketAppTestSupport.templateConfig());
 
         assertEquals(AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE, saved.getAppType());
-        assertEquals(List.of(AppMarketEnum.RewardType.COMMISSION), saved.getDetailConfig().getRewardTypes());
         assertEquals(1, saved.getDetailConfig().getRewardScopes().size());
         AppMarketRewardScopeConfig scope = saved.getDetailConfig().getRewardScopes().get(0);
         assertEquals(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL, scope.getScopeType());
+        assertEquals(List.of(AppMarketEnum.RewardType.COMMISSION), scope.getRewardTypes());
         assertEquals(3, scope.getRoleRewards().size());
-        assertNull(saved.getDetailConfig().getRights());
+        assertNull(scope.getRights());
         assertNull(scope.getStoreGoodsIds());
         assertNotNull(scope.getRewardRule().getSnapshot());
     }
@@ -240,32 +240,39 @@ class AppMarketStoreCommissionTemplateTest {
     @DisplayName("模板可配置权益")
     void create_rights_saves() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.templateConfig();
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION, AppMarketEnum.RewardType.RIGHT));
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION, AppMarketEnum.RewardType.RIGHT));
         AppMarketRightsConfig rights = new AppMarketRightsConfig();
         rights.setRightType(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION);
-        config.setRights(rights);
+        scope.setRights(List.of(rights));
 
         AppMarketAppDTO saved = saveTemplate(config);
 
-        assertNotNull(saved.getDetailConfig().getRights());
+        AppMarketRewardScopeConfig savedScope = saved.getDetailConfig().getRewardScopes().get(0);
+        assertNotNull(savedScope.getRights());
         assertEquals(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION,
-                saved.getDetailConfig().getRights().getRightType());
+                savedScope.getRights().get(0).getRightType());
     }
 
     @Test
-    @DisplayName("仅权益且不配置作用域可保存")
-    void create_rightOnlyWithoutScopes_saves() {
+    @DisplayName("仅权益作用域可保存")
+    void create_rightOnlyScope_saves() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.templateConfig();
-        config.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().get(0);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
         AppMarketRightsConfig rights = new AppMarketRightsConfig();
         rights.setRightType(AppMarketEnum.RightsType.PARTNER_IDENTITY);
-        config.setRights(rights);
-        config.setRewardScopes(List.of());
+        scope.setRights(List.of(rights));
+        scope.setRewardRule(null);
+        scope.setRoleRewards(null);
 
         AppMarketAppDTO saved = saveTemplate(config);
 
-        assertEquals(List.of(AppMarketEnum.RewardType.RIGHT), saved.getDetailConfig().getRewardTypes());
-        assertEquals(0, saved.getDetailConfig().getRewardScopes().size());
+        AppMarketRewardScopeConfig savedScope = saved.getDetailConfig().getRewardScopes().get(0);
+        assertEquals(List.of(AppMarketEnum.RewardType.RIGHT), savedScope.getRewardTypes());
+        assertNull(savedScope.getRewardRule());
+        assertNull(savedScope.getRoleRewards());
+        assertEquals(AppMarketEnum.RightsType.PARTNER_IDENTITY, savedScope.getRights().get(0).getRightType());
     }
 
     @Test
@@ -326,7 +333,7 @@ class AppMarketStoreCommissionTemplateTest {
     @DisplayName("奖励类型为空拒绝")
     void create_emptyRewardTypes_rejected() {
         AppMarketAppDetailConfig config = AppMarketAppTestSupport.templateConfig();
-        config.setRewardTypes(null);
+        config.getRewardScopes().get(0).setRewardTypes(null);
 
         assertThrows(BusinessException.class, () -> appMarketAppDomain.create(3, "默认模板", null, null,
                 EFFECTIVE_TIME, config));
