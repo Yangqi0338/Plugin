@@ -11,9 +11,11 @@ import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreGoodsApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
+import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.support.AppMarketOrderBizSource;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -29,7 +31,7 @@ import java.util.stream.Collectors;
  *
  * <p>自守卫: 只认领自持 bizType, 其他来源整单放行; 预下单校验来源应用存在、启用、已生效、
  * 订单商品全部属于应用商品集合 (与支付成功消费侧同口径), 不通过拦截建单;
- * 取消/售后限制本期不实现, 空实现放行</p>
+ * 取消/售后按订单应用事实快照的退款限制项拦截, 无事实行放行</p>
  *
  * @author noah
  */
@@ -39,6 +41,7 @@ public class AppMarketOrderBizExt implements OrderBizExt {
 
     private final AppMarketAppRepository appMarketAppRepository;
     private final AppMarketAppGoodsRepository appMarketAppGoodsRepository;
+    private final AppMarketAppOrderRepository appMarketAppOrderRepository;
     private final AppMarketStoreGoodsApi appMarketStoreGoodsApi;
 
     /**
@@ -75,23 +78,53 @@ public class AppMarketOrderBizExt implements OrderBizExt {
     /**
      * 取消订单前校验
      *
-     * <p>应用市场本期不设取消限制, 空实现放行</p>
+     * <p>应用订单事实快照含 NO_CANCEL 时拦截; 普通单/无事实行放行</p>
      *
      * @param orderRes 订单聚合
      */
     @Override
     public void preCancelCheck(OrderRes orderRes) {
+        ThrowsException.isTrue(restricted(orderRes, AppMarketEnum.RefundRestriction.NO_CANCEL),
+                BaseErrorCode.CUSTOM, "该应用不支持取消");
     }
 
     /**
      * 售后发起前校验
      *
-     * <p>应用市场本期不设售后限制, 空实现放行</p>
+     * <p>按售后类型映射退款限制项: 仅退款↔NO_REFUND_ONLY、退货退款↔NO_RETURN_REFUND;
+     * 换货当前系统无售后类型, NO_EXCHANGE 暂无触发场景</p>
      *
      * @param orderRes 订单聚合
-     * @param refundCommand 售后发起命令
+     * @param refundCommand 售后发起命令 (携售后类型)
      */
     @Override
     public void preRefundCheck(OrderRes orderRes, RefundCommand refundCommand) {
+        if (refundCommand == null || refundCommand.getRefundType() == null) {
+            return;
+        }
+        switch (refundCommand.getRefundType()) {
+            case MONEY -> ThrowsException.isTrue(
+                    restricted(orderRes, AppMarketEnum.RefundRestriction.NO_REFUND_ONLY),
+                    BaseErrorCode.CUSTOM, "该应用不支持仅退款");
+            case MONEY_GOODS -> ThrowsException.isTrue(
+                    restricted(orderRes, AppMarketEnum.RefundRestriction.NO_RETURN_REFUND),
+                    BaseErrorCode.CUSTOM, "该应用不支持退货退款");
+        }
+    }
+
+    /**
+     * 判定订单应用事实快照是否含指定退款限制项
+     *
+     * @param orderRes 订单聚合
+     * @param restriction 退款限制项
+     * @return 任一事实行含该限制项返回 true
+     */
+    private boolean restricted(OrderRes orderRes, AppMarketEnum.RefundRestriction restriction) {
+        if (orderRes == null || orderRes.getId() == null) {
+            return false;
+        }
+        return appMarketAppOrderRepository.listByOrderId(orderRes.getId()).stream()
+                .anyMatch(fact -> fact.getRefundRestrictions() != null
+                        && fact.getRefundRestrictions().contains(restriction));
     }
 }
