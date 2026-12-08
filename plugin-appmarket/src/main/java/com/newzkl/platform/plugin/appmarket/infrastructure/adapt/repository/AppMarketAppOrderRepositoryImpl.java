@@ -74,6 +74,21 @@ public class AppMarketAppOrderRepositoryImpl extends RepositorySupport implement
     }
 
     /**
+     * 按订单查询应用订单事实
+     *
+     * <p>不按结算状态过滤, 售后限制判定需覆盖结算后发生的退货退款</p>
+     *
+     * @param orderId 订单主键
+     * @return 应用订单列表, 无则空列表
+     */
+    @Override
+    public List<AppMarketAppOrderDTO> listByOrderId(Long orderId) {
+        List<AppMarketAppOrderDO> rows = appMarketAppOrderDAO.selectList(new LambdaQueryWrapper<AppMarketAppOrderDO>()
+                .eq(AppMarketAppOrderDO::getOrderId, orderId));
+        return TransferUtils.transfers(rows, AppMarketAppOrderDTO.class);
+    }
+
+    /**
      * 判断订单是否已有应用订单
      *
      * @param orderId 订单主键
