@@ -24,7 +24,7 @@ public class AppMarketBaseConfig {
 
     /**
      * 月度分红比例
-     * @ext 0-100 百分数, 5% 存 5; 0 表示无月度分红
+     * @ext 0-100 百分数, 5% 存 5; 0 或缺失均表示无月度分红, 缺失保存时归一为 0
      */
     private BigDecimal monthlyDividendRatio;
 
