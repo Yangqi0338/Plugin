@@ -415,6 +415,51 @@ class AppMarketAppOrderDomainTest {
         assertEquals(301L, result.getAppId());
     }
 
+    @Test
+    @DisplayName("活动类命中: 快照应用退款限制")
+    void handlePaySuccess_activityMatched_snapshotsRefundRestrictions() {
+        AppMarketAppDTO app = app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1));
+        app.getDetailConfig().setRefundRestrictions(List.of(AppMarketEnum.RefundRestriction.NO_REFUND_ONLY));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app);
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
+
+        AppMarketAppOrderDTO order = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
+
+        assertEquals(List.of(AppMarketEnum.RefundRestriction.NO_REFUND_ONLY), order.getRefundRestrictions());
+    }
+
+    @Test
+    @DisplayName("模板类命中: 快照应用退款限制")
+    void handlePaySuccess_templateMatched_snapshotsRefundRestrictions() {
+        AppMarketAppDTO template = templateApp(PAY_TIME.minusDays(1),
+                AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        template.getDetailConfig().setRefundRestrictions(List.of(AppMarketEnum.RefundRestriction.NO_RETURN_REFUND));
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME)).thenReturn(List.of(template));
+        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+
+        AppMarketAppOrderDTO order = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00")));
+
+        assertEquals(List.of(AppMarketEnum.RefundRestriction.NO_RETURN_REFUND), order.getRefundRestrictions());
+    }
+
+    @Test
+    @DisplayName("未配置退款限制: 快照空列表")
+    void handlePaySuccess_emptyRefundRestrictions_snapshotsEmpty() {
+        AppMarketAppDTO app = app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES, PAY_TIME.minusDays(1));
+        app.getDetailConfig().setRefundRestrictions(List.of());
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app);
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
+
+        AppMarketAppOrderDTO order = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
+
+        assertEquals(List.of(), order.getRefundRestrictions());
+    }
+
     private AppMarketAppDTO templateApp(LocalDateTime effectiveTime, AppMarketEnum.RewardScopeType... scopeTypes) {
         AppMarketAppDTO app = app(TEMPLATE_APP_ID, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE,
                 CommonEnum.YesOrNo.YES, effectiveTime);

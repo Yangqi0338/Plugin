@@ -40,6 +40,16 @@ public interface AppMarketAppOrderRepository {
     List<AppMarketAppOrderDTO> listPendingByOrderId(Long orderId);
 
     /**
+     * 按订单查询应用订单事实
+     *
+     * <p>不按结算状态过滤, 售后限制判定需覆盖结算后发生的退货退款</p>
+     *
+     * @param orderId 订单主键
+     * @return 应用订单列表, 无则空列表
+     */
+    List<AppMarketAppOrderDTO> listByOrderId(Long orderId);
+
+    /**
      * 判断订单是否已有应用订单
      *
      * @param orderId 订单主键

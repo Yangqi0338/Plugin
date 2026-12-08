@@ -2,13 +2,18 @@ package com.newzkl.platform.plugin.appmarket.application.ext;
 
 import com.newzkl.platform.base.biz.order.model.req.OrderCreateCommand;
 import com.newzkl.platform.base.biz.order.model.req.OrderItemCommand;
+import com.newzkl.platform.base.biz.order.model.req.RefundCommand;
+import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
+import com.newzkl.platform.base.common.ddd.model.enums.order.RefundEnum;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreGoodsApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -24,6 +29,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -34,7 +40,7 @@ import static org.mockito.Mockito.when;
  * 应用市场订单业务扩展点测试
  *
  * <p>只认领自持 bizType: 合法来源放行, 伪造/停用/未生效/商品不全拦截, 其他类型零影响;
- * 取消/售后挂点本期空实现放行</p>
+ * 取消/售后按应用订单事实快照的退款限制项拦截, 无事实行放行</p>
  *
  * @author noah
  */
@@ -49,11 +55,15 @@ class AppMarketOrderBizExtTest {
     private static final Long STORE_GOODS_ID = 1L;
     /** 铺货表 SPU 行ID */
     private static final Long SPU_GOODS_ID = 9001L;
+    /** 订单ID */
+    private static final Long ORDER_ID = 77001L;
 
     @Mock
     private AppMarketAppRepository appMarketAppRepository;
     @Mock
     private AppMarketAppGoodsRepository appMarketAppGoodsRepository;
+    @Mock
+    private AppMarketAppOrderRepository appMarketAppOrderRepository;
     @Mock
     private AppMarketStoreGoodsApi appMarketStoreGoodsApi;
 
@@ -137,12 +147,153 @@ class AppMarketOrderBizExtTest {
     }
 
     @Test
-    @DisplayName("取消与售后挂点空实现放行")
-    void cancelAndRefund_passThrough() {
+    @DisplayName("取消与售后挂点空订单空命令直接放行, 不查应用事实")
+    void cancelAndRefund_nullInput_passesThrough() {
         assertDoesNotThrow(() -> appMarketOrderBizExt.preCancelCheck(null));
         assertDoesNotThrow(() -> appMarketOrderBizExt.preRefundCheck(null, null));
 
-        verifyNoInteractions(appMarketAppRepository, appMarketAppGoodsRepository, appMarketStoreGoodsApi);
+        verifyNoInteractions(appMarketAppRepository, appMarketAppGoodsRepository,
+                appMarketAppOrderRepository, appMarketStoreGoodsApi);
+    }
+
+    // ---------- preCancelCheck ----------
+
+    @Test
+    @DisplayName("取消·快照含 NO_CANCEL: 拒绝取消")
+    void preCancelCheck_noCancelLimited_rejected() {
+        givenFacts(List.of(AppMarketEnum.RefundRestriction.NO_CANCEL));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> appMarketOrderBizExt.preCancelCheck(orderRes()));
+        assertEquals("该应用不支持取消", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("取消·快照不含 NO_CANCEL: 放行")
+    void preCancelCheck_notNoCancelLimited_passes() {
+        givenFacts(List.of(AppMarketEnum.RefundRestriction.NO_REFUND_ONLY));
+
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preCancelCheck(orderRes()));
+    }
+
+    @Test
+    @DisplayName("取消·无应用订单事实: 放行")
+    void preCancelCheck_noFact_passes() {
+        givenFacts(List.of());
+
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preCancelCheck(orderRes()));
+    }
+
+    // ---------- preRefundCheck ----------
+
+    @Test
+    @DisplayName("售后·快照含 NO_REFUND_ONLY: 仅退款被拦截")
+    void preRefundCheck_refundOnlyLimited_rejected() {
+        givenFacts(List.of(AppMarketEnum.RefundRestriction.NO_REFUND_ONLY));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> appMarketOrderBizExt.preRefundCheck(orderRes(), refundCommand(RefundEnum.RefundType.MONEY)));
+        assertEquals("该应用不支持仅退款", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("售后·快照含 NO_RETURN_REFUND: 退货退款被拦截")
+    void preRefundCheck_returnRefundLimited_rejected() {
+        givenFacts(List.of(AppMarketEnum.RefundRestriction.NO_RETURN_REFUND));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> appMarketOrderBizExt.preRefundCheck(orderRes(), refundCommand(RefundEnum.RefundType.MONEY_GOODS)));
+        assertEquals("该应用不支持退货退款", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("售后·限制项不交叉: 仅禁退货退款时仅退款放行, 仅禁仅退款时退货退款放行")
+    void preRefundCheck_limitNotMatchRefundType_passes() {
+        givenFacts(List.of(AppMarketEnum.RefundRestriction.NO_RETURN_REFUND));
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preRefundCheck(
+                orderRes(), refundCommand(RefundEnum.RefundType.MONEY)));
+
+        givenFacts(List.of(AppMarketEnum.RefundRestriction.NO_REFUND_ONLY));
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preRefundCheck(
+                orderRes(), refundCommand(RefundEnum.RefundType.MONEY_GOODS)));
+    }
+
+    @Test
+    @DisplayName("售后·快照含 NO_EXCHANGE: 两种现有售后类型均不拦截")
+    void preRefundCheck_onlyExchangeLimited_passes() {
+        givenFacts(List.of(AppMarketEnum.RefundRestriction.NO_EXCHANGE));
+
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preRefundCheck(
+                orderRes(), refundCommand(RefundEnum.RefundType.MONEY)));
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preRefundCheck(
+                orderRes(), refundCommand(RefundEnum.RefundType.MONEY_GOODS)));
+    }
+
+    @Test
+    @DisplayName("售后·无应用订单事实: 放行")
+    void preRefundCheck_noFact_passes() {
+        givenFacts(List.of());
+
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preRefundCheck(
+                orderRes(), refundCommand(RefundEnum.RefundType.MONEY)));
+    }
+
+    @Test
+    @DisplayName("售后·多事实行任一含限制项: 拦截")
+    void preRefundCheck_anyFactLimited_rejected() {
+        when(appMarketAppOrderRepository.listByOrderId(ORDER_ID)).thenReturn(List.of(
+                fact(List.of(AppMarketEnum.RefundRestriction.NO_CANCEL)),
+                fact(List.of(AppMarketEnum.RefundRestriction.NO_REFUND_ONLY))));
+
+        assertThrows(BusinessException.class, () -> appMarketOrderBizExt.preRefundCheck(
+                orderRes(), refundCommand(RefundEnum.RefundType.MONEY)));
+    }
+
+    /**
+     * mock 订单下的应用订单事实行 (空列表表示无事实行)
+     *
+     * @param refundRestrictions 退款限制快照
+     */
+    private void givenFacts(List<AppMarketEnum.RefundRestriction> refundRestrictions) {
+        when(appMarketAppOrderRepository.listByOrderId(ORDER_ID))
+                .thenReturn(refundRestrictions.isEmpty() ? List.of() : List.of(fact(refundRestrictions)));
+    }
+
+    /**
+     * 构造应用订单事实行
+     *
+     * @param refundRestrictions 退款限制快照
+     * @return 应用订单事实
+     */
+    private AppMarketAppOrderDTO fact(List<AppMarketEnum.RefundRestriction> refundRestrictions) {
+        AppMarketAppOrderDTO fact = new AppMarketAppOrderDTO();
+        fact.setOrderId(ORDER_ID);
+        fact.setRefundRestrictions(refundRestrictions);
+        return fact;
+    }
+
+    /**
+     * 构造订单聚合
+     *
+     * @return 订单聚合
+     */
+    private OrderRes orderRes() {
+        OrderRes orderRes = new OrderRes();
+        orderRes.setId(ORDER_ID);
+        return orderRes;
+    }
+
+    /**
+     * 构造售后发起命令
+     *
+     * @param refundType 售后类型
+     * @return 售后命令
+     */
+    private RefundCommand refundCommand(RefundEnum.RefundType refundType) {
+        RefundCommand command = new RefundCommand();
+        command.setRefundType(refundType);
+        command.setOrderNo("O202612030000000001");
+        return command;
     }
 
     private OrderCreateCommand validCommand() {

@@ -115,6 +115,13 @@ public class AppMarketAppOrderDO extends BaseDO {
     private AppMarketEnum.SettlementTime settlementTime;
 
     /**
+     * 退款限制快照
+     * @ext 支付成功时应用配置的售后限制编码列表, 空表示不额外限制; JSON 列
+     */
+    @JsonSerializable
+    private List<AppMarketEnum.RefundRestriction> refundRestrictions;
+
+    /**
      * 结算状态
      */
     @ColumnNotNull

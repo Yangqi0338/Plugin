@@ -207,6 +207,7 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
         }
         if (app.getDetailConfig() != null) {
             appOrder.setSettlementTime(app.getDetailConfig().getSettlementTime());
+            appOrder.setRefundRestrictions(app.getDetailConfig().getRefundRestrictions());
         }
         appOrder.setStatus(AppMarketEnum.AppOrderStatus.PENDING_SETTLE);
         appOrder.setPayTime(resolvePayTime(event));
