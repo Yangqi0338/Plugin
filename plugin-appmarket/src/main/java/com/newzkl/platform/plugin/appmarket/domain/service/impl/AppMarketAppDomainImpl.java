@@ -22,6 +22,7 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardRuleRef;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardRuleTemplateConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardRuleTemplateDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRoleReward;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
@@ -151,10 +152,7 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
         ThrowsException.isNull(config, BaseErrorCode.PARAM, "应用详细配置不能为空");
         validateUnknownFields(config.getUnknownFields(), "应用详细配置");
         validateCommon(config);
-        List<AppMarketEnum.RewardType> rewardTypes = normalizeRewardTypes(config);
-        boolean commission = rewardTypes.contains(AppMarketEnum.RewardType.COMMISSION);
-        validateRights(config, rewardTypes.contains(AppMarketEnum.RewardType.RIGHT));
-        validateRewardScopes(config, commission);
+        validateRewardScopes(config);
         return config;
     }
 
@@ -181,36 +179,38 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
     }
 
     /**
-     * 校验权益配置
+     * 校验作用域权益配置
      *
-     * @param config 详细配置
+     * @param scope 奖励作用域
      * @param right 是否启用权益
      */
-    private void validateRights(AppMarketAppDetailConfig config, boolean right) {
-        if (right) {
-            ThrowsException.isNull(config.getRights(), BaseErrorCode.PARAM, "权益配置不能为空");
-            ThrowsException.isNull(config.getRights().getRightType(), BaseErrorCode.PARAM, "权益类型不能为空");
-            validateUnknownFields(config.getRights().getUnknownFields(), "权益配置");
+    private void validateRights(AppMarketRewardScopeConfig scope, boolean right) {
+        List<AppMarketRightsConfig> rights = scope.getRights();
+        if (!right) {
+            ThrowsException.isTrue(CollUtil.isNotEmpty(rights), BaseErrorCode.PARAM,
+                    "未启用权益时不能配置权益");
             return;
         }
-        ThrowsException.isTrue(config.getRights() != null, BaseErrorCode.PARAM,
-                "未启用权益时不能配置权益");
+        ThrowsException.isTrue(CollUtil.isEmpty(rights), BaseErrorCode.PARAM, "权益配置不能为空");
+        Set<AppMarketEnum.RightsType> rightTypes = new HashSet<>();
+        for (AppMarketRightsConfig item : rights) {
+            ThrowsException.isNull(item, BaseErrorCode.PARAM, "权益配置不能为空");
+            ThrowsException.isNull(item.getRightType(), BaseErrorCode.PARAM, "权益类型不能为空");
+            ThrowsException.isTrue(!rightTypes.add(item.getRightType()), BaseErrorCode.PARAM,
+                    "权益类型重复:" + item.getRightType().getValue());
+            validateUnknownFields(item.getUnknownFields(), "权益配置");
+        }
     }
 
     /**
      * 校验奖励作用域
      *
      * @param config 详细配置
-     * @param commission 是否启用分佣
      */
-    private void validateRewardScopes(AppMarketAppDetailConfig config, boolean commission) {
+    private void validateRewardScopes(AppMarketAppDetailConfig config) {
         List<AppMarketRewardScopeConfig> scopes = config.getRewardScopes();
-        if (CollUtil.isEmpty(scopes)) {
-            ThrowsException.isTrue(commission, BaseErrorCode.PARAM, "启用分佣时奖励作用域不能为空");
-            return;
-        }
+        ThrowsException.isTrue(CollUtil.isEmpty(scopes), BaseErrorCode.PARAM, "奖励作用域不能为空");
         Set<AppMarketEnum.RewardScopeType> scopeTypes = new HashSet<>();
-        boolean ruleConfigured = false;
         for (AppMarketRewardScopeConfig scope : scopes) {
             ThrowsException.isNull(scope, BaseErrorCode.PARAM, "奖励作用域不能为空");
             validateUnknownFields(scope.getUnknownFields(), "奖励作用域");
@@ -219,23 +219,22 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
             ThrowsException.isTrue(!scopeTypes.add(scopeType), BaseErrorCode.PARAM,
                     "奖励作用域类型重复:" + scopeType.getValue());
             validateScopeGoods(scope);
-            boolean hasRule = scope.getRewardRule() != null;
-            boolean hasRoleRewards = CollUtil.isNotEmpty(scope.getRoleRewards());
-            ThrowsException.isTrue(!commission && (hasRule || hasRoleRewards), BaseErrorCode.PARAM,
+            List<AppMarketEnum.RewardType> rewardTypes = normalizeRewardTypes(scope);
+            boolean commission = rewardTypes.contains(AppMarketEnum.RewardType.COMMISSION);
+            validateRights(scope, rewardTypes.contains(AppMarketEnum.RewardType.RIGHT));
+            ThrowsException.isTrue(!commission && (scope.getRewardRule() != null
+                            || CollUtil.isNotEmpty(scope.getRoleRewards())), BaseErrorCode.PARAM,
                     "未启用分佣时不能配置分佣规则或角色奖励");
-            if (hasRoleRewards) {
-                ThrowsException.isTrue(!hasRule, BaseErrorCode.PARAM,
-                        "配置角色奖励时必须配置分佣规则");
-                validateRoleRewards(scope.getRoleRewards());
-            }
-            if (!hasRule) {
+            if (!commission) {
                 continue;
             }
+            ThrowsException.isNull(scope.getRewardRule(), BaseErrorCode.PARAM,
+                    "启用分佣时奖励作用域必须配置分佣规则");
+            if (CollUtil.isNotEmpty(scope.getRoleRewards())) {
+                validateRoleRewards(scope.getRoleRewards());
+            }
             resolveRewardRule(scope);
-            ruleConfigured = true;
         }
-        ThrowsException.isTrue(commission && !ruleConfigured, BaseErrorCode.PARAM,
-                "启用分佣时至少一个奖励作用域需配置分佣规则");
     }
 
     /**
@@ -256,13 +255,13 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
     }
 
     /**
-     * 归一化奖励类型
+     * 归一化作用域奖励类型
      *
-     * @param config 详细配置
+     * @param scope 奖励作用域
      * @return 归一化后的奖励类型
      */
-    private List<AppMarketEnum.RewardType> normalizeRewardTypes(AppMarketAppDetailConfig config) {
-        List<AppMarketEnum.RewardType> types = config.getRewardTypes();
+    private List<AppMarketEnum.RewardType> normalizeRewardTypes(AppMarketRewardScopeConfig scope) {
+        List<AppMarketEnum.RewardType> types = scope.getRewardTypes();
         ThrowsException.isTrue(CollUtil.isEmpty(types), BaseErrorCode.PARAM, "奖励类型不能为空");
         Set<AppMarketEnum.RewardType> unique = new LinkedHashSet<>();
         for (AppMarketEnum.RewardType type : types) {
@@ -270,7 +269,7 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
             unique.add(type);
         }
         List<AppMarketEnum.RewardType> normalized = new ArrayList<>(unique);
-        config.setRewardTypes(normalized);
+        scope.setRewardTypes(normalized);
         return normalized;
     }
 
