@@ -53,7 +53,10 @@ public class AppMarketTypeConfigDomainImpl implements AppMarketTypeConfigDomain 
         ThrowsException.isNull(appType, BaseErrorCode.PARAM, "未知应用类型:" + appTypeCode);
         ThrowsException.isNull(baseConfig, BaseErrorCode.PARAM, "基础配置不能为空");
         BigDecimal ratio = baseConfig.getMonthlyDividendRatio();
-        ThrowsException.isNull(ratio, BaseErrorCode.PARAM, "月度分红比例不能为空");
+        if (ratio == null) {
+            ratio = BigDecimal.ZERO;
+            baseConfig.setMonthlyDividendRatio(ratio);
+        }
         AppMarketRatioValidator.validatePercent(ratio, "月度分红比例");
         if (ratio.compareTo(BigDecimal.ZERO) > 0) {
             ThrowsException.isTrue(StrUtil.isBlank(baseConfig.getDividendAwardName()),
