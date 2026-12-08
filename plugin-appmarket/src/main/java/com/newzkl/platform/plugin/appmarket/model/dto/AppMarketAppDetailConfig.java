@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * 应用详细配置
  *
- * <p>结算与售后公共段 + 应用级奖励类型/权益 + 奖励作用域; 商品集合只存在于 rewardScopes 中;
+ * <p>结算与售后公共段 + 奖励作用域; 商品集合、奖励类型与权益均在作用域内;
  * 应用说明在应用级字段; 门槛金额不在本期配置范围; 未知字段由领域服务统一拒绝</p>
  *
  * @author noah
@@ -32,20 +32,8 @@ public class AppMarketAppDetailConfig {
     private List<AppMarketEnum.RefundRestriction> refundRestrictions;
 
     /**
-     * 奖励类型
-     * @ext 活动非空; 模板固定为 COMMISSION
-     */
-    private List<AppMarketEnum.RewardType> rewardTypes;
-
-    /**
-     * 权益配置
-     * @ext 仅活动使用, 参与即给, 不含门槛
-     */
-    private AppMarketRightsConfig rights;
-
-    /**
      * 奖励作用域
-     * @ext 只含分佣与商品范围, 不含权益
+     * @ext 非空; 每项含奖励类型、权益、分佣规则与商品范围
      */
     private List<AppMarketRewardScopeConfig> rewardScopes;
 

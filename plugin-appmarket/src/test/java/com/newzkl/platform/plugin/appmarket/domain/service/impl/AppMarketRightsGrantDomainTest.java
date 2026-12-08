@@ -12,6 +12,7 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketChannelRegisterDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsConfig;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +38,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -99,6 +102,25 @@ class AppMarketRightsGrantDomainTest {
     }
 
     @Test
+    @DisplayName("权益仅在订单命中的作用域生效")
+    void issue_rightInOtherScope_skips() {
+        AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
+        config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
+        AppMarketRewardScopeConfig scope = new AppMarketRewardScopeConfig();
+        scope.setScopeType(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        scope.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRightsConfig rights = new AppMarketRightsConfig();
+        rights.setRightType(AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        scope.setRights(List.of(rights));
+        config.setRewardScopes(List.of(scope));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+
+        assertFalse(appMarketRightsGrantDomain.issue(appOrder()));
+
+        verifyNoInteractions(appMarketIdentityDomain, appMarketAccountApi, appMarketStoreApi);
+    }
+
+    @Test
     @DisplayName("模板应用配置权益也不发放")
     void issue_templateApp_skips() {
         AppMarketAppDetailConfig config = config(List.of(AppMarketEnum.RewardType.RIGHT),
@@ -136,6 +158,34 @@ class AppMarketRightsGrantDomainTest {
         assertFalse(appMarketRightsGrantDomain.issue(appOrder()));
 
         verify(appMarketIdentityDomain, never()).grant(any());
+    }
+
+    @Test
+    @DisplayName("多选权益逐项发放")
+    void issue_multipleRights_grantsEach() {
+        AppMarketAppDetailConfig config = config(List.of(AppMarketEnum.RewardType.RIGHT),
+                AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION, AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+        when(appMarketStoreApi.storeExists(ACCOUNT_ID)).thenReturn(true);
+
+        assertTrue(appMarketRightsGrantDomain.issue(appOrder()));
+
+        verify(appMarketIdentityDomain).has(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        verify(appMarketIdentityDomain, times(2)).grant(any());
+    }
+
+    @Test
+    @DisplayName("多选权益部分已持有只发新权益")
+    void issue_multipleRightsPartlyHeld_grantsMissing() {
+        AppMarketAppDetailConfig config = config(List.of(AppMarketEnum.RewardType.RIGHT),
+                AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION, AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+        when(appMarketStoreApi.storeExists(ACCOUNT_ID)).thenReturn(true);
+        when(appMarketIdentityDomain.has(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY)).thenReturn(true);
+
+        assertTrue(appMarketRightsGrantDomain.issue(appOrder()));
+
+        verify(appMarketIdentityDomain, times(1)).grant(any());
     }
 
     @Test
@@ -243,15 +293,22 @@ class AppMarketRightsGrantDomainTest {
     }
 
     private AppMarketAppDetailConfig config(List<AppMarketEnum.RewardType> rewardTypes,
-                                            AppMarketEnum.RightsType rightType) {
+                                            AppMarketEnum.RightsType... rightTypes) {
         AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
         config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
-        config.setRewardTypes(rewardTypes);
-        if (rightType != null) {
-            AppMarketRightsConfig rights = new AppMarketRightsConfig();
-            rights.setRightType(rightType);
-            config.setRights(rights);
+        AppMarketRewardScopeConfig scope = new AppMarketRewardScopeConfig();
+        scope.setScopeType(AppMarketEnum.RewardScopeType.GOODS);
+        scope.setRewardTypes(rewardTypes);
+        if (rightTypes != null && rightTypes.length > 0) {
+            List<AppMarketRightsConfig> rights = new ArrayList<>();
+            for (AppMarketEnum.RightsType rightType : rightTypes) {
+                AppMarketRightsConfig right = new AppMarketRightsConfig();
+                right.setRightType(rightType);
+                rights.add(right);
+            }
+            scope.setRights(rights);
         }
+        config.setRewardScopes(List.of(scope));
         return config;
     }
 

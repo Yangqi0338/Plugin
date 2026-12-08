@@ -12,7 +12,7 @@ import java.util.Map;
 /**
  * 应用奖励作用域配置
  *
- * <p>商品范围 + 分佣规则; 权益不在此结构内</p>
+ * <p>商品范围 + 奖励类型 + 权益 + 分佣规则; 奖励类型与权益随作用域生效</p>
  *
  * @author noah
  */
@@ -31,8 +31,20 @@ public class AppMarketRewardScopeConfig {
     private List<Long> storeGoodsIds;
 
     /**
+     * 奖励类型
+     * @ext 非空; 含 COMMISSION 时必须配置分佣规则, 含 RIGHT 时必须配置权益
+     */
+    private List<AppMarketEnum.RewardType> rewardTypes;
+
+    /**
+     * 权益配置
+     * @ext 仅启用 RIGHT 时使用, 多选; 参与即给, 不含门槛
+     */
+    private List<AppMarketRightsConfig> rights;
+
+    /**
      * 分佣发放规则
-     * @ext 分佣启用时必填, 保存时生成规则快照
+     * @ext 含 COMMISSION 时必填, 保存时生成规则快照
      */
     private AppMarketRewardRuleRef rewardRule;
 

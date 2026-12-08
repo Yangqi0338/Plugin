@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.appmarket.domain.service.impl;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
@@ -14,17 +15,22 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketChannelRegisterDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsGrantDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+
 /**
  * 权益发放领域服务实现
  *
- * <p>支付完成后按应用权益配置发放: 仅活动类应用参与, 已持有跳过, 数字门店先判门店再显式开户;
- * 可恢复失败抛出由事件重投重试, 账号资料缺失等永久性失败记错误日志跳过, 台账唯一键保证幂等</p>
+ * <p>支付完成后按应用权益配置发放: 仅活动类应用参与, 多选权益逐项发放, 已持有跳过,
+ * 数字门店先判门店再显式开户; 可恢复失败抛出由事件重投重试, 账号资料缺失等永久性失败
+ * 记错误日志跳过, 台账唯一键保证幂等</p>
  *
  * @author noah
  */
@@ -47,47 +53,59 @@ public class AppMarketRightsGrantDomainImpl implements AppMarketRightsGrantDomai
      * 按应用订单发放权益
      *
      * @param appOrder 命中的应用订单 (活动类来源行)
-     * @return 本次产生新授予返回 true, 未配置权益/已持有/永久性失败跳过返回 false
+     * @return 本次产生至少一个新授予返回 true, 未配置权益/全部已持有/永久性失败跳过返回 false
      */
     @Override
     public boolean issue(AppMarketAppOrderDTO appOrder) {
         AppMarketAppDTO app = appMarketAppRepository.get(appOrder.getAppId());
-        AppMarketEnum.RightsType rightType = resolveRightType(app);
-        if (rightType == null) {
+        List<AppMarketEnum.RightsType> rightTypes = resolveRightTypes(app);
+        if (rightTypes.isEmpty()) {
             return false;
         }
-        if (rightType == AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION) {
-            if (!ensureDigitalStore(appOrder)) {
-                return false;
+        boolean granted = false;
+        for (AppMarketEnum.RightsType rightType : rightTypes) {
+            if (rightType == AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION) {
+                if (!ensureDigitalStore(appOrder)) {
+                    continue;
+                }
+            } else if (appMarketIdentityDomain.has(appOrder.getAccountId(), rightType)) {
+                continue;
             }
-        } else if (appMarketIdentityDomain.has(appOrder.getAccountId(), rightType)) {
-            return false;
+            if (appMarketIdentityDomain.grant(buildGrant(appOrder, app, rightType))) {
+                granted = true;
+            }
         }
-        return appMarketIdentityDomain.grant(buildGrant(appOrder, app, rightType));
+        return granted;
     }
 
     /**
      * 解析应用应发放的权益类型
      *
-     * <p>未启用权益奖励、权益配置缺失或模板应用均不发放; 模板前端隐藏权益配置,
-     * 此处只作为发放规则不参与, 不做配置合法性校验</p>
+     * <p>活动订单固定归属指定商品作用域, 权益按该作用域的多选权益配置逐项发放; 未启用权益奖励、
+     * 权益配置缺失或模板应用均不发放; 模板前端隐藏权益配置, 此处只作为发放规则不参与,
+     * 不做配置合法性校验</p>
      *
      * @param app 命中的应用, 可空
-     * @return 权益类型, 不发放返回 null
+     * @return 权益类型列表, 不发放返回空列表
      */
-    private AppMarketEnum.RightsType resolveRightType(AppMarketAppDTO app) {
+    private List<AppMarketEnum.RightsType> resolveRightTypes(AppMarketAppDTO app) {
         if (app == null || app.getAppType() == AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE) {
-            return null;
+            return List.of();
         }
         AppMarketAppDetailConfig config = app.getDetailConfig();
-        if (config == null || config.getRewardTypes() == null
-                || !config.getRewardTypes().contains(AppMarketEnum.RewardType.RIGHT)) {
-            return null;
+        if (config == null || CollUtil.isEmpty(config.getRewardScopes())) {
+            return List.of();
         }
-        if (config.getRights() == null) {
-            return null;
+        AppMarketRewardScopeConfig scope = config.getRewardScopes().stream()
+                .filter(item -> item.getScopeType() == AppMarketEnum.RewardScopeType.GOODS)
+                .findFirst()
+                .orElse(null);
+        if (scope == null || CollUtil.isEmpty(scope.getRewardTypes())
+                || !scope.getRewardTypes().contains(AppMarketEnum.RewardType.RIGHT)
+                || CollUtil.isEmpty(scope.getRights())) {
+            return List.of();
         }
-        return config.getRights().getRightType();
+        return scope.getRights().stream().map(AppMarketRightsConfig::getRightType).toList();
     }
 
     /**
