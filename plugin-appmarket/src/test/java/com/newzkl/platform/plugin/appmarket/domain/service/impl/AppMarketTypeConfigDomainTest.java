@@ -133,10 +133,36 @@ class AppMarketTypeConfigDomainTest {
     }
 
     @Test
-    @DisplayName("月度分红比例为空拒绝")
-    void save_nullRatio_rejected() {
-        assertThrows(BusinessException.class, () -> appMarketTypeConfigDomain.saveBaseConfig(1, new AppMarketBaseConfig()));
-        verifyNoInteractions(appMarketTypeConfigRepository);
+    @DisplayName("月度分红比例缺失: 新增时按 0 归一并保存")
+    void save_nullRatio_defaultsToZeroOnInsert() {
+        when(appMarketTypeConfigRepository.getByAppType(AppMarketEnum.AppType.PARTNER_ORDER)).thenReturn(null);
+        AppMarketBaseConfig config = new AppMarketBaseConfig();
+        config.setRoleAwards(roleAwards());
+
+        appMarketTypeConfigDomain.saveBaseConfig(1, config);
+
+        verify(appMarketTypeConfigRepository).save(argThat(dto ->
+                dto.getBaseConfig().getMonthlyDividendRatio().compareTo(BigDecimal.ZERO) == 0
+                        && dto.getBaseConfig().getDividendAwardName() == null
+                        && dto.getBaseConfig().getDividendCondition() == null));
+    }
+
+    @Test
+    @DisplayName("月度分红比例缺失: 更新时按 0 归一保存")
+    void save_nullRatio_defaultsToZeroOnUpdate() {
+        AppMarketTypeConfigDTO existing = new AppMarketTypeConfigDTO();
+        existing.setId(10L);
+        existing.setAppType(AppMarketEnum.AppType.PARTNER_ORDER);
+        existing.setBaseConfig(config("5", "生态共建回馈激励"));
+        when(appMarketTypeConfigRepository.getByAppType(AppMarketEnum.AppType.PARTNER_ORDER)).thenReturn(existing);
+        AppMarketBaseConfig config = new AppMarketBaseConfig();
+        config.setRoleAwards(roleAwards());
+
+        appMarketTypeConfigDomain.saveBaseConfig(1, config);
+
+        verify(appMarketTypeConfigRepository).update(argThat(dto ->
+                dto.getId().equals(10L)
+                        && dto.getBaseConfig().getMonthlyDividendRatio().compareTo(BigDecimal.ZERO) == 0));
     }
 
     @Test
