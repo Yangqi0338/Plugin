@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.audit.action.cmd;
 
-import com.newzkl.platform.base.biz.account.model.vo.CompanyInfoVO;
+import com.newzkl.platform.base.common.ddd.facade.CompanyInfoVO;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
