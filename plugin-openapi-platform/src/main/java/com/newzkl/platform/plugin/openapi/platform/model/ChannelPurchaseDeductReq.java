@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.openapi.platform.model;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
@@ -26,5 +27,5 @@ public class ChannelPurchaseDeductReq implements Serializable {
      */
     @NotNull
     @PositiveOrZero
-    private Long amount;
+    private Money amount;
 }
