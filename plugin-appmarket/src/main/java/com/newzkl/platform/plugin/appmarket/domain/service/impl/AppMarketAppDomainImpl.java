@@ -8,6 +8,7 @@ import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.market.FissionEnum;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketRewardRuleTemplateRepository;
@@ -26,6 +27,8 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRoleReward;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
+import com.newzkl.platform.plugin.appmarket.model.query.AppMarketStorePageQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketStoreRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,6 +56,7 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
     private final AppMarketAppGoodsRepository appMarketAppGoodsRepository;
     private final AppMarketTypeConfigDomain appMarketTypeConfigDomain;
     private final AppMarketRewardRuleTemplateRepository appMarketRewardRuleTemplateRepository;
+    private final AppMarketStoreApi appMarketStoreApi;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -120,8 +124,30 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
         app.setBaseConfig(appMarketTypeConfigDomain.baseConfig(app.getAppType()));
         if (app.getDetailConfig() != null) {
             fillGoods(app.getDetailConfig(), appMarketAppGoodsRepository.listByAppId(id));
+            normalizeStoreScopeOnRead(app.getDetailConfig());
         }
         return app;
+    }
+
+    @Override
+    public Page<AppMarketStoreRes> pageStores(AppMarketStorePageQuery query) {
+        return appMarketStoreApi.pageStores(query);
+    }
+
+    /**
+     * 详情返回前归一门店范围
+     *
+     * <p>旧配置缺省按全部范围返回; 全部范围不返回残留门店列表</p>
+     *
+     * @param config 详细配置
+     */
+    private void normalizeStoreScopeOnRead(AppMarketAppDetailConfig config) {
+        if (config.getStoreScopeType() == null) {
+            config.setStoreScopeType(AppMarketEnum.StoreScopeType.ALL);
+        }
+        if (config.getStoreScopeType() != AppMarketEnum.StoreScopeType.SPECIFIED) {
+            config.setStoreIds(new ArrayList<>());
+        }
     }
 
     /**
@@ -163,7 +189,16 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
      */
     private void validateCommon(AppMarketAppDetailConfig config) {
         ThrowsException.isNull(config.getSettlementTime(), BaseErrorCode.PARAM, "分佣结算时间不能为空");
-        List<AppMarketEnum.RefundRestriction> restrictions = config.getRefundRestrictions();
+        validateRefundRestrictions(config.getRefundRestrictions());
+        validateStoreScope(config);
+    }
+
+    /**
+     * 校验退款限制
+     *
+     * @param restrictions 退款限制列表, 可空
+     */
+    private void validateRefundRestrictions(List<AppMarketEnum.RefundRestriction> restrictions) {
         if (restrictions == null) {
             return;
         }
@@ -176,6 +211,37 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
             ThrowsException.isTrue(!unique.add(restriction), BaseErrorCode.PARAM,
                     "退款限制重复:" + restriction.getValue());
         }
+    }
+
+    /**
+     * 校验并归一门店配置范围
+     *
+     * <p>缺省归一为全部范围; 全部范围携带门店拒绝; 指定门店去重保序并校验存在;
+     * 线下门店为预留形态, 本期保存拒绝; 全部范围写入空列表以清除历史门店</p>
+     *
+     * @param config 详细配置
+     */
+    private void validateStoreScope(AppMarketAppDetailConfig config) {
+        AppMarketEnum.StoreScopeType scopeType = config.getStoreScopeType();
+        ThrowsException.isTrue(scopeType == AppMarketEnum.StoreScopeType.OFFLINE,
+                BaseErrorCode.PARAM, "线下门店范围暂不支持");
+        if (scopeType == null || scopeType == AppMarketEnum.StoreScopeType.ALL) {
+            ThrowsException.isTrue(CollUtil.isNotEmpty(config.getStoreIds()), BaseErrorCode.PARAM,
+                    "全部范围不能配置门店");
+            config.setStoreScopeType(AppMarketEnum.StoreScopeType.ALL);
+            config.setStoreIds(new ArrayList<>());
+            return;
+        }
+        List<Long> storeIds = config.getStoreIds();
+        ThrowsException.isTrue(CollUtil.isEmpty(storeIds), BaseErrorCode.PARAM,
+                "指定门店范围门店列表不能为空");
+        List<Long> normalized = normalizeIds(storeIds, "门店");
+        Set<Long> existing = appMarketStoreApi.existingStoreIds(normalized);
+        List<Long> missing = normalized.stream()
+                .filter(storeId -> !existing.contains(storeId))
+                .toList();
+        ThrowsException.isTrue(!missing.isEmpty(), BaseErrorCode.PARAM, "门店不存在:" + missing);
+        config.setStoreIds(normalized);
     }
 
     /**
@@ -246,7 +312,7 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
         if (scope.getScopeType() == AppMarketEnum.RewardScopeType.GOODS) {
             ThrowsException.isTrue(CollUtil.isEmpty(scope.getStoreGoodsIds()), BaseErrorCode.PARAM,
                     "指定商品作用域商品不能为空");
-            scope.setStoreGoodsIds(normalizeGoodsIds(scope.getStoreGoodsIds(), "指定商品"));
+            scope.setStoreGoodsIds(normalizeIds(scope.getStoreGoodsIds(), "指定商品"));
             return;
         }
         ThrowsException.isTrue(CollUtil.isNotEmpty(scope.getStoreGoodsIds()), BaseErrorCode.PARAM,
@@ -325,17 +391,17 @@ public class AppMarketAppDomainImpl implements AppMarketAppDomain {
     }
 
     /**
-     * 商品集合去重保序
+     * ID集合去重保序
      *
-     * @param goodsIds 商品ID集
+     * @param ids ID集
      * @param fieldName 字段名
-     * @return 去重后的商品ID集
+     * @return 去重后的ID集
      */
-    private List<Long> normalizeGoodsIds(List<Long> goodsIds, String fieldName) {
+    private List<Long> normalizeIds(List<Long> ids, String fieldName) {
         Set<Long> deduped = new LinkedHashSet<>();
-        for (Long goodsId : goodsIds) {
-            ThrowsException.isNull(goodsId, BaseErrorCode.PARAM, fieldName + "ID不能为空");
-            deduped.add(goodsId);
+        for (Long id : ids) {
+            ThrowsException.isNull(id, BaseErrorCode.PARAM, fieldName + "ID不能为空");
+            deduped.add(id);
         }
         return new ArrayList<>(deduped);
     }

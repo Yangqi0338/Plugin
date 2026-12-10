@@ -10,6 +10,7 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketApp
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppOrderDomain;
+import com.newzkl.platform.plugin.appmarket.domain.service.support.AppMarketStoreScopeSupport;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
@@ -81,7 +82,8 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
             return null;
         }
         AppMarketAppDTO app = appMarketAppRepository.get(appId);
-        if (!isAvailableAt(app, event)) {
+        if (!isAvailableAt(app, event)
+                || !AppMarketStoreScopeSupport.allows(app.getDetailConfig(), event.getStoreId())) {
             return null;
         }
         Set<Long> appGoodsIds = goodsIdsOf(appId);
@@ -112,7 +114,8 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
         }
         AppMarketAppDTO template = CollUtil.getFirst(
                 appMarketAppRepository.listEffectiveTemplates(resolvePayTime(event)));
-        if (template == null || !isAvailableAt(template, event)) {
+        if (template == null || !isAvailableAt(template, event)
+                || !AppMarketStoreScopeSupport.allows(template.getDetailConfig(), event.getStoreId())) {
             return null;
         }
         AppMarketRewardScopeConfig scopeConfig = resolveTemplateScopeConfig(template, items);

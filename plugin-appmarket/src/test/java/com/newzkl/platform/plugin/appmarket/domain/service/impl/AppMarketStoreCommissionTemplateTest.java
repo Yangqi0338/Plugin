@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.appmarket.domain.service.impl;
 
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.enums.market.FissionEnum;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketRewardRuleTemplateRepository;
@@ -31,6 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -60,6 +62,9 @@ class AppMarketStoreCommissionTemplateTest {
     @Mock
     private AppMarketRewardRuleTemplateRepository appMarketRewardRuleTemplateRepository;
 
+    @Mock
+    private AppMarketStoreApi appMarketStoreApi;
+
     @InjectMocks
     private AppMarketAppDomainImpl appMarketAppDomain;
 
@@ -67,6 +72,8 @@ class AppMarketStoreCommissionTemplateTest {
     void setUp() {
         lenient().when(appMarketRewardRuleTemplateRepository.get(10L))
                 .thenReturn(AppMarketAppTestSupport.ruleTemplate(10L));
+        lenient().when(appMarketStoreApi.existingStoreIds(anyList()))
+                .thenAnswer(invocation -> new java.util.LinkedHashSet<>(invocation.<List<Long>>getArgument(0)));
     }
 
     private AppMarketAppDTO saveTemplate(AppMarketAppDetailConfig config) {
@@ -315,5 +322,31 @@ class AppMarketStoreCommissionTemplateTest {
         assertNotNull(result.getBaseConfig());
         assertEquals(7, result.getBaseConfig().getRoleAwards().size());
         assertEquals(3, result.getDetailConfig().getRewardScopes().get(0).getRoleRewards().size());
+    }
+
+    @Test
+    @DisplayName("模板可保存指定门店范围")
+    void create_storeScopeSpecified_saves() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.templateConfig();
+        config.setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        config.setStoreIds(new ArrayList<>(List.of(3L, 1L)));
+
+        AppMarketAppDTO saved = saveTemplate(config);
+
+        assertEquals(AppMarketEnum.StoreScopeType.SPECIFIED, saved.getDetailConfig().getStoreScopeType());
+        assertEquals(List.of(3L, 1L), saved.getDetailConfig().getStoreIds());
+    }
+
+    @Test
+    @DisplayName("模板门店不存在拒绝")
+    void create_storeScopeStoreMissing_rejected() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.templateConfig();
+        config.setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        config.setStoreIds(List.of(9L));
+        when(appMarketStoreApi.existingStoreIds(anyList())).thenReturn(java.util.Set.of());
+
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(3, "默认模板", null, null,
+                EFFECTIVE_TIME, config));
+        verifyNoInteractions(appMarketAppRepository);
     }
 }

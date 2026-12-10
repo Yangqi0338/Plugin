@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketRewardRuleTemplateRepository;
@@ -61,6 +62,9 @@ class AppMarketAppDomainTest {
 
     @Mock
     private AppMarketRewardRuleTemplateRepository appMarketRewardRuleTemplateRepository;
+
+    @Mock
+    private AppMarketStoreApi appMarketStoreApi;
 
     @InjectMocks
     private AppMarketAppDomainImpl appMarketAppDomain;
@@ -366,5 +370,35 @@ class AppMarketAppDomainTest {
         when(appMarketAppRepository.get(5L)).thenReturn(null);
 
         assertThrows(BusinessException.class, () -> appMarketAppDomain.detail(5L));
+    }
+
+    @Test
+    @DisplayName("详情: 旧配置缺省门店范围归一为全部范围")
+    void detail_storeScopeMissing_normalizedToAll() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        AppMarketAppDTO existing = AppMarketAppTestSupport.app(5L, AppMarketEnum.AppType.PARTNER_ORDER, config);
+        when(appMarketAppRepository.get(5L)).thenReturn(existing);
+        when(appMarketAppGoodsRepository.listByAppId(5L)).thenReturn(List.of());
+
+        AppMarketAppDTO result = appMarketAppDomain.detail(5L);
+
+        assertEquals(AppMarketEnum.StoreScopeType.ALL, result.getDetailConfig().getStoreScopeType());
+        assertEquals(0, result.getDetailConfig().getStoreIds().size());
+    }
+
+    @Test
+    @DisplayName("详情: 全部范围不返回残留门店列表")
+    void detail_allScope_clearsStaleStoreIds() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        config.setStoreScopeType(AppMarketEnum.StoreScopeType.ALL);
+        config.setStoreIds(new java.util.ArrayList<>(List.of(3L)));
+        AppMarketAppDTO existing = AppMarketAppTestSupport.app(5L, AppMarketEnum.AppType.PARTNER_ORDER, config);
+        when(appMarketAppRepository.get(5L)).thenReturn(existing);
+        when(appMarketAppGoodsRepository.listByAppId(5L)).thenReturn(List.of());
+
+        AppMarketAppDTO result = appMarketAppDomain.detail(5L);
+
+        assertEquals(AppMarketEnum.StoreScopeType.ALL, result.getDetailConfig().getStoreScopeType());
+        assertEquals(0, result.getDetailConfig().getStoreIds().size());
     }
 }

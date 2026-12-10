@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.newzkl.platform.base.common.core.model.enums.EnumDeserializerModifier;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.enums.market.FissionEnum;
+import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketRewardRuleTemplateRepository;
@@ -30,7 +31,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -38,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -67,6 +71,9 @@ class AppMarketAppConfigValidationTest {
     @Mock
     private AppMarketRewardRuleTemplateRepository appMarketRewardRuleTemplateRepository;
 
+    @Mock
+    private AppMarketStoreApi appMarketStoreApi;
+
     @InjectMocks
     private AppMarketAppDomainImpl appMarketAppDomain;
 
@@ -76,6 +83,8 @@ class AppMarketAppConfigValidationTest {
                 .thenReturn(AppMarketAppTestSupport.ruleTemplate(10L));
         lenient().when(appMarketTypeConfigDomain.baseConfig(any(AppMarketEnum.AppType.class)))
                 .thenReturn(AppMarketAppTestSupport.baseConfig());
+        lenient().when(appMarketStoreApi.existingStoreIds(anyList()))
+                .thenAnswer(invocation -> new LinkedHashSet<>(invocation.<List<Long>>getArgument(0)));
     }
 
     private AppMarketAppDTO save(AppMarketAppDetailConfig config) {
@@ -473,5 +482,102 @@ class AppMarketAppConfigValidationTest {
                 .getRewardScopes().get(0).getRewardRule().getSnapshot();
         assertEquals(2, snapshot.getCciRules().size());
         assertEquals(0, snapshot.getCciRules().get(0).getRatio().compareTo(new BigDecimal("60")));
+    }
+
+    @Test
+    @DisplayName("门店范围不传: 归一为全部范围")
+    void create_storeScopeMissing_normalizedToAll() {
+        AppMarketAppDTO saved = save(AppMarketAppTestSupport.activityConfig());
+
+        assertEquals(AppMarketEnum.StoreScopeType.ALL, saved.getDetailConfig().getStoreScopeType());
+        assertNotNull(saved.getDetailConfig().getStoreIds());
+        assertTrue(saved.getDetailConfig().getStoreIds().isEmpty());
+        verifyNoInteractions(appMarketStoreApi);
+    }
+
+    @Test
+    @DisplayName("指定门店: 去重保序保存")
+    void create_storeScopeSpecified_deduped() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        config.setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        config.setStoreIds(new ArrayList<>(List.of(3L, 1L, 3L)));
+
+        AppMarketAppDTO saved = save(config);
+
+        assertEquals(List.of(3L, 1L), saved.getDetailConfig().getStoreIds());
+    }
+
+    @Test
+    @DisplayName("指定门店列表为空或缺失: 拒绝")
+    void create_storeScopeSpecifiedEmpty_rejected() {
+        AppMarketAppDetailConfig empty = AppMarketAppTestSupport.activityConfig();
+        empty.setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        empty.setStoreIds(new ArrayList<>());
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
+                EFFECTIVE_TIME, empty));
+
+        AppMarketAppDetailConfig missing = AppMarketAppTestSupport.activityConfig();
+        missing.setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        missing.setStoreIds(null);
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
+                EFFECTIVE_TIME, missing));
+        verifyNoInteractions(appMarketAppRepository);
+    }
+
+    @Test
+    @DisplayName("门店不存在: 拒绝并列出门店ID")
+    void create_storeScopeStoreMissing_rejected() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        config.setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        config.setStoreIds(List.of(1L, 9L));
+        when(appMarketStoreApi.existingStoreIds(anyList())).thenReturn(Set.of(1L));
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> appMarketAppDomain.create(1, "活动A", null, null, EFFECTIVE_TIME, config));
+        assertTrue(exception.getMessage().contains("9"));
+        verifyNoInteractions(appMarketAppRepository);
+    }
+
+    @Test
+    @DisplayName("全部范围携带门店: 拒绝")
+    void create_storeScopeAllWithStoreIds_rejected() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        config.setStoreScopeType(AppMarketEnum.StoreScopeType.ALL);
+        config.setStoreIds(List.of(1L));
+
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
+                EFFECTIVE_TIME, config));
+        verifyNoInteractions(appMarketAppRepository);
+    }
+
+    @Test
+    @DisplayName("线下门店本期: 拒绝")
+    void create_storeScopeOffline_rejected() {
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        config.setStoreScopeType(AppMarketEnum.StoreScopeType.OFFLINE);
+
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
+                EFFECTIVE_TIME, config));
+        verifyNoInteractions(appMarketAppRepository);
+    }
+
+    @Test
+    @DisplayName("指定门店切回全部范围: 门店列表写为空列表")
+    void update_storeScopeToAll_clearsStoreIds() {
+        AppMarketAppDetailConfig existingConfig = AppMarketAppTestSupport.activityConfig();
+        existingConfig.setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        existingConfig.setStoreIds(new ArrayList<>(List.of(3L)));
+        when(appMarketAppRepository.get(5L)).thenReturn(
+                AppMarketAppTestSupport.app(5L, AppMarketEnum.AppType.PARTNER_ORDER, existingConfig));
+
+        appMarketAppDomain.update(5L, null, "活动A", null, null, EFFECTIVE_TIME,
+                AppMarketAppTestSupport.activityConfig());
+
+        ArgumentCaptor<AppMarketAppDTO> captor = ArgumentCaptor.forClass(AppMarketAppDTO.class);
+        verify(appMarketAppRepository).update(captor.capture());
+        AppMarketAppDetailConfig savedConfig = captor.getValue().getDetailConfig();
+        assertEquals(AppMarketEnum.StoreScopeType.ALL, savedConfig.getStoreScopeType());
+        assertNotNull(savedConfig.getStoreIds());
+        assertTrue(savedConfig.getStoreIds().isEmpty());
     }
 }
