@@ -1,5 +1,8 @@
 package com.newzkl.platform.plugin.appmarket.domain.service.impl;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.newzkl.platform.base.common.core.model.enums.EnumDeserializerModifier;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.enums.market.FissionEnum;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
@@ -207,6 +210,26 @@ class AppMarketAppConfigValidationTest {
 
         assertEquals(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL,
                 saved.getDetailConfig().getRewardScopes().get(0).getScopeType());
+        assertEquals("门店所有商品",
+                saved.getDetailConfig().getRewardScopes().get(0).getScopeType().getValue());
+    }
+
+    @Test
+    @DisplayName("已删除的授权区间编码视为未知作用域类型拒绝")
+    void create_removedAuthorizedScopeCode_rejected() throws Exception {
+        SimpleModule module = new SimpleModule("enumDeserializeModule");
+        module.setDeserializerModifier(new EnumDeserializerModifier());
+        ObjectMapper mapper = new ObjectMapper().registerModule(module);
+        AppMarketRewardScopeConfig scope = mapper.readValue(
+                "{\"scopeType\":3}", AppMarketRewardScopeConfig.class);
+        assertNull(scope.getScopeType());
+
+        AppMarketAppDetailConfig config = AppMarketAppTestSupport.activityConfig();
+        config.setRewardScopes(List.of(scope));
+
+        assertThrows(BusinessException.class, () -> appMarketAppDomain.create(1, "活动A", null, null,
+                EFFECTIVE_TIME, config));
+        verifyNoInteractions(appMarketAppRepository);
     }
 
     @Test

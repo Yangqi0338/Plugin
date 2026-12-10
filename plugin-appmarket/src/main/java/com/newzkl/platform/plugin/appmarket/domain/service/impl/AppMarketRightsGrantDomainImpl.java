@@ -10,6 +10,7 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketIdentityDomain;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRightsGrantDomain;
+import com.newzkl.platform.plugin.appmarket.domain.service.support.AppMarketScopeResolver;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAccountBriefDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
@@ -58,7 +59,7 @@ public class AppMarketRightsGrantDomainImpl implements AppMarketRightsGrantDomai
     @Override
     public boolean issue(AppMarketAppOrderDTO appOrder) {
         AppMarketAppDTO app = appMarketAppRepository.get(appOrder.getAppId());
-        List<AppMarketEnum.RightsType> rightTypes = resolveRightTypes(app);
+        List<AppMarketEnum.RightsType> rightTypes = resolveRightTypes(app, appOrder);
         if (rightTypes.isEmpty()) {
             return false;
         }
@@ -81,25 +82,26 @@ public class AppMarketRightsGrantDomainImpl implements AppMarketRightsGrantDomai
     /**
      * 解析应用应发放的权益类型
      *
-     * <p>活动订单固定归属指定商品作用域, 权益按该作用域的多选权益配置逐项发放; 未启用权益奖励、
-     * 权益配置缺失或模板应用均不发放; 模板前端隐藏权益配置, 此处只作为发放规则不参与,
-     * 不做配置合法性校验</p>
+     * <p>权益优先按应用订单支付时的归属作用域快照读取, 历史无快照订单按应用当前配置
+     * 解析归属作用域; 未启用权益奖励、权益配置缺失或模板应用均不发放; 模板前端隐藏权益配置,
+     * 此处只作为发放规则不参与, 不做配置合法性校验</p>
      *
      * @param app 命中的应用, 可空
+     * @param appOrder 应用订单
      * @return 权益类型列表, 不发放返回空列表
      */
-    private List<AppMarketEnum.RightsType> resolveRightTypes(AppMarketAppDTO app) {
+    private List<AppMarketEnum.RightsType> resolveRightTypes(AppMarketAppDTO app, AppMarketAppOrderDTO appOrder) {
         if (app == null || app.getAppType() == AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE) {
             return List.of();
         }
-        AppMarketAppDetailConfig config = app.getDetailConfig();
-        if (config == null || CollUtil.isEmpty(config.getRewardScopes())) {
-            return List.of();
+        AppMarketRewardScopeConfig scope = appOrder.getScopeSnapshot();
+        if (scope == null) {
+            AppMarketAppDetailConfig config = app.getDetailConfig();
+            if (config == null || CollUtil.isEmpty(config.getRewardScopes())) {
+                return List.of();
+            }
+            scope = AppMarketScopeResolver.resolveConfigScope(config.getRewardScopes());
         }
-        AppMarketRewardScopeConfig scope = config.getRewardScopes().stream()
-                .filter(item -> item.getScopeType() == AppMarketEnum.RewardScopeType.GOODS)
-                .findFirst()
-                .orElse(null);
         if (scope == null || CollUtil.isEmpty(scope.getRewardTypes())
                 || !scope.getRewardTypes().contains(AppMarketEnum.RewardType.RIGHT)
                 || CollUtil.isEmpty(scope.getRights())) {

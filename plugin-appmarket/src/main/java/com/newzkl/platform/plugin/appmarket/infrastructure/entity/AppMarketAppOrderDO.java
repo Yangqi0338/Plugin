@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.entity.BaseDO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderItemDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -59,6 +60,13 @@ public class AppMarketAppOrderDO extends BaseDO {
      */
     @ColumnNotNull
     private AppMarketEnum.AppType appType;
+
+    /**
+     * 订单归属奖励作用域快照
+     * @ext 支付匹配时确定, 含作用域类型、角色奖励、规则模板快照与权益; JSON 列, 历史未快照订单为空
+     */
+    @JsonSerializable
+    private AppMarketRewardScopeConfig scopeSnapshot;
 
     /**
      * 下单会员账号 (权益受领人)

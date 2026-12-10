@@ -56,6 +56,9 @@ class AppMarketAppOrderRevenueRepositoryTest {
                 (TypeHandler) new JacksonTypeHandler(Object.class));
         configuration.getTypeHandlerRegistry().register((Class) ExecutorDTO.class,
                 (TypeHandler) new JacksonTypeHandler(Object.class));
+        configuration.getTypeHandlerRegistry().register(
+                (Class) com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig.class,
+                (TypeHandler) new JacksonTypeHandler(Object.class));
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(configuration, "");
         TableInfoHelper.initTableInfo(assistant, AppMarketAppOrderDO.class);
     }
