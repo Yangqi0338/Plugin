@@ -9,11 +9,14 @@ import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
+import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreGoodsApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
+import com.newzkl.platform.plugin.appmarket.domain.service.support.AppMarketStoreScopeSupport;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import com.newzkl.platform.plugin.appmarket.model.support.AppMarketOrderBizSource;
@@ -22,6 +25,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -30,8 +34,8 @@ import java.util.stream.Collectors;
  * 应用市场订单业务扩展点
  *
  * <p>自守卫: 只认领自持 bizType, 其他来源整单放行; 预下单校验来源应用存在、启用、已生效、
- * 订单商品全部属于应用商品集合 (与支付成功消费侧同口径), 不通过拦截建单;
- * 取消/售后按订单应用事实快照的退款限制项拦截, 无事实行放行</p>
+ * 订单商品全部属于应用商品集合 (与支付成功消费侧同口径), 应用配置指定门店范围时按订单铺货行
+ * 门店逐行校验, 不通过拦截建单; 取消/售后按订单应用事实快照的退款限制项拦截, 无事实行放行</p>
  *
  * @author noah
  */
@@ -66,13 +70,46 @@ public class AppMarketOrderBizExt implements OrderBizExt {
                 .map(OrderItemCommand::getStoreGoodsId)
                 .distinct()
                 .collect(Collectors.toList());
-        List<Long> spuGoodsIds = appMarketStoreGoodsApi.spuGoodsIdsByStoreGoodsIds(storeGoodsIds);
+        List<StoreGoodsDetailRpcVO> goodsRows = appMarketStoreGoodsApi.listOrderRowsByIds(storeGoodsIds);
+        List<Long> spuGoodsIds = goodsRows.stream()
+                .map(StoreGoodsDetailRpcVO::getGoodsId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
         Set<Long> appGoodsIds = appMarketAppGoodsRepository.listByAppId(appId).stream()
                 .map(AppMarketAppGoodsDTO::getGoodsId)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toSet());
         ThrowsException.isFalse(CollUtil.isNotEmpty(spuGoodsIds) && appGoodsIds.containsAll(spuGoodsIds),
                 BaseErrorCode.PARAM, "部分商品不属于该应用");
+        checkStoreScope(app, storeGoodsIds, goodsRows);
+    }
+
+    /**
+     * 校验订单铺货行门店在应用指定门店范围内
+     *
+     * <p>指定门店下逐行校验, 任一门店不在范围或无法解析即拦截; 全部范围或未配置放行</p>
+     *
+     * @param app 来源应用
+     * @param storeGoodsIds 订单铺货行主键列表
+     * @param goodsRows 订单铺货行明细 (与商品归属校验共用一次查询)
+     */
+    private void checkStoreScope(AppMarketAppDTO app, List<Long> storeGoodsIds,
+                                 List<StoreGoodsDetailRpcVO> goodsRows) {
+        AppMarketAppDetailConfig config = app.getDetailConfig();
+        if (config == null || config.getStoreScopeType() != AppMarketEnum.StoreScopeType.SPECIFIED) {
+            return;
+        }
+        Map<Long, Long> storeIdByGoodsId = goodsRows.stream()
+                .filter(row -> row.getId() != null && row.getStoreId() != null)
+                .collect(Collectors.toMap(StoreGoodsDetailRpcVO::getId, StoreGoodsDetailRpcVO::getStoreId,
+                        (first, second) -> first));
+        for (Long storeGoodsId : storeGoodsIds) {
+            Long storeId = storeIdByGoodsId.get(storeGoodsId);
+            ThrowsException.isNull(storeId, BaseErrorCode.PARAM, "订单门店无法解析");
+            ThrowsException.isTrue(!AppMarketStoreScopeSupport.allows(config, storeId),
+                    BaseErrorCode.PARAM, "订单门店不在应用门店范围内");
+        }
     }
 
     /**

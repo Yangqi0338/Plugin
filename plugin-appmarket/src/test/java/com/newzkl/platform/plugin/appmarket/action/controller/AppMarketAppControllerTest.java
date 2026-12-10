@@ -4,14 +4,19 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.base.common.ddd.action.auth.FuncPermission;
 import com.newzkl.platform.base.common.ddd.model.dto.ExecutorDTO;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
+import com.newzkl.platform.plugin.appmarket.model.query.AppMarketStorePageQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketStoreRes;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
@@ -20,10 +25,14 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -182,6 +191,46 @@ class AppMarketAppControllerTest {
         values.put("updateTime", LocalDateTime.of(2026, 12, 2, 0, 0));
         values.put("executor", executor);
         return values;
+    }
+
+    @Test
+    @DisplayName("门店分页委托领域服务")
+    void storePage_delegates() throws Exception {
+        AppMarketStoreRes row = new AppMarketStoreRes();
+        row.setId(3L);
+        row.setName("门店A");
+        row.setChannelId(10L);
+        row.setLogo("https://x/logo.png");
+        Page<AppMarketStoreRes> page = new Page<>();
+        page.setRecords(List.of(row));
+        when(appMarketAppDomain.pageStores(any())).thenReturn(page);
+
+        mockMvc.perform(post("/appmarket/app/storePage")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"门店\",\"pageNo\":1,\"pageSize\":10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.records[0].id").value(3))
+                .andExpect(jsonPath("$.data.records[0].name").value("门店A"))
+                .andExpect(jsonPath("$.data.records[0].channelId").value(10))
+                .andExpect(jsonPath("$.data.records[0].logo").value("https://x/logo.png"));
+
+        ArgumentCaptor<AppMarketStorePageQuery> captor = ArgumentCaptor.forClass(AppMarketStorePageQuery.class);
+        verify(appMarketAppDomain).pageStores(captor.capture());
+        assertEquals("门店", captor.getValue().getName());
+        assertEquals(1, captor.getValue().getPageNo());
+        assertEquals(10, captor.getValue().getPageSize());
+    }
+
+    @Test
+    @DisplayName("门店分页权限: 平台端与脉脉通渠道商端")
+    void storePage_permission() throws Exception {
+        FuncPermission permission = AppMarketAppController.class
+                .getMethod("storePage", AppMarketStorePageQuery.class)
+                .getAnnotation(FuncPermission.class);
+        assertNotNull(permission);
+        List<AccountEnum.Client> clients = Arrays.asList(permission.client());
+        assertTrue(clients.containsAll(
+                List.of(AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL)));
     }
 
     @Test

@@ -518,6 +518,111 @@ class AppMarketAppOrderDomainTest {
         assertEquals(List.of(), order.getRefundRestrictions());
     }
 
+    @Test
+    @DisplayName("活动订单门店在指定范围内: 命中")
+    void handlePaySuccess_activityStoreInScope_matched() {
+        AppMarketAppDTO app = app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES,
+                PAY_TIME.minusDays(1));
+        app.getDetailConfig().setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        app.getDetailConfig().setStoreIds(List.of(STORE_ID));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app);
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
+
+        assertNotNull(result);
+        assertEquals(APP_ID, result.getAppId());
+    }
+
+    @Test
+    @DisplayName("活动订单门店在范围外: 不命中且不回落模板")
+    void handlePaySuccess_activityStoreOutOfScope_notHit() {
+        AppMarketAppDTO app = app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES,
+                PAY_TIME.minusDays(1));
+        app.getDetailConfig().setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        app.getDetailConfig().setStoreIds(List.of(STORE_ID + 100));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app);
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
+
+        assertNull(result);
+        verify(appMarketAppOrderRepository, never()).save(any());
+        verify(appMarketAppRepository, never()).listEffectiveTemplates(any());
+    }
+
+    @Test
+    @DisplayName("模板订单门店在指定范围内: 命中")
+    void handlePaySuccess_templateStoreInScope_matched() {
+        AppMarketAppDTO template = templateApp(PAY_TIME.minusDays(1),
+                AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        template.getDetailConfig().setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        template.getDetailConfig().setStoreIds(List.of(STORE_ID));
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME)).thenReturn(List.of(template));
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00")));
+
+        assertNotNull(result);
+        assertEquals(TEMPLATE_APP_ID, result.getAppId());
+    }
+
+    @Test
+    @DisplayName("模板订单门店在范围外: 不命中")
+    void handlePaySuccess_templateStoreOutOfScope_notHit() {
+        AppMarketAppDTO template = templateApp(PAY_TIME.minusDays(1),
+                AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        template.getDetailConfig().setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        template.getDetailConfig().setStoreIds(List.of(STORE_ID + 100));
+        when(appMarketAppRepository.listEffectiveTemplates(PAY_TIME)).thenReturn(List.of(template));
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event(null, null, item(1L, 9001L, "50.00")));
+
+        assertNull(result);
+        verify(appMarketAppOrderRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("指定门店且订单门店为空: 不命中")
+    void handlePaySuccess_storeScopeSpecified_nullStoreId_notHit() {
+        AppMarketAppDTO app = app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES,
+                PAY_TIME.minusDays(1));
+        app.getDetailConfig().setStoreScopeType(AppMarketEnum.StoreScopeType.SPECIFIED);
+        app.getDetailConfig().setStoreIds(List.of(STORE_ID));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app);
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
+        OrderGoodsSoldEvent event = event("appmarket:activity",
+                "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00"));
+        event.setStoreId(null);
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(event);
+
+        assertNull(result);
+    }
+
+    @Test
+    @DisplayName("全部范围: 匹配结果与未引入门店范围一致")
+    void handlePaySuccess_storeScopeAll_matchedAsBefore() {
+        AppMarketAppDTO app = app(APP_ID, AppMarketEnum.AppType.PARTNER_ORDER, CommonEnum.YesOrNo.YES,
+                PAY_TIME.minusDays(1));
+        app.getDetailConfig().setStoreScopeType(AppMarketEnum.StoreScopeType.ALL);
+        app.getDetailConfig().setStoreIds(List.of());
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app);
+        when(appMarketAppGoodsRepository.listByAppId(APP_ID))
+                .thenReturn(List.of(goodsRow(APP_ID, 9001L)));
+
+        AppMarketAppOrderDTO result = appMarketAppOrderDomain.handlePaySuccess(
+                event("appmarket:activity", "{\"appId\":" + APP_ID + "}", item(1L, 9001L, "50.00")));
+
+        assertNotNull(result);
+    }
+
     private AppMarketAppDTO templateApp(LocalDateTime effectiveTime, AppMarketEnum.RewardScopeType... scopeTypes) {
         AppMarketAppDTO app = app(TEMPLATE_APP_ID, AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE,
                 CommonEnum.YesOrNo.YES, effectiveTime);

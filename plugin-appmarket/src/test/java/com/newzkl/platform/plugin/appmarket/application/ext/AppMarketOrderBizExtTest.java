@@ -6,12 +6,14 @@ import com.newzkl.platform.base.biz.order.model.req.RefundCommand;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
+import com.newzkl.platform.base.common.ddd.facade.StoreGoodsDetailRpcVO;
 import com.newzkl.platform.base.common.ddd.model.enums.order.RefundEnum;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreGoodsApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
+import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
 import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
@@ -33,6 +35,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -57,6 +62,10 @@ class AppMarketOrderBizExtTest {
     private static final Long SPU_GOODS_ID = 9001L;
     /** 订单ID */
     private static final Long ORDER_ID = 77001L;
+    /** 订单门店ID */
+    private static final Long STORE_ID = 55L;
+    /** 范围外门店ID */
+    private static final Long OTHER_STORE_ID = 56L;
 
     @Mock
     private AppMarketAppRepository appMarketAppRepository;
@@ -73,8 +82,8 @@ class AppMarketOrderBizExtTest {
     @BeforeEach
     void setUp() {
         when(appMarketAppGoodsRepository.listByAppId(APP_ID)).thenReturn(List.of(goodsRow(SPU_GOODS_ID)));
-        when(appMarketStoreGoodsApi.spuGoodsIdsByStoreGoodsIds(List.of(STORE_GOODS_ID)))
-                .thenReturn(List.of(SPU_GOODS_ID));
+        when(appMarketStoreGoodsApi.listOrderRowsByIds(List.of(STORE_GOODS_ID)))
+                .thenReturn(List.of(storeGoodsRow(STORE_GOODS_ID, SPU_GOODS_ID, STORE_ID)));
     }
 
     @Test
@@ -141,9 +150,57 @@ class AppMarketOrderBizExtTest {
     @DisplayName("铺货行换码失败拦截")
     void preCreateCheck_goodsMappingEmpty_rejected() {
         when(appMarketAppRepository.get(APP_ID)).thenReturn(app(CommonEnum.YesOrNo.YES, hoursAgo(1)));
-        when(appMarketStoreGoodsApi.spuGoodsIdsByStoreGoodsIds(anyList())).thenReturn(List.of());
+        when(appMarketStoreGoodsApi.listOrderRowsByIds(anyList())).thenReturn(List.of());
 
         assertThrows(BusinessException.class, () -> appMarketOrderBizExt.preCreateCheck(validCommand()));
+    }
+
+    @Test
+    @DisplayName("指定门店范围内建单通过")
+    void preCreateCheck_storeInScope_passes() {
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(
+                storeScopedApp(AppMarketEnum.StoreScopeType.SPECIFIED, List.of(STORE_ID)));
+
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preCreateCheck(validCommand()));
+    }
+
+    @Test
+    @DisplayName("指定门店范围外拦截建单")
+    void preCreateCheck_storeOutOfScope_rejected() {
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(
+                storeScopedApp(AppMarketEnum.StoreScopeType.SPECIFIED, List.of(OTHER_STORE_ID)));
+
+        assertThrows(BusinessException.class, () -> appMarketOrderBizExt.preCreateCheck(validCommand()));
+    }
+
+    @Test
+    @DisplayName("全部范围或缺省不校验门店")
+    void preCreateCheck_storeScopeNotConfigured_passes() {
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(CommonEnum.YesOrNo.YES, hoursAgo(1)));
+
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preCreateCheck(validCommand()));
+    }
+
+    @Test
+    @DisplayName("订单门店无法解析拦截")
+    void preCreateCheck_storeUnresolved_rejected() {
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(
+                storeScopedApp(AppMarketEnum.StoreScopeType.SPECIFIED, List.of(STORE_ID)));
+        when(appMarketStoreGoodsApi.listOrderRowsByIds(List.of(STORE_GOODS_ID)))
+                .thenReturn(List.of(storeGoodsRow(STORE_GOODS_ID, SPU_GOODS_ID, null)));
+
+        assertThrows(BusinessException.class, () -> appMarketOrderBizExt.preCreateCheck(validCommand()));
+    }
+
+    @Test
+    @DisplayName("商品归属与门店归属共用一次铺货行查询")
+    void preCreateCheck_goodsRowsQueriedOnce() {
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(
+                storeScopedApp(AppMarketEnum.StoreScopeType.SPECIFIED, List.of(STORE_ID)));
+
+        assertDoesNotThrow(() -> appMarketOrderBizExt.preCreateCheck(validCommand()));
+
+        verify(appMarketStoreGoodsApi, times(1)).listOrderRowsByIds(List.of(STORE_GOODS_ID));
     }
 
     @Test
@@ -321,10 +378,27 @@ class AppMarketOrderBizExtTest {
         return app;
     }
 
+    private AppMarketAppDTO storeScopedApp(AppMarketEnum.StoreScopeType scopeType, List<Long> storeIds) {
+        AppMarketAppDTO app = app(CommonEnum.YesOrNo.YES, hoursAgo(1));
+        AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
+        config.setStoreScopeType(scopeType);
+        config.setStoreIds(storeIds);
+        app.setDetailConfig(config);
+        return app;
+    }
+
     private AppMarketAppGoodsDTO goodsRow(Long goodsId) {
         AppMarketAppGoodsDTO row = new AppMarketAppGoodsDTO();
         row.setAppId(APP_ID);
         row.setGoodsId(goodsId);
+        return row;
+    }
+
+    private StoreGoodsDetailRpcVO storeGoodsRow(Long id, Long goodsId, Long storeId) {
+        StoreGoodsDetailRpcVO row = new StoreGoodsDetailRpcVO();
+        row.setId(id);
+        row.setGoodsId(goodsId);
+        row.setStoreId(storeId);
         return row;
     }
 

@@ -123,6 +123,45 @@ public class AppMarketEnum {
     }
 
     /**
+     * 门店配置范围
+     *
+     * <p>限定应用覆盖的下单门店, 线下门店为预留形态本期不开放</p>
+     */
+    @Getter
+    @AllArgsConstructor
+    public enum StoreScopeType implements IEnum<Integer> {
+        /** 全部范围 */
+        ALL(1, "全部范围"),
+        /** 指定门店 */
+        SPECIFIED(2, "指定门店"),
+        /** 线下门店, 预留 */
+        OFFLINE(3, "线下门店"),
+        ;
+        @EnumValue
+        @JsonValue
+        private final Integer code;
+        private final String value;
+
+        /**
+         * 按 code 查找门店范围
+         *
+         * @param code 枚举编码, 可空
+         * @return 匹配的门店范围, 未匹配返回 null
+         */
+        public static StoreScopeType of(Integer code) {
+            if (code == null) {
+                return null;
+            }
+            for (StoreScopeType type : values()) {
+                if (type.getCode().equals(code)) {
+                    return type;
+                }
+            }
+            return null;
+        }
+    }
+
+    /**
      * 权益类型
      */
     @Getter

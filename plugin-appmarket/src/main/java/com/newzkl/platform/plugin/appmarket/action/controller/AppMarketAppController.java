@@ -10,6 +10,8 @@ import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketAppDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
+import com.newzkl.platform.plugin.appmarket.model.query.AppMarketStorePageQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketStoreRes;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -85,5 +87,19 @@ public class AppMarketAppController {
     @FuncPermission(value = "应用市场应用详情", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
     public PlatformResult<AppMarketAppDTO> detail(@RequestParam("id") Long id) {
         return PlatformResult.success(appMarketAppDomain.detail(id));
+    }
+
+    /**
+     * 门店分页
+     *
+     * <p>供应用配置选择门店, 名称模糊匹配; 门店域当前无状态与线上线下字段, 全量返回</p>
+     *
+     * @param query 名称与分页入参
+     * @return 门店分页
+     */
+    @PostMapping("/storePage")
+    @FuncPermission(value = "应用市场门店查询", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    public PlatformResult<Page<AppMarketStoreRes>> storePage(@RequestBody AppMarketStorePageQuery query) {
+        return PlatformResult.success(appMarketAppDomain.pageStores(query));
     }
 }

@@ -1,5 +1,12 @@
 package com.newzkl.platform.plugin.appmarket.domain.adapt.api;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.plugin.appmarket.model.query.AppMarketStorePageQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketStoreRes;
+
+import java.util.List;
+import java.util.Set;
+
 /**
  * 数字门店出站端口
  *
@@ -33,4 +40,20 @@ public interface AppMarketStoreApi {
      * @return 开通成功返回 true
      */
     boolean openStore(Long channelId, String storeName);
+
+    /**
+     * 门店分页查询
+     *
+     * @param query 名称与分页入参
+     * @return 门店分页
+     */
+    Page<AppMarketStoreRes> pageStores(AppMarketStorePageQuery query);
+
+    /**
+     * 批量查询存在的门店ID
+     *
+     * @param storeIds 门店ID列表
+     * @return 实际存在的门店ID集合, 空入参返回空集合
+     */
+    Set<Long> existingStoreIds(List<Long> storeIds);
 }

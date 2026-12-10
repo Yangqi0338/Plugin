@@ -15,12 +15,14 @@ import java.util.List;
 public interface AppMarketStoreGoodsApi {
 
     /**
-     * 按铺货行主键批量换算铺货 SPU 行主键
+     * 按铺货行主键批量查询订单校验用铺货行
+     *
+     * <p>不做上下架过滤, 一次查询供商品归属与门店归属两项校验共用</p>
      *
      * @param storeGoodsIds 铺货行主键列表 (SKU 行或 SPU 行)
-     * @return 去重后的铺货 SPU 行主键列表, 无有效行返回空列表
+     * @return 铺货行明细, 无有效行返回空列表
      */
-    List<Long> spuGoodsIdsByStoreGoodsIds(List<Long> storeGoodsIds);
+    List<StoreGoodsDetailRpcVO> listOrderRowsByIds(List<Long> storeGoodsIds);
 
     /**
      * 按铺货 SPU 行主键批量查询铺货富化明细

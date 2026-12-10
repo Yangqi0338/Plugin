@@ -10,7 +10,6 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreGoods
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Objects;
 
 /**
  * 铺货商品换算出站端口实现
@@ -24,21 +23,19 @@ public class AppMarketStoreGoodsApiImpl implements AppMarketStoreGoodsApi {
     private StoreGoodsFacade storeGoodsFacade;
 
     /**
-     * 按铺货行主键批量换算铺货 SPU 行主键
+     * 按铺货行主键批量查询订单校验用铺货行
+     *
+     * <p>不做上下架过滤, 一次查询供商品归属与门店归属两项校验共用</p>
      *
      * @param storeGoodsIds 铺货行主键列表 (SKU 行或 SPU 行)
-     * @return 去重后的铺货 SPU 行主键列表, 无有效行返回空列表
+     * @return 铺货行明细, 无有效行返回空列表
      */
     @Override
-    public List<Long> spuGoodsIdsByStoreGoodsIds(List<Long> storeGoodsIds) {
+    public List<StoreGoodsDetailRpcVO> listOrderRowsByIds(List<Long> storeGoodsIds) {
         if (CollUtil.isEmpty(storeGoodsIds)) {
             return List.of();
         }
-        return storeGoodsFacade.listByIdList(StoreGoodsIdsRpcQuery.of(storeGoodsIds)).stream()
-                .map(StoreGoodsDetailRpcVO::getGoodsId)
-                .filter(Objects::nonNull)
-                .distinct()
-                .toList();
+        return storeGoodsFacade.listByIdList(StoreGoodsIdsRpcQuery.of(storeGoodsIds));
     }
 
     /**
