@@ -7,7 +7,7 @@ import com.newzkl.platform.base.common.core.mybatis.handler.NumberCommaListTypeH
 import com.newzkl.platform.base.common.core.utils.generator.BusinessCode;
 import com.newzkl.platform.base.common.core.utils.generator.BusinessType;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleActivityGoodsDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleGoodsDTO;
 
 import lombok.Data;
 import org.dromara.autotable.annotation.ColumnType;
@@ -65,23 +65,28 @@ public class StyleDO extends BaseDO {
 
     /**
      * 商品id集合, 存库逗号拼接, 取出自动解码为 List
+     * @ext 由 goodsList 的 goodsId 去重保序派生; 列类型放宽避免混排商品数增长后超长
      */
     @TableField(typeHandler = NumberCommaListTypeHandler.class)
+    @ColumnType(value = MysqlTypeConstant.TEXT)
     private List<Long> goodsIdList;
 
     /**
      * 商品spu id集合, 存库逗号拼接, 取出自动解码为 List
+     * @ext 由 goodsIdList 按当前渠道商铺货口径派生; 列类型放宽避免商品数增长后超长
      */
     @TableField(typeHandler = NumberCommaListTypeHandler.class)
+    @ColumnType(value = MysqlTypeConstant.TEXT)
     private List<Long> spuIdList;
 
     /**
-     * 应用级卡片上下文
-     * @ext JSON 列 [{appId, goodsId}]: 应用市场活动卡片, 同一商品多应用并存; 为空表示未配置
+     * 统一商品清单
+     * @ext JSON 列 [{goodsId, appId?}]: appId 空=普通商品, 非空=应用市场活动卡片;
+     *      同一商品多来源按多条并存, 商品清单与SPU集合由它派生
      */
     @JsonSerializable
     @ColumnType(value = MysqlTypeConstant.TEXT)
-    private List<StyleActivityGoodsDTO> activityGoodsList;
+    private List<StyleGoodsDTO> goodsList;
 
     /**
      * 预览图
