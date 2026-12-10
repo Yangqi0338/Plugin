@@ -90,6 +90,8 @@ public class AppMarketStoreApiImpl implements AppMarketStoreApi {
     /**
      * 门店分页查询
      *
+     * <p>分页参数沿用统一分页基类口径, 由调用方传入; 缺省不分页</p>
+     *
      * @param query 名称与分页入参
      * @return 门店分页
      */
