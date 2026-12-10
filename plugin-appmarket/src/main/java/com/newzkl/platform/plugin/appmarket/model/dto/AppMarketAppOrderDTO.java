@@ -41,6 +41,12 @@ public class AppMarketAppOrderDTO {
     private AppMarketEnum.AppType appType;
 
     /**
+     * 订单归属奖励作用域快照
+     * @ext 支付匹配时确定, 含作用域类型、角色奖励、规则模板快照与权益; 历史未快照订单为空
+     */
+    private AppMarketRewardScopeConfig scopeSnapshot;
+
+    /**
      * 下单会员账号 (权益受领人)
      */
     private Long accountId;

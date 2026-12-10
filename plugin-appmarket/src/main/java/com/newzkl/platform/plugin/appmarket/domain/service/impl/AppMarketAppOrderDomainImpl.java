@@ -5,7 +5,7 @@ import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldEvent;
 import com.newzkl.platform.base.biz.order.model.event.OrderGoodsSoldItem;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
-import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketGoodsRegionApi;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppGoodsRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
@@ -22,12 +22,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 应用订单领域服务实现
@@ -41,7 +39,6 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
     private final AppMarketAppRepository appMarketAppRepository;
     private final AppMarketAppGoodsRepository appMarketAppGoodsRepository;
     private final AppMarketAppOrderRepository appMarketAppOrderRepository;
-    private final AppMarketGoodsRegionApi appMarketGoodsRegionApi;
 
     /**
      * 支付成功后匹配应用并落应用订单事实
@@ -94,14 +91,16 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
         if (!allHit) {
             return null;
         }
-        return buildAppOrder(event, app, items, app);
+        return buildAppOrder(event, app, items, app,
+                findScopeConfig(app, AppMarketEnum.RewardScopeType.GOODS));
     }
 
     /**
-     * 模板类匹配: 按支付时间取启用且在生效期内的模板应用, 按商品区间命中订单行
+     * 模板类匹配: 按支付时间取启用且在生效期内的模板应用, 按配置作用域判定命中
      *
-     * <p>TODO 当期仅支持单模板, 取查询结果第一条参与匹配; 多模板的命中优先级、合并规则
-     * 等待后续需求明确后再实现; 店铺模板暂不支持指定商品配置, 后续需要时再补指定商品作用域</p>
+     * <p>配置指定商品作用域且任一行商品命中其商品集合时归指定商品 (全行纳入事实); 否则配置
+     * 门店所有商品作用域时归该作用域; 均不满足不命中。TODO 当期仅支持单模板, 取查询结果
+     * 第一条参与匹配; 多模板的命中优先级、合并规则等待后续需求明确后再实现</p>
      *
      * @param event 支付成功事件 (未携带活动来源)
      * @return 命中的模板应用订单, 无模板/未命中返回 null
@@ -116,34 +115,52 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
         if (template == null || !isAvailableAt(template, event)) {
             return null;
         }
-        Set<AppMarketEnum.RewardScopeType> regionScopes = regionScopesOf(template);
-        if (regionScopes.isEmpty()) {
+        AppMarketRewardScopeConfig scopeConfig = resolveTemplateScopeConfig(template, items);
+        if (scopeConfig == null) {
             return null;
         }
-        List<OrderGoodsSoldItem> hitItems = items.stream()
-                .filter(item -> regionScopes.contains(appMarketGoodsRegionApi.regionOf(item.getStoreSpuId())))
-                .toList();
-        if (hitItems.isEmpty()) {
-            return null;
-        }
-        return buildAppOrder(event, template, hitItems, null);
+        return buildAppOrder(event, template, items, null, scopeConfig);
     }
 
     /**
-     * 解析模板应用配置的商品区间作用域
+     * 解析模板订单归属作用域配置
      *
-     * @param app 模板应用
-     * @return 普通 / 授权区间集, 未配置返回空集
+     * <p>配置指定商品作用域且任一行商品命中其商品集合时归指定商品; 未配置指定商品作用域时
+     * 不查应用商品关系; 否则配置门店所有商品作用域时归该作用域</p>
+     *
+     * @param template 模板应用
+     * @param items 订单商品行
+     * @return 归属作用域配置, 无可归属作用域返回 null
      */
-    private Set<AppMarketEnum.RewardScopeType> regionScopesOf(AppMarketAppDTO app) {
+    private AppMarketRewardScopeConfig resolveTemplateScopeConfig(AppMarketAppDTO template,
+                                                                  List<OrderGoodsSoldItem> items) {
+        AppMarketRewardScopeConfig goodsScope = findScopeConfig(template, AppMarketEnum.RewardScopeType.GOODS);
+        if (goodsScope != null) {
+            Set<Long> appGoodsIds = goodsIdsOf(template.getId());
+            boolean anyLineHit = items.stream().anyMatch(item -> appGoodsIds.contains(item.getStoreSpuId()));
+            if (anyLineHit) {
+                return goodsScope;
+            }
+        }
+        return findScopeConfig(template, AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+    }
+
+    /**
+     * 从应用配置中查找指定作用域
+     *
+     * @param app 应用
+     * @param scopeType 作用域类型
+     * @return 命中的作用域配置, 未配置返回 null
+     */
+    private AppMarketRewardScopeConfig findScopeConfig(AppMarketAppDTO app,
+                                                       AppMarketEnum.RewardScopeType scopeType) {
         if (app.getDetailConfig() == null || CollUtil.isEmpty(app.getDetailConfig().getRewardScopes())) {
-            return Collections.emptySet();
+            return null;
         }
         return app.getDetailConfig().getRewardScopes().stream()
-                .map(AppMarketRewardScopeConfig::getScopeType)
-                .filter(scope -> scope == AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL
-                        || scope == AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED)
-                .collect(Collectors.toSet());
+                .filter(scope -> scope.getScopeType() == scopeType)
+                .findFirst()
+                .orElse(null);
     }
 
     /**
@@ -180,17 +197,20 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
      *
      * @param event 支付成功事件
      * @param app 命中的应用
-     * @param hitItems 命中订单行 (活动类为全量行, 模板类为命中行)
+     * @param hitItems 命中订单行 (活动类为全量行, 模板类为全量订单行)
      * @param sourceApp 来源应用, 模板类为 null
+     * @param scopeConfig 归属作用域奖励配置快照 (含作用域类型), 可空 (活动应用配置缺失时)
      * @return 应用订单
      */
     private AppMarketAppOrderDTO buildAppOrder(OrderGoodsSoldEvent event, AppMarketAppDTO app,
-                                               List<OrderGoodsSoldItem> hitItems, AppMarketAppDTO sourceApp) {
+                                               List<OrderGoodsSoldItem> hitItems, AppMarketAppDTO sourceApp,
+                                               AppMarketRewardScopeConfig scopeConfig) {
         AppMarketAppOrderDTO appOrder = new AppMarketAppOrderDTO();
         appOrder.setOrderId(event.getOrderId());
         appOrder.setOrderNo(event.getOrderNo());
         appOrder.setAppId(app.getId());
         appOrder.setAppType(app.getAppType());
+        appOrder.setScopeSnapshot(settlementSnapshot(scopeConfig));
         appOrder.setAccountId(event.getMemberId());
         appOrder.setChannelId(event.getChannelId());
         appOrder.setStoreId(event.getStoreId());
@@ -212,6 +232,24 @@ public class AppMarketAppOrderDomainImpl implements AppMarketAppOrderDomain {
         appOrder.setStatus(AppMarketEnum.AppOrderStatus.PENDING_SETTLE);
         appOrder.setPayTime(resolvePayTime(event));
         return appOrder;
+    }
+
+    /**
+     * 构建订单归属作用域快照
+     *
+     * <p>订单已确定奖励规则, 快照不携带指定商品集合; 复制后置空, 不与应用配置对象共享引用</p>
+     *
+     * @param scopeConfig 归属作用域配置, 可空
+     * @return 作用域快照, 入参为空返回 null
+     */
+    private AppMarketRewardScopeConfig settlementSnapshot(AppMarketRewardScopeConfig scopeConfig) {
+        if (scopeConfig == null) {
+            return null;
+        }
+        AppMarketRewardScopeConfig snapshot =
+                TransferUtils.transfer(scopeConfig, AppMarketRewardScopeConfig.class);
+        snapshot.setStoreGoodsIds(null);
+        return snapshot;
     }
 
     /**

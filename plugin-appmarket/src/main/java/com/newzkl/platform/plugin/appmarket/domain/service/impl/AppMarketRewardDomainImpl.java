@@ -4,16 +4,15 @@ import cn.hutool.core.collection.CollUtil;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.market.FissionEnum;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketAccountApi;
-import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketGoodsRegionApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketRewardPlanRepository;
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketRewardDomain;
+import com.newzkl.platform.plugin.appmarket.domain.service.support.AppMarketScopeResolver;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderDTO;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppOrderItemDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardPlanDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRoleReward;
@@ -66,7 +65,6 @@ public class AppMarketRewardDomainImpl implements AppMarketRewardDomain {
     private final AppMarketRewardPlanRepository appMarketRewardPlanRepository;
     private final AppMarketAccountApi appMarketAccountApi;
     private final AppMarketStoreApi appMarketStoreApi;
-    private final AppMarketGoodsRegionApi appMarketGoodsRegionApi;
 
     /**
      * 按结算节点结算订单下的应用订单
@@ -110,31 +108,30 @@ public class AppMarketRewardDomainImpl implements AppMarketRewardDomain {
     /**
      * 生成应用订单的发放计划
      *
-     * <p>一个订单只归属一个奖励作用域: 活动类为指定商品作用域, 模板类按商品区间归属;
-     * 奖励基数直接取应用订单命中行货款合计, 不做按行拆分</p>
+     * <p>一个订单只归属一个奖励作用域, 优先按应用订单支付时的归属作用域快照 (含奖励配置)
+     * 结算; 历史无快照订单读取应用当前配置解析归属 (指定商品优先); 奖励基数直接取应用订单
+     * 命中行货款合计, 不做按行拆分</p>
      *
      * @param appOrder 待结算应用订单
      * @param settleTime 结算时点
      * @return 发放计划, 配置缺失或无比例返回空列表
      */
     private List<AppMarketRewardPlanDTO> buildPlans(AppMarketAppOrderDTO appOrder, LocalDateTime settleTime) {
-        AppMarketAppDTO app = appMarketAppRepository.get(appOrder.getAppId());
-        AppMarketAppDetailConfig config = app == null ? null : app.getDetailConfig();
-        if (config == null || CollUtil.isEmpty(config.getRewardScopes())) {
-            log.error("[appmarket][reward] 应用分佣配置缺失, 零奖励推进结算, orderId={}, appId={}",
-                    appOrder.getOrderId(), appOrder.getAppId());
-            return List.of();
+        AppMarketRewardScopeConfig scopeConfig = appOrder.getScopeSnapshot();
+        if (scopeConfig == null) {
+            AppMarketAppDTO app = appMarketAppRepository.get(appOrder.getAppId());
+            AppMarketAppDetailConfig config = app == null ? null : app.getDetailConfig();
+            if (config == null || CollUtil.isEmpty(config.getRewardScopes())) {
+                log.error("[appmarket][reward] 应用分佣配置缺失, 零奖励推进结算, orderId={}, appId={}",
+                        appOrder.getOrderId(), appOrder.getAppId());
+                return List.of();
+            }
+            scopeConfig = AppMarketScopeResolver.resolveConfigScope(config.getRewardScopes());
         }
-        AppMarketEnum.RewardScopeType scopeType = resolveScopeType(appOrder);
-        if (scopeType == null) {
-            log.error("[appmarket][reward] 应用订单无命中行, 零奖励推进结算, orderId={}, appId={}",
-                    appOrder.getOrderId(), appOrder.getAppId());
-            return List.of();
-        }
-        AppMarketRewardScopeConfig scopeConfig = findScopeConfig(config.getRewardScopes(), scopeType);
         if (scopeConfig == null || CollUtil.isEmpty(scopeConfig.getRoleRewards())) {
-            log.error("[appmarket][reward] 应用未配置订单所属作用域, 零奖励推进结算, orderId={}, appId={}, scope={}",
-                    appOrder.getOrderId(), appOrder.getAppId(), scopeType);
+            log.error("[appmarket][reward] 应用未配置订单归属作用域, 零奖励推进结算, orderId={}, appId={}, scope={}",
+                    appOrder.getOrderId(), appOrder.getAppId(),
+                    scopeConfig == null ? null : scopeConfig.getScopeType());
             return List.of();
         }
         Money basis = appOrder.getGoodsAmount();
@@ -152,39 +149,6 @@ public class AppMarketRewardDomainImpl implements AppMarketRewardDomain {
             addCciPlans(plans, appOrder, scopeConfig, roleReward, basis, benefitAccountId, settleTime);
         }
         return plans;
-    }
-
-    /**
-     * 解析订单归属的奖励作用域
-     *
-     * <p>活动类固定为指定商品作用域; 模板类取订单任一行命中行的商品区间, 同一订单不会跨作用域</p>
-     *
-     * @param appOrder 应用订单
-     * @return 作用域类型, 无命中行返回 null
-     */
-    private AppMarketEnum.RewardScopeType resolveScopeType(AppMarketAppOrderDTO appOrder) {
-        if (appOrder.getAppType() != AppMarketEnum.AppType.STORE_COMMISSION_TEMPLATE) {
-            return AppMarketEnum.RewardScopeType.GOODS;
-        }
-        AppMarketAppOrderItemDTO firstItem = CollUtil.getFirst(CollUtil.emptyIfNull(appOrder.getItemSnapshot()));
-        return firstItem == null ? null : appMarketGoodsRegionApi.regionOf(firstItem.getStoreSpuId());
-    }
-
-    /**
-     * 从应用配置中查找指定作用域
-     *
-     * @param scopes 作用域配置
-     * @param scopeType 作用域类型
-     * @return 命中的作用域配置, 未配置返回 null
-     */
-    private AppMarketRewardScopeConfig findScopeConfig(List<AppMarketRewardScopeConfig> scopes,
-                                                       AppMarketEnum.RewardScopeType scopeType) {
-        for (AppMarketRewardScopeConfig scope : scopes) {
-            if (scope.getScopeType() == scopeType) {
-                return scope;
-            }
-        }
-        return null;
     }
 
     /**

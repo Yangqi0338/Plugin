@@ -95,10 +95,8 @@ public class AppMarketEnum {
     public enum RewardScopeType implements IEnum<Integer> {
         /** 指定商品作用域 */
         GOODS(1, "指定商品"),
-        /** 门店商品-普通 */
-        STORE_GOODS_NORMAL(2, "门店商品-普通"),
-        /** 门店商品-授权 */
-        STORE_GOODS_AUTHORIZED(3, "门店商品-授权"),
+        /** 门店所有商品作用域, 门店全部铺货商品, 不区分普通/授权 */
+        STORE_GOODS_NORMAL(2, "门店所有商品"),
         ;
         @EnumValue
         @JsonValue

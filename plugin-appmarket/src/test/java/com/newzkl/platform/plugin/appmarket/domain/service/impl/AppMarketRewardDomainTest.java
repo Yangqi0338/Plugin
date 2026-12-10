@@ -4,7 +4,6 @@ import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.market.FissionEnum;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketAccountApi;
-import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketGoodsRegionApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.api.AppMarketStoreApi;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppOrderRepository;
 import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketAppRepository;
@@ -79,16 +78,12 @@ class AppMarketRewardDomainTest {
     private AppMarketAccountApi appMarketAccountApi;
     @Mock
     private AppMarketStoreApi appMarketStoreApi;
-    @Mock
-    private AppMarketGoodsRegionApi appMarketGoodsRegionApi;
 
     @InjectMocks
     private AppMarketRewardDomainImpl appMarketRewardDomain;
 
     @BeforeEach
     void setUp() {
-        when(appMarketGoodsRegionApi.regionOf(anyLong()))
-                .thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
     }
 
     @Test
@@ -252,18 +247,15 @@ class AppMarketRewardDomainTest {
     }
 
     @Test
-    @DisplayName("订单级单作用域: 模板按订单区间取整单金额")
+    @DisplayName("订单级单作用域: 模板归门店所有商品作用域取整单金额")
     void settleByNode_templateScope_orderLevelSingleScope() {
         AppMarketAppOrderDTO appOrder = order(AppMarketEnum.SettlementTime.RECEIVED,
                 item(9001L, "50"), item(9002L, "30"));
         when(appMarketAppOrderRepository.listPendingByOrderId(ORDER_ID)).thenReturn(List.of(appOrder));
         when(appMarketAppOrderRepository.markSettled(11L)).thenReturn(true);
-        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
         when(appMarketAppRepository.get(APP_ID)).thenReturn(appConfig(List.of(
                 scope(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL,
-                        List.of(role(FissionEnum.Role.ORDER_USER, "10", "0")), "100"),
-                scope(AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED,
-                        List.of(role(FissionEnum.Role.ORDER_USER, "20", "0")), "100"))));
+                        List.of(role(FissionEnum.Role.ORDER_USER, "10", "0")), "100"))));
 
         List<AppMarketRewardPlanDTO> plans = appMarketRewardDomain.settleByNode(
                 ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, SETTLE_TIME);
@@ -272,19 +264,78 @@ class AppMarketRewardDomainTest {
         assertEquals(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL, plans.get(0).getScopeType());
         assertAmount("80", plans.get(0).getBaseAmount());
         assertAmount("8", plans.get(0).getInstallmentAmount());
-        verify(appMarketGoodsRegionApi, never()).regionOf(9002L);
     }
 
     @Test
-    @DisplayName("订单所属作用域未配置: 零奖励推进结算")
-    void settleByNode_scopeNotConfigured_noPlans() {
+    @DisplayName("结算按应用订单奖励配置快照归属: 快照比例优先于当前配置")
+    void settleByNode_scopeSnapshot_precedesCurrentConfig() {
+        AppMarketAppOrderDTO appOrder = order(AppMarketEnum.SettlementTime.RECEIVED,
+                item(9001L, "50"), item(9002L, "30"));
+        appOrder.setScopeSnapshot(scope(AppMarketEnum.RewardScopeType.GOODS,
+                List.of(role(FissionEnum.Role.ORDER_USER, "30", "0")), "100"));
+        when(appMarketAppOrderRepository.listPendingByOrderId(ORDER_ID)).thenReturn(List.of(appOrder));
+        when(appMarketAppOrderRepository.markSettled(11L)).thenReturn(true);
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(appConfig(List.of(
+                scope(AppMarketEnum.RewardScopeType.GOODS,
+                        List.of(role(FissionEnum.Role.ORDER_USER, "10", "0")), "100"),
+                scope(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL,
+                        List.of(role(FissionEnum.Role.ORDER_USER, "20", "0")), "100"))));
+
+        List<AppMarketRewardPlanDTO> plans = appMarketRewardDomain.settleByNode(
+                ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, SETTLE_TIME);
+
+        assertEquals(1, plans.size());
+        assertEquals(AppMarketEnum.RewardScopeType.GOODS, plans.get(0).getScopeType());
+        assertAmount("24", plans.get(0).getInstallmentAmount());
+    }
+
+    @Test
+    @DisplayName("已有奖励配置快照: 当前配置缺失仍按快照结算")
+    void settleByNode_scopeSnapshot_settlesWithoutCurrentConfig() {
+        AppMarketAppOrderDTO appOrder = order(AppMarketEnum.SettlementTime.RECEIVED,
+                item(9001L, "100"));
+        appOrder.setScopeSnapshot(scope(AppMarketEnum.RewardScopeType.GOODS,
+                List.of(role(FissionEnum.Role.ORDER_USER, "10", "0")), "100"));
+        when(appMarketAppOrderRepository.listPendingByOrderId(ORDER_ID)).thenReturn(List.of(appOrder));
+        when(appMarketAppOrderRepository.markSettled(11L)).thenReturn(true);
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(null);
+
+        List<AppMarketRewardPlanDTO> plans = appMarketRewardDomain.settleByNode(
+                ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, SETTLE_TIME);
+
+        assertEquals(1, plans.size());
+        assertAmount("10", plans.get(0).getInstallmentAmount());
+    }
+
+    @Test
+    @DisplayName("历史订单无作用域快照: 按应用配置解析")
+    void settleByNode_noSnapshot_fallbackConfigScope() {
+        AppMarketAppOrderDTO appOrder = order(AppMarketEnum.SettlementTime.RECEIVED,
+                item(9001L, "50"), item(9002L, "30"));
+        when(appMarketAppOrderRepository.listPendingByOrderId(ORDER_ID)).thenReturn(List.of(appOrder));
+        when(appMarketAppOrderRepository.markSettled(11L)).thenReturn(true);
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(appConfig(List.of(
+                scope(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL,
+                        List.of(role(FissionEnum.Role.ORDER_USER, "20", "0")), "100"),
+                scope(AppMarketEnum.RewardScopeType.GOODS,
+                        List.of(role(FissionEnum.Role.ORDER_USER, "10", "0")), "100"))));
+
+        List<AppMarketRewardPlanDTO> plans = appMarketRewardDomain.settleByNode(
+                ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, SETTLE_TIME);
+
+        assertEquals(1, plans.size());
+        assertEquals(AppMarketEnum.RewardScopeType.GOODS, plans.get(0).getScopeType());
+        assertAmount("8", plans.get(0).getInstallmentAmount());
+    }
+
+    @Test
+    @DisplayName("归属作用域未配置角色奖励: 零奖励推进结算")
+    void settleByNode_scopeRewardsMissing_noPlans() {
         AppMarketAppOrderDTO appOrder = order(AppMarketEnum.SettlementTime.RECEIVED, item(9001L, "50"));
         when(appMarketAppOrderRepository.listPendingByOrderId(ORDER_ID)).thenReturn(List.of(appOrder));
         when(appMarketAppOrderRepository.markSettled(11L)).thenReturn(true);
-        when(appMarketGoodsRegionApi.regionOf(9001L)).thenReturn(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
         when(appMarketAppRepository.get(APP_ID)).thenReturn(appConfig(List.of(
-                scope(AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED,
-                        List.of(role(FissionEnum.Role.ORDER_USER, "10", "0")), "100"))));
+                scope(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL, List.of(), "100"))));
 
         List<AppMarketRewardPlanDTO> plans = appMarketRewardDomain.settleByNode(
                 ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, SETTLE_TIME);
@@ -312,8 +363,6 @@ class AppMarketRewardDomainTest {
         assertEquals(1, plans.size());
         assertEquals(AppMarketEnum.RewardScopeType.GOODS, plans.get(0).getScopeType());
         assertAmount("8", plans.get(0).getInstallmentAmount());
-        verify(appMarketGoodsRegionApi, never()).regionOf(9001L);
-        verify(appMarketGoodsRegionApi, never()).regionOf(9002L);
     }
 
     @Test
