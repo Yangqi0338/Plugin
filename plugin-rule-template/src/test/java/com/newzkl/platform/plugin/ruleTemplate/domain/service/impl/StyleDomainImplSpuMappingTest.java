@@ -6,6 +6,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
 import com.newzkl.platform.plugin.ruleTemplate.domain.adapt.api.StoreApi;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTemplateRepository;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleGoodsDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleTemplateDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleReq;
@@ -95,7 +96,7 @@ class StyleDomainImplSpuMappingTest {
         req.setTemplateCode(TEMPLATE_CODE);
         req.setName("首页");
         req.setPageType(StoreStyleEnum.PageType.HOME_PAGE);
-        req.setGoodsIdList(GOODS_IDS);
+        req.setGoodsList(goodsList(GOODS_IDS));
 
         styleDomain.create(req);
 
@@ -141,7 +142,24 @@ class StyleDomainImplSpuMappingTest {
         StyleUpdateReq req = new StyleUpdateReq();
         req.setCode(STYLE_CODE);
         req.setName("首页");
-        req.setGoodsIdList(goodsIds);
+        req.setGoodsList(goodsList(goodsIds));
         return req;
+    }
+
+    /**
+     * 铺货记录ID集合转为统一商品清单 (全部为普通商品)
+     *
+     * @param goodsIds 铺货记录ID集合, 可为空
+     * @return 统一商品清单, 入参为空返回 null
+     */
+    private static List<StyleGoodsDTO> goodsList(List<Long> goodsIds) {
+        if (goodsIds == null) {
+            return null;
+        }
+        return goodsIds.stream().map(goodsId -> {
+            StyleGoodsDTO item = new StyleGoodsDTO();
+            item.setGoodsId(goodsId);
+            return item;
+        }).toList();
     }
 }
