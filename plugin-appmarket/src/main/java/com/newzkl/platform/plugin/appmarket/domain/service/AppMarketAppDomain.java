@@ -5,6 +5,8 @@ import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppListDTO;
 import com.newzkl.platform.plugin.appmarket.model.query.AppMarketAppQuery;
+import com.newzkl.platform.plugin.appmarket.model.query.AppMarketStorePageQuery;
+import com.newzkl.platform.plugin.appmarket.model.res.AppMarketStoreRes;
 
 import java.time.LocalDateTime;
 
@@ -58,4 +60,14 @@ public interface AppMarketAppDomain {
      * @return 应用详情, 含类型基础配置
      */
     AppMarketAppDTO detail(Long id);
+
+    /**
+     * 门店分页查询
+     *
+     * <p>供应用配置选择门店, 门店数据以门店域为准</p>
+     *
+     * @param query 名称与分页入参
+     * @return 门店分页
+     */
+    Page<AppMarketStoreRes> pageStores(AppMarketStorePageQuery query);
 }

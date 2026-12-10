@@ -44,6 +44,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-store-facade</artifactId>
         </dependency>
+        <!-- 门店查询与开店 (单模块插件按规范直接引用 biz domain) -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-store-domain</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-account-facade</artifactId>

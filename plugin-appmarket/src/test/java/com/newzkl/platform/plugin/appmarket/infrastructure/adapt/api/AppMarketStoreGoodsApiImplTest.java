@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 /**
  * 铺货商品出站端口实现测试
  *
- * <p>锁定: 铺货富化只保留上架行, 下架与状态为空的行剔除; 空入参短路</p>
+ * <p>锁定: 订单校验行查询不过滤上下架; 铺货富化只保留上架行, 下架与状态为空的行剔除; 空入参短路</p>
  *
  * @author noah
  */
@@ -44,6 +44,25 @@ class AppMarketStoreGoodsApiImplTest {
         vo.setGoodsId(goodsId);
         vo.setState(state);
         return vo;
+    }
+
+    @Test
+    @DisplayName("订单校验行: 不过滤上下架, 原样返回")
+    void listOrderRowsByIds_shouldKeepAllStates() {
+        when(storeGoodsFacade.listByIdList(any(StoreGoodsIdsRpcQuery.class))).thenReturn(List.of(
+                detail(100L, StoreGoodsEnum.State.LISTED),
+                detail(101L, StoreGoodsEnum.State.UNLISTED)));
+
+        List<StoreGoodsDetailRpcVO> rows = appMarketStoreGoodsApi.listOrderRowsByIds(List.of(100L, 101L));
+
+        assertEquals(2, rows.size());
+    }
+
+    @Test
+    @DisplayName("订单校验行: 空入参短路不查铺货")
+    void listOrderRowsByIds_emptyInput_shouldShortCircuit() {
+        assertTrue(appMarketStoreGoodsApi.listOrderRowsByIds(List.of()).isEmpty());
+        verifyNoInteractions(storeGoodsFacade);
     }
 
     @Test
