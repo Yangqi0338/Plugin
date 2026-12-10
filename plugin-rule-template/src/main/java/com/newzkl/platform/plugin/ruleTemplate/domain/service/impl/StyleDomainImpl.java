@@ -14,8 +14,8 @@ import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTempl
 import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StyleRepository;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleTemplateDTO;
-import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleActivityGoodsDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleGoodsDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.enums.StoreStyleTemplateEnum;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StyleQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.req.StyleReq;
@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -81,17 +82,17 @@ public class StyleDomainImpl implements StyleDomain {
         // 目标类型为个人中心页时校验模板下唯一
         checkMinePageUnique(template.getCode(), req.getPageType(), null);
 
-        // 新建独立样式：清主键、绑定模板、置启用态，并把铺货记录解析为SPU集合
+        // 新建独立样式：清主键、绑定模板、置启用态，并由统一商品清单派生商品清单与SPU集合
         StyleDTO style = TransferUtils.transfer(req, StyleDTO::new);
         style.clear();
         style.setCode(null);
         style.setTemplateCode(template.getCode());
         style.setState(StoreStyleEnum.State.ENABLE);
-        // 携带应用级卡片上下文时, 以其商品去重集合作为商品清单
-        if (style.getActivityGoodsList() != null) {
-            style.setGoodsIdList(distinctGoodsIds(style.getActivityGoodsList()));
-        }
-        style.setSpuIdList(resolveSpuIds(style.getGoodsIdList()));
+        List<StyleGoodsDTO> goodsList = distinctGoodsList(style.getGoodsList());
+        List<Long> goodsIds = goodsIdsOf(goodsList);
+        style.setGoodsList(goodsList);
+        style.setGoodsIdList(goodsIds);
+        style.setSpuIdList(resolveSpuIds(goodsIds));
         style = styleRepository.create(style);
 
         // 新样式code追加进模板样式清单并保存
@@ -139,14 +140,13 @@ public class StyleDomainImpl implements StyleDomain {
 
         // 按请求组装更新对象
         StyleDTO update = TransferUtils.transfer(req, StyleDTO::new);
-        // 携带卡片上下文时以其商品去重集合作为商品清单; 未携带则沿用既有商品清单语义
-        if (req.getActivityGoodsList() != null) {
-            List<Long> goodsIds = distinctGoodsIds(req.getActivityGoodsList());
+        // 携带统一清单时全量替换并派生商品清单与SPU集合; 未携带则沿用既有清单与SPU集合
+        if (req.getGoodsList() != null) {
+            List<StyleGoodsDTO> goodsList = distinctGoodsList(req.getGoodsList());
+            List<Long> goodsIds = goodsIdsOf(goodsList);
+            update.setGoodsList(goodsList);
             update.setGoodsIdList(goodsIds);
             update.setSpuIdList(resolveSpuIds(goodsIds));
-        } else if (req.getGoodsIdList() != null) {
-            // 未携带商品清单的更新不改动既有 SPU 集合
-            update.setSpuIdList(resolveSpuIds(req.getGoodsIdList()));
         }
 
         // 更新样式落库
@@ -174,14 +174,30 @@ public class StyleDomainImpl implements StyleDomain {
     }
 
     /**
-     * 卡片上下文的商品清单 (去重保序)
+     * 统一商品清单去重 (按 appId + goodsId 保留首次出现)
      *
-     * @param activityGoodsList 应用级卡片上下文
-     * @return 铺货 SPU 行 ID 集合
+     * @param goodsList 统一商品清单, 可空
+     * @return 去重后的清单, 入参为 null 返回 null
      */
-    private List<Long> distinctGoodsIds(List<StyleActivityGoodsDTO> activityGoodsList) {
-        return activityGoodsList.stream()
-                .map(StyleActivityGoodsDTO::getGoodsId)
+    private List<StyleGoodsDTO> distinctGoodsList(List<StyleGoodsDTO> goodsList) {
+        if (goodsList == null) {
+            return null;
+        }
+        return new ArrayList<>(new LinkedHashSet<>(goodsList));
+    }
+
+    /**
+     * 统一商品清单的商品 ID 集合 (去重保序)
+     *
+     * @param goodsList 统一商品清单, 可空
+     * @return 商品 ID 集合, 无有效入参返回空列表
+     */
+    private List<Long> goodsIdsOf(List<StyleGoodsDTO> goodsList) {
+        if (CollUtil.isEmpty(goodsList)) {
+            return new ArrayList<>();
+        }
+        return goodsList.stream()
+                .map(StyleGoodsDTO::getGoodsId)
                 .filter(Objects::nonNull)
                 .distinct()
                 .toList();
@@ -245,7 +261,7 @@ public class StyleDomainImpl implements StyleDomain {
         query.setCode(styleCode);
         query.setState(StoreStyleEnum.State.ACTIVE);
 
-        return styleRepository.detail(query);
+        return adaptLegacyGoodsList(styleRepository.detail(query));
     }
 
     /**
@@ -253,7 +269,26 @@ public class StyleDomainImpl implements StyleDomain {
      */
     @Override
     public StyleDTO detail(String styleCode) {
-        return styleRepository.detail(styleCode);
+        return adaptLegacyGoodsList(styleRepository.detail(styleCode));
+    }
+
+    /**
+     * 一期存量样式兜底 (详情读取时补统一清单)
+     *
+     * @param style 样式, 可空
+     * @return 补齐统一清单后的样式
+     */
+    private StyleDTO adaptLegacyGoodsList(StyleDTO style) {
+        if (style == null || style.getGoodsList() != null || CollUtil.isEmpty(style.getGoodsIdList())) {
+            return style;
+        }
+        List<StyleGoodsDTO> goodsList = style.getGoodsIdList().stream().map(goodsId -> {
+            StyleGoodsDTO item = new StyleGoodsDTO();
+            item.setGoodsId(goodsId);
+            return item;
+        }).toList();
+        style.setGoodsList(goodsList);
+        return style;
     }
 
     /**

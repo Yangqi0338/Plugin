@@ -51,14 +51,15 @@ public class StyleDTO extends BaseDTO {
 
     /**
      * 商品id集合
+     * @ext 由 goodsList 的 goodsId 去重保序派生
      */
     private List<Long> goodsIdList;
 
     /**
-     * 应用级卡片上下文
-     * @ext 应用 × 铺货行; 同一商品多应用时并存, 供 C 端按应用上下文查询商品卡
+     * 统一商品清单
+     * @ext [{goodsId, appId?}]: appId 空=普通商品, 非空=应用市场活动卡片; 同一商品多来源按多条并存
      */
-    private List<StyleActivityGoodsDTO> activityGoodsList;
+    private List<StyleGoodsDTO> goodsList;
 
     /**
      * 商品spu id集合，由 goodsIdList 按样式所属渠道商映射得出
