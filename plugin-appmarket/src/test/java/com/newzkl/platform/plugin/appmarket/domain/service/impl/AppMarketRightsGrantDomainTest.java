@@ -102,8 +102,8 @@ class AppMarketRightsGrantDomainTest {
     }
 
     @Test
-    @DisplayName("权益仅在订单命中的作用域生效")
-    void issue_rightInOtherScope_skips() {
+    @DisplayName("历史订单无作用域快照: 按应用配置解析权益作用域")
+    void issue_noSnapshot_fallbackConfigScope_grants() {
         AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
         config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
         AppMarketRewardScopeConfig scope = new AppMarketRewardScopeConfig();
@@ -114,10 +114,116 @@ class AppMarketRightsGrantDomainTest {
         scope.setRights(List.of(rights));
         config.setRewardScopes(List.of(scope));
         when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+        when(appMarketIdentityDomain.has(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY)).thenReturn(false);
 
-        assertFalse(appMarketRightsGrantDomain.issue(appOrder()));
+        assertTrue(appMarketRightsGrantDomain.issue(appOrder()));
 
-        verifyNoInteractions(appMarketIdentityDomain, appMarketAccountApi, appMarketStoreApi);
+        verify(appMarketIdentityDomain).grant(any());
+    }
+
+    @Test
+    @DisplayName("权益按应用订单作用域快照归属: 快照优先于配置")
+    void issue_snapshotScope_precedesConfig() {
+        AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
+        config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
+        AppMarketRewardScopeConfig goods = new AppMarketRewardScopeConfig();
+        goods.setScopeType(AppMarketEnum.RewardScopeType.GOODS);
+        goods.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRightsConfig partnerRight = new AppMarketRightsConfig();
+        partnerRight.setRightType(AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        goods.setRights(List.of(partnerRight));
+        AppMarketRewardScopeConfig normal = new AppMarketRewardScopeConfig();
+        normal.setScopeType(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        normal.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRightsConfig storeRight = new AppMarketRightsConfig();
+        storeRight.setRightType(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION);
+        normal.setRights(List.of(storeRight));
+        config.setRewardScopes(List.of(goods, normal));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+        when(appMarketStoreApi.storeExists(ACCOUNT_ID)).thenReturn(true);
+        AppMarketAppOrderDTO order = appOrder();
+        order.setScopeSnapshot(normal);
+
+        assertTrue(appMarketRightsGrantDomain.issue(order));
+
+        verify(appMarketStoreApi).storeExists(ACCOUNT_ID);
+        verify(appMarketIdentityDomain, never()).has(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY);
+    }
+
+    @Test
+    @DisplayName("权益按应用订单奖励配置快照: 当前配置缺失仍按快照发放")
+    void issue_scopeSnapshot_precedesCurrentConfig() {
+        AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
+        config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
+        AppMarketRewardScopeConfig normal = new AppMarketRewardScopeConfig();
+        normal.setScopeType(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        normal.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION));
+        config.setRewardScopes(List.of(normal));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+        when(appMarketIdentityDomain.has(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY)).thenReturn(false);
+        AppMarketAppOrderDTO order = appOrder();
+        AppMarketRewardScopeConfig snapshot = new AppMarketRewardScopeConfig();
+        snapshot.setScopeType(AppMarketEnum.RewardScopeType.GOODS);
+        snapshot.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRightsConfig right = new AppMarketRightsConfig();
+        right.setRightType(AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        snapshot.setRights(List.of(right));
+        order.setScopeSnapshot(snapshot);
+
+        assertTrue(appMarketRightsGrantDomain.issue(order));
+
+        verify(appMarketIdentityDomain).grant(any());
+    }
+
+    @Test
+    @DisplayName("快照作用域未配置权益: 不发放在当前配置中的权益")
+    void issue_snapshotWithoutRight_skips() {
+        AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
+        config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
+        AppMarketRewardScopeConfig normal = new AppMarketRewardScopeConfig();
+        normal.setScopeType(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        normal.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRightsConfig rights = new AppMarketRightsConfig();
+        rights.setRightType(AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        normal.setRights(List.of(rights));
+        config.setRewardScopes(List.of(normal));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+        AppMarketAppOrderDTO order = appOrder();
+        AppMarketRewardScopeConfig snapshot = new AppMarketRewardScopeConfig();
+        snapshot.setScopeType(AppMarketEnum.RewardScopeType.GOODS);
+        snapshot.setRewardTypes(List.of(AppMarketEnum.RewardType.COMMISSION));
+        order.setScopeSnapshot(snapshot);
+
+        assertFalse(appMarketRightsGrantDomain.issue(order));
+
+        verifyNoInteractions(appMarketIdentityDomain);
+    }
+
+    @Test
+    @DisplayName("历史订单无作用域快照: 双作用域按配置解析指定商品优先")
+    void issue_noSnapshot_fallbackGoodsPriority() {
+        AppMarketAppDetailConfig config = new AppMarketAppDetailConfig();
+        config.setSettlementTime(AppMarketEnum.SettlementTime.RECEIVED);
+        AppMarketRewardScopeConfig normal = new AppMarketRewardScopeConfig();
+        normal.setScopeType(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL);
+        normal.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRightsConfig storeRight = new AppMarketRightsConfig();
+        storeRight.setRightType(AppMarketEnum.RightsType.DIGITAL_STORE_PERMISSION);
+        normal.setRights(List.of(storeRight));
+        AppMarketRewardScopeConfig goods = new AppMarketRewardScopeConfig();
+        goods.setScopeType(AppMarketEnum.RewardScopeType.GOODS);
+        goods.setRewardTypes(List.of(AppMarketEnum.RewardType.RIGHT));
+        AppMarketRightsConfig partnerRight = new AppMarketRightsConfig();
+        partnerRight.setRightType(AppMarketEnum.RightsType.PARTNER_IDENTITY);
+        goods.setRights(List.of(partnerRight));
+        config.setRewardScopes(List.of(normal, goods));
+        when(appMarketAppRepository.get(APP_ID)).thenReturn(app(config));
+        when(appMarketIdentityDomain.has(ACCOUNT_ID, AppMarketEnum.RightsType.PARTNER_IDENTITY)).thenReturn(false);
+
+        assertTrue(appMarketRightsGrantDomain.issue(appOrder()));
+
+        verify(appMarketIdentityDomain).grant(any());
+        verify(appMarketStoreApi, never()).storeExists(anyLong());
     }
 
     @Test

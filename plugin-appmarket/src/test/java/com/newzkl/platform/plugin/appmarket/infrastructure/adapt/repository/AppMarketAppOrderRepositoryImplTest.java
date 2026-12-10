@@ -54,6 +54,9 @@ class AppMarketAppOrderRepositoryImplTest {
         configuration.getTypeHandlerRegistry().register(
                 (Class) com.newzkl.platform.base.common.ddd.model.dto.ExecutorDTO.class,
                 (org.apache.ibatis.type.TypeHandler) new JacksonTypeHandler(Object.class));
+        configuration.getTypeHandlerRegistry().register(
+                (Class) com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig.class,
+                (org.apache.ibatis.type.TypeHandler) new JacksonTypeHandler(Object.class));
         MapperBuilderAssistant assistant = new MapperBuilderAssistant(configuration, "");
         TableInfoHelper.initTableInfo(assistant, AppMarketAppOrderDO.class);
     }

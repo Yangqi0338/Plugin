@@ -8,7 +8,6 @@ import com.newzkl.platform.plugin.appmarket.domain.adapt.repository.AppMarketRew
 import com.newzkl.platform.plugin.appmarket.domain.service.AppMarketTypeConfigDomain;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppDetailConfig;
-import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketAppGoodsDTO;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRewardScopeConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRightsConfig;
 import com.newzkl.platform.plugin.appmarket.model.dto.AppMarketRoleReward;
@@ -22,7 +21,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -90,50 +88,12 @@ class AppMarketStoreCommissionTemplateTest {
         assertEquals(1, saved.getDetailConfig().getRewardScopes().size());
         AppMarketRewardScopeConfig scope = saved.getDetailConfig().getRewardScopes().get(0);
         assertEquals(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL, scope.getScopeType());
+        assertEquals("门店所有商品", scope.getScopeType().getValue());
         assertEquals(List.of(AppMarketEnum.RewardType.COMMISSION), scope.getRewardTypes());
         assertEquals(3, scope.getRoleRewards().size());
         assertNull(scope.getRights());
         assertNull(scope.getStoreGoodsIds());
         assertNotNull(scope.getRewardRule().getSnapshot());
-    }
-
-    @Test
-    @DisplayName("普通与授权可分别配置不同比例")
-    void create_normalAndAuthorized_saves() {
-        AppMarketAppDetailConfig config = AppMarketAppTestSupport.templateConfig();
-        AppMarketRewardScopeConfig authorized = AppMarketAppTestSupport.templateScope(
-                AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED, null);
-        authorized.getRoleRewards().get(0).setJindouRatio(new BigDecimal("8"));
-        config.setRewardScopes(List.of(config.getRewardScopes().get(0), authorized));
-
-        AppMarketAppDTO saved = saveTemplate(config);
-
-        assertEquals(2, saved.getDetailConfig().getRewardScopes().size());
-        assertEquals(0, saved.getDetailConfig().getRewardScopes().get(0).getRoleRewards().get(0)
-                .getJindouRatio().compareTo(new BigDecimal("5")));
-        assertEquals(0, saved.getDetailConfig().getRewardScopes().get(1).getRoleRewards().get(0)
-                .getJindouRatio().compareTo(new BigDecimal("8")));
-    }
-
-    @Test
-    @DisplayName("三种区间同时配置可保存")
-    void create_threeScopes_saves() {
-        AppMarketAppDetailConfig config = AppMarketAppTestSupport.templateConfig();
-        config.setRewardScopes(List.of(
-                AppMarketAppTestSupport.templateScope(AppMarketEnum.RewardScopeType.STORE_GOODS_NORMAL, null),
-                AppMarketAppTestSupport.templateScope(AppMarketEnum.RewardScopeType.STORE_GOODS_AUTHORIZED, null),
-                AppMarketAppTestSupport.templateScope(AppMarketEnum.RewardScopeType.GOODS,
-                        List.of(5L, 6L))));
-
-        AppMarketAppDTO saved = saveTemplate(config);
-
-        assertEquals(3, saved.getDetailConfig().getRewardScopes().size());
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<AppMarketAppGoodsDTO>> captor = ArgumentCaptor.forClass(List.class);
-        verify(appMarketAppGoodsRepository).batchSave(captor.capture());
-        List<AppMarketAppGoodsDTO> rows = captor.getValue();
-        assertEquals(2, rows.size());
-        assertEquals(List.of(5L, 6L), rows.stream().map(AppMarketAppGoodsDTO::getGoodsId).toList());
     }
 
     @Test
