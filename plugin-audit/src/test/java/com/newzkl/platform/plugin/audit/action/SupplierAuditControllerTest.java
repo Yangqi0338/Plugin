@@ -2,7 +2,9 @@ package com.newzkl.platform.plugin.audit.action;
 
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.biz.account.domain.service.SupplierClientDomain;
+import com.newzkl.platform.base.biz.account.domain.policy.AbsIdentityPolicySupport;
+import com.newzkl.platform.base.biz.account.domain.policy.IdentityService;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.biz.account.model.req.SupplierQuery;
 import com.newzkl.platform.base.biz.account.model.res.SupplierAuditRes;
 import com.newzkl.platform.base.common.ddd.model.enums.account.SupplierEnum;
@@ -16,7 +18,9 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,16 +43,33 @@ import static org.mockito.Mockito.when;
 class SupplierAuditControllerTest {
 
     @Mock
-    private SupplierClientDomain supplierClientDomain;
+    private IdentityService identityService;
 
     @Mock
     private PromiseAuditService promiseAuditService;
 
+    /**
+     * 将 supplier 策略注册到静态策略表，模拟 Spring 启动后的状态
+     *
+     * @param policy 供应商策略
+     */
+    @SuppressWarnings("unchecked")
+    private static void installSupplierPolicy(IdentityService policy) {
+        try {
+            Field field = AbsIdentityPolicySupport.class.getDeclaredField("POLICY_MAP");
+            field.setAccessible(true);
+            ((Map<AccountEnum.Identity, IdentityService>) field.get(null))
+                    .put(AccountEnum.Identity.SUPPLIER, policy);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
     private SupplierAuditController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new SupplierAuditController(supplierClientDomain, promiseAuditService);
+        installSupplierPolicy(identityService);
+        controller = new SupplierAuditController(promiseAuditService);
     }
 
     /**
@@ -57,7 +78,7 @@ class SupplierAuditControllerTest {
     @Test
     @DisplayName("列表: 空条件兜底含 FAIL 三态, state 含 INIT")
     void pageDefaultFallback() {
-        when(supplierClientDomain.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
+        when(identityService.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
 
         controller.page(new SupplierQuery());
 
@@ -75,7 +96,7 @@ class SupplierAuditControllerTest {
     @Test
     @DisplayName("列表: 调用方显式 stateList 不被覆盖")
     void pageRespectsExplicitStateList() {
-        when(supplierClientDomain.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
+        when(identityService.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
         SupplierQuery query = new SupplierQuery();
         query.setStateList(List.of(SupplierEnum.State.NORMAL));
 
@@ -90,7 +111,7 @@ class SupplierAuditControllerTest {
     @Test
     @DisplayName("列表: auditState=FAIL 时 state 含 INIT")
     void pageFailIncludesInit() {
-        when(supplierClientDomain.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
+        when(identityService.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
         SupplierQuery query = new SupplierQuery();
         query.setAuditStateList(List.of(AuditEnum.State.FAIL));
 
@@ -105,7 +126,7 @@ class SupplierAuditControllerTest {
     @Test
     @DisplayName("列表: 不含 FAIL 时 state 不含 INIT")
     void pageSuccessExcludesInit() {
-        when(supplierClientDomain.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
+        when(identityService.supplierAuditPage(any())).thenReturn(new Page<SupplierAuditRes>());
         SupplierQuery query = new SupplierQuery();
         query.setAuditStateList(List.of(AuditEnum.State.SUCCESS));
 
@@ -134,7 +155,7 @@ class SupplierAuditControllerTest {
      */
     private SupplierQuery capturedQuery() {
         ArgumentCaptor<SupplierQuery> captor = ArgumentCaptor.forClass(SupplierQuery.class);
-        verify(supplierClientDomain).supplierAuditPage(captor.capture());
+        verify(identityService).supplierAuditPage(captor.capture());
         return captor.getValue();
     }
 }
