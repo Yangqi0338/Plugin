@@ -7,24 +7,18 @@ import com.newzkl.platform.base.biz.tenant.domain.adapt.api.TenantMarketApi;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.ddd.infrastructure.rpc.RpcReference;
-import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformMarketDAO;
-import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformMarketDO;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
  * 自营平台租户专属市场出站端口实现
  *
- * <p>市场主数据仍由 biz-market 维护；tenantId 属于平台侧扩展字段，
- * 创建市场后由本实现写入 market 表。</p>
+ * <p>专属市场通过 market_relation 绑定租户渠道账号，渠道已具备数据隔离，
+ * 不再额外维护 market.tenant_id。</p>
  *
  * @author KC
  */
 @Component
-@RequiredArgsConstructor
 public class TenantMarketApiImpl implements TenantMarketApi {
-
-    private final PlatformMarketDAO platformMarketDAO;
 
     @RpcReference
     private MarketRelationFacade marketRelationFacade;
@@ -37,12 +31,6 @@ public class TenantMarketApiImpl implements TenantMarketApi {
         req.setMarketName(marketName);
         req.setMarketDesc(marketDesc);
         req.setChannelId(channelId);
-        Long marketId = marketRelationFacade.createExclusiveMarket(req);
-
-        int updated = platformMarketDAO.update(null, Wrappers.lambdaUpdate(PlatformMarketDO.class)
-                .eq(PlatformMarketDO::getId, marketId)
-                .set(PlatformMarketDO::getTenantId, tenantId));
-        ThrowsException.isTrue(updated != 1, BaseErrorCode.NODATA, "租户专属市场创建失败");
-        return marketId;
+        return marketRelationFacade.createExclusiveMarket(req);
     }
 }

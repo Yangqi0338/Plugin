@@ -82,6 +82,14 @@
             <artifactId>biz-market-domain</artifactId>
             <version>${base.revision}</version>
         </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-tenant-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-tenant-model</artifactId>
+        </dependency>
         <!-- 供应商当前值: 覆盖渠道 distinct 计数按铺货关系查询 -->
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
