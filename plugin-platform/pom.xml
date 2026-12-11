@@ -58,6 +58,10 @@
             <artifactId>biz-market-facade</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-market-infrastructure</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.newzkl.platform</groupId>
             <artifactId>plugin-openapi-core</artifactId>
         </dependency>
