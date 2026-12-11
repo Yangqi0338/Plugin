@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.platform.infrastructure.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.newzkl.platform.base.biz.tenant.infrastructure.tenant.TenantTable;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -12,6 +13,7 @@ import lombok.EqualsAndHashCode;
  *
  * @author KC
  */
+@TenantTable
 @EqualsAndHashCode(callSuper = true)
 @Data
 @TableName(value = "channel", autoResultMap = true)
