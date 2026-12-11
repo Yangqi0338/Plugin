@@ -83,6 +83,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-market-facade</artifactId>
         </dependency>
+        <!-- 市场 DO 继承 biz-market 的 MarketDO，追加平台侧 tenantId -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-market-infrastructure</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.newzkl.platform</groupId>
             <artifactId>plugin-openapi-core</artifactId>
