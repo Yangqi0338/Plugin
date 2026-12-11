@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.platform.infrastructure.adapt.api;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.newzkl.platform.base.biz.market.facade.MarketRelationFacade;
 import com.newzkl.platform.base.biz.market.facade.model.MarketExclusiveCreateRpcReq;
 import com.newzkl.platform.base.biz.tenant.domain.adapt.api.TenantMarketApi;
