@@ -11,6 +11,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyD
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.TenantSupplierDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.partner.PartnerHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
@@ -73,6 +74,7 @@ public class DwsDayArchiveTask {
             StoreGoodsSalesDO.class,
             ChannelHomeDO.class,
             ChannelTradeTrendDO.class,
+            TenantSupplierDO.class,
             PartnerHomeDO.class,
             AiOverviewDO.class,
             BlockchainOverviewDO.class,

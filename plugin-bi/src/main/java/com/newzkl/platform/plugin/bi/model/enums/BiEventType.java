@@ -124,6 +124,8 @@ public enum BiEventType {
     CHANNEL_ORDER_PAY,
     /** 结算分润收益: 渠道商收益 +amount(今日/昨日收益) */
     CHANNEL_INCOME,
+    /** 租户供应商成交: 按渠道账号 + 供应商记录售出件数与成交额 */
+    CHANNEL_SUPPLIER_TRADE,
 
     // ==================== 商品短视频素材 ====================
 
