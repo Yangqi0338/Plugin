@@ -1,6 +1,6 @@
 package com.newzkl.platform.plugin.openapi.application.mq;
 
-import com.newzkl.platform.base.biz.goods.model.goods.event.GoodsSaleStateEvent;
+import com.newzkl.platform.base.biz.goods.facade.event.GoodsSaleStateEvent;
 import com.newzkl.platform.base.biz.market.domain.relation.GoodsRelationDomain;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
