@@ -57,7 +57,9 @@ class ChainEvidenceAspectTest {
 
     @BeforeEach
     void setUp() {
-        objectMapper = new ObjectMapper();
+        // 对齐 Spring Boot 共享 ObjectMapper 行为: 注册 jsr310 + 关闭时间戳写法, LocalDateTime 序列化为 ISO 文本
+        objectMapper = new ObjectMapper().findAndRegisterModules()
+                .disable(com.fasterxml.jackson.databind.SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         aspect = new ChainEvidenceAspect(evidenceDomain, objectMapper);
     }
 
@@ -248,6 +250,41 @@ class ChainEvidenceAspectTest {
 
         assertSame(body, aspect.fill(body));
         assertFalse(body.getData() instanceof JsonNode);
+    }
+
+    @Test
+    @DisplayName("fill: 展示扩展字段 (上链时间/区块高度/链名称) 随 chain 一并注入")
+    void fill_displayFields_injected() {
+        FieldRes hit = new FieldRes();
+        hit.setOutSpuId(11L);
+        BlockEvidenceDTO record = record(4L, "11", "CKC-11");
+        record.setBlockHeight(8426508L);
+        record.setChainName("中国知链CKC主网");
+        when(evidenceDomain.viewByBizNos(eq(BizType.GOODS_AUDIT), eq(List.of("11")), eq(1)))
+                .thenReturn(Map.of("11", record));
+
+        Object out = aspect.fill(hit);
+
+        JsonNode chain = ((JsonNode) out).at("/chain");
+        assertEquals("2026-11-11T10:15:30", chain.at("/evidenceTime").asText());
+        assertEquals(8426508L, chain.at("/blockHeight").asLong());
+        assertEquals("中国知链CKC主网", chain.at("/chainName").asText());
+    }
+
+    @Test
+    @DisplayName("fill: 展示扩展字段为 null 时注入空值不报错, chain 对象照常生成")
+    void fill_displayFieldsNull_chainStillInjected() {
+        FieldRes hit = new FieldRes();
+        hit.setOutSpuId(12L);
+        when(evidenceDomain.viewByBizNos(eq(BizType.GOODS_AUDIT), eq(List.of("12")), eq(1)))
+                .thenReturn(Map.of("12", record(5L, "12", "CKC-12")));
+
+        Object out = aspect.fill(hit);
+
+        JsonNode chain = ((JsonNode) out).at("/chain");
+        assertEquals("CKC-12", chain.at("/evidenceNo").asText());
+        assertTrue(chain.at("/blockHeight").isNull());
+        assertTrue(chain.at("/chainName").isNull());
     }
 
     @Test

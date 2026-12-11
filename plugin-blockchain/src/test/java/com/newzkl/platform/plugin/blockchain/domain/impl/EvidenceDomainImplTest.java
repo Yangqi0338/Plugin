@@ -5,6 +5,8 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.ddd.model.vo.ChainVO;
+import com.newzkl.platform.base.common.ddd.model.vo.ChainVOBuilder;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import org.junit.jupiter.api.DisplayName;
@@ -37,7 +39,7 @@ import static org.mockito.Mockito.when;
  * {@code EvidenceDomainImpl} 存证展示记录行为测试
  *
  * <p>纯 JUnit 5 + Mockito, mock 仓储端口验证批量反查单一 IO + bizType/accountType 圈定 +
- * 同单多条取最新 + 记录直出</p>
+ * 同单多条取最新 + 记录直出 + 链名称组装</p>
  *
  * @author noah
  */
@@ -47,6 +49,9 @@ class EvidenceDomainImplTest {
 
     @Mock
     private EvidenceRepository evidenceRepository;
+
+    @Mock
+    private EvidenceSubmitApi evidenceSubmitApi;
 
     @InjectMocks
     private EvidenceDomainImpl evidenceDomain;
@@ -93,25 +98,31 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("viewByBizNos: 命中记录直出仓储 DTO 同一实例, 无中间转换")
+    @DisplayName("viewByBizNos: 命中记录直出仓储 DTO 同一实例, 链名称原地补齐")
     void viewByBizNos_returnsRepositoryRecordInstance() {
         try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
             BlockEvidenceDTO dto = record(3L, "20", State.SUCCESS, "0xabc", "CKC-20");
+            dto.setClientId("ckc");
             when(evidenceRepository.listByBizNos(eq(BizType.GOODS_AUDIT), anyCollection(), eq(1)))
                     .thenReturn(List.of(dto));
+            when(evidenceSubmitApi.chainName(eq("ckc"))).thenReturn("中国知链CKC主网");
 
             Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("20"), 1);
 
             assertSame(dto, views.get("20"));
             assertEquals(LocalDateTime.of(2026, 11, 11, 10, 0), views.get("20").getEvidenceTime());
+            assertEquals("中国知链CKC主网", views.get("20").getChainName());
         }
     }
 
     @Test
-    @DisplayName("viewByBizNos: 缓存命中 (展示 4 字段) 重建 DTO 直出, 不查仓储")
+    @DisplayName("viewByBizNos: 缓存命中 (展示字段整组) 重建 DTO 直出, 不查仓储")
     void viewByBizNos_cacheHit_noRepoCall() {
         try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
-            ChainVO cached = new ChainVO("ckc", "0x40", "CKC-40", State.SUCCESS);
+            ChainVO cached = ChainVOBuilder.builder().clientId("ckc").chainTxHash("0x40").evidenceNo("CKC-40")
+                    .evidenceState(State.SUCCESS)
+                    .evidenceTime(LocalDateTime.of(2026, 11, 11, 10, 0)).blockHeight(8426508L)
+                    .chainName("中国知链CKC主网").build();
             redis.when(() -> RedisUtil.hGet(anyString(), eq("40"))).thenReturn(cached);
 
             Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("40"), 1);
@@ -120,6 +131,9 @@ class EvidenceDomainImplTest {
             assertEquals("0x40", views.get("40").getChainTxHash());
             assertEquals("CKC-40", views.get("40").getEvidenceNo());
             assertEquals(State.SUCCESS, views.get("40").getEvidenceState());
+            assertEquals(LocalDateTime.of(2026, 11, 11, 10, 0), views.get("40").getEvidenceTime());
+            assertEquals(8426508L, views.get("40").getBlockHeight());
+            assertEquals("中国知链CKC主网", views.get("40").getChainName());
             verify(evidenceRepository, never()).listByBizNos(any(), anyCollection(), anyInt());
         }
     }
