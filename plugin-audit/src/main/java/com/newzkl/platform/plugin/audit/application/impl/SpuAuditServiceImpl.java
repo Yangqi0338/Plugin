@@ -9,6 +9,7 @@ import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.audit.application.SpuAuditService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +27,7 @@ public class SpuAuditServiceImpl implements SpuAuditService {
     private final SpuDomain spuDomain;
     private final GoodsQueryService goodsQueryService;
     private final GoodsSeatService goodsSeatService;
+    private final ObjectProvider<SpuAuditFacade> spuAuditFacadeProvider;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
