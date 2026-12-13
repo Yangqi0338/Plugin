@@ -13,7 +13,6 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SettlementDO
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.VideoMaterialDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.TenantSupplierDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderDeliveryDoneEvent;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
@@ -92,8 +91,6 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
             for (BiOrderGoodsSoldItem item : supplierItems) {
                 writeSaleRow(supplierId, event, item, statDate, occurredAt, eventId);
             }
-
-            writeTenantSupplierRow(event, supplierId, supplierItems, payAmount, occurredAt, eventId);
 
             if (event.getMemberId() == null) {
                 log.warn("[BI][supplier] 支付成功事件缺少买家账号, 买家 UV 不写: orderId={}, supplierId={}",
@@ -230,27 +227,6 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
             return null;
         }
         return context;
-    }
-
-    private void writeTenantSupplierRow(BiOrderGoodsSoldEvent event, Long supplierId,
-                                        List<BiOrderGoodsSoldItem> supplierItems, Money payAmount,
-                                        LocalDateTime occurredAt, String eventId) {
-        if (event.getChannelId() == null) {
-            log.debug("[BI][tenant] 支付成功事件缺少渠道账号, 跳过租户供应商统计: orderId={}, supplierId={}",
-                    event.getOrderId(), supplierId);
-            return;
-        }
-        long goodsCount = supplierItems.stream()
-                .map(BiOrderGoodsSoldItem::getCount)
-                .filter(Objects::nonNull)
-                .mapToLong(Integer::longValue)
-                .sum();
-        TenantSupplierDO row = new TenantSupplierDO();
-        row.setSupplierId(supplierId);
-        row.setGoodsCount(goodsCount);
-        row.setTradeAmount(payAmount);
-        eventWriteDomain.write(row, AccountEnum.Client.CHANNEL, event.getChannelId(), event.getOrderId(),
-                BiEventType.CHANNEL_SUPPLIER_TRADE, occurredAt, eventId + ":tenant-supplier:" + supplierId);
     }
 
     private void writeSaleRow(Long supplierId, BiOrderGoodsSoldEvent event, BiOrderGoodsSoldItem item,

@@ -33,6 +33,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-goods-application</artifactId>
         </dependency>
+        <!-- 租户交易额实时聚合 -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-order-infrastructure</artifactId>
+        </dependency>
         <!-- 供应商审核 service -->
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
