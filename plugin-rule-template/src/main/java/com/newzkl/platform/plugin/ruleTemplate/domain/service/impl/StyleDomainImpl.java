@@ -261,7 +261,7 @@ public class StyleDomainImpl implements StyleDomain {
         query.setCode(styleCode);
         query.setState(StoreStyleEnum.State.ACTIVE);
 
-        return adaptLegacyGoodsList(styleRepository.detail(query));
+        return styleRepository.detail(query);
     }
 
     /**
@@ -269,26 +269,7 @@ public class StyleDomainImpl implements StyleDomain {
      */
     @Override
     public StyleDTO detail(String styleCode) {
-        return adaptLegacyGoodsList(styleRepository.detail(styleCode));
-    }
-
-    /**
-     * 一期存量样式兜底 (详情读取时补统一清单)
-     *
-     * @param style 样式, 可空
-     * @return 补齐统一清单后的样式
-     */
-    private StyleDTO adaptLegacyGoodsList(StyleDTO style) {
-        if (style == null || style.getGoodsList() != null || CollUtil.isEmpty(style.getGoodsIdList())) {
-            return style;
-        }
-        List<StyleGoodsDTO> goodsList = style.getGoodsIdList().stream().map(goodsId -> {
-            StyleGoodsDTO item = new StyleGoodsDTO();
-            item.setGoodsId(goodsId);
-            return item;
-        }).toList();
-        style.setGoodsList(goodsList);
-        return style;
+        return styleRepository.detail(styleCode);
     }
 
     /**

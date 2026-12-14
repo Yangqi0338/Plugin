@@ -4,6 +4,7 @@ import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.dto.BaseDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.store.StoreStyleEnum;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleGoodsDTO;
 import lombok.Data;
 import java.util.List;
 
@@ -48,6 +49,11 @@ public class StoreStyleAppDetailRes extends BaseDTO {
      * 商品ID集合
      */
     private List<Long> goodsIdList;
+    /**
+     * 统一商品清单
+     * @ext [{goodsId, appId?}]: appId 空=普通商品, 非空=应用市场活动卡片; 缺少时为空, 不做兼容转换
+     */
+    private List<StyleGoodsDTO> goodsList;
     /**
      * 预览图
      */
