@@ -1,8 +1,10 @@
 package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 
+import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
@@ -16,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -77,5 +80,63 @@ class GoodsSpuAuditNodeHandlerTest {
         List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"auditState\":2}"));
 
         assertTrue(records.isEmpty());
+    }
+
+    @Test
+    @DisplayName("主体快照: JSON 含 name/spuId/img/title/code/tags, 同角色记录复用同一快照")
+    void build_subjectSnapshot_fullFields() {
+        SpuVO spu = new SpuVO();
+        spu.setId(9527L);
+        spu.setName("测试商品");
+        spu.setTitle("测试商品长标题 2斤装");
+        spu.setCode("SP001");
+        spu.setImg("https://cdn.example.com/sp001.jpg");
+        spu.setTags(List.of(new DisplayTagVO("NEW", null), new DisplayTagVO("DELIVER_48H", 1), new DisplayTagVO("", null)));
+        spu.setAccountId(66L);
+        when(goodsQueryService.spuVO(9527L)).thenReturn(spu);
+
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"spuId\":9527}"));
+
+        assertEquals(1, records.size());
+        JSONObject subject = JSONUtil.parseObj(records.get(0).getSubject());
+        assertEquals("测试商品", subject.getStr("name"));
+        assertEquals(9527L, subject.getLong("spuId"));
+        assertEquals("https://cdn.example.com/sp001.jpg", subject.getStr("img"));
+        assertEquals("测试商品长标题 2斤装", subject.getStr("title"));
+        assertEquals("SP001", subject.getStr("code"));
+        assertEquals(List.of("NEW", "DELIVER_48H"), subject.getBeanList("tags", String.class));
+    }
+
+    @Test
+    @DisplayName("主体快照: 空字段不落键, 标签全空时无 tags 键")
+    void build_subjectSnapshot_skipEmptyFields() {
+        SpuVO spu = new SpuVO();
+        spu.setId(9527L);
+        spu.setName("测试商品");
+        spu.setCode("SP001");
+        spu.setAccountId(66L);
+        when(goodsQueryService.spuVO(9527L)).thenReturn(spu);
+
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"spuId\":9527}"));
+
+        JSONObject subject = JSONUtil.parseObj(records.get(0).getSubject());
+        assertEquals("测试商品", subject.getStr("name"));
+        assertTrue(!subject.containsKey("img"));
+        assertTrue(!subject.containsKey("title"));
+        assertTrue(!subject.containsKey("tags"));
+    }
+
+    @Test
+    @DisplayName("主体快照: 商品名缺失落 null, 老读取侧按名称缺失降级")
+    void build_subjectSnapshot_blankName_null() {
+        SpuVO spu = new SpuVO();
+        spu.setId(9527L);
+        spu.setCode("SP001");
+        spu.setAccountId(66L);
+        when(goodsQueryService.spuVO(9527L)).thenReturn(spu);
+
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"spuId\":9527}"));
+
+        assertNull(records.get(0).getSubject());
     }
 }

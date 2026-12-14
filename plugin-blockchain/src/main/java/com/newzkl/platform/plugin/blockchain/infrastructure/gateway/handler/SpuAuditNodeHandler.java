@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
@@ -40,6 +41,7 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
             return List.of();
         }
         String summary = StrUtil.format("商品「{}」(编码 {}) 审核通过", spu.getName(), spu.getCode());
+        String subject = buildSubject(spu);
         // 业务发生时间: 负载 occurredAt 优先, 缺失回查单据审核通过时间
         LocalDateTime bizTime = payload.getLocalDateTime("occurredAt", null) != null
                 ? payload.getLocalDateTime("occurredAt", null) : spu.getAuditPassTime();
@@ -53,10 +55,34 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);
             record.setBizGroupNo(bizNo);
-            record.setSubject(spu.getName());
+            record.setSubject(subject);
             record.setBizTime(bizTime);
             records.add(record);
         }
         return records;
+    }
+
+    /**
+     * 构建展示主体快照 (商品卡片信息, 组装时点定格)
+     *
+     * @param spu 商品
+     * @return 快照 JSON: name/spuId/img/title/code/tags(标签编码列表), 空字段不落; name 缺失返回 null
+     */
+    private String buildSubject(SpuVO spu) {
+        if (StrUtil.isBlank(spu.getName())) {
+            return null;
+        }
+        JSONObject subject = new JSONObject();
+        subject.set("name", spu.getName());
+        subject.set("spuId", spu.getId());
+        subject.set("img", spu.getImg());
+        subject.set("title", spu.getTitle());
+        subject.set("code", spu.getCode());
+        List<String> tagCodes = spu.getTags() == null ? List.of()
+                : spu.getTags().stream().map(DisplayTagVO::code).filter(StrUtil::isNotBlank).toList();
+        if (!tagCodes.isEmpty()) {
+            subject.set("tags", tagCodes);
+        }
+        return subject.toString();
     }
 }

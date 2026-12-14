@@ -47,9 +47,10 @@ public class BlockEvidenceDTO implements Serializable {
     private String bizGroupNo;
 
     /**
-     * 展示主体名 (组装时点的业务主体名称快照, 如商品名)
+     * 展示主体快照 (组装时点的业务主体信息, 结构化 JSON)
      *
-     * @ext 跑马灯动态等展示侧直接取用, 不再回查业务域; 存量记录为 null
+     * @ext 商品类为 JSON: name/spuId/img/title/code/tags(标签编码列表), 跑马灯读 name,
+     * 核验出参解析全量; 老数据为纯名称串, 读取侧解析失败整串按名称降级; 存量记录为 null
      */
     private String subject;
 
