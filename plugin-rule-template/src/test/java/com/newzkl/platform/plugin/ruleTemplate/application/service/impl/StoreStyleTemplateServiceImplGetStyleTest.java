@@ -13,6 +13,7 @@ import com.newzkl.platform.plugin.ruleTemplate.domain.repository.StoreStyleTempl
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StoreStyleTemplateDomain;
 import com.newzkl.platform.plugin.ruleTemplate.domain.service.StyleDomain;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleDTO;
+import com.newzkl.platform.plugin.ruleTemplate.model.entity.StyleGoodsDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.entity.StoreStyleTemplateDTO;
 import com.newzkl.platform.plugin.ruleTemplate.model.query.StyleQuery;
 import com.newzkl.platform.plugin.ruleTemplate.model.res.StoreStyleAppDetailRes;
@@ -179,6 +180,46 @@ class StoreStyleTemplateServiceImplGetStyleTest {
         StoreStyleAppDetailRes res = service.getStyle(ACCOUNT_ID, StoreStyleEnum.PageType.MINE_PAGE);
 
         assertEquals(MINE_CODE, res.getStyleCode());
+    }
+
+    @Test
+    @DisplayName("出参返回统一商品清单: 普通与多应用条目并存")
+    void shouldCarryGoodsList() {
+        stubPublishedStore();
+        StyleDTO home = homeStyle();
+        home.setGoodsList(List.of(goods(100L, null), goods(100L, 11L), goods(101L, 12L)));
+        when(styleDomain.getActiveStyle(HOME_CODE)).thenReturn(home);
+
+        StoreStyleAppDetailRes res = service.getStyle(ACCOUNT_ID, null);
+
+        assertEquals(3, res.getGoodsList().size());
+        assertNull(res.getGoodsList().get(0).getAppId());
+        assertEquals(11L, res.getGoodsList().get(1).getAppId());
+        assertEquals(101L, res.getGoodsList().get(2).getGoodsId());
+    }
+
+    @Test
+    @DisplayName("缺少统一清单: 原样为空, 不做兜底转换")
+    void shouldKeepGoodsListNullWhenAbsent() {
+        stubPublishedStore();
+
+        StoreStyleAppDetailRes res = service.getStyle(ACCOUNT_ID, null);
+
+        assertNull(res.getGoodsList());
+    }
+
+    /**
+     * 构建统一商品清单条目
+     *
+     * @param goodsId 铺货 SPU 行 ID
+     * @param appId 应用ID, 可空
+     * @return 清单条目
+     */
+    private static StyleGoodsDTO goods(Long goodsId, Long appId) {
+        StyleGoodsDTO item = new StyleGoodsDTO();
+        item.setGoodsId(goodsId);
+        item.setAppId(appId);
+        return item;
     }
 
     /**

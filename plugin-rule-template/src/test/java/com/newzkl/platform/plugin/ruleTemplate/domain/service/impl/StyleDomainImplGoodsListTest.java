@@ -36,7 +36,7 @@ import static org.mockito.Mockito.when;
  *
  * <p>锁定: 保存样式携带 goodsList 时全量替换并按 (appId, goodsId) 去重,
  * 由 goodsId 去重保序派生商品清单与 SPU 集合; 空列表清空; 未携带保持原值;
- * 一期存量 goodsIdList 在详情查询时兜底转为普通商品条目</p>
+ * 缺少统一清单时为空, 不做存量兼容转换</p>
  *
  * @author noah
  */
@@ -219,17 +219,14 @@ class StyleDomainImplGoodsListTest {
     }
 
     @Test
-    @DisplayName("一期存量: 详情查询按商品清单兜底为普通商品条目")
-    void detail_legacyGoodsIdList_shouldAdapt() {
+    @DisplayName("缺少统一清单: 详情直读为空, 不做存量兜底")
+    void detail_legacyGoodsIdList_shouldReturnNullWithoutCompat() {
         StyleDTO stored = new StyleDTO();
         stored.setGoodsIdList(List.of(100L, 101L));
         when(styleRepository.detail(STYLE_CODE)).thenReturn(stored);
 
         StyleDTO detail = styleDomain.detail(STYLE_CODE);
 
-        assertEquals(2, detail.getGoodsList().size());
-        assertEquals(100L, detail.getGoodsList().get(0).getGoodsId());
-        assertNull(detail.getGoodsList().get(0).getAppId());
-        assertEquals(101L, detail.getGoodsList().get(1).getGoodsId());
+        assertNull(detail.getGoodsList());
     }
 }
