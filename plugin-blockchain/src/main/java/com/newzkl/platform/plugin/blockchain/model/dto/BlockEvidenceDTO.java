@@ -114,4 +114,9 @@ public class BlockEvidenceDTO implements Serializable {
      * 存证时间
      */
     private LocalDateTime evidenceTime;
+
+    /**
+     * 链名称 (按存证介质静态映射)
+     */
+    private String chainName;
 }
