@@ -45,8 +45,8 @@ public class AppMarketGoodsController {
      * @return 选品行分页
      */
     @PostMapping("/select")
-    @FuncPermission(value = "应用市场商品选品", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
-    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
+    @FuncPermission(value = "应用市场商品选品", client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL, AccountEnum.Client.CHANNEL})
+    @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL, AccountEnum.Client.CHANNEL})
     @ChainEvidenceView
     public PlatformResult<Page<AppMarketGoodsSelectRes>> select(@Valid @RequestBody AppMarketGoodsSelectQuery query) {
         return PlatformResult.success(appMarketGoodsDomain.select(query));
