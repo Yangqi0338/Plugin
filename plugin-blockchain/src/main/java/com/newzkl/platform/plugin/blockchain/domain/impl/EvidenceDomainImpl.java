@@ -542,6 +542,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         result.setBlockHeight(record.getBlockHeight());
         result.setClientId(record.getClientId());
         result.setChainName(evidenceSubmitApi.chainName(record.getClientId()));
+        // 主体快照原值透传, 结构按业务类型前端自行解析 (商品类 JSON, 老数据纯名称串)
+        result.setSubject(record.getSubject());
         return result;
     }
 

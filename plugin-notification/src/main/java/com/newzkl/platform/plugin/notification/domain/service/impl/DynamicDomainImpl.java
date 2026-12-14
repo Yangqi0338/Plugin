@@ -1,5 +1,8 @@
 package com.newzkl.platform.plugin.notification.domain.service.impl;
 
+import cn.hutool.core.util.StrUtil;
+import cn.hutool.json.JSONException;
+import cn.hutool.json.JSONObject;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicConfigRepository;
 import com.newzkl.platform.plugin.notification.domain.adapt.repository.DynamicRepository;
@@ -45,12 +48,38 @@ public class DynamicDomainImpl implements DynamicDomain {
                 collectOne(DynamicRawEventBuilder.builder()
                         .type(type).accountType(event.getAccountType()).bizNo(event.getBizNo())
                         .occurredAt(event.getOccurredAt()).metric(event.getBlockHeight())
-                        .displaySource(event.getBizNo()).subject(event.getSubject())
+                        .displaySource(event.getBizNo()).subject(subjectName(event.getSubject()))
                         .build());
             }
         } catch (Exception e) {
             // 装饰器已兜, 此处防其他调用点漏兜
             log.warn("上链动态写入失败, bizType : {}, bizNo : {}", event.getBizType(), event.getBizNo(), e);
+        }
+    }
+
+    /**
+     * 从主体快照中取展示名称 (兼容快照 JSON 与老格式纯名称串)
+     *
+     * <p>blockchain 主体列已升级为 JSON 快照 (name/spuId/img/title/code/tags), 动态文案只取 name;
+     * 非 JSON 开头或解析失败整串按名称降级, 存量在途事件不受影响</p>
+     *
+     * @param subject 存证主体快照 (JSON 或老格式纯名称串)
+     * @return 主体展示名称, 入参为空返回 null
+     */
+    static String subjectName(String subject) {
+        if (StrUtil.isBlank(subject)) {
+            return null;
+        }
+        String trimmed = subject.trim();
+        if (!StrUtil.startWith(trimmed, '{')) {
+            return trimmed;
+        }
+        try {
+            String name = new JSONObject(trimmed).getStr("name");
+            return StrUtil.isNotBlank(name) ? name : trimmed;
+        } catch (JSONException e) {
+            log.warn("主体快照 JSON 解析失败, 整串按名称降级, subject : {}", subject);
+            return trimmed;
         }
     }
 
