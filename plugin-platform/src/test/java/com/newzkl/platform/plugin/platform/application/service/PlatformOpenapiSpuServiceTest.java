@@ -15,6 +15,7 @@ import com.newzkl.platform.base.biz.tenant.domain.context.TenantContext;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLockAspect;
+import com.newzkl.platform.base.common.ddd.model.auth.TenantChannelPolicy;
 import com.newzkl.platform.base.common.ddd.model.enums.account.ChannelEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
@@ -24,6 +25,7 @@ import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSupplierDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
@@ -44,12 +46,32 @@ class PlatformOpenapiSpuServiceTest {
     private final StoreGoodsFacade store = mock(StoreGoodsFacade.class);
     private final AccountConfigFacade finance = mock(AccountConfigFacade.class);
     private final PlatformSpuAuditService audit = mock(PlatformSpuAuditService.class);
+    private final TenantChannelPolicy tenants = mock(TenantChannelPolicy.class);
     private final PlatformOpenapiSpuService service = new PlatformOpenapiSpuService(
-            suppliers, domain, goods, spus, store, finance, audit);
+            suppliers, domain, goods, spus, store, finance, audit, tenants);
+
+    @BeforeEach
+    void bindTenant() {
+        when(tenants.isTenantChannel(7L)).thenReturn(true);
+    }
 
     @AfterEach
     void clearContext() {
         TenantContext.clear();
+    }
+
+    @Test
+    void unboundChannelCannotReadPendingOrSelectableGoodsOrSelect() {
+        TenantContext.set(99L);
+        when(tenants.isTenantChannel(7L)).thenReturn(false);
+        SpuSelectReq selection = new SpuSelectReq();
+        selection.setSpuIdList(List.of("20"));
+        assertThrows(BusinessException.class, () -> service.supplierPendingPage(7L, new SpuPageReq()));
+        assertThrows(BusinessException.class, () -> service.supplierPage(7L, new SpuPageReq()));
+        assertThrows(BusinessException.class, () -> service.select(7L, selection));
+        verifyNoInteractions(suppliers, finance, domain, spus, store);
+        assertEquals(99L, TenantContext.get());
+        assertFalse(TenantContext.isIgnore());
     }
 
     @Test
@@ -94,12 +116,29 @@ class PlatformOpenapiSpuServiceTest {
     }
 
     @Test
-    void selectionRequiresMarketAuthorizationWhenNoSupplierIsOwned() {
+    void missingOrInternalScopeCannotListSelectOrOrderEvenOwnedGoods() {
+        when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
+        SpuSelectReq request = new SpuSelectReq();
+        request.setSpuIdList(List.of("20"));
+        when(domain.skuVOList(any())).thenReturn(List.of(sku(1L, 20L)));
+        assertThrows(BusinessException.class, () -> service.supplierPage(7L, new SpuPageReq()));
+        assertThrows(BusinessException.class, () -> service.select(7L, request));
+        assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
+        for (var scope : new ChannelEnum.PalletScope[]{null, ChannelEnum.PalletScope.ALL_PLATFORM,
+                ChannelEnum.PalletScope.BIND_MARKET}) {
+            configureScope(scope);
+            assertThrows(BusinessException.class, () -> service.supplierPage(7L, new SpuPageReq()));
+            assertThrows(BusinessException.class, () -> service.select(7L, request));
+            assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
+        }
+        verifyNoInteractions(spus, store);
+    }
+
+    @Test
+    void allMarketRequiresExclusiveBindingForPageVouchersAndOrdersEvenWithoutOwnedSuppliers() {
         PlatformSpuAuditServiceTest.initTableInfo();
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of());
-        ChannelConfigRes config = ChannelConfigRes.init(7L);
-        config.setPalletScope(ChannelEnum.PalletScope.BIND_MARKET);
-        when(finance.queryChannelConfig(any())).thenReturn(config);
+        configureScope(ChannelEnum.PalletScope.BIND_ALL_MARKET);
         when(spus.selectPage(any(), any())).thenAnswer(invocation -> {
             LambdaQueryWrapper<PlatformSpuDO> wrapper = invocation.getArgument(1);
             String sql = wrapper.getSqlSegment();
@@ -109,20 +148,29 @@ class PlatformOpenapiSpuServiceTest {
             assertTrue(sql.contains("platform_audit_state"));
             assertTrue(sql.contains("platform_sale_price >"));
             assertFalse(sql.contains("platform_audit_flag"));
-            assertTrue(wrapper.getParamNameValuePairs().containsValue("GENERAL"));
+            assertFalse(wrapper.getParamNameValuePairs().containsValue("GENERAL"));
+            assertTrue(wrapper.getParamNameValuePairs().containsValue("AUTHORIZED"));
+            assertTrue(wrapper.getParamNameValuePairs().containsValue("EXCLUSIVE"));
+            assertTrue(sql.contains("ec.target_id = #{"), sql);
+            assertTrue(sql.contains("em.del_flag = 0"), sql);
+            assertTrue(sql.contains("em.market_type = #{"), sql);
             assertTrue(wrapper.getParamNameValuePairs().containsValue(7L));
             assertFalse(sql.contains("tenant_id"));
             return new Page<PlatformSpuDO>();
         });
         SpuSelectReq request = new SpuSelectReq();
         request.setSpuIdList(List.of("20"));
+        assertTrue(service.supplierPage(7L, new SpuPageReq()).getRecords().isEmpty());
         assertThrows(BusinessException.class, () -> service.select(7L, request));
-        verify(spus).selectPage(any(), any());
+        when(domain.skuVOList(any())).thenReturn(List.of(sku(1L, 20L)));
+        assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
+        verify(spus, times(3)).selectPage(any(), any());
         verifyNoInteractions(store);
     }
 
     @Test
     void approvedSupplierCanCreateStoreGoodsOnlyForItsChannel() {
+        configureScope(ChannelEnum.PalletScope.BIND_EXCLUSIVE_MARKET);
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
         PlatformSpuDO owned = new PlatformSpuDO();
         owned.setAccountId(10L);
@@ -137,7 +185,8 @@ class PlatformOpenapiSpuServiceTest {
     }
 
     @Test
-    void noMarketAccessByDefaultWhenNoSupplierIsOwned() {
+    void exclusiveScopeWithoutSuppliersIsEmpty() {
+        configureScope(ChannelEnum.PalletScope.BIND_EXCLUSIVE_MARKET);
         PlatformSpuAuditServiceTest.initTableInfo();
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of());
         assertEquals(0, service.supplierPage(7L, new SpuPageReq()).getTotal());
@@ -145,10 +194,10 @@ class PlatformOpenapiSpuServiceTest {
     }
 
     @Test
-    void allPlatformOnlyIncludesOwnedApprovedSpusAndRequestedIds() {
+    void exclusiveScopeOnlyIncludesOwnedApprovedSpusAndRequestedIds() {
         PlatformSpuAuditServiceTest.initTableInfo();
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
-        when(finance.queryChannelConfig(any())).thenReturn(ChannelConfigRes.init(7L));
+        configureScope(ChannelEnum.PalletScope.BIND_EXCLUSIVE_MARKET);
         when(spus.selectPage(any(), any())).thenAnswer(invocation -> {
             LambdaQueryWrapper<PlatformSpuDO> query = invocation.getArgument(1);
             String sql = query.getSqlSegment();
@@ -157,7 +206,7 @@ class PlatformOpenapiSpuServiceTest {
             assertTrue(sql.contains("market_relation"));
             assertTrue(sql.contains("g.target_id = spu.id"));
             assertTrue(query.getParamNameValuePairs().values().containsAll(List.of("EXCLUSIVE", 7L)));
-            assertFalse(query.getParamNameValuePairs().containsValue("GENERAL"));
+            assertFalse(query.getParamNameValuePairs().containsValue("AUTHORIZED"));
             assertFalse(sql.contains("platform_audit"));
             assertTrue(query.getParamNameValuePairs().values().containsAll(List.of(20L, 10L, AuditEnum.State.SUCCESS)));
             return new Page<PlatformSpuDO>();
@@ -232,9 +281,7 @@ class PlatformOpenapiSpuServiceTest {
     void boundMarketIsAdditionalToOwnedScopeAndStillFilteredById() {
         PlatformSpuAuditServiceTest.initTableInfo();
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
-        ChannelConfigRes config = ChannelConfigRes.init(7L);
-        config.setPalletScope(ChannelEnum.PalletScope.BIND_MARKET);
-        when(finance.queryChannelConfig(any())).thenReturn(config);
+        configureScope(ChannelEnum.PalletScope.BIND_ALL_MARKET);
         when(spus.selectPage(any(), any())).thenAnswer(invocation -> {
             LambdaQueryWrapper<PlatformSpuDO> wrapper = invocation.getArgument(1);
             String sql = wrapper.getSqlSegment();
@@ -242,7 +289,8 @@ class PlatformOpenapiSpuServiceTest {
             assertTrue(sql.contains("account_id IN"));
             assertTrue(sql.contains("AND id IN"));
             assertTrue(sql.contains("account_id NOT IN"));
-            assertTrue(wrapper.getParamNameValuePairs().values().containsAll(List.of("GENERAL", "EXCLUSIVE")));
+            assertTrue(wrapper.getParamNameValuePairs().values().containsAll(List.of("AUTHORIZED", "EXCLUSIVE")));
+            assertFalse(wrapper.getParamNameValuePairs().containsValue("GENERAL"));
             assertTrue(wrapper.getParamNameValuePairs().values().containsAll(List.of(20L, 10L, 7L)));
             return new Page<PlatformSpuDO>();
         });
@@ -321,6 +369,41 @@ class PlatformOpenapiSpuServiceTest {
     }
 
     @Test
+    void orderValidatesAllDistinctSkusAndSpusWithoutCreatingVouchers() {
+        PlatformSpuDO owned = eligible(20L, 10L, null);
+        owned.setPlatformAuditState(AuditEnum.State.FAIL);
+        mockMarket(owned, eligible(21L, 11L, Money.of(3000)));
+        when(domain.skuVOList(any())).thenReturn(List.of(sku(1L, 20L), sku(2L, 20L), sku(3L, 21L)));
+        service.requirePurchasableSkus(7L, List.of(1L, 2L, 3L, 1L));
+        verify(domain).skuVOList(argThat(q -> q.getIdList().equals(List.of(1L, 2L, 3L))));
+        verify(spus).selectPage(argThat(page -> page.getSize() == 2), any());
+        verifyNoInteractions(store);
+    }
+
+    @Test
+    void orderRejectsMissingSkuOrRevokedMarketOrUnapprovedPrice() {
+        when(domain.skuVOList(any())).thenReturn(List.of(sku(1L, 21L)));
+        mockMarket();
+        assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L, 2L)));
+        assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
+        PlatformSpuDO authorized = eligible(21L, 11L, Money.of(3000));
+        authorized.setPlatformAuditState(AuditEnum.State.AUDITING);
+        mockMarket(authorized);
+        assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
+        authorized.setPlatformAuditState(AuditEnum.State.SUCCESS);
+        authorized.setPlatformSalePrice(Money.ZERO);
+        assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
+        verifyNoInteractions(store);
+    }
+
+    private SkuVO sku(Long id, Long spuId) {
+        SkuVO sku = new SkuVO();
+        sku.setId(id);
+        sku.setSpuId(spuId);
+        return sku;
+    }
+
+    @Test
     void singleAndBatchVoucherCreationShareTheChannelLock() throws InterruptedException {
         RedissonClient redis = mock(RedissonClient.class);
         RLock lock = mock(RLock.class);
@@ -346,12 +429,16 @@ class PlatformOpenapiSpuServiceTest {
         }
     }
 
+    private void configureScope(ChannelEnum.PalletScope scope) {
+        ChannelConfigRes config = ChannelConfigRes.init(7L);
+        config.setPalletScope(scope);
+        when(finance.queryChannelConfig(any())).thenReturn(config);
+    }
+
     private void mockMarket(PlatformSpuDO... rows) {
         PlatformSpuAuditServiceTest.initTableInfo();
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
-        ChannelConfigRes config = ChannelConfigRes.init(7L);
-        config.setPalletScope(ChannelEnum.PalletScope.BIND_MARKET);
-        when(finance.queryChannelConfig(any())).thenReturn(config);
+        configureScope(ChannelEnum.PalletScope.BIND_ALL_MARKET);
         when(spus.selectPage(any(), any())).thenReturn(new Page<PlatformSpuDO>().setRecords(List.of(rows)));
     }
 

@@ -15,7 +15,7 @@ public class OpenapiConstants {
     /**
      * 基础路径
      */
-    public static final String API_BASE_PATH = "/openapi/" + API_VERSION;
+    public static final String API_BASE_PATH = "/api/" + API_VERSION;
 
     /**
      * SPU 分页和选品接口
@@ -56,7 +56,7 @@ public class OpenapiConstants {
      * 订单相关接口
      */
     public static class OrderAPI {
-        public static final String BASE = API_BASE_PATH + "/order";
+        public static final String BASE = API_BASE_PATH + "/platform/order";
         public static final String SUBMIT = BASE + "/submit";
         public static final String FREIGHT = BASE + "/freight";
         public static final String CONFIRM = BASE + "/confirm";
@@ -71,7 +71,7 @@ public class OpenapiConstants {
      * 售后相关接口
      */
     public static class RefundAPI {
-        public static final String BASE = API_BASE_PATH + "/refund";
+        public static final String BASE = API_BASE_PATH + "/platform/refund";
         public static final String SUBMIT = BASE + "/submit";
         public static final String STOP = BASE + "/stop";
         public static final String SUBMIT_FREIGHT = BASE + "/submitFreight";

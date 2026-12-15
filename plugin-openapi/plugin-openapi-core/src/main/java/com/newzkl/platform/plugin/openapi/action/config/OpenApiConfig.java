@@ -20,7 +20,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
-    private static final String[] SIGNED_API_URL_PATTERNS = {"/api/*", "/openapi/v1/*"};
+    private static final String[] SIGNED_API_URL_PATTERNS = {"/api/*"};
 
     private final IDeveloperDomain developerDomain;
 

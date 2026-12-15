@@ -81,10 +81,10 @@ class PlatformPalletIdContractTest {
             var snapshot = sync.getProductById(Long.toString(SPU_ID));
             assertEquals(Long.toString(SPU_ID), snapshot.getOutSpuId());
             assertEquals(Long.toString(SKU_ID), snapshot.getSkuList().getFirst().getOutSkuId());
-            var listBody = JSONUtil.parseObj(requests.get("/openapi/v1/spus/supplier/page"));
+            var listBody = JSONUtil.parseObj(requests.get("/api/v1/spus/supplier/page"));
             assertEquals(7L, listBody.getLong("categoryId"));
             assertEquals(SPU_ID, listBody.getJSONArray("spuIdList").getLong(0));
-            assertFalse(requests.containsKey("/api/goods/selectDetail"));
+            assertFalse(requests.containsKey("/api/v1/goods/selectDetail"));
         });
     }
 
@@ -95,14 +95,23 @@ class PlatformPalletIdContractTest {
 
     static void withPlatform(PlatformCheck check) throws IOException {
         Map<String, String> requests = new ConcurrentHashMap<>();
+        var mismatches = new java.util.concurrent.ConcurrentLinkedQueue<String>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             String route = exchange.getRequestURI().getPath();
-            requests.putIfAbsent(route, new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            requests.putIfAbsent(route, requestBody);
+            var headers = exchange.getRequestHeaders();
+            String expected = com.newzkl.platform.plugin.openapi.model.util.SignatureUtil.notifySign(
+                    requestBody, headers.getFirst("appId"), "test-secret",
+                    headers.getFirst("timeStamp"), headers.getFirst("randomNumber"));
+            if (!expected.equals(headers.getFirst("sign"))) {
+                mismatches.add(route);
+            }
             String data = switch (route) {
-                case "/openapi/v1/spus/supplier/page" -> "{\"total\":1,\"records\":[" + DETAIL + "]}";
-                case "/openapi/v1/order/submit" -> "{\"orderNo\":\"P1\"}";
-                case "/openapi/v1/order/freight" -> "123";
+                case "/api/v1/spus/supplier/page" -> "{\"total\":1,\"records\":[" + DETAIL + "]}";
+                case "/api/v1/platform/order/submit" -> "{\"orderNo\":\"P1\"}";
+                case "/api/v1/platform/order/freight" -> "123";
                 default -> "null";
             };
             byte[] response = ("{\"success\":true,\"data\":" + data + "}").getBytes(StandardCharsets.UTF_8);
@@ -126,6 +135,7 @@ class PlatformPalletIdContractTest {
                     .registerModule(jackson.jsonTimeModule());
             ReflectionTestUtils.setField(gateway, "objectMapper", mapper);
             check.verify(gateway, config, mapper, requests);
+            assertTrue(mismatches.isEmpty(), () -> "Signature mismatch " + mismatches);
         } finally {
             server.stop(0);
         }

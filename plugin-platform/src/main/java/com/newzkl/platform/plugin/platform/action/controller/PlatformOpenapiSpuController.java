@@ -15,7 +15,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -24,7 +23,6 @@ import org.springframework.web.bind.annotation.RestController;
  * @author KC
  */
 @RestController("platformOpenapiSpuController")
-@RequestMapping(OpenapiConstants.API_BASE_PATH + OpenapiConstants.SpuAPI.BASE)
 @RequiredArgsConstructor
 public class PlatformOpenapiSpuController {
 
@@ -36,7 +34,7 @@ public class PlatformOpenapiSpuController {
      * @param request 分页与商品筛选条件
      * @return 待审核商品分页
      */
-    @PostMapping(OpenapiConstants.SpuAPI.SUPPLIER_PENDING_PAGE)
+    @PostMapping(OpenapiConstants.SpuAPI.SUPPLIER_PENDING_PAGE_PATH)
     public PlatformResult<Page<ApiSpuDetailVO>> supplierPendingPage(@Valid @RequestBody SpuPageReq request) {
         Long channelId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
         return PlatformResult.success(spuService.supplierPendingPage(channelId, request));
@@ -48,7 +46,7 @@ public class PlatformOpenapiSpuController {
      * @param request 分页与商品筛选条件
      * @return 可选商品分页
      */
-    @PostMapping(OpenapiConstants.SpuAPI.SUPPLIER_PAGE)
+    @PostMapping(OpenapiConstants.SpuAPI.SUPPLIER_PAGE_PATH)
     public PlatformResult<Page<ApiSpuDetailVO>> supplierPage(@Valid @RequestBody SpuPageReq request) {
         Long channelId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
         return PlatformResult.success(spuService.supplierPage(channelId, request));
@@ -60,7 +58,7 @@ public class PlatformOpenapiSpuController {
      * @param request 商品 SPU ID 集合
      * @return 操作成功标记
      */
-    @PostMapping(OpenapiConstants.SpuAPI.SELECT)
+    @PostMapping(OpenapiConstants.SpuAPI.SELECT_PATH)
     public PlatformResult<Boolean> select(@Valid @RequestBody SpuSelectReq request) {
         Long channelId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
         spuService.select(channelId, request);

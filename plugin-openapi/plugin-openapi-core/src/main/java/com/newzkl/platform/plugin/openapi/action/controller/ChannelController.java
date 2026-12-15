@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.openapi.action.controller;
 
+import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
+
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.plugin.openapi.action.cmd.ChannelCmd;
@@ -21,7 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * @author KC
  */
 @RestController("openApiChannelController")
-@RequestMapping("/api/channel")
+@RequestMapping(OpenApiPaths.Channel.BASE)
 @Setter(onMethod_ = @Autowired)
 @Validated
 public class ChannelController {
