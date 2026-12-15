@@ -94,6 +94,12 @@ version: "1.2"
 | MQ | VideoMaterialCreatedBiConsumer | material:create / material-create-bi-message | bizType 非空素材真实新增 | 无 | VideoMaterialEventDomain#onMaterialCreated → VideoMaterialDO.materialCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
 | MQ | VideoMaterialRelationCreatedBiConsumer | material:relation:create / material-relation-create-bi-message | 一次动作真实写入一个或多个素材业务关系 | 无 | VideoMaterialEventDomain#onRelationsCreated → 每关系 relationCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
 | MQ | VideoReferenceCreatedBiConsumer | video:reference:create / video-reference-create-bi-message | 渠道正常 video 保存成功 | 无 | VideoMaterialEventDomain#onVideoReferenceCreated → videoReferenceCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |
+| HTTP | BlockchainController#demoConfig | POST /bi/blockchain/config | 管理后台加载知链数据展示策略配置 | 登录态(ADMIN) | PlatformEvidenceService#homePageConfig → HomePageStrategyDomain + BI_PLATFORM_HOME_PAGE 缓存 | 源码核实 2026-12-11 |
+| HTTP | BlockchainController#saveDemoConfig | POST /bi/blockchain/config/save | 管理后台保存知链数据展示策略配置 | 登录态(ADMIN) | HomePageStrategyDomain#saveConfig(单事务) → BiCache.evict + BiStatPushApi.publishPush | 源码核实 2026-12-11 |
+| HTTP | BlockchainController#pushHomePage | POST /bi/blockchain/homepage/push | 管理后台手动触发首页推送 | 登录态(CHANNEL/ADMIN) | PlatformEvidenceService#pushHomePage → BiCache.evict + RTopic 广播 | 源码核实 2026-12-11(自 AdminController 迁入) |
+| HTTP | BlockchainController#stream | GET /bi/blockchain/stream(SSE) | 数字底座首页实时订阅 | 登录态(CHANNEL/ADMIN) | BiStatSseRegistry 连接表; 连上推首帧 PlatformEvidenceService#homePage | 源码核实 2026-12-11(自 BiStatPushController 迁入并删除原类) |
+| HTTP | BlockchainController#homePage | GET /bi/blockchain/homepage | 页面全量指标 HTTP 兜底 | 登录态(CHANNEL/ADMIN) | PlatformEvidenceService#homePage(缓存外叠加演示值) | 源码核实 2026-12-11(自 BiStatPushController 迁入) |
+| JOB | BlockchainGrowthScheduler | 应用内 1s tick + Redisson tryLock(bi:blockchain:growth:lock) | 常驻自调度, 按块配置间隔触发增长 | 无 | HomePageStrategyDomain#growBlock(随机抽样累加演示值) → 有变化清缓存 + publishPush | 源码核实 2026-12-11 |
 
 端点表只登记已确认的 route、消息消费者或任务入口。路径、HTTP 方法、参数、权限和调用方不得凭空填写。
 
