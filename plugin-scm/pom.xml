@@ -8,21 +8,40 @@
         <groupId>com.newzkl.platform</groupId>
         <artifactId>Plugin</artifactId>
         <version>${plugin.revision}</version>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>plugin-scm</artifactId>
-    <description>SCM 平台商品插件 (实现 GoodsPalletSpi，查询平台固定地址)</description>
+    <name>plugin-scm</name>
 
     <dependencies>
-        <!-- ===== openapi 契约层（Cmd 入参 + 路径常量）===== -->
+        <dependency>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-openapi-platform</artifactId>
+            <version>${plugin.revision}</version>
+        </dependency>
         <dependency>
             <groupId>com.newzkl.platform</groupId>
             <artifactId>plugin-openapi-model</artifactId>
+            <version>${plugin.revision}</version>
         </dependency>
-        <!-- ===== 货盘商品所需 Base biz domain/application ===== -->
+        <dependency>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-openapi-core</artifactId>
+            <version>${plugin.revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-audit</artifactId>
+            <version>${plugin.revision}</version>
+        </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-goods-domain</artifactId>
+            <artifactId>ddd-action</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-goods-infrastructure</artifactId>
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
@@ -30,37 +49,19 @@
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-order-domain</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-order-infrastructure</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>biz-order-facade</artifactId>
-        </dependency>
-
-        <!-- ===== 基座 ===== -->
-        <dependency>
-            <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>ddd-action</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>ddd-infrastructure</artifactId>
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>core-utils</artifactId>
         </dependency>
         <dependency>
-            <groupId>cn.hutool</groupId>
-            <artifactId>hutool-all</artifactId>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-validation</artifactId>
+            <artifactId>spring-boot-starter-web</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -68,4 +69,5 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
 </project>

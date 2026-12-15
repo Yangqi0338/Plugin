@@ -10,6 +10,7 @@ import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuSaleAttributeVO;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.PalletGoodsEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
 import com.newzkl.platform.plugin.hdh.model.Item;
 
 import java.math.BigDecimal;
@@ -40,6 +41,7 @@ public final class HuiDingHuoGoodsSnapshotConverter {
         }
         ThirdPartyGoodsSnapshotDTO snapshot = new ThirdPartyGoodsSnapshotDTO();
         snapshot.setOutSpuId(item.getId());
+        snapshot.setPlatformType(PlatformTypeEnum.HUI_DING_HUO);
         snapshot.setOutState(PalletGoodsEnum.OutState.getByCode(item.getShelfStatus()));
         snapshot.setIsDelete(CommonEnum.YesOrNo.getByCode(item.getIsDelete()));
         snapshot.setName(item.getName());

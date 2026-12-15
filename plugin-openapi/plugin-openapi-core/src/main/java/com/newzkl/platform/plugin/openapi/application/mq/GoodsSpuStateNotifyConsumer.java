@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.openapi.application.mq;
 
+import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import cn.hutool.core.collection.CollUtil;
 import com.newzkl.platform.base.biz.goods.model.goods.event.GoodsSaleStateEvent;
 import com.newzkl.platform.base.biz.market.domain.relation.GoodsRelationDomain;
@@ -27,6 +28,17 @@ public class GoodsSpuStateNotifyConsumer extends AbstractDeveloperNotifyConsumer
     @Autowired
     private GoodsRelationDomain goodsRelationDomain;
 
+    // 不同 SPU 的收件人可能不同，先拆分再查渠道，避免泄露其它渠道的 ID。
+    @Override
+    protected List<GoodsSaleStateEvent> split(GoodsSaleStateEvent message) {
+        if (CollUtil.isEmpty(message.getSpuIdList())) {
+            return List.of();
+        }
+        return message.getSpuIdList().stream().filter(java.util.Objects::nonNull).distinct()
+                .map(id -> new GoodsSaleStateEvent(List.of(id), message.getSourceState(),
+                        message.getNewState(), message.getOccurredAt())).toList();
+    }
+
     @Override
     protected List<Long> accountIdList(GoodsSaleStateEvent message) {
         if (CollUtil.isEmpty(message.getSpuIdList())) {
@@ -34,7 +46,9 @@ public class GoodsSpuStateNotifyConsumer extends AbstractDeveloperNotifyConsumer
         }
         Set<Long> channelIds = new LinkedHashSet<>();
         for (Long spuId : message.getSpuIdList()) {
-            List<Long> channelIdList = goodsRelationDomain.channelIdListBySpuId(spuId);
+            List<Long> channelIdList = message.getNewState() != null && !SpuEnum.State.SALE.getCode().equals(message.getNewState())
+                    ? goodsRelationDomain.downstreamForRemoval(spuId)
+                    : goodsRelationDomain.channelIdListBySpuId(spuId);
             if (channelIdList != null) {
                 channelIds.addAll(channelIdList);
             }

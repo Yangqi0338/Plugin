@@ -87,7 +87,7 @@ public class TenantSupplierStatApiImpl implements TenantSupplierStatApi {
         QueryWrapper<PlatformSpuDO> wrapper = new QueryWrapper<PlatformSpuDO>()
                 .select("tenant_id", "COUNT(*) AS goods_count")
                 .in("tenant_id", tenantIds)
-                .in("audit_state", AuditEnum.State.SUCCESS.getCode(), AuditEnum.State.CHANNEL_PASS.getCode())
+                .eq("audit_state", AuditEnum.State.SUCCESS.getCode())
                 .groupBy("tenant_id");
         List<Map<String, Object>> rows = TenantContext.callIgnore(() -> platformSpuDAO.selectMaps(wrapper));
         for (Map<String, Object> row : rows) {

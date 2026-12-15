@@ -2,25 +2,33 @@ package com.newzkl.platform.plugin.scm.spi;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import com.newzkl.platform.base.biz.goods.domain.spi.GoodsPalletSpi;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.biz.goods.domain.spi.ThirdPartyGoodsStrategy;
+import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyGoodsSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartySkuChannelSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartySkuSnapshotDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuSaleAttributeVO;
 import com.newzkl.platform.base.biz.goods.model.pallet.*;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
+import com.newzkl.platform.base.common.ddd.facade.ThirdPartyGoodsResult;
+import com.newzkl.platform.base.common.ddd.model.constant.SpuErrorCode;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.PalletGoodsEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
+import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
+import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
-import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
+import com.newzkl.platform.plugin.scm.service.PalletGoodsService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
@@ -29,16 +37,74 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 平台商品 SPI 实现
- *
- * <p>通过 PlatformGateway 调用 platform 的 openapi，负责数据转换和补充。
- * 使用 @ConditionalOnMissingBean 确保在没有其他 GoodsPalletSpi 实现（如 plugin-hdh）时才生效。</p>
- *
- * @author KC
+ * SCM 以 P 为直接上游，通知仅用于触发回查，不将增量报文当完整 SKU 快照。
  */
 @Slf4j
 @Component
-public class PlatformGoodsSpiImpl implements GoodsPalletSpi {
+public class PlatformGoodsStrategy implements ThirdPartyGoodsStrategy {
+
+    @Autowired
+    private SpuDomain spuDomain;
+
+    @Autowired
+    private PalletGoodsService palletGoodsService;
+
+    @Override
+    public Page<ApiSpuDetailVO> palletSpuPage(PalletSpuQuery query) {
+        return palletGoodsService.palletSpuPage(query);
+    }
+
+    @Override
+    public ApiSpuDetailVO palletSpu(PalletSpuQuery query) {
+        return palletGoodsService.palletSpu(query);
+    }
+
+    @Override
+    public List<ApiCategoryVO> palletCategoryList(PalletCategoryQuery query) {
+        return TransferUtils.transfers(getCategoryList(), ApiCategoryVO.class);
+    }
+
+    @Override
+    public void selectProduct(String outSpuId) {
+        ThrowsException.isTrue(StrUtil.isBlank(outSpuId), BaseErrorCode.PARAM, "外部商品 ID 不能为空");
+        SpuSelectReq request = new SpuSelectReq();
+        request.setSpuIdList(List.of(outSpuId));
+        ThrowsException.isTrue(!Boolean.TRUE.equals(platformGateway.selectSupplierSpus(request)),
+                BaseErrorCode.CUSTOM, "乐态选品失败");
+    }
+
+    @Override
+    public boolean supports(Object type) {
+        return PlatformTypeEnum.LE_TAI == type;
+    }
+
+    @Override
+    public ThirdPartyGoodsResult sync(PlatformTypeEnum platformType, String outSpuId, String itemJson) {
+        ThrowsException.isTrue(!supports(platformType) || StrUtil.isBlank(outSpuId),
+                SpuErrorCode.THIRD_PARTY_REFRESH_UNAVAILABLE);
+        ThirdPartyGoodsSnapshotDTO snapshot = getProductById(outSpuId);
+        ThrowsException.isTrue(snapshot == null || !outSpuId.equals(snapshot.getOutSpuId())
+                        || CollUtil.isEmpty(snapshot.getSkuList()), SpuErrorCode.THIRD_PARTY_DATA_UNAVAILABLE);
+        spuDomain.syncThirdPartyGoods(snapshot);
+        return new PlatformGoodsResult(outSpuId, itemJson);
+    }
+
+    private record PlatformGoodsResult(String outSpuId, String request) implements ThirdPartyGoodsResult {
+        @Override
+        public String getOutSpuId() {
+            return outSpuId;
+        }
+
+        @Override
+        public String getGoodsReq() {
+            return request;
+        }
+
+        @Override
+        public String getGoodsRes() {
+            return "{\"snapshotRead\":true}";
+        }
+    }
 
     @Autowired
     private PlatformGateway platformGateway;
@@ -121,12 +187,11 @@ public class PlatformGoodsSpiImpl implements GoodsPalletSpi {
         }
     }
 
-    // ===== 转换逻辑（内联自 PlatformGoodsSnapshotConverter）=====
-
     private ThirdPartyGoodsSnapshotDTO toSnapshot(ApiSpuDetailVO spuDetail) {
         ApiSpuVO spu = spuDetail.getSpu();
         ThirdPartyGoodsSnapshotDTO snapshot = new ThirdPartyGoodsSnapshotDTO();
         snapshot.setOutSpuId(String.valueOf(spu.getId()));
+        snapshot.setPlatformType(PlatformTypeEnum.LE_TAI);
         snapshot.setOutState(toOutState(spu.getSaleState()));
         snapshot.setIsDelete(CommonEnum.YesOrNo.NO);
         snapshot.setName(spu.getName());

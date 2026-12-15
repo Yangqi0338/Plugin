@@ -20,6 +20,8 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
 
+    private static final String[] SIGNED_API_URL_PATTERNS = {"/api/*", "/openapi/v1/*"};
+
     private final IDeveloperDomain developerDomain;
 
     public OpenApiConfig(IDeveloperDomain developerDomain) {
@@ -51,8 +53,8 @@ public class OpenApiConfig {
     public FilterRegistrationBean httpServletRequestReplacedFilterRegistration() {
         FilterRegistrationBean registrationBean = new FilterRegistrationBean();
         registrationBean.setFilter(httpServletRequestReplacedFilter);
-        //拦截所有的请求，给每个请求都包装一下，拦截器中再判断是否需要拦截处理
-        registrationBean.addUrlPatterns("/api/*");
+        // 验签和控制器需要分别读取同一请求体
+        registrationBean.addUrlPatterns(SIGNED_API_URL_PATTERNS);
         //给自定义的filter设置顺序，值越小，优先级越高，建议可以稍微高一些，防止影响框架的一些filter
         registrationBean.setOrder(10);
         return registrationBean;
@@ -62,7 +64,7 @@ public class OpenApiConfig {
     public FilterRegistrationBean<SignatureFilter> signatureFilterRegistration() {
         FilterRegistrationBean<SignatureFilter> filter = new FilterRegistrationBean<>();
         filter.setFilter(signatureFilter);
-        filter.addUrlPatterns("/api/*");
+        filter.addUrlPatterns(SIGNED_API_URL_PATTERNS);
         filter.setName("signatureFilter");
         filter.setOrder(11);
         return filter;

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.openapi.platform.model;
 
+import java.util.List;
 import com.newzkl.platform.base.common.ddd.model.query.PageQuery;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -22,4 +23,7 @@ public class SpuPageReq extends PageQuery {
      * 商品分类 ID
      */
     private Long categoryId;
+
+    /** 原始 SPU ID，分页与详情查询使用相同授权规则。 */
+    private List<Long> spuIdList;
 }

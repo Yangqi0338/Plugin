@@ -7,11 +7,9 @@ import cn.hutool.http.HttpException;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpResponse;
 import com.alibaba.fastjson.JSON;
-import com.alibaba.fastjson2.JSONObject;
 import com.newzkl.platform.base.biz.order.domain.service.ThirdPartyOrderDomain;
 import com.newzkl.platform.base.common.core.mq.infrastructure.consumer.AbstractMessageMQPushConsumer;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
-import com.newzkl.platform.base.common.core.utils.common.CommonUtil;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum;
 import com.newzkl.platform.plugin.openapi.domain.repository.IDeveloperRepository;
 import com.newzkl.platform.plugin.openapi.model.constants.Constants;
@@ -48,6 +46,16 @@ public abstract class AbstractDeveloperNotifyConsumer<T> extends AbstractMessage
         if (message == null || !accept(message)) {
             return;
         }
+        for (T part : split(message)) {
+            dispatch(part, extMap);
+        }
+    }
+
+    protected List<T> split(T message) {
+        return List.of(message);
+    }
+
+    private void dispatch(T message, Map<String, Object> extMap) {
         List<Long> accountIdList = accountIdList(message);
         if (CollUtil.isEmpty(accountIdList)) {
             log.info("开发者通知跳过 无订阅者 event={}", message);
@@ -56,11 +64,12 @@ public abstract class AbstractDeveloperNotifyConsumer<T> extends AbstractMessage
         String requestBody = JSON.toJSONString(body(message, extMap));
         for (Long accountId : accountIdList) {
             DeveloperRes developer = developerRepository.developerVOByAccountId(accountId);
-            if (developer == null || StrUtil.isBlank(developer.getNotifyAddress())) {
+            String url = developer == null ? null : DeveloperNotification.address(developer, requestBody);
+            if (StrUtil.isBlank(url)) {
                 log.warn("开发者通知跳过 无回调地址 accountId={}", accountId);
                 continue;
             }
-            pushOne(developer, requestBody);
+            pushOne(developer, url, requestBody);
         }
     }
 
@@ -101,8 +110,7 @@ public abstract class AbstractDeveloperNotifyConsumer<T> extends AbstractMessage
      * @param developer   开发者(含回调地址+appId)
      * @param requestBody 事件体 JSON
      */
-    private void pushOne(DeveloperRes developer, String requestBody) {
-        String url = developer.getNotifyAddress();
+    private void pushOne(DeveloperRes developer, String url, String requestBody) {
         String appId = developer.getAppId();
         String timeStamp = String.valueOf(System.currentTimeMillis());
         String randomNumber = UUID.randomUUID().toString();
@@ -114,11 +122,10 @@ public abstract class AbstractDeveloperNotifyConsumer<T> extends AbstractMessage
                 .header(Constants.RANDOM_NUMBER, randomNumber)
                 .contentType(ContentType.JSON.getValue())
                 .body(requestBody);
-        try {
-            HttpResponse httpResponse = httpRequest.execute();
+        try (HttpResponse httpResponse = httpRequest.execute()) {
             String responseBody = httpResponse.body();
             int httpStatus = httpResponse.getStatus();
-            if (isNotificationSuccess(responseBody, httpStatus)) {
+            if (DeveloperNotification.success(responseBody, httpStatus)) {
                 log.info("开发者通知成功 url={} appId={} status={}", url, appId, httpStatus);
             } else {
                 thirdPartyOrderDomain.recordAction(ThirdPartyOrderEnum.PlatformTypeEnum.LE_TAI, appId, ThirdPartyOrderEnum.Action.NOTIFY, null,
@@ -129,29 +136,6 @@ public abstract class AbstractDeveloperNotifyConsumer<T> extends AbstractMessage
             thirdPartyOrderDomain.recordAction(ThirdPartyOrderEnum.PlatformTypeEnum.LE_TAI, appId, ThirdPartyOrderEnum.Action.NOTIFY, null,
                     requestBody, "接口响应异常--调用失败", CommonEnum.RequestStatusEnum.FAILED, "通知失败");
             log.error("开发者通知异常 url={} appId={}", url, appId, e);
-        }
-    }
-
-    /**
-     * 判定通知是否成功 2xx + (响应 JSON code=200 或 响应含 ok)
-     *
-     * @param responseBody 响应体
-     * @param httpStatus   HTTP 状态码
-     * @return true 成功
-     */
-    private boolean isNotificationSuccess(String responseBody, int httpStatus) {
-        if (httpStatus < 200 || httpStatus >= 300) {
-            return false;
-        }
-        if (StrUtil.isEmpty(responseBody)) {
-            return false;
-        }
-        try {
-            JSONObject jsonObject = JSONObject.parseObject(responseBody);
-            Object codeObj = jsonObject.get("code");
-            return codeObj != null && "200".equals(codeObj.toString());
-        } catch (Exception e) {
-            return StrUtil.containsIgnoreCase(responseBody.trim(), "ok");
         }
     }
 }
