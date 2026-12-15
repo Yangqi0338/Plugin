@@ -14,6 +14,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -116,8 +119,10 @@ class SignatureFilterTest {
 
     @Test
     @DisplayName("签名错误：仍拒绝")
-    void wrongSignRejected() throws Exception {
+    @ExtendWith(OutputCaptureExtension.class)
+    void wrongSignRejected(CapturedOutput output) throws Exception {
         MockHttpServletRequest request = request(System.currentTimeMillis(), "bad-sign");
+        request.setContent("{\"name\":\"private-product\"}".getBytes(StandardCharsets.UTF_8));
         MockHttpServletResponse response = new MockHttpServletResponse();
         AtomicBoolean invoked = new AtomicBoolean(false);
         FilterChain chain = (req, res) -> invoked.set(true);
@@ -126,12 +131,18 @@ class SignatureFilterTest {
 
         assertFalse(invoked.get());
         assertTrue(body(response).contains("sign签名失败"));
+        assertTrue(output.getAll().contains("reason=SIGN_MISMATCH"));
+        assertTrue(output.getAll().contains("requestId="));
+        assertTrue(output.getAll().contains("bodyHash="));
+        for (String sensitive : new String[]{SECRET, "private-product", "bad-sign", RANDOM_NUMBER, APP_ID}) {
+            assertFalse(output.getAll().contains(sensitive));
+        }
     }
 
     @Test
     @DisplayName("appId 缺失：仍拒绝")
     void missingAppIdRejected() throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/test");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/test");
         request.setContentType("application/json");
         request.setContent("{}".getBytes(StandardCharsets.UTF_8));
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -153,7 +164,7 @@ class SignatureFilterTest {
      */
     private static MockHttpServletRequest request(long timestamp, String signOverride) {
         String body = "{}";
-        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/test");
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/api/v1/test");
         request.setContentType("application/json");
         request.setContent(body.getBytes(StandardCharsets.UTF_8));
         request.addHeader(Constants.APP_ID, APP_ID);

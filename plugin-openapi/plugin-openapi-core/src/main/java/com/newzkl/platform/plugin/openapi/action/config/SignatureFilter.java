@@ -65,6 +65,7 @@ public class SignatureFilter implements Filter {
         HttpServletRequest request = (HttpServletRequest) servletRequest;
         if (request.getMethod().equals(HttpMethod.POST.name())) {
             String bodyInfo = "";
+            String stage = "HEADERS";
             //开发者id
             String appId = request.getHeader(Constants.APP_ID);
             //开发者的sign
@@ -73,10 +74,12 @@ public class SignatureFilter implements Filter {
             // String timestamp = request.getHeader(Constants.TIME_STAMP);
             try {
                 if (StrUtil.isBlank(appId)) {
+                    logFailure(request, "MISSING_APP_ID", bodyInfo, null);
                     failResponse(servletResponse,"appId不能为空");
                     return;
                 }
                 if (StrUtil.isBlank(developerSign)) {
+                    logFailure(request, "MISSING_SIGN", bodyInfo, null);
                     failResponse(servletResponse,"sign不能为空");
                     return;
                 }
@@ -86,21 +89,26 @@ public class SignatureFilter implements Filter {
                 //     return;
                 // }
                 //开发者的密钥
-                String secret = loadingCache.get(appId).secret();
+                stage = "DEVELOPER_LOOKUP";
+                DeveloperAuthVO developer = loadingCache.get(appId);
+                String secret = developer.secret();
                 //获取参数Map
-                InputStream is= request.getInputStream();
+                stage = "READ_BODY";
+                InputStream is = request.getInputStream();
                 bodyInfo = IOUtils.toString(is, "utf-8");
 
+                stage = "PARSE_BODY";
                 Map<String, Object> params = buildParam(bodyInfo, request);
                 //根据不同的请求参数进行验签
+                stage = "VERIFY";
                 String sign = SignatureUtil.sign(params, secret, "sign");
                 if (!sign.equals(developerSign)) {
                     //把返回值输出到客户端
                     failResponse(servletResponse,"sign签名失败");
-                    log.error("签名验证失败-appId:{},sign:{},参数：{}", appId, sign, bodyInfo);
+                    logFailure(request, "SIGN_MISMATCH", bodyInfo, null);
                     return;
                 } else {
-                    DeveloperAuthVO developer = loadingCache.get(appId);
+                    stage = "SET_CONTEXT";
                     Long accountId = developer.accountId();
                     //存储账号ID
                     DeveloperContextUtil.set(Constants.ACCOUNT_ID, accountId);
@@ -108,7 +116,7 @@ public class SignatureFilter implements Filter {
                     SecurityContextHolder.set(TokenConstants.DETAILS_COMPANY_ROLE, AccountEnum.Identity.CHANNEL.getCode());
                 }
             } catch (Exception e) {
-                log.error("签名验证失败-appId:{},参数：{}", appId, bodyInfo, e);
+                logFailure(request, stage, bodyInfo, e);
                 failResponse(servletResponse,"sign签名失败");
                 return;
             }
@@ -120,6 +128,14 @@ public class SignatureFilter implements Filter {
         } else {
             ThrowsException.exception(BaseErrorCode.REMOTE, "仅支持POST请求");
         }
+    }
+
+    private void logFailure(HttpServletRequest request, String reason, String body, Exception error) {
+        Throwable cause = error != null && error.getCause() != null ? error.getCause() : error;
+        log.warn("[openapi] reason={} uri={} requestId={} appIdHash={} bodyHash={} timestampPresent={} errorType={}",
+                reason, request.getRequestURI(), SignatureUtil.logHash(request.getHeader(Constants.RANDOM_NUMBER)),
+                SignatureUtil.logHash(request.getHeader(Constants.APP_ID)), SignatureUtil.logHash(body),
+                StrUtil.isNotBlank(request.getHeader(Constants.TIME_STAMP)), cause == null ? "-" : cause.getClass().getSimpleName());
     }
 
     private Map<String,Object> buildParam(String bodyInfo,HttpServletRequest request){

@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.platform.action.controller;
 
+import com.newzkl.platform.plugin.openapi.platform.constant.OpenapiConstants;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.platform.application.service.impl.PlatformSpuPriceServiceImpl;
 import lombok.RequiredArgsConstructor;
@@ -11,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
  * @author KC
  */
 @RestController
-@RequestMapping("/api/platform/spus")
+@RequestMapping(OpenapiConstants.API_BASE_PATH + "/platform/spus")
 @RequiredArgsConstructor
 public class PlatformSpuPriceController {
 

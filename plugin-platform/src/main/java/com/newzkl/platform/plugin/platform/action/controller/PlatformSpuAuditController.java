@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.platform.action.controller;
 
+import com.newzkl.platform.plugin.openapi.platform.constant.OpenapiConstants;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
@@ -25,7 +26,7 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RoleLimit(client = AccountEnum.Client.ADMIN)
 @RestController("platformSpuAuditController")
-@RequestMapping("/api/platform/spus/platformAudit")
+@RequestMapping(OpenapiConstants.API_BASE_PATH + "/platform/spus/platformAudit")
 @RequiredArgsConstructor
 public class PlatformSpuAuditController {
 

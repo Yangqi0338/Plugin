@@ -1,5 +1,8 @@
 package com.newzkl.platform.plugin.platform.infrastructure.adapt.api;
 
+import com.newzkl.platform.base.biz.finance.facade.AccountConfigFacade;
+import com.newzkl.platform.base.common.ddd.facade.ChargeConfigChannelReq;
+import com.newzkl.platform.base.common.ddd.model.enums.account.ChannelEnum;
 import com.newzkl.platform.base.biz.market.facade.MarketRelationFacade;
 import com.newzkl.platform.base.biz.market.facade.model.MarketExclusiveCreateRpcReq;
 import com.newzkl.platform.base.biz.tenant.domain.adapt.api.TenantMarketApi;
@@ -22,6 +25,9 @@ public class TenantMarketApiImpl implements TenantMarketApi {
     @RpcReference
     private MarketRelationFacade marketRelationFacade;
 
+    @RpcReference
+    private AccountConfigFacade accountConfigFacade;
+
     @Override
     public Long createExclusiveMarket(Long tenantId, String marketName, String marketDesc, Long channelId) {
         ThrowsException.isNull(tenantId, BaseErrorCode.PARAM, "租户ID不能为空");
@@ -30,6 +36,12 @@ public class TenantMarketApiImpl implements TenantMarketApi {
         req.setMarketName(marketName);
         req.setMarketDesc(marketDesc);
         req.setChannelId(channelId);
-        return marketRelationFacade.createExclusiveMarket(req);
+        Long marketId = marketRelationFacade.createExclusiveMarket(req);
+        // 此时租户与渠道的关联已经保存，覆盖开户时的内部渠道默认值，保留服务费配置。
+        ChargeConfigChannelReq config = new ChargeConfigChannelReq();
+        config.setChannelId(channelId);
+        config.setPalletScope(ChannelEnum.PalletScope.BIND_EXCLUSIVE_MARKET);
+        accountConfigFacade.saveChannelChargeConfig(config);
+        return marketId;
     }
 }

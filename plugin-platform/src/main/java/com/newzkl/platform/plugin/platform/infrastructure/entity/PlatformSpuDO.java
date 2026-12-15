@@ -17,7 +17,7 @@ import lombok.EqualsAndHashCode;
  * <ul>
  *   <li>supplyPrice  — 供货价 (供应商定, 如 18 元)</li>
  *   <li>salePrice    — 渠道价 (渠道平台对其下游的卖价, 如 20 元)</li>
- *   <li>platformSalePrice — 平台价 (普通市场授权渠道的采购价, 如 30 元)</li>
+ *   <li>platformSalePrice — 平台价 (授权市场渠道的采购价, 如 30 元)</li>
  * </ul>
  *
  * @author KC
@@ -39,8 +39,8 @@ public class PlatformSpuDO extends com.newzkl.platform.base.biz.goods.infrastruc
     private String commodityType;
 
     /**
-     * 平台销售价（普通市场授权渠道的采购价）
-     * @ext 普通市场须复审通过且平台价为正，自有专属渠道保留初审价格
+     * 平台销售价（授权市场渠道的采购价）
+     * @ext 授权市场须复审通过且平台价为正，自有专属渠道保留初审价格
      */
     private Money platformSalePrice;
 

@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.openapi.action.controller;
 
+import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
+
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderRes;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiSyncAmountRecordVO;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
@@ -23,7 +25,7 @@ import jakarta.annotation.Resource;
  * @author muc_fang
  */
 @RestController("openApiFinanceController")
-@RequestMapping("/api/finance")
+@RequestMapping(OpenApiPaths.Finance.BASE)
 @Setter(onMethod_ = @Autowired)
 @Validated
 public class FinanceController {

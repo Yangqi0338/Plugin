@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.openapi.action.controller;
 
+import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ExpressEnum;
 import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiFreightAddressReq;
@@ -32,7 +34,7 @@ import java.util.List;
  * @author fang
  */
 @RestController("openApiRefundController")
-@RequestMapping("/api/refund")
+@RequestMapping(OpenApiPaths.Refund.BASE)
 @Setter(onMethod_ = @Autowired)
 @Validated
 public class RefundController {

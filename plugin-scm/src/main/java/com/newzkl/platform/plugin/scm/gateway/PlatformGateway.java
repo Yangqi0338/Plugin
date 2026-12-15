@@ -25,6 +25,7 @@ import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
 import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
+import com.newzkl.platform.plugin.openapi.model.util.SignatureUtil;
 import com.newzkl.platform.plugin.openapi.platform.constant.OpenapiConstants;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
@@ -353,7 +354,7 @@ public class PlatformGateway {
      *
      * <p>统一处理：URL 拼接 + 鉴权 Header + JSON 序列化 + 响应解析（data 字段）+ 异常日志</p>
      *
-     * @param uri    接口路径（如 /api/goods/spuDetail）
+     * @param uri    接口路径（如 /api/v1/goods/spuDetail）
      * @param req    请求对象（任意可序列化对象），null 时发送空 JSON
      * @param mapper 将响应 data 节点映射为目标类型的函数
      * @param <T>    目标类型
@@ -466,7 +467,12 @@ public class PlatformGateway {
         }
         try (var response = request.execute()) {
             ThrowsException.isTrue(!response.isOk(), BaseErrorCode.REMOTE, "平台 HTTP 请求失败");
-            return response.body();
+            String result = response.body();
+            if (result != null && (result.contains("sign签名失败") || result.contains("sign不能为空") || result.contains("appId不能为空"))) {
+                log.warn("[platform] OpenAPI 验签失败 uri={} requestId={} appIdHash={} bodyHash={}", uri,
+                        SignatureUtil.logHash(randomNumber), SignatureUtil.logHash(appId), SignatureUtil.logHash(body));
+            }
+            return result;
         }
     }
 
