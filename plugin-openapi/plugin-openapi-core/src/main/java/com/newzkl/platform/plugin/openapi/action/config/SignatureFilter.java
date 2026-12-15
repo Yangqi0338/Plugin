@@ -10,7 +10,6 @@ import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
-import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.openapi.model.constants.Constants;
@@ -25,6 +24,7 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.IOUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +34,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -120,14 +122,40 @@ public class SignatureFilter implements Filter {
                 failResponse(servletResponse,"sign签名失败");
                 return;
             }
-            try{
-                filterChain.doFilter(servletRequest, servletResponse);
-            }finally {
+            try {
+                // 通用过滤器已读取原始 client，验签通过后同步更新上下文和下游请求头。
+                String client = AccountEnum.Client.CHANNEL.getCode();
+                SecurityContextHolder.set(TokenConstants.REQUEST_CLIENT, client);
+                filterChain.doFilter(withChannelClient(request, client), servletResponse);
+            } finally {
                 DeveloperContextUtil.remove();
             }
         } else {
             ThrowsException.exception(BaseErrorCode.REMOTE, "仅支持POST请求");
         }
+    }
+
+    private HttpServletRequest withChannelClient(HttpServletRequest request, String client) {
+        return new HttpServletRequestWrapper(request) {
+            @Override
+            public String getHeader(String name) {
+                return TokenConstants.REQUEST_CLIENT.equalsIgnoreCase(name) ? client : super.getHeader(name);
+            }
+
+            @Override
+            public Enumeration<String> getHeaders(String name) {
+                return TokenConstants.REQUEST_CLIENT.equalsIgnoreCase(name)
+                        ? Collections.enumeration(Collections.singleton(client)) : super.getHeaders(name);
+            }
+
+            @Override
+            public Enumeration<String> getHeaderNames() {
+                var names = Collections.list(super.getHeaderNames());
+                names.removeIf(TokenConstants.REQUEST_CLIENT::equalsIgnoreCase);
+                names.add(TokenConstants.REQUEST_CLIENT);
+                return Collections.enumeration(names);
+            }
+        };
     }
 
     private void logFailure(HttpServletRequest request, String reason, String body, Exception error) {
