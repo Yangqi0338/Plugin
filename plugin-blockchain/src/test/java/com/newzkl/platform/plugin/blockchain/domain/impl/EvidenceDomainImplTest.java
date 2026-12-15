@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.ddd.model.vo.ChainVO;
+import com.newzkl.platform.base.common.ddd.model.vo.ChainVOBuilder;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import org.junit.jupiter.api.DisplayName;
@@ -108,15 +109,17 @@ class EvidenceDomainImplTest {
     }
 
     @Test
-    @DisplayName("viewByBizNos: 缓存命中 (展示 4 字段) 重建 DTO 直出, 不查仓储")
+    @DisplayName("viewByBizNos: 缓存命中 (展示 4 字段+类型描述) 重建 DTO 直出, 不查仓储")
     void viewByBizNos_cacheHit_noRepoCall() {
         try (MockedStatic<RedisUtil> redis = mockStatic(RedisUtil.class)) {
-            ChainVO cached = new ChainVO("ckc", "0x40", "CKC-40", State.SUCCESS);
+            ChainVO cached = ChainVOBuilder.builder().clientId("ckc").chainTxHash("0x40").evidenceNo("CKC-40")
+                    .evidenceState(State.SUCCESS).bizTypeDesc("商品审核通过").build();
             redis.when(() -> RedisUtil.hGet(anyString(), eq("40"))).thenReturn(cached);
 
             Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("40"), 1);
 
             assertEquals("ckc", views.get("40").getClientId());
+            assertEquals("商品审核通过", views.get("40").getBizTypeDesc());
             assertEquals("0x40", views.get("40").getChainTxHash());
             assertEquals("CKC-40", views.get("40").getEvidenceNo());
             assertEquals(State.SUCCESS, views.get("40").getEvidenceState());

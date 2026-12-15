@@ -9,6 +9,7 @@ import com.newzkl.platform.base.common.ddd.model.annotation.ChainBizNoField;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.base.common.ddd.model.vo.ChainVO;
+import com.newzkl.platform.base.common.ddd.model.vo.ChainVOBuilder;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import lombok.RequiredArgsConstructor;
@@ -161,8 +162,12 @@ public class ChainEvidenceAspect {
         if (record.getChainTxHash() == null && record.getEvidenceNo() == null) {
             return;
         }
-        ChainVO chain = new ChainVO(record.getClientId(), record.getChainTxHash(),
-                record.getEvidenceNo(), record.getEvidenceState());
+        ChainVO chain = ChainVOBuilder.builder().clientId(record.getClientId())
+                .chainTxHash(record.getChainTxHash())
+                .evidenceNo(record.getEvidenceNo())
+                .evidenceState(record.getEvidenceState())
+                .bizTypeDesc(record.getBizTypeDesc())
+                .build();
         node.set("chain", objectMapper.valueToTree(chain));
     }
 

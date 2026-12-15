@@ -117,6 +117,7 @@ class ChainEvidenceAspectTest {
         BlockEvidenceDTO record = new BlockEvidenceDTO();
         record.setId(id);
         record.setBizNo(bizNo);
+        record.setBizType(BizType.GOODS_AUDIT);
         record.setEvidenceState(State.SUCCESS);
         record.setClientId("ckc");
         record.setChainTxHash("0x" + evidenceNo);
@@ -149,6 +150,7 @@ class ChainEvidenceAspectTest {
         JsonNode hitNode = data.at("/records/0");
         assertEquals("0xCKC-7", hitNode.at("/chain/chainTxHash").asText());
         assertEquals("CKC-7", hitNode.at("/chain/evidenceNo").asText());
+        assertEquals("商品审核通过", hitNode.at("/chain/bizTypeDesc").asText());
         assertFalse(data.at("/records/1").has("chain"));
     }
 

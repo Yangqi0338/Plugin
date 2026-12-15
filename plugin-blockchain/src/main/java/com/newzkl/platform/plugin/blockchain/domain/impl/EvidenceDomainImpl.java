@@ -34,6 +34,7 @@ import com.newzkl.platform.base.common.core.model.exception.PlatformException;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
 import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
 import com.newzkl.platform.base.common.ddd.model.vo.ChainVO;
+import com.newzkl.platform.base.common.ddd.model.vo.ChainVOBuilder;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
@@ -560,6 +561,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 BlockEvidenceDTO record = new BlockEvidenceDTO();
                 record.setBizNo(bizNo);
                 record.setClientId(vo.clientId());
+                record.setBizTypeDesc(vo.bizTypeDesc());
                 record.setChainTxHash(vo.chainTxHash());
                 record.setEvidenceNo(vo.evidenceNo());
                 record.setEvidenceState(vo.evidenceState());
@@ -576,11 +578,16 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                         (current, candidate) -> current.getId() >= candidate.getId() ? current : candidate);
             }
             latest.putAll(fetched);
-            // 只缓存上链成功记录 (状态不可变), 且只存展示 4 字段省 Redis 内存; 上链前不缓存保证实时读最新值
+            // 只缓存上链成功记录 (状态不可变), 且只存展示 4 字段+类型描述省 Redis 内存; 上链前不缓存保证实时读最新值
             for (Map.Entry<String, BlockEvidenceDTO> entry : fetched.entrySet()) {
                 BlockEvidenceDTO record = entry.getValue();
-                RedisUtil.hSet(cacheKey, entry.getKey(), new ChainVO(record.getClientId(),
-                        record.getChainTxHash(), record.getEvidenceNo(), record.getEvidenceState()));
+                RedisUtil.hSet(cacheKey, entry.getKey(), ChainVOBuilder.builder()
+                        .clientId(record.getClientId())
+                        .chainTxHash(record.getChainTxHash())
+                        .evidenceNo(record.getEvidenceNo())
+                        .evidenceState(record.getEvidenceState())
+                        .bizTypeDesc(record.getBizTypeDesc())
+                        .build());
                 RedisUtil.expire(cacheKey, 5, TimeUnit.MINUTES);
             }
         }
