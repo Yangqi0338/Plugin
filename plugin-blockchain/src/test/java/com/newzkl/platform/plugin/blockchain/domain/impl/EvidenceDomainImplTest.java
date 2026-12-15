@@ -122,12 +122,13 @@ class EvidenceDomainImplTest {
             ChainVO cached = ChainVOBuilder.builder().clientId("ckc").chainTxHash("0x40").evidenceNo("CKC-40")
                     .evidenceState(State.SUCCESS)
                     .evidenceTime(LocalDateTime.of(2026, 11, 11, 10, 0)).blockHeight(8426508L)
-                    .chainName("中国知链CKC主网").build();
+                    .chainName("中国知链CKC主网").bizTypeDesc("商品审核通过").build();
             redis.when(() -> RedisUtil.hGet(anyString(), eq("40"))).thenReturn(cached);
 
             Map<String, BlockEvidenceDTO> views = evidenceDomain.viewByBizNos(BizType.GOODS_AUDIT, List.of("40"), 1);
 
             assertEquals("ckc", views.get("40").getClientId());
+            assertEquals("商品审核通过", views.get("40").getBizTypeDesc());
             assertEquals("0x40", views.get("40").getChainTxHash());
             assertEquals("CKC-40", views.get("40").getEvidenceNo());
             assertEquals(State.SUCCESS, views.get("40").getEvidenceState());

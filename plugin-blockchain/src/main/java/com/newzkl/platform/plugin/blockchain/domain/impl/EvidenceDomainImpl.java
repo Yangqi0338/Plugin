@@ -561,6 +561,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 BlockEvidenceDTO record = new BlockEvidenceDTO();
                 record.setBizNo(bizNo);
                 record.setClientId(vo.clientId());
+                record.setBizTypeDesc(vo.bizTypeDesc());
                 record.setChainTxHash(vo.chainTxHash());
                 record.setEvidenceNo(vo.evidenceNo());
                 record.setEvidenceState(vo.evidenceState());
@@ -615,6 +616,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
                 .evidenceTime(record.getEvidenceTime())
                 .blockHeight(record.getBlockHeight())
                 .chainName(record.getChainName())
+                .bizTypeDesc(record.getBizTypeDesc())
                 .build();
     }
 

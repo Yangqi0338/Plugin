@@ -34,6 +34,20 @@ public class BlockEvidenceDTO implements Serializable {
     private BizType bizType;
 
     /**
+     * 存证类型描述 (业务类型描述, 如 商品审核通过)
+     *
+     * @ext 列表页展示直接取用; DB 直查路径落 null 由 bizType 派生, 缓存命中重建路径显式落值兜底
+     */
+    private String bizTypeDesc;
+
+    /**
+     * 取存证类型描述 (bizType 派生优先, 显式落值兜底)
+     */
+    public String getBizTypeDesc() {
+        return bizTypeDesc != null ? bizTypeDesc : (bizType == null ? null : bizType.getDesc());
+    }
+
+    /**
      * 存证业务编号 (spuId/订单号/accountId)
      */
     private String bizNo;
