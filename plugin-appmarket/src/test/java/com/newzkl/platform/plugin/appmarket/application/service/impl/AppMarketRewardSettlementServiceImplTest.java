@@ -12,15 +12,22 @@ import com.newzkl.platform.plugin.appmarket.model.enums.AppMarketEnum;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.LocalDateTime;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -58,6 +65,8 @@ class AppMarketRewardSettlementServiceImplTest {
     private AppMarketRewardDomain appMarketRewardDomain;
     @Mock
     private AppMarketRewardIssueDomain appMarketRewardIssueDomain;
+    @Mock
+    private PlatformTransactionManager transactionManager;
 
     @InjectMocks
     private AppMarketRewardSettlementServiceImpl appMarketRewardSettlementService;
@@ -152,6 +161,90 @@ class AppMarketRewardSettlementServiceImplTest {
                 ORDER_ID, AppMarketEnum.SettlementTime.SETTLED, PAY_TIME);
 
         assertTrue(issued == 0);
+    }
+
+    @Test
+    @DisplayName("事务内结算: 登记提交后发放, 不立即发放并返回零")
+    void settleAndIssue_inTransaction_defersIssueAfterCommit() {
+        mockActiveSynchronization();
+        try {
+            when(appMarketRewardDomain.settleByNode(ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, PAY_TIME))
+                    .thenReturn(List.of(new AppMarketRewardPlanDTO(), new AppMarketRewardPlanDTO()));
+            when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                    .thenReturn(new SimpleTransactionStatus());
+            when(appMarketRewardIssueDomain.issueDueByOrder(ORDER_ID)).thenReturn(2);
+
+            int issued = appMarketRewardSettlementService.settleAndIssue(
+                    ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, PAY_TIME);
+
+            assertEquals(0, issued);
+            verify(appMarketRewardIssueDomain, never()).issueDueByOrder(ORDER_ID);
+
+            List<TransactionSynchronization> synchronizations = TransactionSynchronizationManager.getSynchronizations();
+            assertEquals(1, synchronizations.size());
+            synchronizations.forEach(TransactionSynchronization::afterCommit);
+
+            verify(appMarketRewardIssueDomain).issueDueByOrder(ORDER_ID);
+            ArgumentCaptor<TransactionDefinition> definition = ArgumentCaptor.forClass(TransactionDefinition.class);
+            verify(transactionManager).getTransaction(definition.capture());
+            assertEquals(TransactionDefinition.PROPAGATION_NOT_SUPPORTED,
+                    definition.getValue().getPropagationBehavior());
+        } finally {
+            clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("事务回滚: 不执行提交后发放")
+    void settleAndIssue_rollback_doesNotIssue() {
+        mockActiveSynchronization();
+        try {
+            when(appMarketRewardDomain.settleByNode(ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, PAY_TIME))
+                    .thenReturn(List.of(new AppMarketRewardPlanDTO()));
+
+            appMarketRewardSettlementService.settleAndIssue(
+                    ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, PAY_TIME);
+            TransactionSynchronizationManager.getSynchronizations()
+                    .forEach(synchronization -> synchronization.afterCompletion(
+                            TransactionSynchronization.STATUS_ROLLED_BACK));
+
+            verify(appMarketRewardIssueDomain, never()).issueDueByOrder(ORDER_ID);
+        } finally {
+            clearSynchronization();
+        }
+    }
+
+    @Test
+    @DisplayName("提交后发放异常: 捕获不外抛, 不阻断消费结果")
+    void settleAndIssue_afterCommitIssueFailure_swallowed() {
+        mockActiveSynchronization();
+        try {
+            when(appMarketRewardDomain.settleByNode(ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, PAY_TIME))
+                    .thenReturn(List.of(new AppMarketRewardPlanDTO()));
+            when(transactionManager.getTransaction(any(TransactionDefinition.class)))
+                    .thenReturn(new SimpleTransactionStatus());
+            when(appMarketRewardIssueDomain.issueDueByOrder(ORDER_ID))
+                    .thenThrow(new IllegalStateException("钱包入账异常"));
+
+            appMarketRewardSettlementService.settleAndIssue(
+                    ORDER_ID, AppMarketEnum.SettlementTime.RECEIVED, PAY_TIME);
+            List<TransactionSynchronization> synchronizations = TransactionSynchronizationManager.getSynchronizations();
+
+            assertDoesNotThrow(() -> synchronizations.forEach(TransactionSynchronization::afterCommit));
+            verify(appMarketRewardIssueDomain).issueDueByOrder(ORDER_ID);
+        } finally {
+            clearSynchronization();
+        }
+    }
+
+    private void mockActiveSynchronization() {
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        TransactionSynchronizationManager.initSynchronization();
+    }
+
+    private void clearSynchronization() {
+        TransactionSynchronizationManager.clearSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(false);
     }
 
     private AppMarketAppOrderDTO appOrder(boolean fromSource) {
