@@ -58,7 +58,9 @@ public class OpenapiConstants {
     public static class OrderAPI {
         public static final String BASE = API_BASE_PATH + "/order";
         public static final String SUBMIT = BASE + "/submit";
+        public static final String FREIGHT = BASE + "/freight";
         public static final String CONFIRM = BASE + "/confirm";
+        public static final String CANCEL = BASE + "/cancel";
         public static final String ORDER_STATE = BASE + "/orderState";
 
         private OrderAPI() {

@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.platform.infrastructure.filter;
 
 import com.newzkl.platform.base.biz.tenant.action.filter.TenantContextFilter;
 import com.newzkl.platform.base.biz.tenant.domain.TenantDomain;
+import com.newzkl.platform.base.biz.tenant.infrastructure.config.TenantInitProperties;
 import com.newzkl.platform.base.biz.tenant.domain.context.TenantContext;
 import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
@@ -16,7 +17,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -28,7 +28,7 @@ class TenantContextFilterTest {
 
     private final TenantDomain tenantDomain = mock(TenantDomain.class);
 
-    private final TenantContextFilter filter = new TenantContextFilter(tenantDomain);
+    private final TenantContextFilter filter = new TenantContextFilter(tenantDomain, new TenantInitProperties());
 
     @AfterEach
     void clear() {
@@ -37,18 +37,20 @@ class TenantContextFilterTest {
     }
 
     @Test
-    void trustsFacadeTenantHeader() throws Exception {
+    void domainTakesPrecedenceOverFacadeTenantHeader() throws Exception {
+        when(tenantDomain.resolveClientId("tenant.example.com")).thenReturn(7L);
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(TokenConstants.TENANT_ID_HEADER, "9");
         request.addHeader(TokenConstants.FACADE_HEADER, "true");
+        request.addHeader("Host", "tenant.example.com");
         AtomicReference<Long> seen = new AtomicReference<>();
 
         filter.doFilter(request, new MockHttpServletResponse(),
                 (servletRequest, servletResponse) -> seen.set(TenantContext.get()));
 
-        assertEquals(9L, seen.get());
+        assertEquals(7L, seen.get());
         assertNull(TenantContext.get());
-        verifyNoInteractions(tenantDomain);
+        verify(tenantDomain).resolveClientId("tenant.example.com");
     }
 
     @Test

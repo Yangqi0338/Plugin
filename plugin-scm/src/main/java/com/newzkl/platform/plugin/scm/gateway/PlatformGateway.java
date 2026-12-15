@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.scm.gateway;
 
+import com.newzkl.platform.plugin.openapi.platform.model.PlatformOrderCancelReq;
 import cn.hutool.http.HttpRequest;
 import cn.hutool.http.HttpUtil;
 import cn.hutool.json.JSONUtil;
@@ -10,14 +11,24 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
+import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderConfirmReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderFreightReq;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderSubmitReq;
+import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundFreightReq;
+import com.newzkl.platform.base.biz.order.facade.model.api.refund.ApiRefundSubmitReq;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
+import com.newzkl.platform.base.common.ddd.model.constant.OrderErrorCode;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
-import com.newzkl.platform.base.common.ddd.facade.SelectListApiReq;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
 import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
+import com.newzkl.platform.plugin.openapi.platform.constant.OpenapiConstants;
+import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
+import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierSpuEditReq;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,6 +52,8 @@ import java.util.function.Function;
 @Component
 public class PlatformGateway {
 
+    private static final int CHANNEL_PURCHASE_TIMEOUT_MILLIS = 5_000;
+
     @Autowired
     private PlatformApiConfig apiConfig;
 
@@ -53,21 +66,118 @@ public class PlatformGateway {
      * 获取商品详情
      */
     public ApiSpuDetailVO getSpuDetail(Long spuId) {
-        GoodsCmd.SelectDetailReq req = new GoodsCmd.SelectDetailReq();
-        req.setId(spuId);
-        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_DETAIL, req, data ->
-                objectMapper.convertValue(data, ApiSpuDetailVO.class));
+        if (spuId == null) {
+            return null;
+        }
+        SpuPageReq request = new SpuPageReq();
+        request.setSpuIdList(List.of(spuId));
+        Page<ApiSpuDetailVO> page = getSupplierSpuPage(request);
+        if (page == null) {
+            throw new BusinessException(BaseErrorCode.REMOTE, "查询平台商品详情失败，请稍后重试");
+        }
+        if (page.getRecords() == null) {
+            return null;
+        }
+        return page.getRecords().stream()
+                .filter(detail -> detail.getSpu() != null && spuId.equals(detail.getSpu().getId()))
+                .findFirst().orElse(null);
     }
 
     /**
-     * 查询 SPU 分页。
+     * 查询当前租户供应商待审核商品
      *
-     * @param req 商品筛选条件
-     * @return 商品分页数据
+     * @param req 分页筛选条件
+     * @return 待审核商品分页
      */
-    public Page<ApiSpuDetailVO> getSpuPage(SelectListApiReq req) {
-        return execute(OpenApiPaths.Goods.BASE + OpenApiPaths.Goods.SELECT_LIST, req, data ->
+    public Page<ApiSpuDetailVO> getSupplierPendingSpuPage(SpuPageReq req) {
+        return execute(OpenapiConstants.SpuAPI.SUPPLIER_PENDING_PAGE_PATH, req, data ->
                 objectMapper.convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
+    }
+
+    /**
+     * 查询当前租户自有供应商和授权商品
+     *
+     * @param req 分页筛选条件
+     * @return 可选商品分页
+     */
+    public Page<ApiSpuDetailVO> getSupplierSpuPage(SpuPageReq req) {
+        return execute(OpenapiConstants.SpuAPI.SUPPLIER_PAGE_PATH, req, data ->
+                objectMapper.convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
+    }
+
+    /**
+     * 将商品加入渠道选品
+     *
+     * @param req 商品 SPU ID 集合
+     * @return 是否成功
+     */
+    public Boolean selectSupplierSpus(SpuSelectReq req) {
+        return execute(OpenapiConstants.SpuAPI.SELECT_PATH, req, JsonNode::asBoolean);
+    }
+
+    /**
+     * 同步 A 侧供应商 SPU 审核通过
+     *
+     * @param supplierId 供应商账号 ID
+     * @param spuId      SPU ID
+     * @param skuSalePriceMap 渠道侧 SKU 销售价调整
+     * @return 是否成功
+     */
+    public Boolean approveSupplierSpu(Long supplierId, Long spuId, java.util.Map<Long, String> skuSalePriceMap) {
+        String uri = OpenapiConstants.SupplierAPI.APPROVE_SPU
+                .replace("{id}", String.valueOf(supplierId))
+                .replace("{spuId}", String.valueOf(spuId));
+        com.newzkl.platform.plugin.openapi.platform.model.SupplierSpuApproveReq req =
+                new com.newzkl.platform.plugin.openapi.platform.model.SupplierSpuApproveReq();
+        req.setSkuSalePriceMap(skuSalePriceMap);
+        return execute(uri, req, JsonNode::asBoolean);
+    }
+
+    /**
+     * 同步 A 侧供应商 SPU 审核拒绝
+     *
+     * @param supplierId 供应商账号 ID
+     * @param spuId      SPU ID
+     * @param reason     拒绝原因
+     * @return 是否成功
+     */
+    public Boolean rejectSupplierSpu(Long supplierId, Long spuId, String reason) {
+        String uri = OpenapiConstants.SupplierAPI.REJECT_SPU
+                .replace("{id}", String.valueOf(supplierId))
+                .replace("{spuId}", String.valueOf(spuId));
+        if (reason != null && !reason.isBlank()) {
+            uri = uri + "?reason=" + java.net.URLEncoder.encode(reason, java.nio.charset.StandardCharsets.UTF_8);
+        }
+        return execute(uri, null, JsonNode::asBoolean);
+    }
+
+    /**
+     * 创建 P 侧零利润铺货记录
+     *
+     * @param supplierId 供应商账号 ID
+     * @param spuId      SPU ID
+     * @return 是否成功
+     */
+    /**
+     * 同步供应商商品修改到平台
+     *
+     * @param supplierId 供应商账号 ID
+     * @param spuId      SPU ID
+     * @param request    修改数据
+     * @return 是否成功
+     */
+    public Boolean syncSupplierSpuEdit(Long supplierId, Long spuId, SupplierSpuEditReq request) {
+        String uri = OpenapiConstants.SupplierAPI.EDIT_SPU
+                .replace("{id}", String.valueOf(supplierId))
+                .replace("{spuId}", String.valueOf(spuId));
+        return execute(uri, request, JsonNode::asBoolean);
+    }
+
+    public Boolean createZeroProfitStoreGoods(Long supplierId, Long spuId) {
+        String uri = OpenapiConstants.SupplierAPI.CREATE_STORE_GOODS
+                .replace("{id}", String.valueOf(supplierId))
+                .replace("{spuId}", String.valueOf(spuId));
+        return execute(uri, null, JsonNode::asBoolean);
     }
 
     /**
@@ -137,8 +247,19 @@ public class PlatformGateway {
      * 计算运费，返回运费金额（分）
      */
     public Long calculateFreight(ApiOrderFreightReq req) {
-        return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.FREIGHT, req, data ->
-                data.isNumber() ? data.asLong() : null);
+        return execute(OpenapiConstants.OrderAPI.FREIGHT, req, data -> {
+            if (data.isIntegralNumber() && data.canConvertToLong()) {
+                return data.longValue();
+            }
+            if (data.isTextual() && data.textValue().matches("[0-9]+")) {
+                try {
+                    return Long.valueOf(data.textValue());
+                } catch (NumberFormatException ignored) {
+                    return null;
+                }
+            }
+            return null;
+        });
     }
 
     /**
@@ -147,6 +268,58 @@ public class PlatformGateway {
     public Map<String, Object> createOrder(ApiOrderSubmitReq req) {
         return execute(OpenApiPaths.Order.BASE + OpenApiPaths.Order.SUBMIT, req, data ->
                 objectMapper.convertValue(data, new TypeReference<Map<String, Object>>() { }));
+    }
+
+    /**
+     * 提交平台渠道订单，由订单支付流程扣减采购金
+     *
+     * @param req 下单请求
+     * @return 订单结果，未确认时返回 null
+     * @throws BusinessException 平台明确返回渠道采购金余额不足
+     */
+    public com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderRes submitPlatformOrder(
+            ApiOrderSubmitReq req) {
+        return execute(OpenapiConstants.OrderAPI.SUBMIT, req, data ->
+                objectMapper.convertValue(data,
+                        com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderRes.class));
+    }
+
+    /**
+     * 向平台提交售后申请
+     *
+     * @param req 售后请求
+     * @return 平台售后 ID
+     */
+    public Long submitRefund(ApiRefundSubmitReq req) {
+        return execute(OpenApiPaths.Refund.BASE + OpenApiPaths.Refund.SUBMIT, req, data ->
+                data.asText().matches("[1-9][0-9]*") ? Long.valueOf(data.asText()) : null);
+    }
+
+    /**
+     * 确认收货
+     *
+     * @param req 确认收货请求
+     */
+    public void confirmOrder(ApiOrderConfirmReq req) {
+        executeCommand(OpenApiPaths.Order.BASE + OpenApiPaths.Order.CONFIRM, req);
+    }
+
+    /**
+     * 撤销售后
+     *
+     * @param refundId 平台售后 ID
+     */
+    public void stopRefund(Long refundId) {
+        executeCommand(OpenApiPaths.Refund.BASE + OpenApiPaths.Refund.STOP, Map.of("refundId", refundId));
+    }
+
+    /**
+     * 回填退货物流
+     *
+     * @param req 退货物流请求
+     */
+    public void submitRefundFreight(ApiRefundFreightReq req) {
+        executeCommand(OpenApiPaths.Refund.BASE + OpenApiPaths.Refund.SUBMIT_FREIGHT, req);
     }
 
     /**
@@ -192,6 +365,11 @@ public class PlatformGateway {
             JsonNode result = objectMapper.readTree(body);
 
             if (!isSuccess(result)) {
+                if (OpenapiConstants.OrderAPI.SUBMIT.equals(uri) && result != null
+                        && OrderErrorCode.AMOUNT_LESS.getCode().toString().equals(result.path("code").asText())) {
+                    throw new BusinessException(OrderErrorCode.AMOUNT_LESS,
+                            result.path("message").asText(OrderErrorCode.AMOUNT_LESS.getMessage()));
+                }
                 log.warn("[platform] {} 返回失败: {}", uri, body);
                 return null;
             }
@@ -203,6 +381,10 @@ public class PlatformGateway {
 
             return mapper.apply(data);
         } catch (Exception e) {
+            if (e instanceof BusinessException business && business.equalsCode(OrderErrorCode.AMOUNT_LESS)
+                    && OpenapiConstants.OrderAPI.SUBMIT.equals(uri)) {
+                throw business;
+            }
             log.error("[platform] {} 请求异常，req={}", uri, req, e);
             return null;
         }
@@ -277,10 +459,15 @@ public class PlatformGateway {
         // 生成签名（参数名升序拼接，跳过 sign 字段和空值，尾部拼 appSecret，取 MD5）
         String sign = generateSign(signParams, appSecret);
 
-        return buildRequest(apiConfig.getBaseUrl() + uri, appId, String.valueOf(timeStamp), randomNumber, sign)
-                .body(body)
-                .execute()
-                .body();
+        HttpRequest request = buildRequest(apiConfig.getBaseUrl() + uri, appId, String.valueOf(timeStamp), randomNumber, sign)
+                .body(body);
+        if (OpenapiConstants.PurchaseAPI.CHANNEL_DEDUCT.equals(uri)) {
+            request.timeout(CHANNEL_PURCHASE_TIMEOUT_MILLIS);
+        }
+        try (var response = request.execute()) {
+            ThrowsException.isTrue(!response.isOk(), BaseErrorCode.REMOTE, "平台 HTTP 请求失败");
+            return response.body();
+        }
     }
 
     /**
@@ -339,5 +526,23 @@ public class PlatformGateway {
             return "0".equals(value) || "200".equals(value);
         }
         return false;
+    }
+
+    public Boolean cancelPlatformOrder(String outOrderNo, String reason) {
+        return execute(OpenapiConstants.OrderAPI.CANCEL, new PlatformOrderCancelReq(outOrderNo, reason),
+                data -> data.isBoolean() && data.booleanValue());
+    }
+
+    /** 无返回值的写操作必须检查外层结果，不能将失败与合法空 data 混为一谈。 */
+    private void executeCommand(String uri, Object req) {
+        JsonNode response;
+        try {
+            response = objectMapper.readTree(send(uri, req));
+        } catch (Exception e) {
+            log.error("[platform] {} 请求失败", uri, e);
+            throw new BusinessException(BaseErrorCode.REMOTE, "平台请求失败，请稍后重试");
+        }
+        ThrowsException.isTrue(!isSuccess(response) || (response.path("data").isBoolean() && !response.path("data").asBoolean()),
+                BaseErrorCode.REMOTE, "平台未确认操作成功");
     }
 }

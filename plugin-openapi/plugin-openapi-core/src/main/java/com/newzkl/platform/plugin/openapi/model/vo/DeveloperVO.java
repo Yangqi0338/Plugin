@@ -24,6 +24,9 @@ public record DeveloperVO(
         String secret,
         Long accountId,
         String remark,
-        String notifyAddress
+        String notifyAddress,
+        String goodsNotifyAddress,
+        String orderNotifyAddress,
+        String refundNotifyAddress
 ) implements Serializable {
 }

@@ -2,19 +2,17 @@ package com.newzkl.platform.plugin.scm.service;
 
 import cn.hutool.json.JSONUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.newzkl.platform.base.common.ddd.action.config.json.JacksonConfig;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
-import com.newzkl.platform.base.biz.order.model.pallet.PalletFreightRequest;
-import com.newzkl.platform.base.biz.order.model.pallet.PalletFreightSkuItem;
-import com.newzkl.platform.base.biz.order.model.pallet.PalletOrderRequest;
-import com.newzkl.platform.base.biz.order.model.pallet.PalletOrderSkuItem;
+import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
+import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletSpuQuery;
+import com.newzkl.platform.base.common.ddd.action.config.json.JacksonConfig;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
 import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
-import com.newzkl.platform.plugin.scm.model.PalletSpuQuery;
-import com.newzkl.platform.plugin.scm.spi.PlatformGoodsSpiImpl;
-import com.newzkl.platform.plugin.scm.spi.PlatformOrderSpiImpl;
+import com.newzkl.platform.plugin.scm.spi.PlatformGoodsStrategy;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -32,7 +30,7 @@ import static org.mockito.Mockito.*;
 class PlatformPalletIdContractTest {
 
     private static final long SPU_ID = 9007199254740993L;
-    private static final long SKU_ID = 9007199254740995L;
+    static final long SKU_ID = 9007199254740995L;
     private static final String DETAIL = """
             {"spu":{"id":"9007199254740993","outSpuId":"stale","dealNum":null,"unitPrice":"118.00",
                     "tags":[{"code":"FREE_SHIPPING"},{"code":"NEW_PRODUCT"}]},
@@ -40,42 +38,13 @@ class PlatformPalletIdContractTest {
             """;
 
     @Test
-    void queriesPalletAndSendsTheSameSkuIdToBothOrderEndpoints() throws IOException {
-        Map<String, String> requests = new ConcurrentHashMap<>();
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/", exchange -> {
-            String route = exchange.getRequestURI().getPath();
-            requests.put(route, new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-            String data = switch (route) {
-                case "/api/goods/selectList" -> "{\"total\":1,\"records\":[" + DETAIL + "]}";
-                case "/api/goods/selectDetail" -> DETAIL;
-                case "/api/order/submit" -> "{\"palletOrderNum\":\"P1\"}";
-                case "/api/order/freight" -> "123";
-                default -> "null";
-            };
-            byte[] response = ("{\"success\":true,\"data\":" + data + "}").getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, response.length);
-            try (var responseBody = exchange.getResponseBody()) {
-                responseBody.write(response);
-            }
-        });
-        server.start();
-        try {
-            PlatformGateway gateway = new PlatformGateway();
-            PlatformApiConfig config = new PlatformApiConfig();
-            config.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
-            config.setAppId("test-app");
-            config.setAppSecret("test-secret");
-            ReflectionTestUtils.setField(gateway, "apiConfig", config);
-            JacksonConfig jackson = new JacksonConfig();
-            ObjectMapper mapper = new ObjectMapper()
-                    .registerModule(jackson.moneyJacksonModule())
-                    .registerModule(jackson.enumDeserializeModule())
-                    .registerModule(jackson.jsonTimeModule());
-            ReflectionTestUtils.setField(gateway, "objectMapper", mapper);
+    void queriesPalletAndPreservesExternalIds() throws IOException {
+        withPlatform((gateway, config, mapper, requests) -> {
+            assertEquals(PlatformTypeEnum.HUI_DING_HUO, mapper.readValue("{\"platformType\":\"hdh\"}", SpuVO.class).getPlatformType());
+            assertEquals(PlatformTypeEnum.LE_TAI, mapper.readValue("{\"platformType\":\"le_tai\"}", SpuVO.class).getPlatformType());
             PalletGoodsService goods = new PalletGoodsService();
             SpuRepository repository = mock(SpuRepository.class);
-            when(repository.spuId(SpuEnum.ChannelType.OUT, Long.toString(SPU_ID))).thenReturn(1L);
+            when(repository.spuId(SpuEnum.ChannelType.OUT, Long.toString(SPU_ID), PlatformTypeEnum.LE_TAI)).thenReturn(1L);
             ReflectionTestUtils.setField(goods, "platformGateway", gateway);
             ReflectionTestUtils.setField(goods, "spuRepository", repository);
             PalletSpuQuery query = new PalletSpuQuery();
@@ -99,32 +68,64 @@ class PlatformPalletIdContractTest {
             assertEquals(2, detail.getSpu().getTags().size());
             assertEquals(Long.toString(SKU_ID), detail.getSkuList().getFirst().getOutSkuId());
             assertNull(detail.getSkuList().getFirst().getId());
-            PlatformGoodsSpiImpl sync = new PlatformGoodsSpiImpl();
+            PlatformGoodsStrategy sync = new PlatformGoodsStrategy();
             ReflectionTestUtils.setField(sync, "platformGateway", gateway);
             ReflectionTestUtils.setField(sync, "apiConfig", config);
+            var spuDomain = mock(SpuDomain.class);
+            ReflectionTestUtils.setField(sync, "spuDomain", spuDomain);
+            assertTrue(sync.supports(PlatformTypeEnum.LE_TAI));
+            assertFalse(sync.supports(PlatformTypeEnum.HUI_DING_HUO));
+            sync.sync(PlatformTypeEnum.LE_TAI, Long.toString(SPU_ID), "{}");
+            verify(spuDomain).syncThirdPartyGoods(argThat(s -> Long.toString(SPU_ID).equals(s.getOutSpuId())
+                    && Long.toString(SKU_ID).equals(s.getSkuList().getFirst().getOutSkuId())));
             var snapshot = sync.getProductById(Long.toString(SPU_ID));
             assertEquals(Long.toString(SPU_ID), snapshot.getOutSpuId());
             assertEquals(Long.toString(SKU_ID), snapshot.getSkuList().getFirst().getOutSkuId());
-            var listBody = JSONUtil.parseObj(requests.get("/api/goods/selectList"));
+            var listBody = JSONUtil.parseObj(requests.get("/openapi/v1/spus/supplier/page"));
             assertEquals(7L, listBody.getLong("categoryId"));
             assertEquals(SPU_ID, listBody.getJSONArray("spuIdList").getLong(0));
-            assertEquals(SPU_ID, JSONUtil.parseObj(requests.get("/api/goods/selectDetail")).getLong("id"));
+            assertFalse(requests.containsKey("/api/goods/selectDetail"));
+        });
+    }
 
-            PlatformOrderSpiImpl orders = new PlatformOrderSpiImpl();
-            ReflectionTestUtils.setField(orders, "platformGateway", gateway);
-            PalletOrderSkuItem item = new PalletOrderSkuItem();
-            item.setOutSkuId(Long.toString(SKU_ID));
-            item.setNum(2);
-            orders.createOrder(new PalletOrderRequest("SCM-1", null, List.of(item), null));
-            PalletFreightSkuItem freightItem = new PalletFreightSkuItem();
-            freightItem.setOutSkuId(item.getOutSkuId());
-            freightItem.setNum(2);
-            orders.calculateFreight(new PalletFreightRequest(null, null, null, null, List.of(freightItem)));
-            for (String path : List.of("/api/order/submit", "/api/order/freight")) {
-                var sku = JSONUtil.parseObj(requests.get(path)).getJSONArray("orderGoodsList").getJSONObject(0);
-                assertEquals(SKU_ID, sku.getLong("skuId"));
-                assertEquals(2, sku.getInt("count"));
+    @FunctionalInterface
+    interface PlatformCheck {
+        void verify(PlatformGateway gateway, PlatformApiConfig config, ObjectMapper mapper, Map<String, String> requests) throws IOException;
+    }
+
+    static void withPlatform(PlatformCheck check) throws IOException {
+        Map<String, String> requests = new ConcurrentHashMap<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String route = exchange.getRequestURI().getPath();
+            requests.putIfAbsent(route, new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            String data = switch (route) {
+                case "/openapi/v1/spus/supplier/page" -> "{\"total\":1,\"records\":[" + DETAIL + "]}";
+                case "/openapi/v1/order/submit" -> "{\"orderNo\":\"P1\"}";
+                case "/openapi/v1/order/freight" -> "123";
+                default -> "null";
+            };
+            byte[] response = ("{\"success\":true,\"data\":" + data + "}").getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            try (var responseBody = exchange.getResponseBody()) {
+                responseBody.write(response);
             }
+        });
+        server.start();
+        try {
+            PlatformGateway gateway = new PlatformGateway();
+            PlatformApiConfig config = new PlatformApiConfig();
+            config.setBaseUrl("http://127.0.0.1:" + server.getAddress().getPort());
+            config.setAppId("test-app");
+            config.setAppSecret("test-secret");
+            ReflectionTestUtils.setField(gateway, "apiConfig", config);
+            JacksonConfig jackson = new JacksonConfig();
+            ObjectMapper mapper = new ObjectMapper()
+                    .registerModule(jackson.moneyJacksonModule())
+                    .registerModule(jackson.enumDeserializeModule())
+                    .registerModule(jackson.jsonTimeModule());
+            ReflectionTestUtils.setField(gateway, "objectMapper", mapper);
+            check.verify(gateway, config, mapper, requests);
         } finally {
             server.stop(0);
         }

@@ -9,17 +9,18 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
-import com.newzkl.platform.base.common.core.model.money.Money;
-import com.newzkl.platform.base.common.core.utils.common.PatternUtil;
-import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
+import com.newzkl.platform.base.biz.goods.model.biz.vo.CategoryLayerVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuExpandVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuSaleAttributeVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
-import com.newzkl.platform.base.biz.goods.model.biz.vo.CategoryLayerVO;
-import com.newzkl.platform.plugin.hdh.model.PalletCategoryQuery;
-import com.newzkl.platform.plugin.hdh.model.PalletSpuQuery;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletCategoryQuery;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletSpuQuery;
+import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.core.utils.common.PatternUtil;
+import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
 import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoGetCategoryListReq;
 import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoProductBatchGetReq;
 import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoProductGetReq;
@@ -46,7 +47,7 @@ import java.util.stream.Collectors;
  * @author KC
  */
 @Slf4j
-@Service
+@Service("hdhPalletGoodsService")
 public class PalletGoodsService {
 
     /** 会订货默认渠道类型 */
@@ -63,13 +64,15 @@ public class PalletGoodsService {
      */
     public Page<SpuVO> palletSpuPage(PalletSpuQuery spuQuery) {
         SpuEnum.SpuChannelSource channelSource = SpuEnum.SpuChannelSource.findByCode(spuQuery.getSpuChannelSource());
-        Page<SpuVO> page = new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
-        if (channelSource != SpuEnum.SpuChannelSource.HDH) {
+        // PageQuery 默认不分页，会订货沿用原每页 10 条的约定
+        int pageSize = spuQuery.getPageSize() == Integer.MAX_VALUE ? 10 : spuQuery.getPageSize();
+        Page<SpuVO> page = new Page<>(spuQuery.getPageNo(), pageSize);
+        if (spuQuery.getSpuChannelSource() != null && channelSource != SpuEnum.SpuChannelSource.HDH) {
             return page;
         }
         HuiDingHuoProductBatchGetReq req = new HuiDingHuoProductBatchGetReq();
         req.setPage(spuQuery.getPageNo());
-        req.setLimit(spuQuery.getPageSize());
+        req.setLimit(pageSize);
         req.setKeyword(spuQuery.getName());
         req.setCateId1(spuQuery.getCateId1());
         req.setCateId2(spuQuery.getCateId2());
@@ -98,7 +101,7 @@ public class PalletGoodsService {
      */
     public SpuVO palletSpuDetail(PalletSpuQuery spuQuery) {
         SpuEnum.SpuChannelSource channelSource = SpuEnum.SpuChannelSource.findByCode(spuQuery.getSpuChannelSource());
-        if (channelSource != SpuEnum.SpuChannelSource.HDH) {
+        if (spuQuery.getSpuChannelSource() != null && channelSource != SpuEnum.SpuChannelSource.HDH) {
             return null;
         }
         HuiDingHuoProductGetReq req = new HuiDingHuoProductGetReq();
@@ -168,6 +171,7 @@ public class PalletGoodsService {
         List<HuiDingHuoProductBatchRes.Sku> itemSkuList = item.getSkuList();
 
         spuVO.setOutSpuId(item.getId());
+        spuVO.setPlatformType(PlatformTypeEnum.HUI_DING_HUO);
         spuVO.setName(item.getName());
         spuVO.setTitle(item.getOriginalName());
         spuVO.setScrollImg(StrUtil.join(",", imageList));
@@ -237,7 +241,7 @@ public class PalletGoodsService {
         spuVO.setLimitBuy((item.getItemLimitCondition() != null
                 && item.getItemLimitCondition().getCycleLimitQuantity() != null) ? 1 : 0);
         
-        Long exist = spuRepository.spuId(SpuEnum.ChannelType.OUT, spuVO.getOutSpuId());
+        Long exist = spuRepository.spuId(SpuEnum.ChannelType.OUT, spuVO.getOutSpuId(), PlatformTypeEnum.HUI_DING_HUO);
         spuVO.setChoose(exist != null);
         return spuVO;
     }

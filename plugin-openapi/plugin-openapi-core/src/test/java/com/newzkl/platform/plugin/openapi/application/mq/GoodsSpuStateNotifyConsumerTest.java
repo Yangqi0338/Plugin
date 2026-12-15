@@ -98,4 +98,11 @@ class GoodsSpuStateNotifyConsumerTest {
 
         assertTrue(accountIds.isEmpty());
     }
+
+    @Test
+    void splitBeforeLookingUpRecipients() {
+        var event = new GoodsSaleStateEvent(List.of(11L, 22L, 11L), 1, 2, java.time.LocalDateTime.now());
+        assertEquals(List.of(new GoodsSaleStateEvent(List.of(11L), 1, 2, event.getOccurredAt()),
+                new GoodsSaleStateEvent(List.of(22L), 1, 2, event.getOccurredAt())), consumer.split(event));
+    }
 }

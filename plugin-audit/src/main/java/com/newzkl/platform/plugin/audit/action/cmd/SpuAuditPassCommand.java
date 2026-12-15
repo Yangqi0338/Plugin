@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.audit.action.cmd;
 
-import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 
 import java.util.Map;
@@ -12,5 +11,5 @@ import java.util.Map;
  * @param skuSalePriceJson SKU销售价调整
  */
 public record SpuAuditPassCommand(@NotNull Long spuId,
-                                  @NotEmpty Map<Long, String> skuSalePriceJson) {
+                                  Map<Long, String> skuSalePriceJson) {
 }

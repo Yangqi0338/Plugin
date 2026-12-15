@@ -55,7 +55,7 @@ public class SpuAuditController {
     }
 
     /**
-     * 平台侧SPU审核列表
+     * 租户侧SPU初审列表
      *
      * <p>强制过滤审核态为 待审核/已通过/已拒绝, 排除 CUSTOM 未提交与 STOP 已终止两类可重编辑数据。
      * 出参为审核专用瘦出参 {@link SpuAuditRes}, 不带销量/销售额/SKU 列表等详情类冗余</p>
@@ -73,7 +73,7 @@ public class SpuAuditController {
     }
 
     /**
-     * 平台侧SPU审核详情
+     * 租户侧SPU初审详情
      *
      * @param spuId SPU主键
      * @return SPU详情, 含SKU与属性等关联数据
@@ -84,7 +84,7 @@ public class SpuAuditController {
     }
 
     /**
-     * 平台侧SPU审核通过
+     * 租户侧SPU初审通过
      *
      * @param command SPU审核通过命令
      * @return 空
@@ -96,7 +96,7 @@ public class SpuAuditController {
     }
 
     /**
-     * 平台侧SPU审核拒绝
+     * 租户侧SPU初审拒绝
      *
      * @param command SPU审核拒绝命令
      * @return 空

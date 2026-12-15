@@ -8,18 +8,27 @@
         <groupId>com.newzkl.platform</groupId>
         <artifactId>Plugin</artifactId>
         <version>${plugin.revision}</version>
+        <relativePath>../pom.xml</relativePath>
     </parent>
 
     <artifactId>plugin-scm</artifactId>
-    <description>SCM 平台商品插件 (实现 GoodsPalletSpi，查询平台固定地址)</description>
+    <name>plugin-scm</name>
 
     <dependencies>
-        <!-- ===== openapi 契约层（Cmd 入参 + 路径常量）===== -->
         <dependency>
             <groupId>com.newzkl.platform</groupId>
-            <artifactId>plugin-openapi-model</artifactId>
+            <artifactId>plugin-openapi-platform</artifactId>
+            <version>${plugin.revision}</version>
         </dependency>
-        <!-- ===== 货盘商品所需 Base biz domain/application ===== -->
+        <dependency>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-audit</artifactId>
+            <version>${plugin.revision}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>ddd-action</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-goods-application</artifactId>
@@ -28,15 +37,20 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-order-infrastructure</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-order-facade</artifactId>
+        </dependency>
 
         <!-- ===== 基座 ===== -->
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>ddd-action</artifactId>
+            <artifactId>biz-goods-application</artifactId>
         </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>ddd-infrastructure</artifactId>
         </dependency>
     </dependencies>
+
 </project>

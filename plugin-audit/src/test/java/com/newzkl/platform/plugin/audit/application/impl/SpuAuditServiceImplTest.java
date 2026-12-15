@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.audit.application.impl;
 import com.newzkl.platform.base.biz.finance.application.purse.service.GoodsSeatService;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
+import com.newzkl.platform.base.biz.goods.facade.SpuAuditFacade;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
@@ -16,12 +17,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.beans.factory.ObjectProvider;
 
 import java.util.ArrayList;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -54,11 +58,17 @@ class SpuAuditServiceImplTest {
     @Mock
     private GoodsSeatService goodsSeatService;
 
+    @Mock
+    private ObjectProvider<SpuAuditFacade> provider;
+
+    @Mock
+    private SpuAuditFacade facade;
+
     private SpuAuditServiceImpl spuAuditService;
 
     @BeforeEach
     void setUp() {
-        spuAuditService = new SpuAuditServiceImpl(spuDomain, goodsQueryService, goodsSeatService);
+        spuAuditService = new SpuAuditServiceImpl(spuDomain, goodsQueryService, goodsSeatService, provider);
         // SecurityUtils.getAccountId 以 String 取值后转 Long, 故上下文存字符串
         SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, String.valueOf(SUPPLIER_ID));
     }
@@ -99,7 +109,7 @@ class SpuAuditServiceImplTest {
         BusinessException ex = assertThrows(BusinessException.class, () -> spuAuditService.submit(SPU_ID));
 
         assertTrue(ex.equalsCode(SpuErrorCode.AUDIT_STATE));
-        verify(goodsSeatService, never()).supplierSubmitSubGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(goodsSeatService, never()).supplierSubmitSubGoodsSeat(any(), any());
     }
 
     /**
@@ -111,10 +121,11 @@ class SpuAuditServiceImplTest {
         SpuVO spu = spu();
         when(goodsQueryService.spuVO(SPU_ID, false)).thenReturn(spu);
 
+        when(provider.getIfAvailable()).thenReturn(facade);
         spuAuditService.refuse(SPU_ID, "图片不清晰");
 
-        InOrder inOrder = inOrder(spuDomain, goodsSeatService);
-        inOrder.verify(spuDomain).spuAuditFail(spu, "图片不清晰");
+        InOrder inOrder = inOrder(facade, goodsSeatService);
+        inOrder.verify(facade).refuse(argThat(req -> SPU_ID.equals(req.getSpuId()) && "图片不清晰".equals(req.getReason())));
         inOrder.verify(goodsSeatService).goodsAuditFailAddGoodsSeat(SUPPLIER_ID, SPU_CODE);
     }
 
@@ -126,14 +137,15 @@ class SpuAuditServiceImplTest {
     void refuseDoesNotReturnWhenCasFails() {
         SpuVO spu = spu();
         when(goodsQueryService.spuVO(SPU_ID, false)).thenReturn(spu);
+        when(provider.getIfAvailable()).thenReturn(facade);
         org.mockito.Mockito.doThrow(new BusinessException(SpuErrorCode.AUDIT_STATE))
-                .when(spuDomain).spuAuditFail(spu, "图片不清晰");
+                .when(facade).refuse(any());
 
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> spuAuditService.refuse(SPU_ID, "图片不清晰"));
 
         assertTrue(ex.equalsCode(SpuErrorCode.AUDIT_STATE));
-        verify(goodsSeatService, never()).goodsAuditFailAddGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        verify(goodsSeatService, never()).goodsAuditFailAddGoodsSeat(any(), any());
     }
 
     /**
@@ -158,14 +170,13 @@ class SpuAuditServiceImplTest {
     @Test
     @DisplayName("审核通过: 不动商品位")
     void passKeepsSeat() {
-        SpuVO spu = spu();
-        when(goodsQueryService.spuVO(SPU_ID, true)).thenReturn(spu);
-
-        spuAuditService.pass(SPU_ID, Map.of());
-
-        verify(spuDomain).spuAuditSuccess(spu, Map.of());
-        verify(goodsSeatService, never()).supplierSubmitSubGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
-        verify(goodsSeatService, never()).goodsAuditFailAddGoodsSeat(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+        when(provider.getIfAvailable()).thenReturn(facade);
+        Map<Long, String> prices = Map.of(123L, "19.90");
+        spuAuditService.pass(SPU_ID, prices);
+        verify(facade).pass(argThat(req -> SPU_ID.equals(req.getSpuId())
+                && prices.equals(req.getSkuSalePriceMap()) && req.getPlatformSalePrice() == null));
+        verify(goodsSeatService, never()).supplierSubmitSubGoodsSeat(any(), any());
+        verify(goodsSeatService, never()).goodsAuditFailAddGoodsSeat(any(), any());
     }
 
     /**
