@@ -3,13 +3,16 @@ package com.newzkl.platform.plugin.openapi.action.config;
 import com.alibaba.fastjson.JSON;
 import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
+import com.newzkl.platform.base.common.ddd.action.auth.SecurityContextFilter;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.openapi.domain.DeveloperApi;
 import com.newzkl.platform.plugin.openapi.model.constants.Constants;
 import com.newzkl.platform.plugin.openapi.model.util.DeveloperContextUtil;
 import com.newzkl.platform.plugin.openapi.model.util.SignatureUtil;
 import com.newzkl.platform.plugin.openapi.model.vo.DeveloperAuthVO;
 import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,6 +26,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
@@ -64,6 +69,40 @@ class SignatureFilterTest {
     void clearContext() {
         SecurityContextHolder.remove();
         DeveloperContextUtil.remove();
+    }
+
+    @Test
+    @DisplayName("待审列表未传 client 时，验签后请求头与上下文均为渠道端")
+    void pendingPageUsesChannelClient() throws Exception {
+        MockHttpServletRequest request = request(System.currentTimeMillis(), null);
+        request.setRequestURI("/api/v1/spus/supplier/pending/page");
+        assertChannelClient(request);
+    }
+
+    @Test
+    @DisplayName("签名请求自带的 client 不改变渠道身份")
+    void signedRequestOverridesIncomingClient() throws Exception {
+        MockHttpServletRequest request = request(System.currentTimeMillis(), null);
+        request.addHeader("Client", "admin");
+        assertChannelClient(request);
+    }
+
+    private void assertChannelClient(MockHttpServletRequest request) throws Exception {
+        AtomicBoolean invoked = new AtomicBoolean();
+        new SecurityContextFilter().doFilter(request, new MockHttpServletResponse(), (req, res) ->
+                filter.doFilter(req, res, (downstream, response) -> {
+                    invoked.set(true);
+                    assertEquals(AccountEnum.Client.CHANNEL, SecurityUtils.getRequestClient());
+                    assertEquals(AccountEnum.Client.CHANNEL, SecurityUtils.getClient());
+                    HttpServletRequest signed = (HttpServletRequest) downstream;
+                    assertEquals("channel", signed.getHeader("CLIENT"));
+                    assertEquals(List.of("channel"), Collections.list(signed.getHeaders("client")));
+                    assertEquals(1, Collections.list(signed.getHeaderNames()).stream()
+                            .filter("client"::equalsIgnoreCase).count());
+                    assertEquals(APP_ID, signed.getHeader(Constants.APP_ID));
+                }));
+        assertTrue(invoked.get());
+        assertNull(SecurityUtils.getClientOrNull());
     }
 
     @Test
