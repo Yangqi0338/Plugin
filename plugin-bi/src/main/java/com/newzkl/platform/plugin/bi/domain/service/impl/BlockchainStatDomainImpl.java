@@ -114,8 +114,8 @@ public class BlockchainStatDomainImpl implements BlockchainStatDomain {
         List<EvidenceTypeItemRes> list = new ArrayList<>(rows.size());
         for (TypeCount row : rows) {
             EvidenceTypeItemRes item = new EvidenceTypeItemRes();
-            item.setType(row.type());
             BizType typeEnum = BizType.of(row.type());
+            item.setType(typeEnum);
             item.setTypeName(typeEnum == null ? null : typeEnum.getDesc());
             item.setCount(row.count());
             item.setRatio(ratio(row.count(), total));

@@ -78,6 +78,8 @@ public enum BiEventType {
 
     /** 商户入驻(账户注册成功, 本月新入驻+1, 仅增不减) */
     MERCHANT_REGISTER,
+    /** 数字中台/MMT 账号注册(数字底座主体统计) */
+    PARTICIPANT_ENTER,
 
     // ==================== 门店 ====================
 

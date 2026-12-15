@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.AbstractWrapper;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
@@ -70,11 +71,11 @@ class SupplierBlockchainStatDomainImplEvidenceTest {
 
         assertEquals(2, res.getTypeDistribution().size());
         SupplierEvidenceTypeItemRes first = res.getTypeDistribution().get(0);
-        assertEquals(1, first.getType());
+        assertEquals(BizType.GOODS_AUDIT, first.getType());
         assertEquals("商品审核通过", first.getTypeName());
         assertEquals(60L, first.getCount());
         assertEquals(new BigDecimal("60.00"), first.getRatio());
-        assertEquals(2, res.getTypeDistribution().get(1).getType());
+        assertEquals(BizType.ORDER_PAY, res.getTypeDistribution().get(1).getType());
         assertEquals(40L, res.getTypeDistribution().get(1).getCount());
         assertEquals(new BigDecimal("40.00"), res.getTypeDistribution().get(1).getRatio());
     }
@@ -90,7 +91,7 @@ class SupplierBlockchainStatDomainImplEvidenceTest {
 
         SupplierEvidenceDataStatRes res = supplierBlockchainStatDomain.evidenceStatistics(SUPPLIER_ID);
 
-        assertEquals(2, res.getTypeDistribution().get(0).getType());
+        assertEquals(BizType.ORDER_PAY, res.getTypeDistribution().get(0).getType());
         assertEquals(new BigDecimal("66.67"), res.getTypeDistribution().get(0).getRatio());
         assertEquals(new BigDecimal("33.33"), res.getTypeDistribution().get(1).getRatio());
     }

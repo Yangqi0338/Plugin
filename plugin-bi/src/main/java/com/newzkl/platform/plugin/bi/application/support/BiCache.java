@@ -40,4 +40,17 @@ public final class BiCache {
         }
         return value;
     }
+
+    /**
+     * 驱逐缓存
+     *
+     * @param keys 缓存键
+     */
+    public static void evict(String... keys) {
+        try {
+            RedisUtil.del(keys);
+        } catch (Exception e) {
+            log.warn("驱逐 BI 缓存失败 keys={}", String.join(",", keys), e);
+        }
+    }
 }
