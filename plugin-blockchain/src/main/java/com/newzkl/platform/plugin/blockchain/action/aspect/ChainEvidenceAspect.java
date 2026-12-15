@@ -169,6 +169,7 @@ public class ChainEvidenceAspect {
                 .evidenceTime(record.getEvidenceTime())
                 .blockHeight(record.getBlockHeight())
                 .chainName(record.getChainName())
+                .bizTypeDesc(record.getBizTypeDesc())
                 .build();
         node.set("chain", objectMapper.valueToTree(chain));
     }

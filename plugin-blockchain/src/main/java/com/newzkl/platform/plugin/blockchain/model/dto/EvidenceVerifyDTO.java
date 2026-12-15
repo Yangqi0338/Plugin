@@ -54,4 +54,12 @@ public class EvidenceVerifyDTO implements Serializable {
      * 链名称 (按存证介质静态映射)
      */
     private String chainName;
+
+    /**
+     * 主体快照原值 (组装时点定格, 透传不解析)
+     *
+     * @ext 结构化 JSON, 结构按存证业务类型各自定义 (如商品类 name/spuId/img/title/code/tags),
+     * 前端按 bizType 判断解析; 老数据为纯名称串, 记录缺失主体时为 null
+     */
+    private String subject;
 }
