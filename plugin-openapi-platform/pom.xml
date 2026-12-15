@@ -24,8 +24,8 @@
             <artifactId>biz-goods-model</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.newzkl.platform.Base</groupId>
-            <artifactId>core-utils</artifactId>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-openapi-core</artifactId>
         </dependency>
     </dependencies>
 
