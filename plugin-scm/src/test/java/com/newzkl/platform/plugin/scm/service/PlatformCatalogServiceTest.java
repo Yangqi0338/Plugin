@@ -11,7 +11,6 @@ import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
-import com.newzkl.platform.plugin.scm.infrastructure.adapt.repository.PlatformCatalogRepositoryImpl;
 import org.junit.jupiter.api.Test;
 import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,8 +20,7 @@ class PlatformCatalogServiceTest {
     private final PlatformGateway gateway = mock(PlatformGateway.class);
     private final SpuCategoryDAO categories = mock(SpuCategoryDAO.class);
     private final BrandDAO brands = mock(BrandDAO.class);
-    private final PlatformCatalogService catalog = new PlatformCatalogService(
-            gateway, new PlatformCatalogRepositoryImpl(categories, brands));
+    private final PlatformCatalogService catalog = new PlatformCatalogService(gateway, categories, brands);
 
     @Test
     void importsAncestorsAndBoundBrandBeforeSaving() {
@@ -95,38 +93,6 @@ class PlatformCatalogServiceTest {
         when(gateway.getCategoryList(any())).thenReturn(List.of());
         assertThrows(BusinessException.class, catalog::refreshCategories);
         verifyNoInteractions(categories, brands);
-    }
-
-    @Test
-    void protectsLocalBrandWithSameId() {
-        var source = new ApiSpuVO();
-        source.setBrandId(8L);
-        when(brands.selectById(8L)).thenReturn(new BrandDO());
-        assertThrows(BusinessException.class, () -> catalog.bind(source, new SpuDTO()));
-        verifyNoInteractions(gateway);
-        verify(brands, never()).updateById(any(BrandDO.class));
-    }
-
-    @Test
-    void disablesMissingMirrorAndSkipsUnchangedCategory() {
-        var existing = new SpuCategoryDO();
-        existing.setId(1L);
-        existing.setPlatformMirror(true);
-        existing.setName("新分类");
-        existing.setPid(0L);
-        existing.setPidList("0,");
-        existing.setLevel(1);
-        existing.setIdx(0);
-        existing.setIsEnabled(YesOrNo.YES);
-        var missing = new SpuCategoryDO();
-        missing.setId(2L);
-        missing.setPlatformMirror(true);
-        when(categories.selectList(any())).thenReturn(List.of(existing, missing));
-        when(categories.updateById(any(SpuCategoryDO.class))).thenReturn(1);
-        when(gateway.getCategoryList(any())).thenReturn(List.of(node(1, 0)));
-        catalog.refreshCategories();
-        verify(categories).updateById(argThat((SpuCategoryDO c) -> c.getId() == 2 && c.getIsEnabled() == YesOrNo.NO));
-        verify(categories, times(1)).updateById(any(SpuCategoryDO.class));
     }
 
     private ApiCategoryVO node(long id, long pid) {

@@ -23,7 +23,6 @@ import com.newzkl.platform.base.common.ddd.model.vo.FreePostConditionVO;
 import com.newzkl.platform.base.common.ddd.model.vo.FreightTemplateInfo;
 import com.newzkl.platform.base.common.ddd.model.vo.RegionVO;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
-import com.newzkl.platform.plugin.scm.infrastructure.adapt.repository.PlatformFreightTemplateRepositoryImpl;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -40,8 +39,7 @@ class PlatformFreightTemplateTest {
     private final FreightTemplateDAO dao = mock(FreightTemplateDAO.class);
     private final SpuDAO spus = mock(SpuDAO.class);
     private final PlatformGateway gateway = mock(PlatformGateway.class);
-    private final PlatformFreightTemplateService service = new PlatformFreightTemplateService(
-            new PlatformFreightTemplateRepositoryImpl(dao, spus), gateway);
+    private final PlatformFreightTemplateService service = new PlatformFreightTemplateService(dao, spus, gateway);
 
     @BeforeAll
     static void initTableInfo() {
