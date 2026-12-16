@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
@@ -78,6 +79,8 @@ class GoodsSalesEventDomainImplStoreSalesTest {
         assertEquals(101L, first.getSpuId());
         assertEquals(1001L, first.getSkuId());
         assertEquals(2, first.getSalesCount());
+        assertEquals(1200L, first.getPayAmount().getCent());
+        assertEquals(Boolean.TRUE, first.getMemberOrder());
 
         StoreGoodsSalesDO second = assertInstanceOf(StoreGoodsSalesDO.class, storeWrites.get(1).entity());
         assertEquals(STORE_ID, second.getStoreId());
@@ -85,6 +88,13 @@ class GoodsSalesEventDomainImplStoreSalesTest {
         assertEquals(102L, second.getSpuId());
         assertEquals(1002L, second.getSkuId());
         assertEquals(3, second.getSalesCount());
+        assertEquals(1200L, second.getPayAmount().getCent());
+        assertEquals(Boolean.TRUE, second.getMemberOrder());
+        List<CapturedWrite> goodsWrites = capturedWrites().stream()
+                .filter(w -> w.type() == BiEventType.ADMIN_GOODS_SOLD).toList();
+        assertEquals(2, goodsWrites.size());
+        assertTrue(goodsWrites.stream().map(w -> ((GoodsSalesDO) w.entity()).getMemberOrder())
+                .allMatch(Boolean.TRUE::equals));
 
         assertEquals(EVENT_ID + ":11:store:9", storeWrites.get(0).eventId());
         assertEquals(EVENT_ID + ":12:store:9", storeWrites.get(1).eventId());
@@ -144,6 +154,24 @@ class GoodsSalesEventDomainImplStoreSalesTest {
     }
 
     /**
+     * 渠道商采购单仍写入历史事实, 但标记为非会员订单供 MMT 口径排除
+     */
+    @Test
+    @DisplayName("渠道商采购单标记为非会员订单")
+    void shouldMarkChannelProcurementRowsAsNonMemberOrder() {
+        BiOrderGoodsSoldEvent event = event(STORE_ID, item(11L, 101L, 1001L, STORE_ID, 2));
+        event.setOrderType(OrderEnum.OrderType.CHANNEL);
+
+        goodsSalesEventDomain.onOrderGoodsSold(event, EVENT_ID);
+
+        List<CapturedWrite> writes = capturedWrites();
+        assertTrue(writes.stream().filter(w -> w.type() == BiEventType.ADMIN_GOODS_SOLD)
+                .allMatch(w -> Boolean.FALSE.equals(((GoodsSalesDO) w.entity()).getMemberOrder())));
+        assertTrue(storeWrites(writes).stream()
+                .allMatch(w -> Boolean.FALSE.equals(((StoreGoodsSalesDO) w.entity()).getMemberOrder())));
+    }
+
+    /**
      * 抓取全部宽表写入, 按调用顺序返回实体、事件类型与事件ID
      */
     private List<CapturedWrite> capturedWrites() {
@@ -176,6 +204,7 @@ class GoodsSalesEventDomainImplStoreSalesTest {
         event.setOrderId(ORDER_ID);
         event.setChannelId(CHANNEL_ID);
         event.setStoreId(storeId);
+        event.setOrderType(OrderEnum.OrderType.MEMBER);
         event.setOccurredAt(OCCURRED_AT);
         event.setOrderItemList(List.of(items));
         return event;
@@ -188,6 +217,7 @@ class GoodsSalesEventDomainImplStoreSalesTest {
         item.setSkuId(skuId);
         item.setStoreId(storeId);
         item.setCount(count);
+        item.setGoodsAmount(com.newzkl.platform.base.common.core.model.money.Money.of(1200L));
         return item;
     }
 

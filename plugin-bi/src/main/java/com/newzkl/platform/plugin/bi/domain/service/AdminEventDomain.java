@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 
 import java.time.LocalDateTime;
 
@@ -16,7 +17,6 @@ import java.time.LocalDateTime;
  */
 public interface AdminEventDomain {
 
-
     /**
      * 商品订单支付成功: OverviewDO(支付金额/支付订单)
      *
@@ -30,14 +30,14 @@ public interface AdminEventDomain {
                            LocalDateTime occurredAt, String eventId);
 
     /**
-     * 订单创建(下单): OverviewDO.gmv+amount + orderCount+1 + MonthSummaryDO.gmv+amount + orderCount+1
+     * 会员订单正式提交: OverviewDO.gmv+amount + orderCount+1 + MonthSummaryDO.gmv+amount + orderCount+1
      *
-     * <p>本月累计与首页「今日交易额/今日订单数」同为下单口径, 均在创建时累计</p>
+     * <p>本月累计与首页「今日交易额/今日订单数」同为会员正式提交口径, 均在正式落库后累计</p>
      *
      * @param client     统计端
      * @param orderId    订单主键(事实单据主键, 用于明细追溯)
-     * @param amount     下单金额
-     * @param occurredAt 业务真实发生时间(下单时刻), 为 null 时退化为消费时间并告警
+     * @param amount     正式提交交易额
+     * @param occurredAt 业务真实发生时间(正式提交时刻), 为 null 时退化为消费时间并告警
      * @param eventId    事件ID(幂等键)
      */
     void onOrderCreated(AccountEnum.Client client, Long orderId, Money amount,
@@ -48,13 +48,24 @@ public interface AdminEventDomain {
      *
      * @param client      统计端
      * @param refundId    售后单主键(事实单据主键, 用于明细追溯)
-     * @param userId      归属主体
+     * @param originalOrderId 原交易主单
      * @param refundAmount 退款金额
+     * @param orderType   订单类型，用于区分会员订单与渠道商采购单
      * @param occurredAt  业务真实发生时间(退款通过时刻), 为 null 时退化为消费时间并告警
      * @param eventId     事件ID(幂等键)
      */
-    void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, Money refundAmount,
-                      LocalDateTime occurredAt, String eventId);
+    void onRefundPass(AccountEnum.Client client, Long refundId, Long originalOrderId, Money refundAmount,
+                      OrderEnum.OrderType orderType, LocalDateTime occurredAt, String eventId);
+
+    /**
+     * 门店开业: OverviewDO.newStoreCount+1
+     *
+     * @param client     统计端
+     * @param storeId    门店主键(事实单据主键，用于门店存量去重)
+     * @param occurredAt 业务真实发生时间(门店开业时刻), 为 null 时退化为消费时间并告警
+     * @param eventId    事件ID(幂等键)
+     */
+    void onStoreOpened(AccountEnum.Client client, Long storeId, LocalDateTime occurredAt, String eventId);
 
     // ==================== 待接入 tag(事件类已定义, Consumer 待 tag) ====================
 

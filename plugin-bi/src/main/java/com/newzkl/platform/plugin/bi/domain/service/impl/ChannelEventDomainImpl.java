@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.ChannelEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
@@ -55,13 +56,14 @@ public class ChannelEventDomainImpl implements ChannelEventDomain {
     /** 渠道商结算分润收益: 收益 +amount 归属到该渠道商(增量累计今日/昨日收益) */
     @Override
     public void onIncome(AccountEnum.Client client, Long orderId, String settleOrderNo, Long accountId, Money amount,
-                         LocalDateTime occurredAt, String eventId) {
+                         OrderEnum.OrderType orderType, LocalDateTime occurredAt, String eventId) {
         if (accountId == null) {
             log.warn("[BI][channel] 分润收益事件缺渠道商归属, 跳过 amount={} eventId={}", amount, eventId);
             return;
         }
         ChannelHomeDO home = new ChannelHomeDO();
         home.setIncome(amount);
+        home.setMemberOrder(orderType == OrderEnum.OrderType.MEMBER);
         eventWriteDomain.write(home, client, accountId, orderId, BiEventType.CHANNEL_INCOME, occurredAt, eventId);
         log.info("[BI] 渠道商分润收益: accountId={}, orderId={}, settleOrderNo={}, income+{}",
                 accountId, orderId, settleOrderNo, amount);

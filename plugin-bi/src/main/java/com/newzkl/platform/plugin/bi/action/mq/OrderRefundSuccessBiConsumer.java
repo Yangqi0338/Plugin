@@ -32,8 +32,8 @@ public class OrderRefundSuccessBiConsumer extends AbstractMessageMQPushConsumer<
     @Override
     public void remoteProcess(BiRefundPassEvent message, Map<String, Object> extMap) {
         String eventId = BiMessageExtUtils.eventId(extMap);
-        adminEventDomain.onRefundPass(AccountEnum.Client.ADMIN, message.getId(), null,
-                message.getRefundAmount(), message.getOccurredAt(), eventId);
+        adminEventDomain.onRefundPass(AccountEnum.Client.ADMIN, message.getId(), message.getOrderId(),
+                message.getRefundAmount(), message.getOrderType(), message.getOccurredAt(), eventId);
         supplierEventDomain.onOrderRefundSuccess(message, eventId);
         spuTagMetricEventDomain.onRefundPass(message);
     }

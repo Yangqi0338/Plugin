@@ -9,6 +9,12 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Data
 public abstract class MonthSummaryFieldsDO extends BIBaseDO {
+    /**
+     * 退款所属的原交易主单
+     */
+    protected Long originalOrderId;
+    /** 是否会员订单 */
+    protected Boolean memberOrder;
     /** 本月交易额 */
     protected Money gmv;
     /** 本月订单数 */

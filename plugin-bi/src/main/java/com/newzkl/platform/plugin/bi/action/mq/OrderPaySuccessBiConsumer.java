@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.action.mq;
 import com.newzkl.platform.base.common.core.mq.infrastructure.annotation.MQConsumer;
 import com.newzkl.platform.base.common.core.mq.infrastructure.consumer.AbstractMessageMQPushConsumer;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
+import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SpuTagMetricEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.model.event.BiOrderGoodsSoldEvent;
@@ -25,9 +26,12 @@ public class OrderPaySuccessBiConsumer extends AbstractMessageMQPushConsumer<BiO
 
     private final SpuTagMetricEventDomain spuTagMetricEventDomain;
 
+    private final GoodsSalesEventDomain goodsSalesEventDomain;
+
     @Override
     public void remoteProcess(BiOrderGoodsSoldEvent message, Map<String, Object> extMap) {
         String eventId = BiMessageExtUtils.eventId(extMap);
+        goodsSalesEventDomain.onOrderGoodsSold(message, eventId);
         supplierEventDomain.onOrderPaySuccess(message, eventId);
         spuTagMetricEventDomain.onOrderPaid(message);
     }

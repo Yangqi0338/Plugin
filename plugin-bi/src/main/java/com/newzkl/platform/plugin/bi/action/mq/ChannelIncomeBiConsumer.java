@@ -29,7 +29,7 @@ public class ChannelIncomeBiConsumer extends AbstractMessageMQPushConsumer<BiCha
         log.info("BI 渠道商分润收益消费, accountId: {}, orderId: {}, settleOrderNo: {}, amount: {}",
                 message.getAccountId(), message.getOrderId(), message.getSettleOrderNo(), message.getAmount());
         channelEventDomain.onIncome(AccountEnum.Client.CHANNEL, message.getOrderId(), message.getSettleOrderNo(),
-                message.getAccountId(), message.getAmount(), message.getOccurredAt(),
+                message.getAccountId(), message.getAmount(), message.getOrderType(), message.getOccurredAt(),
                 BiMessageExtUtils.eventId(extMap));
     }
 }

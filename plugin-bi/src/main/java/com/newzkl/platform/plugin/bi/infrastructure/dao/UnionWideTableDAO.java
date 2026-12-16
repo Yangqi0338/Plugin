@@ -11,6 +11,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -31,7 +32,8 @@ public interface UnionWideTableDAO {
      * @param realtimeTable 实时宽表名
      * @param dayTable      日宽表名
      * @param columns       两侧共用的列清单(逗号分隔, 见 {@link #allColumns(Class)})
-     * @param dimFilters    维度列过滤(为 null 或空不按维度过滤)
+     * @param dimFilters    维度列等值过滤(为 null 或空不按维度过滤)
+     * @param inFilters     维度列集合过滤(空集合落恒假条件)
      * @param fromTime      实时表事件时间下界(含), 为 null 不限
      * @param toTime        实时表事件时间上界(含), 为 null 不限
      * @param fromDate      日表业务日期下界(含), 为 null 不限
@@ -43,6 +45,7 @@ public interface UnionWideTableDAO {
                                @Param("dayTable") String dayTable,
                                @Param("columns") String columns,
                                @Param("dimFilters") Map<String, Object> dimFilters,
+                               @Param("inFilters") Map<String, Collection<?>> inFilters,
                                @Param("fromTime") LocalDateTime fromTime,
                                @Param("toTime") LocalDateTime toTime,
                                @Param("fromDate") LocalDate fromDate,

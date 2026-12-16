@@ -12,7 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
@@ -35,16 +38,40 @@ public class StatUnionRepositoryImpl extends RepositorySupport implements StatUn
     @Override
     public <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Map<String, Object> dimFilters,
                                                      LocalDate from, LocalDate to, QuerySupport query) {
+        return sumUnion(entityClass, dimFilters,
+                from == null ? null : from.atStartOfDay(),
+                to == null ? null : to.atTime(LocalTime.MAX),
+                from, to, query);
+    }
+
+    @Override
+    public <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Map<String, Object> dimFilters,
+                                                     LocalDateTime fromTime, LocalDateTime toTime,
+                                                     LocalDate fromDate, LocalDate toDate, QuerySupport query) {
+        Map<String, Object> eqFilters = new LinkedHashMap<>();
+        Map<String, Collection<?>> inFilters = new LinkedHashMap<>();
+        if (dimFilters != null) {
+            dimFilters.forEach((column, value) -> {
+                if (value == null) {
+                    return;
+                }
+                if (value instanceof Collection<?> values) {
+                    inFilters.put(column, values);
+                } else {
+                    eqFilters.put(column, value);
+                }
+            });
+        }
         BizCountMap countMap = unionWideTableDAO.sumUnionMapOne(
                 TableNameResolver.realtimeTable(entityClass),
                 TableNameResolver.dayTable(entityClass),
                 String.join(", ", UnionWideTableDAO.allColumns(entityClass)),
-                dimFilters,
-                // 实时表按事件时间收成整天; 日表按业务日期(= 记录自身 eventTime 的日历日)
-                from == null ? null : from.atStartOfDay(),
-                to == null ? null : to.atTime(LocalTime.MAX),
-                from,
-                to,
+                eqFilters.isEmpty() ? null : eqFilters,
+                inFilters.isEmpty() ? null : inFilters,
+                fromTime,
+                toTime,
+                fromDate,
+                toDate,
                 query);
         // 空结果 / 整行全 NULL(空表聚合查询) 视为无数据, 返回 null 由调用方判空拦截
         if (countMap == null || countMap.isEmpty() || countMap.stream().allMatch(Objects::isNull)) {

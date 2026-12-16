@@ -25,4 +25,6 @@ public abstract class GoodsSalesFieldsDO extends BIBaseDO {
     protected Money supplyAmount;
     /** C 端付款金额 */
     protected Money payAmount;
+    /** 是否会员订单 */
+    protected Boolean memberOrder;
 }

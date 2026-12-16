@@ -85,6 +85,12 @@ public class BiProperties {
      */
     public static long paymentCacheTtl = 60;
 
+    /**
+     * MMT 首页缓存过期时间
+     * @ext 秒
+     */
+    public static long mmtHomeCacheTtl = 60;
+
     public void setStockWarnRatio(double stockWarnRatio) {
         BiProperties.stockWarnRatio = stockWarnRatio;
     }
@@ -120,5 +126,8 @@ public class BiProperties {
     }
     public void setPaymentCacheTtl(long paymentCacheTtl) {
         BiProperties.paymentCacheTtl = paymentCacheTtl;
+    }
+    public void setMmtHomeCacheTtl(long mmtHomeCacheTtl) {
+        BiProperties.mmtHomeCacheTtl = mmtHomeCacheTtl;
     }
 }

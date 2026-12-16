@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.model.event;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -30,6 +31,9 @@ public class BiRefundPassEvent implements Serializable {
 
     /** 渠道商ID */
     private Long channelId;
+
+    /** 订单类型，用于区分会员订单与渠道商采购单 */
+    private OrderEnum.OrderType orderType;
 
     /** 供应商ID */
     private Long supplierId;

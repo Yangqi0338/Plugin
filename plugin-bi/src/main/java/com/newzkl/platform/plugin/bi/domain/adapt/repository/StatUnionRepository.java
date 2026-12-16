@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -41,4 +42,20 @@ public interface StatUnionRepository {
      */
     <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Map<String, Object> dimFilters,
                                               LocalDate from, LocalDate to, QuerySupport query);
+
+    /**
+     * 跨表分组聚合(显式时间上下界)
+     *
+     * @param entityClass 宽表实体
+     * @param dimFilters  维度列过滤(单值或集合)
+     * @param fromTime    实时表事件时间下界(含)
+     * @param toTime      实时表事件时间上界(含)
+     * @param fromDate    日表业务日期下界(含)
+     * @param toDate      日表业务日期上界(含)
+     * @param query       字段/分组/排序/限制声明
+     * @return 聚合结果, 无数据返回 null
+     */
+    <T extends BIBaseDO> BizCountMap sumUnion(Class<T> entityClass, Map<String, Object> dimFilters,
+                                              LocalDateTime fromTime, LocalDateTime toTime,
+                                              LocalDate fromDate, LocalDate toDate, QuerySupport query);
 }
