@@ -57,6 +57,9 @@ public class StoreApiImpl implements StoreApi {
      */
     @Override
     public Long defaultStoreId(Long accountId) {
+        if(accountId==null){
+            return null;
+        }
         return storeFacade.defaultStoreId(DefaultStoreRpcQuery.of(accountId));
     }
 
