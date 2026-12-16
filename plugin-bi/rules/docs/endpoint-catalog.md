@@ -6,6 +6,7 @@
 |---|---|---|---|---|---|---|
 | HTTP | AdminController#aiOverview | POST /bi/admin/ai/overview | 无 | 登录态(与平台首页三接口一致) | AdminService#aiOverview → AdminStatDomain#aiOverview → BiStatSumDomain(实时表+日表) + AiModelConfigApi#runningGenerationModelCount | 2026-10-20(源码核实) |
 | HTTP | AdminController#todayCallCount | POST /bi/admin/ai/today-call-count | 无 | 登录态(与平台首页三接口一致) | AdminService#todayCallCount → AdminStatDomain#todayCallCount → BiStatSumDomain(TODAY, 仅实时表) | 2026-10-21(源码核实) |
+| HTTP | MmtHomeController#mmtHomeTodo | POST /bi/admin/mmt/home/todo | 无 | @RoleLimit(client = {AccountEnum.Client.MMT_CHANNEL}) | MmtHomeService#todo → BiCache(bi:mmt:home:v1:todo:\<业务日期\>, todoCacheTtl) → MmtHomeTodoDomain#todo → MmtHomeCurrentValueApi 四项只读计数 | 2026-12-16(源码核实) |
 | MQ 消费者 | AiGenerateBiConsumer | tag=ai:generate, group=ai-generate-bi-message | BiAiGenerateEvent(bizType/taskNo/accountId/modelId/scene/quantity/occurredAt) | 无 | AdminEventDomain#onAiGenerate → AiOverviewDO(调用次数+1) | 2026-11-25(源码核实) |
 | MQ 消费者 | AiTaskFinishBiConsumer | tag=ai:task:finish, group=ai-task-finish-bi-message | BiAiTaskFinishEvent(taskNo/accountId/scene/quantity/finishTime) | 无 | AdminEventDomain#onAiTaskFinish → AiOverviewDO(生成内容数量 +quantity, 仅生图/生视频) | 2026-11-25(源码核实) |
 | MQ 消费者 | VideoMaterialCreatedBiConsumer | tag=material:create, group=material-create-bi-message | BiVideoMaterialCreatedEvent | 无 | VideoMaterialEventDomain#onMaterialCreated → VideoMaterialDO.materialCount +1 | 2026-11-23 sync / impact VideoMaterialEventDomainImpl |

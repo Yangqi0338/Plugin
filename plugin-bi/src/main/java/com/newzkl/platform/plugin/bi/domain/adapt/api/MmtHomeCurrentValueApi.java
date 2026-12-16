@@ -1,9 +1,9 @@
 package com.newzkl.platform.plugin.bi.domain.adapt.api;
 
-import com.newzkl.platform.plugin.bi.model.dto.MmtHomeScope;
 import com.newzkl.platform.plugin.bi.model.dto.MmtSpuBrief;
 import com.newzkl.platform.plugin.bi.model.dto.MmtStoreBrief;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.Map;
 
@@ -15,10 +15,9 @@ public interface MmtHomeCurrentValueApi {
     /**
      * 查询当前有效店铺数
      *
-     * @param scope 当前小中台范围
      * @return 当前未删除有效店铺数
      */
-    int storeCount(MmtHomeScope scope);
+    int storeCount();
 
     /**
      * 批量查询商品当前资料
@@ -52,4 +51,33 @@ public interface MmtHomeCurrentValueApi {
      * @return 门店主键 -> 有效会员账号数
      */
     Map<Long, Integer> memberCount(Collection<Long> storeIds);
+
+    /**
+     * 统计待发货会员订单数
+     *
+     * @return 全部渠道商中待发货的会员主单数
+     */
+    int waitDeliveryOrderCount();
+
+    /**
+     * 统计已超时会员订单数
+     *
+     * @param now 当前业务时刻
+     * @return 全部渠道商中已超时的会员主单数
+     */
+    int overdueOrderCount(LocalDateTime now);
+
+    /**
+     * 统计售后中会员订单数
+     *
+     * @return 全部渠道商中售后中的会员售后单数
+     */
+    int refundingOrderCount();
+
+    /**
+     * 统计商品售罄铺货行数
+     *
+     * @return 全量已上架 SPU 级铺货行中库存合计小于等于 0 的行数
+     */
+    int soldOutGoodsCount();
 }

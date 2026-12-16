@@ -10,7 +10,6 @@ import com.newzkl.platform.plugin.bi.domain.service.MmtHomeStatDomain;
 import com.newzkl.platform.plugin.bi.domain.support.MmtHomeMetrics;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
-import com.newzkl.platform.plugin.bi.model.dto.MmtHomeScope;
 import com.newzkl.platform.plugin.bi.model.dto.MmtHomeWindow;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeOverviewRes;
@@ -34,17 +33,13 @@ public class MmtHomeStatDomainImpl implements MmtHomeStatDomain {
     private final MmtHomeCurrentValueApi currentValueApi;
 
     @Override
-    public MmtHomeOverviewRes overview(MmtHomeScope scope, MmtHomeWindow window) {
+    public MmtHomeOverviewRes overview(MmtHomeWindow window) {
         MmtHomeOverviewRes res = new MmtHomeOverviewRes();
         res.setPeriod(window.getPeriod());
         res.setStartDate(window.getCurrentStartDate().toString());
         res.setEndDate(window.getCurrentEndDate().toString());
         res.setPreviousStartDate(window.getPreviousStartDate().toString());
         res.setPreviousEndDate(window.getPreviousEndDate().toString());
-        if (scope == null || scope.isEmpty()) {
-            fillZeroChangePercent(res);
-            return res;
-        }
 
         BizCountMap currentSubmitted = sumSubmitted(window.getCurrentStartTime(), window.getCurrentEndTime());
         BizCountMap previousSubmitted = sumSubmitted(window.getPreviousStartTime(), window.getPreviousEndTime());
@@ -93,28 +88,12 @@ public class MmtHomeStatDomainImpl implements MmtHomeStatDomain {
         res.getNewMemberCount().setPrevious(memberPrevious);
         res.getNewMemberCount().setChangePercent(MmtHomeMetrics.changePercent(memberCurrent, memberPrevious));
 
-        int currentStoreCount = currentValueApi.storeCount(scope);
+        int currentStoreCount = currentValueApi.storeCount();
         int previousStoreCount = sumPreviousStores(window.getPreviousEndDate());
         res.getStoreCount().setCurrent(currentStoreCount);
         res.getStoreCount().setPrevious(previousStoreCount);
         res.getStoreCount().setChangePercent(MmtHomeMetrics.changePercent(currentStoreCount, previousStoreCount));
         return res;
-    }
-
-    /**
-     * 空范围按合法零业务返回，所有环比为 0.00
-     *
-     * @param res 经营数据响应
-     */
-    private void fillZeroChangePercent(MmtHomeOverviewRes res) {
-        res.getGmv().setChangePercent(MmtHomeMetrics.changePercent(Money.ZERO, Money.ZERO));
-        res.getOrderCount().setChangePercent(MmtHomeMetrics.changePercent(0, 0));
-        res.getPayAmount().setChangePercent(MmtHomeMetrics.changePercent(Money.ZERO, Money.ZERO));
-        res.getPayOrderCount().setChangePercent(MmtHomeMetrics.changePercent(0, 0));
-        res.getRefundAmount().setChangePercent(MmtHomeMetrics.changePercent(Money.ZERO, Money.ZERO));
-        res.getRefundOrderCount().setChangePercent(MmtHomeMetrics.changePercent(0, 0));
-        res.getStoreCount().setChangePercent(MmtHomeMetrics.changePercent(0, 0));
-        res.getNewMemberCount().setChangePercent(MmtHomeMetrics.changePercent(0, 0));
     }
 
     private int sumPreviousStores(LocalDate previousEndDate) {
