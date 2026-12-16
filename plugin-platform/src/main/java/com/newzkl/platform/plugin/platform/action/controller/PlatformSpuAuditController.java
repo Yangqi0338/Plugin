@@ -1,18 +1,18 @@
 package com.newzkl.platform.plugin.platform.action.controller;
 
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.platform.application.service.PlatformSpuAuditService;
-import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPageReq;
 import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPassReq;
-import com.newzkl.platform.plugin.platform.model.res.PlatformSpuAuditRes;
+import com.newzkl.platform.plugin.platform.model.res.PlatformSpuAuditDetailRes;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -30,16 +30,10 @@ public class PlatformSpuAuditController {
 
     private final PlatformSpuAuditService platformSpuAuditService;
 
-    /**
-     * 平台 SPU 复审分页，未指定审核标记时默认待审
-     *
-     * @param request 分页条件
-     * @return 复审分页
-     */
-    @PostMapping("/page")
-    public PlatformResult<Page<PlatformSpuAuditRes>> page(@Valid @RequestBody PlatformSpuAuditPageReq request) {
-        return PlatformResult.success(
-                platformSpuAuditService.pendingPage(request));
+    /** 客户商品复审详情，保留原商品 SKU、属性及渠道价。 */
+    @GetMapping("/detail")
+    public PlatformResult<PlatformSpuAuditDetailRes> detail(@RequestParam("spuId") Long spuId) {
+        return PlatformResult.success(platformSpuAuditService.detail(spuId));
     }
 
     /** 平台复审通过。 */
