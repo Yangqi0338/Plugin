@@ -13,6 +13,7 @@ class DeveloperNotificationTest {
         developer.setGoodsNotifyAddress("goods");
         developer.setOrderNotifyAddress("order");
         developer.setRefundNotifyAddress("refund");
+        assertEquals("goods", DeveloperNotification.address(developer, "{\"eventType\":\"GOODS_METADATA_REFRESH\"}"));
         assertEquals("goods", DeveloperNotification.address(developer, "{\"spuIdList\":[1]}"));
         assertEquals("goods", DeveloperNotification.address(developer, "{\"spuId\":1}"));
         assertEquals("order", DeveloperNotification.address(developer, "{\"outOrderNo\":1}"));

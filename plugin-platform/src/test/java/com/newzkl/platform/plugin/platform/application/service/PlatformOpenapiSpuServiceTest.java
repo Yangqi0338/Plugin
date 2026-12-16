@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.platform.application.service;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newzkl.platform.base.biz.finance.facade.AccountConfigFacade;
 import com.newzkl.platform.base.biz.finance.facade.model.ChannelConfigRes;
 import com.newzkl.platform.base.biz.goods.application.goods.service.spu.SpuService;
@@ -10,11 +11,13 @@ import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuExpandVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.common.ddd.model.vo.FreightTemplateInfo;
 import com.newzkl.platform.base.biz.store.facade.StoreGoodsFacade;
 import com.newzkl.platform.base.biz.tenant.domain.context.TenantContext;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLockAspect;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.auth.TenantChannelPolicy;
 import com.newzkl.platform.base.common.ddd.model.enums.account.ChannelEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
@@ -23,6 +26,8 @@ import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SupplierSpuEditReq;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSupplierDAO;
+import com.newzkl.platform.base.biz.supplier.domain.SupplierDomain;
+import com.newzkl.platform.base.biz.supplier.model.dto.SupplierDTO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,6 +36,7 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -47,8 +53,9 @@ class PlatformOpenapiSpuServiceTest {
     private final AccountConfigFacade finance = mock(AccountConfigFacade.class);
     private final PlatformSpuAuditService audit = mock(PlatformSpuAuditService.class);
     private final TenantChannelPolicy tenants = mock(TenantChannelPolicy.class);
+    private final SupplierDomain supplierDomain = mock(SupplierDomain.class);
     private final PlatformOpenapiSpuService service = new PlatformOpenapiSpuService(
-            suppliers, domain, goods, spus, store, finance, audit, tenants);
+            suppliers, domain, goods, spus, store, finance, audit, tenants, supplierDomain);
 
     @BeforeEach
     void bindTenant() {
@@ -145,9 +152,10 @@ class PlatformOpenapiSpuServiceTest {
             assertTrue(sql.contains("c.target_id = #{"));
             assertTrue(sql.contains("g.target_id = spu.id"));
             assertTrue(sql.contains("m.market_type ="));
-            assertTrue(sql.contains("platform_audit_state"));
+            assertFalse(sql.contains("platform_audit_state"));
+            assertTrue(wrapper.getParamNameValuePairs().containsValue(CommonEnum.YesOrNo.YES));
             assertTrue(sql.contains("platform_sale_price >"));
-            assertFalse(sql.contains("platform_audit_flag"));
+            assertTrue(sql.contains("platform_audit_flag ="));
             assertFalse(wrapper.getParamNameValuePairs().containsValue("GENERAL"));
             assertTrue(wrapper.getParamNameValuePairs().containsValue("AUTHORIZED"));
             assertTrue(wrapper.getParamNameValuePairs().containsValue("EXCLUSIVE"));
@@ -219,6 +227,39 @@ class PlatformOpenapiSpuServiceTest {
     }
 
     @Test
+    void pendingPageCarriesSupplierTimesAndIndependentPriceRanges() {
+        when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
+        SpuVO source = product(20L);
+        source.setCreateTime(LocalDateTime.of(2026, 11, 1, 10, 0));
+        source.setUpdateTime(source.getCreateTime().plusDays(1));
+        source.setAccountId(10L);
+        var supplier = new SupplierDTO();
+        supplier.setId(10L);
+        supplier.setIndustryName("食品");
+        when(supplierDomain.listByIds(List.of(10L))).thenReturn(List.of(supplier));
+        source.getExpand().setAccountName("供应商甲");
+        source.getExpand().setMarketPriceBegan(Money.of(3100));
+        source.getExpand().setMarketPriceEnd(Money.of(3900));
+        source.setSalePrice(null);
+        when(domain.querySpuPage(any())).thenReturn(new Page<SpuVO>().setRecords(List.of(source)));
+
+        var spu = service.supplierPendingPage(7L, new SpuPageReq()).getRecords().getFirst().getSpu();
+        var mapper = new ObjectMapper().findAndRegisterModules();
+        var json = mapper.valueToTree(spu);
+        assertEquals("食品", json.path("industryName").asText());
+        assertEquals("供应商甲", json.path("accountName").asText());
+        assertEquals(mapper.valueToTree(source.getCreateTime()), json.path("createTime"));
+        assertEquals(mapper.valueToTree(source.getUpdateTime()), json.path("updateTime"));
+        assertEquals(mapper.valueToTree(Money.of(3100)), json.path("marketPrice"));
+        assertEquals(json.path("marketPrice"), json.path("marketPriceBegan"));
+        assertEquals(mapper.valueToTree(Money.of(3900)), json.path("marketPriceEnd"));
+        assertEquals(Money.of(2000), spu.getSalePrice());
+        assertEquals(Money.of(2000), spu.getSalePriceBegan());
+        assertEquals(Money.of(2300), spu.getSalePriceEnd());
+        assertEquals(Money.of(1800), spu.getSupplierPriceBegan());
+    }
+
+    @Test
     void pendingPageIntersectsRequestedIdsWithOwnedSuppliers() {
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
         when(domain.querySpuPage(any())).thenReturn(new Page<SpuVO>());
@@ -231,6 +272,20 @@ class PlatformOpenapiSpuServiceTest {
     }
 
     @Test
+    void channelRejectStillDelegatesToFirstReviewAndIsIdempotent() {
+        when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
+        PlatformSpuDO spu = new PlatformSpuDO();
+        spu.setAccountId(10L);
+        spu.setAuditState(AuditEnum.State.AUDITING);
+        when(spus.selectById(20L)).thenReturn(spu);
+        service.rejectSupplierSpu(7L, 10L, 20L, "初审未通过");
+        spu.setAuditState(AuditEnum.State.FAIL);
+        service.rejectSupplierSpu(7L, 10L, 20L, "重复拒绝");
+        verify(audit).firstReject(20L, "初审未通过");
+        verifyNoMoreInteractions(audit);
+    }
+
+    @Test
     void channelFirstPassUsesChannelPricesAndRetryPreservesReview() {
         when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
         PlatformSpuDO spu = new PlatformSpuDO();
@@ -240,7 +295,7 @@ class PlatformOpenapiSpuServiceTest {
         Map<Long, String> prices = Map.of(123L, "19.90");
         service.approveSupplierSpu(7L, 10L, 20L, prices);
         spu.setAuditState(AuditEnum.State.SUCCESS);
-        spu.setPlatformAuditState(AuditEnum.State.SUCCESS);
+        spu.setPlatformAuditFlag(CommonEnum.YesOrNo.YES);
         service.approveSupplierSpu(7L, 10L, 20L, Map.of());
         verify(audit).firstPass(20L, prices);
         verifyNoMoreInteractions(audit);
@@ -263,7 +318,7 @@ class PlatformOpenapiSpuServiceTest {
         service.syncSupplierSpuEdit(7L, request);
         verify(domain).spuUpdate(patch);
         assertNull(patch.getAuditState());
-        verify(spus).resetPlatformAudit(20L, AuditEnum.State.AUDITING);
+        verify(spus).resetPlatformAudit(20L);
     }
 
     @Test
@@ -285,7 +340,7 @@ class PlatformOpenapiSpuServiceTest {
         when(spus.selectPage(any(), any())).thenAnswer(invocation -> {
             LambdaQueryWrapper<PlatformSpuDO> wrapper = invocation.getArgument(1);
             String sql = wrapper.getSqlSegment();
-            assertTrue(sql.contains(" OR (platform_audit_state"), sql);
+            assertTrue(sql.contains(" OR (platform_audit_flag"), sql);
             assertTrue(sql.contains("account_id IN"));
             assertTrue(sql.contains("AND id IN"));
             assertTrue(sql.contains("account_id NOT IN"));
@@ -313,6 +368,10 @@ class PlatformOpenapiSpuServiceTest {
     void pageReturnsEffectivePurchasePricesWithoutChangingSourceSkus() {
         mockMarket(eligible(20L, 10L, Money.of(5000)), eligible(21L, 11L, Money.of(3000)));
         SpuVO own = product(20L);
+        own.setFreightTemplateId(999L);
+        var freight = new FreightTemplateInfo();
+        freight.setName("华东");
+        own.setFreightTemplate(freight);
         SpuVO other = product(21L);
         when(store.purchaseVoucherSpuIds(argThat(q -> q.getChannelId().equals(7L)
                 && q.getSpuIdList().equals(List.of(20L, 21L))))).thenReturn(List.of(20L));
@@ -320,6 +379,8 @@ class PlatformOpenapiSpuServiceTest {
         assertTrue(records.getFirst().getChoose());
         assertFalse(records.getLast().getChoose());
         var ownDetail = records.getFirst();
+        assertEquals(999L, ownDetail.getSpu().getFreightTemplateId());
+        assertEquals(freight, ownDetail.getSpu().getFreightTemplate());
         assertFalse(ownDetail.getSpu().getAuthorized());
         assertEquals(Money.of(1800), ownDetail.getSkuList().getFirst().getSupplyPrice());
         assertEquals(Money.of(1900), ownDetail.getSkuList().getLast().getSupplyPrice());
@@ -371,7 +432,7 @@ class PlatformOpenapiSpuServiceTest {
     @Test
     void orderValidatesAllDistinctSkusAndSpusWithoutCreatingVouchers() {
         PlatformSpuDO owned = eligible(20L, 10L, null);
-        owned.setPlatformAuditState(AuditEnum.State.FAIL);
+        owned.setPlatformAuditFlag(CommonEnum.YesOrNo.NO);
         mockMarket(owned, eligible(21L, 11L, Money.of(3000)));
         when(domain.skuVOList(any())).thenReturn(List.of(sku(1L, 20L), sku(2L, 20L), sku(3L, 21L)));
         service.requirePurchasableSkus(7L, List.of(1L, 2L, 3L, 1L));
@@ -387,10 +448,12 @@ class PlatformOpenapiSpuServiceTest {
         assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L, 2L)));
         assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
         PlatformSpuDO authorized = eligible(21L, 11L, Money.of(3000));
-        authorized.setPlatformAuditState(AuditEnum.State.AUDITING);
+        authorized.setPlatformAuditFlag(null);
         mockMarket(authorized);
         assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
-        authorized.setPlatformAuditState(AuditEnum.State.SUCCESS);
+        authorized.setPlatformAuditFlag(CommonEnum.YesOrNo.NO);
+        assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
+        authorized.setPlatformAuditFlag(CommonEnum.YesOrNo.YES);
         authorized.setPlatformSalePrice(Money.ZERO);
         assertThrows(BusinessException.class, () -> service.requirePurchasableSkus(7L, List.of(1L)));
         verifyNoInteractions(store);
@@ -447,7 +510,7 @@ class PlatformOpenapiSpuServiceTest {
         row.setId(id);
         row.setAccountId(supplier);
         row.setAuditState(AuditEnum.State.SUCCESS);
-        row.setPlatformAuditState(AuditEnum.State.SUCCESS);
+        row.setPlatformAuditFlag(platformPrice == null ? null : CommonEnum.YesOrNo.YES);
         row.setPlatformSalePrice(platformPrice);
         return row;
     }

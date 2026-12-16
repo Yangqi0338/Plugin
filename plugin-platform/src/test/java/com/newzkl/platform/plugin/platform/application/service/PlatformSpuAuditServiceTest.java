@@ -1,12 +1,15 @@
 package com.newzkl.platform.plugin.platform.application.service;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.facade.model.SpuAuditPassRpcReq;
+import com.newzkl.platform.base.biz.goods.model.goods.event.SpuSaleChangedByWorkTable;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuExpandVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
@@ -15,26 +18,37 @@ import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.handler.MoneyTypeHandler;
+import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.dto.ExecutorDTO;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
+import com.newzkl.platform.plugin.platform.action.controller.PlatformSpuAuditController;
 import com.newzkl.platform.plugin.platform.application.service.impl.PlatformSpuPriceServiceImpl;
 import com.newzkl.platform.plugin.platform.infrastructure.aop.PlatformSpuAuditAspect;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
+import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPageReq;
 import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPassReq;
-import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditRejectReq;
 import com.newzkl.platform.plugin.platform.service.PlatformSpuAuditFacade;
+
 import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.NullSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,18 +98,71 @@ class PlatformSpuAuditServiceTest {
     }
 
     @Test
+    void workTableChangesReopenReviewAndClearFlag() {
+        org.mockito.Mockito.doCallRealMethod().when(platformSpuDAO).resetPlatformAudit(10L);
+        when(platformSpuDAO.update(isNull(), any())).thenAnswer(invocation -> {
+            LambdaUpdateWrapper<PlatformSpuDO> update = invocation.getArgument(1);
+            assertTrue(update.getSqlSegment().contains("id ="));
+            assertTrue(update.getSqlSet().contains("platform_audit_flag="));
+            assertTrue(update.getParamNameValuePairs().containsValue(CommonEnum.YesOrNo.NO));
+            assertFalse(update.getSqlSet().contains("platform_audit_state"));
+            assertFalse(update.getSqlSet().contains("platform_audit_reason"));
+            return 1;
+        });
+        new PlatformSpuAuditAspect(platformSpuDAO).onSaleChanged(new SpuSaleChangedByWorkTable(10L));
+        verify(platformSpuDAO).update(isNull(), any());
+    }
+
+    @Test
+    void reviewRoutesAreAdminOnlyAndOutsideSignedOpenapi() {
+        var controller = PlatformSpuAuditController.class;
+        assertArrayEquals(new String[]{"/platform/spus/platformAudit"}, controller.getAnnotation(RequestMapping.class).value());
+        assertArrayEquals(new AccountEnum.Client[]{AccountEnum.Client.ADMIN}, controller.getAnnotation(RoleLimit.class).client());
+        var paths = java.util.Arrays.stream(controller.getDeclaredMethods())
+                .map(method -> method.getAnnotation(PostMapping.class))
+                .filter(java.util.Objects::nonNull)
+                .flatMap(mapping -> java.util.Arrays.stream(mapping.value()))
+                .sorted().toList();
+        assertEquals(java.util.List.of("/page", "/pass"), paths);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @EnumSource(CommonEnum.YesOrNo.class)
+    void reviewPageDefaultsToPendingOrFiltersByExplicitFlag(CommonEnum.YesOrNo flag) {
+        PlatformSpuAuditPageReq request = new PlatformSpuAuditPageReq();
+        request.setPlatformAuditFlag(flag);
+        PlatformSpuDO row = externalSpu();
+        row.setPlatformAuditFlag(flag);
+        when(platformSpuDAO.selectPage(any(Page.class), any())).thenAnswer(invocation -> {
+            LambdaQueryWrapper<PlatformSpuDO> wrapper = invocation.getArgument(1);
+            String sql = wrapper.getSqlSegment();
+            assertTrue(wrapper.getParamNameValuePairs().containsValue(AuditEnum.State.SUCCESS));
+            assertFalse(sql.contains("platform_audit_state"));
+            assertTrue(sql.contains("platform_audit_flag ="));
+            assertEquals(flag != CommonEnum.YesOrNo.YES, sql.contains("OR platform_audit_flag IS NULL"));
+            assertTrue(wrapper.getParamNameValuePairs().containsValue(flag == null ? CommonEnum.YesOrNo.NO : flag));
+            return new Page<PlatformSpuDO>().setRecords(java.util.List.of(row));
+        });
+        assertEquals(flag == null ? CommonEnum.YesOrNo.NO : flag, service.pendingPage(request).getRecords().getFirst().getPlatformAuditFlag());
+    }
+
+    @Test
     void reviewOnlyWritesPlatformPriceAndReviewFields() {
         when(platformSpuDAO.selectById(10L)).thenReturn(externalSpu());
         when(platformSpuDAO.update(isNull(), any())).thenAnswer(invocation -> {
             LambdaUpdateWrapper<PlatformSpuDO> update = invocation.getArgument(1);
-            assertTrue(update.getSqlSegment().contains("platform_audit_state"));
+            assertFalse(update.getSqlSegment().contains("platform_audit_state"));
+            assertTrue(update.getSqlSegment().contains("OR platform_audit_flag IS NULL"));
+            assertTrue(update.getParamNameValuePairs().containsValue(CommonEnum.YesOrNo.NO));
             assertTrue(update.getSqlSegment().contains("audit_state ="));
             assertTrue(update.getSqlSet().contains("platform_sale_price="));
             for (String assignment : update.getSqlSet().split(",")) {
                 assertTrue(assignment.trim().startsWith("platform_"), assignment);
             }
             assertTrue(update.getParamNameValuePairs().containsValue(CommonEnum.YesOrNo.YES));
-            assertTrue(update.getParamNameValuePairs().containsValue(AuditEnum.State.AUDITING));
+            assertFalse(update.getSqlSet().contains("platform_audit_state"));
+            assertFalse(update.getSqlSet().contains("platform_audit_reason"));
             return 1;
         });
         service.pass(passReq(10L, 3000L));
@@ -103,20 +170,14 @@ class PlatformSpuAuditServiceTest {
     }
 
     @Test
-    void reviewRejectionPreservesInitialApprovalAndDoesNotReturnSeats() {
-        PlatformSpuAuditRejectReq req = new PlatformSpuAuditRejectReq();
-        req.setSpuId(10L);
-        req.setReason("不进入普通市场");
-        when(platformSpuDAO.update(isNull(), any())).thenAnswer(invocation -> {
-            LambdaUpdateWrapper<PlatformSpuDO> update = invocation.getArgument(1);
-            assertTrue(update.getSqlSet().contains("platform_audit_reason="));
-            assertFalse(update.getSqlSet().contains("sale_price"));
-            assertTrue(update.getParamNameValuePairs().containsValue(AuditEnum.State.FAIL));
-            assertTrue(update.getParamNameValuePairs().containsValue(CommonEnum.YesOrNo.NO));
-            return 1;
-        });
-        service.reject(req);
-        verifyNoInteractions(spuDomain, goodsQueryService);
+    void firstReviewStillRejectsAndClearsPlatformApproval() {
+        SpuVO spu = new SpuVO();
+        spu.setId(10L);
+        when(goodsQueryService.spuVO(10L, true)).thenReturn(spu);
+        service.firstReject(10L, "初审未通过");
+        verify(spuDomain).spuAuditFail(spu, "初审未通过");
+        new PlatformSpuAuditAspect(platformSpuDAO).afterAuditFail(spu);
+        verify(platformSpuDAO).resetPlatformAudit(10L);
     }
 
     @Test
@@ -139,7 +200,7 @@ class PlatformSpuAuditServiceTest {
         TenantContext.runWithTenant(PLATFORM_TENANT_ID, () -> facade.pass(req));
         verify(spuDomain).spuAuditSuccess(spu, req.getSkuSalePriceMap());
         new PlatformSpuAuditAspect(platformSpuDAO).afterAuditSuccess(spu);
-        verify(platformSpuDAO).resetPlatformAudit(10L, AuditEnum.State.AUDITING);
+        verify(platformSpuDAO).resetPlatformAudit(10L);
     }
 
     @Test
@@ -167,7 +228,6 @@ class PlatformSpuAuditServiceTest {
         spu.setId(10L);
         spu.setTenantId(2L);
         spu.setAuditState(AuditEnum.State.SUCCESS);
-        spu.setPlatformAuditState(AuditEnum.State.AUDITING);
         spu.setPlatformAuditFlag(CommonEnum.YesOrNo.NO);
         spu.setSalePrice(Money.of("20"));
         return spu;

@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.audit.application.impl;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SkuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
+import com.newzkl.platform.base.biz.goods.model.goods.event.SpuSaleChangedByWorkTable;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
 import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
@@ -14,6 +15,7 @@ import com.newzkl.platform.plugin.audit.domain.SpuWorkTableDomain;
 import com.newzkl.platform.plugin.audit.model.dto.SkuAuditDTO;
 import com.newzkl.platform.plugin.audit.model.dto.SpuAuditDTO;
 import com.newzkl.platform.plugin.audit.model.dto.SpuWorkTableDTO;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.List;
 import java.util.Map;
@@ -56,11 +59,26 @@ class SpuWorkTableServiceImplTest {
     @Mock
     private StoreGoodsDomain storeGoodsDomain;
 
+    @Mock
+    private ApplicationEventPublisher events;
+
     private SpuWorkTableServiceImpl service;
 
     @BeforeEach
     void setUp() {
-        service = new SpuWorkTableServiceImpl(spuWorkTableDomain, spuDomain, storeGoodsDomain);
+        service = new SpuWorkTableServiceImpl(spuWorkTableDomain, spuDomain, storeGoodsDomain, events);
+    }
+
+    @Test
+    void failedApprovalDoesNotPublishSaleChange() {
+        SpuAuditDTO editInfo = new SpuAuditDTO();
+        editInfo.setId(SPU_ID);
+        when(spuWorkTableDomain.workTable(WORK_TABLE_ID))
+                .thenReturn(workTable(SpuEnum.OperateTarget.SALE_ATTRIBUTE, SpuEnum.OperateType.DELETE, editInfo));
+        org.mockito.Mockito.doThrow(IllegalStateException.class).when(spuWorkTableDomain).markPass(WORK_TABLE_ID, Map.of());
+
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> service.pass(WORK_TABLE_ID, Map.of()));
+        org.mockito.Mockito.verifyNoInteractions(events);
     }
 
     @Test
@@ -78,6 +96,7 @@ class SpuWorkTableServiceImplTest {
         verify(spuDomain, never()).spuUp(any(), any());
         verify(storeGoodsDomain, never()).upDownEvent(any(), any());
         verify(spuWorkTableDomain).markPass(WORK_TABLE_ID, Map.of());
+        org.mockito.Mockito.verifyNoInteractions(events);
     }
 
     @Test
@@ -92,6 +111,7 @@ class SpuWorkTableServiceImplTest {
 
         verify(spuDomain).spuUpdate(any(SpuDTO.class));
         verify(storeGoodsDomain, never()).refreshSnapshot(any());
+        org.mockito.Mockito.verifyNoInteractions(events);
         verify(storeGoodsDomain, never()).upDownEvent(any(), any());
     }
 
@@ -104,6 +124,7 @@ class SpuWorkTableServiceImplTest {
                 .thenReturn(workTable(SpuEnum.OperateTarget.SALE_ATTRIBUTE, SpuEnum.OperateType.DELETE, editInfo));
 
         service.pass(WORK_TABLE_ID, Map.of());
+        verify(events).publishEvent(new SpuSaleChangedByWorkTable(SPU_ID));
 
         verify(spuDomain).spuUpdate(any(SpuDTO.class));
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
@@ -152,6 +173,7 @@ class SpuWorkTableServiceImplTest {
         ArgumentCaptor<SpuDTO> captor = ArgumentCaptor.forClass(SpuDTO.class);
         verify(spuDomain).spuUpdate(captor.capture());
         List<SkuDTO> saved = captor.getValue().getSkuList();
+        verify(events).publishEvent(new SpuSaleChangedByWorkTable(SPU_ID));
         assertEquals(2, saved.size());
         assertEquals(11L, saved.get(0).getId());
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
@@ -182,6 +204,7 @@ class SpuWorkTableServiceImplTest {
 
         // 前端审核价 Map 的 key 是 SKU 主键, 不是 tempId
         service.pass(WORK_TABLE_ID, Map.of("11", "9.90"));
+        verify(events).publishEvent(new SpuSaleChangedByWorkTable(SPU_ID));
 
         ArgumentCaptor<SpuDTO> captor = ArgumentCaptor.forClass(SpuDTO.class);
         verify(spuDomain).spuUpdate(captor.capture());
@@ -215,6 +238,7 @@ class SpuWorkTableServiceImplTest {
         when(spuDomain.skuVOList(any())).thenReturn(List.of(oldSku));
 
         service.pass(WORK_TABLE_ID, Map.of("11", "8"));
+        verify(events).publishEvent(new SpuSaleChangedByWorkTable(SPU_ID));
 
         verify(storeGoodsDomain).refreshSnapshot(SPU_ID);
         verify(spuDomain, never()).spuUp(any(), any());

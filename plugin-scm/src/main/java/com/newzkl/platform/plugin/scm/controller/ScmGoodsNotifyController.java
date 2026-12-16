@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths.ScmNotify;
 import com.newzkl.platform.plugin.scm.service.ScmGoodsNotifyService;
+import com.newzkl.platform.plugin.scm.event.GoodsMetadataRefreshEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -29,6 +31,7 @@ import java.util.Set;
 public class ScmGoodsNotifyController {
 
     private final ScmGoodsNotifyService goodsNotifyService;
+    private final ApplicationEventPublisher events;
 
     /**
      * 接收 P 侧 SPU、SKU 和销售状态通知
@@ -38,6 +41,18 @@ public class ScmGoodsNotifyController {
      */
     @PostMapping(ScmNotify.GOODS)
     public PlatformResult<Boolean> goods(@RequestBody JsonNode body) {
+        if (body != null && ScmNotify.GOODS_METADATA_REFRESH.equals(body.path("eventType").textValue())) {
+            if (body.size() != 1) {
+                return PlatformResult.fail(false, "商品基础数据刷新信号不能携带业务数据");
+            }
+            try {
+                events.publishEvent(new GoodsMetadataRefreshEvent());
+                return PlatformResult.success(true);
+            } catch (RuntimeException exception) {
+                log.error("[ScmGoodsNotify] 商品基础数据刷新事件发布失败", exception);
+                return PlatformResult.fail(false, "商品基础数据刷新失败");
+            }
+        }
         Set<String> ids = extractSpuIds(body);
         if (ids.isEmpty()) {
             return PlatformResult.fail(false, "商品通知缺少有效的原始 SPU ID");

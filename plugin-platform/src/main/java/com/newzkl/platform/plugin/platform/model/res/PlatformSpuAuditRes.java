@@ -57,9 +57,13 @@ public class PlatformSpuAuditRes {
     private AuditEnum.State auditState;
 
     /**
-     * 平台审核通过标记（兼容既有查询）
+     * 平台审核通过标记，历史空值按待复审返回
      */
     private CommonEnum.YesOrNo platformAuditFlag;
+
+    public CommonEnum.YesOrNo getPlatformAuditFlag() {
+        return platformAuditFlag == null ? CommonEnum.YesOrNo.NO : platformAuditFlag;
+    }
 
     /**
      * 供货价
@@ -80,10 +84,4 @@ public class PlatformSpuAuditRes {
      * 创建时间
      */
     private LocalDateTime createTime;
-
-    /** 平台复审状态，独立于租户初审。 */
-    private AuditEnum.State platformAuditState;
-
-    /** 平台复审拒绝原因，不覆盖初审拒绝原因。 */
-    private String platformAuditReason;
 }

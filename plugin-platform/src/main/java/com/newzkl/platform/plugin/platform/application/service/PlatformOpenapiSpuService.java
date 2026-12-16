@@ -35,11 +35,14 @@ import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.GoodsRelationEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.market.MarketEnum;
+import com.newzkl.platform.plugin.openapi.platform.model.PendingSpuVO;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SupplierSpuEditReq;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSupplierDAO;
+import com.newzkl.platform.base.biz.supplier.domain.SupplierDomain;
+import com.newzkl.platform.base.biz.supplier.model.dto.SupplierDTO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -70,6 +73,7 @@ public class PlatformOpenapiSpuService {
     private final AccountConfigFacade accountConfigFacade;
     private final PlatformSpuAuditService auditService;
     private final TenantChannelPolicy tenantChannelPolicy;
+    private final SupplierDomain supplierDomain;
 
     /**
      * 查询当前渠道供应商待审核商品
@@ -90,7 +94,9 @@ public class PlatformOpenapiSpuService {
             query.setIdList(request.getSpuIdList());
             query.setAuditState(AuditEnum.State.AUDITING);
             Page<SpuVO> source = spuDomain.querySpuPage(query);
-            return toDetailPage(source, source.getRecords().stream().map(this::toDetail).toList());
+            List<ApiSpuDetailVO> details = source.getRecords().stream().map(this::pendingDetail).toList();
+            fillIndustries(details, supplierIds);
+            return toDetailPage(source, details);
         });
     }
 
@@ -117,6 +123,7 @@ public class PlatformOpenapiSpuService {
                     })
                     .filter(Objects::nonNull)
                     .toList();
+            fillIndustries(details, supplierIds);
             markSelected(channelId, details);
             return toDetailPage(source, details);
         });
@@ -218,7 +225,7 @@ public class PlatformOpenapiSpuService {
                 spu.setState(null);
                 spuDomain.spuUpdate(spu);
             }
-            platformSpuDAO.resetPlatformAudit(request.getSpuId(), AuditEnum.State.AUDITING);
+            platformSpuDAO.resetPlatformAudit(request.getSpuId());
         });
         return Boolean.TRUE;
     }
@@ -297,7 +304,7 @@ public class PlatformOpenapiSpuService {
             return null;
         }
         Money price = spu.getPlatformSalePrice();
-        ThrowsException.isTrue(spu.getPlatformAuditState() != AuditEnum.State.SUCCESS
+        ThrowsException.isTrue(spu.getPlatformAuditFlag() != CommonEnum.YesOrNo.YES
                 || price == null || price.getCent() <= 0, BaseErrorCode.NO_AUTH, "商品未通过平台定价审核");
         return price;
     }
@@ -361,7 +368,7 @@ public class PlatformOpenapiSpuService {
                     }
                     if (includeAuthorized) {
                         scope.or(market -> {
-                            market.eq(PlatformSpuDO::getPlatformAuditState, AuditEnum.State.SUCCESS)
+                            market.eq(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES)
                                     .gt(PlatformSpuDO::getPlatformSalePrice, Money.ZERO)
                                     .notIn(CollUtil.isNotEmpty(supplierIds), PlatformSpuDO::getAccountId, supplierIds);
                             requireMarket(market, channelId, MarketEnum.MarketTypeEnum.AUTHORIZED);
@@ -401,7 +408,7 @@ public class PlatformOpenapiSpuService {
 
     /** 自有商品保留供应商供货价与 A 初审售价。只有授权商品使用平台价隐藏上游价格。 */
     private ApiSpuDetailVO purchaseDetail(SpuVO source, Money platformPrice) {
-        ApiSpuDetailVO detail = toDetail(source);
+        ApiSpuDetailVO detail = toDetail(source, TransferUtils.transfer(source, ApiSpuVO.class));
         if (platformPrice == null) {
             return detail;
         }
@@ -419,8 +426,26 @@ public class PlatformOpenapiSpuService {
         return detail;
     }
 
-    private ApiSpuDetailVO toDetail(SpuVO source) {
-        ApiSpuVO spu = TransferUtils.transfer(source, ApiSpuVO.class);
+    private ApiSpuDetailVO pendingDetail(SpuVO source) {
+        PendingSpuVO spu = TransferUtils.transfer(source, PendingSpuVO.class);
+        var expand = source.getExpand();
+        if (expand != null) {
+            spu.setAccountName(expand.getAccountName());
+            spu.setMarketPriceBegan(expand.getMarketPriceBegan());
+            spu.setMarketPriceEnd(expand.getMarketPriceEnd());
+            if (Money.isNull(spu.getMarketPrice())) {
+                spu.setMarketPrice(expand.getMarketPriceBegan());
+            }
+            if (Money.isNull(spu.getSalePrice())) {
+                spu.setSalePrice(expand.getSalePriceBegan());
+            }
+        }
+        return toDetail(source, spu);
+    }
+
+    private ApiSpuDetailVO toDetail(SpuVO source, ApiSpuVO spu) {
+        spu.setFreightTemplateId(source.getFreightTemplateId());
+        spu.setFreightTemplate(source.getFreightTemplate());
         spu.setAuthorized(false);
         spu.setSaleState(CommonEnum.YesOrNo.getByBool(source.getState() == SpuEnum.State.SALE));
         spu.setSaleAttributeList(TransferUtils.transfers(
@@ -443,6 +468,23 @@ public class PlatformOpenapiSpuService {
         detail.setSkuList(skuList);
         detail.setChoose(Boolean.FALSE);
         return detail;
+    }
+
+    /** 行业只随本渠道自有供应商展示，不向授权市场披露其他供应商的经营范围。 */
+    private void fillIndustries(List<ApiSpuDetailVO> details, List<Long> supplierIds) {
+        if (CollUtil.isEmpty(supplierIds)) {
+            return;
+        }
+        var ids = details.stream().map(ApiSpuDetailVO::getSpu).map(ApiSpuVO::getAccountId)
+                .filter(Objects::nonNull).filter(supplierIds::contains).distinct().toList();
+        if (ids.isEmpty()) {
+            return;
+        }
+        Map<Long, String> names = new java.util.HashMap<>();
+        for (SupplierDTO supplier : supplierDomain.listByIds(ids)) {
+            names.put(supplier.getId(), supplier.getIndustryName());
+        }
+        details.forEach(detail -> detail.getSpu().setIndustryName(names.get(detail.getSpu().getAccountId())));
     }
 
     private void markSelected(Long channelId, List<ApiSpuDetailVO> details) {

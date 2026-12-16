@@ -13,6 +13,8 @@ import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
 import com.newzkl.platform.plugin.scm.service.PalletGoodsService;
+import com.newzkl.platform.plugin.scm.service.PlatformFreightTemplateService;
+import com.newzkl.platform.plugin.scm.service.PlatformCatalogService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -46,6 +48,24 @@ class PlatformGoodsStrategyTest {
         ReflectionTestUtils.setField(strategy, "platformGateway", gateway);
         ReflectionTestUtils.setField(strategy, "spuDomain", spuDomain);
         ReflectionTestUtils.setField(strategy, "apiConfig", new PlatformApiConfig());
+    }
+
+    @Test
+    void selectionResolvesFreightFromPlatformInsteadOfSubmittedId() {
+        var templates = mock(PlatformFreightTemplateService.class);
+        ReflectionTestUtils.setField(strategy, "freightTemplates", templates);
+        var detail = detail();
+        detail.getSpu().setFreightTemplateId(999L);
+        when(gateway.getSpuDetail(41L)).thenReturn(detail);
+        when(templates.localId(detail.getSpu())).thenReturn(81L);
+        var catalog = mock(PlatformCatalogService.class);
+        ReflectionTestUtils.setField(strategy, "catalog", catalog);
+        var local = new com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO();
+        local.setOutSpuId("41");
+        local.setFreightTemplateId(123L);
+        strategy.bindLocalReferences(local);
+        verify(catalog).bind(detail.getSpu(), local);
+        assertEquals(81L, local.getFreightTemplateId());
     }
 
     @Test
