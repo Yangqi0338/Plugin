@@ -11,7 +11,6 @@ import com.newzkl.platform.plugin.bi.domain.service.MmtHomeRankDomain;
 import com.newzkl.platform.plugin.bi.domain.support.MmtHomeMetrics;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
-import com.newzkl.platform.plugin.bi.model.dto.MmtHomeScope;
 import com.newzkl.platform.plugin.bi.model.dto.MmtHomeWindow;
 import com.newzkl.platform.plugin.bi.model.dto.MmtSpuBrief;
 import com.newzkl.platform.plugin.bi.model.dto.MmtStoreBrief;
@@ -43,13 +42,9 @@ public class MmtHomeRankDomainImpl implements MmtHomeRankDomain {
     private final MmtHomeCurrentValueApi currentValueApi;
 
     @Override
-    public List<MmtGoodsRankRes> goodsTop5(MmtHomeScope scope, MmtHomeWindow window) {
-        if (scope == null || CollUtil.isEmpty(scope.getChannelIds())) {
-            return new ArrayList<>();
-        }
+    public List<MmtGoodsRankRes> goodsTop5(MmtHomeWindow window) {
         Map<String, Object> filters = new HashMap<>();
         filters.put("event_type", BiEventType.ADMIN_GOODS_SOLD.name());
-        filters.put("channel_id", scope.getChannelIds());
         filters.put("member_order", true);
         QuerySupport query = new QuerySupport();
         query.addField("spu_id");
@@ -104,13 +99,9 @@ public class MmtHomeRankDomainImpl implements MmtHomeRankDomain {
     }
 
     @Override
-    public List<MmtStoreRankRes> storeTop5(MmtHomeScope scope, MmtHomeWindow window, Long currentAccountId) {
-        if (scope == null || CollUtil.isEmpty(scope.getStoreIds())) {
-            return new ArrayList<>();
-        }
+    public List<MmtStoreRankRes> storeTop5(MmtHomeWindow window, Long currentAccountId) {
         Map<String, Object> filters = new HashMap<>();
         filters.put("event_type", BiEventType.ADMIN_STORE_GOODS_SOLD.name());
-        filters.put("store_id", scope.getStoreIds());
         filters.put("member_order", true);
         QuerySupport query = new QuerySupport();
         query.addField("store_id");

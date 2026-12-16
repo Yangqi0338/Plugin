@@ -9,7 +9,6 @@ import com.newzkl.platform.plugin.bi.domain.service.MmtHomeMonthTrendDomain;
 import com.newzkl.platform.plugin.bi.domain.support.MmtHomeMetrics;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
-import com.newzkl.platform.plugin.bi.model.dto.MmtHomeScope;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeMonthTrendRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeMonthTrendRes.DayItem;
@@ -35,7 +34,7 @@ public class MmtHomeMonthTrendDomainImpl implements MmtHomeMonthTrendDomain {
     private final BiStatSumDomain statSumDomain;
 
     @Override
-    public MmtHomeMonthTrendRes monthTrend(MmtHomeScope scope, LocalDateTime now) {
+    public MmtHomeMonthTrendRes monthTrend(LocalDateTime now) {
         LocalDate today = now.toLocalDate();
         LocalDate currentStart = today.withDayOfMonth(1);
         YearMonth previousMonth = YearMonth.from(today).minusMonths(1);
@@ -46,10 +45,8 @@ public class MmtHomeMonthTrendDomainImpl implements MmtHomeMonthTrendDomain {
         Map<LocalDate, Money> previousSettlement = initializeMoneyDays(previousStart, previousEnd);
         Map<LocalDate, Integer> currentOrders = initializeCountDays(currentStart, today);
         Map<LocalDate, Integer> previousOrders = initializeCountDays(previousStart, previousEnd);
-        if (scope != null && !scope.isEmpty()) {
-            loadSettlement(scope, previousStart, today, now, currentSettlement, previousSettlement);
-            loadSalesOrders(previousStart, today, now, currentOrders, previousOrders);
-        }
+        loadSettlement(previousStart, now, currentSettlement, previousSettlement);
+        loadSalesOrders(previousStart, today, now, currentOrders, previousOrders);
 
         MmtHomeMonthTrendRes res = new MmtHomeMonthTrendRes();
         res.setCurrentDays(toDayItems(currentStart, today, currentSettlement, currentOrders));
@@ -71,15 +68,11 @@ public class MmtHomeMonthTrendDomainImpl implements MmtHomeMonthTrendDomain {
         return res;
     }
 
-    private void loadSettlement(MmtHomeScope scope, LocalDate previousStart, LocalDate today,
-                                LocalDateTime now, Map<LocalDate, Money> currentSettlement,
+    private void loadSettlement(LocalDate previousStart, LocalDateTime now,
+                                Map<LocalDate, Money> currentSettlement,
                                 Map<LocalDate, Money> previousSettlement) {
-        if (scope == null || CollUtil.isEmpty(scope.getChannelIds())) {
-            return;
-        }
         Map<String, Object> filters = new HashMap<>();
         filters.put("event_type", BiEventType.CHANNEL_INCOME.name());
-        filters.put("user_id", scope.getChannelIds());
         filters.put("member_order", true);
         QuerySupport query = new QuerySupport();
         query.addField("DATE_FORMAT(event_time, '%Y-%m-%d') AS stat_date");
