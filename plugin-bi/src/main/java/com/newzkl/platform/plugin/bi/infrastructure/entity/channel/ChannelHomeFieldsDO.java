@@ -15,4 +15,6 @@ public abstract class ChannelHomeFieldsDO extends BIBaseDO {
     protected Integer orderCount;
     /** 收益 */
     protected Money income;
+    /** 是否会员订单 */
+    protected Boolean memberOrder;
 }

@@ -4,6 +4,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
@@ -85,6 +86,7 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
             entity.setSalesCount(countDelta);
             entity.setSupplyAmount(supplyAmount);
             entity.setPayAmount(payAmount);
+            entity.setMemberOrder(event.getOrderType() == OrderEnum.OrderType.MEMBER);
             // 明细键取 SKU 订单行主键(缺失时退化为 SKU 主键): 同单多行各占一行, 重投递仍按行挡住
             eventWriteDomain.write(entity, AccountEnum.Client.ADMIN, null, event.getOrderId(),
                     BiEventType.ADMIN_GOODS_SOLD, occurredAt, eventId + ":" + rowKey(item));
@@ -110,6 +112,8 @@ public class GoodsSalesEventDomainImpl implements GoodsSalesEventDomain {
         }
         StoreGoodsSalesDO entity = new StoreGoodsSalesDO();
         entity.setStoreId(storeId);
+        entity.setPayAmount(item.getGoodsAmount());
+        entity.setMemberOrder(event.getOrderType() == OrderEnum.OrderType.MEMBER);
         entity.setChannelId(event.getChannelId());
         entity.setSkuOrderId(item.getSkuOrderId());
         entity.setSpuId(item.getSpuId());

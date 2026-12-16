@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.bi.domain.service;
 
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 
 import java.time.LocalDateTime;
 
@@ -33,9 +34,10 @@ public interface ChannelEventDomain {
      * @param settleOrderNo 结算单据标识(订单号, 用于日志追溯)
      * @param accountId     归属渠道商账号
      * @param amount        分润金额
+     * @param orderType     订单类型，用于区分会员订单与渠道商采购单
      * @param occurredAt    业务真实发生时间(分润入账时刻), 为 null 时退化为消费时间并告警
      * @param eventId       事件ID(幂等键)
      */
     void onIncome(AccountEnum.Client client, Long orderId, String settleOrderNo, Long accountId, Money amount,
-                  LocalDateTime occurredAt, String eventId);
+                  OrderEnum.OrderType orderType, LocalDateTime occurredAt, String eventId);
 }

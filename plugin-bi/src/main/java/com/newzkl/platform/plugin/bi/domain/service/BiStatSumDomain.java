@@ -6,6 +6,7 @@ import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -125,4 +126,18 @@ public interface BiStatSumDomain {
      */
     <T extends BIBaseDO> BizCountMap sumAcrossTables(Class<T> entityClass, Map<String, Object> dimFilters,
                                                      DateTime startTime, DateTime endTime, QuerySupport query);
+
+    /**
+     * 按业务维度过滤后做显式时间边界跨表聚合
+     *
+     * @param entityClass 宽表实体
+     * @param dimFilters  维度列过滤
+     * @param startTime   实时表事件时间下界(含), null 不限
+     * @param endTime     实时表事件时间上界(含), null 不限
+     * @param query       字段/分组/排序声明
+     * @return 聚合结果, 无数据返回 null
+     */
+    <T extends BIBaseDO> BizCountMap sumAcrossTablesByTime(Class<T> entityClass, Map<String, Object> dimFilters,
+                                                           LocalDateTime startTime, LocalDateTime endTime,
+                                                           QuerySupport query);
 }

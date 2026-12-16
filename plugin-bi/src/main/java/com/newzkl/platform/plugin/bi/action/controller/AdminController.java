@@ -5,6 +5,8 @@ import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
 import com.newzkl.platform.plugin.bi.application.service.BlockchainStatService;
+import com.newzkl.platform.plugin.bi.application.service.MmtHomeService;
+import com.newzkl.platform.plugin.bi.model.req.admin.MmtHomePeriodReq;
 import com.newzkl.platform.plugin.bi.model.req.learning.LearningVisitTrendReq;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
@@ -14,6 +16,10 @@ import com.newzkl.platform.plugin.bi.model.res.admin.HomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.HomeTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MmtGoodsRankRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeMonthTrendRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MmtStoreRankRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.VerifyQueryStatRes;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +42,8 @@ public class AdminController {
     private final AdminService biAppService;
 
     private final BlockchainStatService blockchainStatService;
+
+    private final MmtHomeService mmtHomeService;
 
     // ==================== 首页工作台 ====================
 
@@ -145,5 +153,53 @@ public class AdminController {
     public PlatformResult<List<LearningVisitTrendItemRes>> learningTrend(
             @RequestBody(required = false) LearningVisitTrendReq req) {
         return PlatformResult.success(biAppService.learningVisitTrend(req));
+    }
+
+    // ==================== MMT 小中台首页 ====================
+
+    /**
+     * MMT 首页经营数据
+     *
+     * @param req 统计周期，缺省今日
+     * @return 八项经营指标及环比
+     */
+    @PostMapping("/mmt/home/overview")
+    public PlatformResult<MmtHomeOverviewRes> mmtHomeOverview(
+            @RequestBody(required = false) MmtHomePeriodReq req) {
+        return PlatformResult.success(mmtHomeService.overview(req));
+    }
+
+    /**
+     * MMT 首页月度渠道商结算金额与销售订单趋势
+     *
+     * @return 本月及上月同期趋势
+     */
+    @PostMapping("/mmt/home/month-trend")
+    public PlatformResult<MmtHomeMonthTrendRes> mmtHomeMonthTrend() {
+        return PlatformResult.success(mmtHomeService.monthTrend());
+    }
+
+    /**
+     * MMT 首页商品销量 TOP5
+     *
+     * @param req 统计周期，缺省今日
+     * @return 商品排行
+     */
+    @PostMapping("/mmt/home/goods-top5")
+    public PlatformResult<List<MmtGoodsRankRes>> mmtHomeGoodsTop5(
+            @RequestBody(required = false) MmtHomePeriodReq req) {
+        return PlatformResult.success(mmtHomeService.goodsTop5(req));
+    }
+
+    /**
+     * MMT 首页店铺营业额 TOP5
+     *
+     * @param req 统计周期，缺省今日
+     * @return 店铺排行
+     */
+    @PostMapping("/mmt/home/store-top5")
+    public PlatformResult<List<MmtStoreRankRes>> mmtHomeStoreTop5(
+            @RequestBody(required = false) MmtHomePeriodReq req) {
+        return PlatformResult.success(mmtHomeService.storeTop5(req));
     }
 }
