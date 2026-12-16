@@ -188,8 +188,10 @@ public class GoodsApiImpl implements GoodsApi {
     @Override
     public List<ApiCategoryVO> categoryList(Long accountId, Long pid) {
         SpuCategoryQuery query = new SpuCategoryQuery();
-        query.setAccountId(accountId);
-        query.setPid(pid);
+        // 平台公共分类归属 0，渠道私有分类仅返回当前签名账号的数据。
+        ThrowsException.isNull(accountId, BaseErrorCode.NO_AUTH, "分类查询缺少渠道账号");
+        query.setAccountIdList(accountId == 0L ? List.of(0L) : List.of(0L, accountId));
+        query.setPid(pid != null && pid == 0L ? null : pid);
         List<SpuCategoryVO> list = spuCategoryService.categoryList(query);
         return TransferUtils.transfers(list, ApiCategoryVO.class);
     }
@@ -272,6 +274,7 @@ public class GoodsApiImpl implements GoodsApi {
         brand.setBrandId(dto.getId() != null ? String.valueOf(dto.getId()) : null);
         brand.setBrandName(dto.getName());
         brand.setLogo(dto.getLogo());
+        brand.setCategoryIdList(dto.getCategoryIdList());
         brand.setState(CommonEnum.YesOrNo.YES.getCode()); // 平台品牌默认启用
         return brand;
     }

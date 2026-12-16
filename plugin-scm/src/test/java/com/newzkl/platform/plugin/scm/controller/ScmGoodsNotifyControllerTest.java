@@ -16,6 +16,8 @@ import com.newzkl.platform.plugin.scm.filter.ScmNotifySignatureFilter;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
 import com.newzkl.platform.plugin.scm.service.ScmGoodsNotifyService;
 import org.junit.jupiter.api.BeforeEach;
+import com.newzkl.platform.plugin.scm.event.GoodsMetadataRefreshEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,6 +49,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 class ScmGoodsNotifyControllerTest {
 
+    @Mock private ApplicationEventPublisher events;
     @Mock private SpuRepository repository;
     @Mock private ThirdPartyGoodsRecordProcessor processor;
     @Mock private ThirdPartyGoodsDomain domain;
@@ -63,8 +66,33 @@ class ScmGoodsNotifyControllerTest {
         PlatformApiConfig config = new PlatformApiConfig();
         config.setAppId("test-app");
         config.setAppSecret("test-secret");
-        return MockMvcBuilders.standaloneSetup(new ScmGoodsNotifyController(target))
+        return MockMvcBuilders.standaloneSetup(new ScmGoodsNotifyController(target, events))
                 .addFilters(new ScmNotifySignatureFilter(config)).build();
+    }
+
+    @Test
+    void signedMetadataRefreshPublishesOnlyAnEvent() throws Exception {
+        String body = "{\"eventType\":\"GOODS_METADATA_REFRESH\"}";
+        send(body, body).andExpect(jsonPath("$.success").value(true));
+        verify(events).publishEvent(new GoodsMetadataRefreshEvent());
+        verifyNoInteractions(repository, processor, domain, gateway);
+    }
+
+    @Test
+    void failedListenerRejectsDeliveryForRetry() throws Exception {
+        String body = "{\"eventType\":\"GOODS_METADATA_REFRESH\"}";
+        org.mockito.Mockito.doThrow(new IllegalStateException()).when(events).publishEvent(new GoodsMetadataRefreshEvent());
+        send(body, body).andExpect(jsonPath("$.success").value(false));
+        verifyNoInteractions(repository, processor, domain, gateway);
+    }
+
+    @Test
+    void rejectsMixedOrUnsignedRefresh() throws Exception {
+        String body = "{\"eventType\":\"GOODS_METADATA_REFRESH\"}";
+        String mixed = "{\"eventType\":\"GOODS_METADATA_REFRESH\",\"spuId\":42}";
+        send("{}", body).andExpect(jsonPath("$.code").value(500)).andExpect(jsonPath("$.data").value(false));
+        send(mixed, mixed).andExpect(jsonPath("$.success").value(false));
+        verifyNoInteractions(events, repository, processor, domain, gateway);
     }
 
     @ParameterizedTest

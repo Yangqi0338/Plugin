@@ -34,6 +34,8 @@ import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
 import com.newzkl.platform.plugin.scm.application.service.SpuAuditService;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
+import com.newzkl.platform.plugin.scm.service.PlatformFreightTemplateService;
+import com.newzkl.platform.plugin.scm.service.PlatformCatalogService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -56,6 +58,8 @@ public class SpuAuditServiceImpl implements SpuAuditService, SpuAuditFacade {
     private final SpuRepository spuRepository;
     private final SpuDomain spuDomain;
     private final PlatformApiConfig apiConfig;
+    private final PlatformFreightTemplateService freightTemplates;
+    private final PlatformCatalogService catalog;
 
     @Override
     public Page<SpuAuditRes> pendingPage(SpuQuery query) {
@@ -198,6 +202,8 @@ public class SpuAuditServiceImpl implements SpuAuditService, SpuAuditFacade {
         ApiSpuVO spu = detail.getSpu();
         SpuDTO local = TransferUtils.transfer(spu, SpuDTO.class);
         local.setId(null);
+        catalog.bind(spu, local);
+        local.setFreightTemplateId(freightTemplates.localId(spu));
         local.setCode(null);
         local.setIdentity(AccountEnum.Identity.PLATFORM);
         local.setChannelType(SpuEnum.ChannelType.OUT);
@@ -220,9 +226,14 @@ public class SpuAuditServiceImpl implements SpuAuditService, SpuAuditFacade {
         Long localId = spuDomain.spuPreSave(local);
         SpuDTO update = new SpuDTO();
         update.setId(localId);
-        update.setState(SpuEnum.State.DOWN);
+        // 补建时 P 侧可能已真实下架，仅在最新快照仍在售时直接上架。
+        boolean onShelf = local.getOutState() == PalletGoodsEnum.OutState.ON_SHELF;
+        update.setState(onShelf ? SpuEnum.State.SALE : SpuEnum.State.DOWN);
         update.setAuditState(AuditEnum.State.SUCCESS);
         int rows = spuRepository.spuAuditStateEdit(update, List.of(AuditEnum.State.CUSTOM), true);
         ThrowsException.isTrue(rows != 1, SpuErrorCode.AUDIT_STATE);
+        if (onShelf) {
+            spuRepository.markFirstListTime(List.of(localId));
+        }
     }
 }

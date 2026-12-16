@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
@@ -22,11 +23,13 @@ import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.ddd.model.constant.OrderErrorCode;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
+import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
 import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
 import com.newzkl.platform.plugin.openapi.model.util.SignatureUtil;
 import com.newzkl.platform.plugin.openapi.platform.constant.OpenapiConstants;
+import com.newzkl.platform.plugin.openapi.platform.model.PendingSpuVO;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SupplierSpuEditReq;
@@ -92,7 +95,25 @@ public class PlatformGateway {
      */
     public Page<ApiSpuDetailVO> getSupplierPendingSpuPage(SpuPageReq req) {
         return execute(OpenapiConstants.SpuAPI.SUPPLIER_PENDING_PAGE_PATH, req, data ->
-                objectMapper.convertValue(data, new TypeReference<Page<ApiSpuDetailVO>>() { }));
+                objectMapper.convertValue(data, PendingPage.class));
+    }
+
+    /** 仅待审接口按扩展契约读取 spu，保持通用商品分页的类型和分页信息。 */
+    private static class PendingPage extends Page<ApiSpuDetailVO> {
+        @Override
+        @JsonDeserialize(contentAs = PendingDetail.class)
+        public PendingPage setRecords(List<ApiSpuDetailVO> records) {
+            super.setRecords(records);
+            return this;
+        }
+    }
+
+    private static class PendingDetail extends ApiSpuDetailVO {
+        @Override
+        @JsonDeserialize(as = PendingSpuVO.class)
+        public void setSpu(ApiSpuVO spu) {
+            super.setSpu(spu);
+        }
     }
 
     /**
@@ -198,6 +219,9 @@ public class PlatformGateway {
             b.setBrandId(m.path("brandId").asText(null));
             b.setBrandName(m.path("brandName").asText(null));
             b.setLogo(m.path("logo").asText(null));
+            if (m.path("categoryIdList").isArray()) {
+                b.setCategoryIdList(objectMapper.convertValue(m.get("categoryIdList"), new TypeReference<List<Long>>() {}));
+            }
             return b;
         });
     }
@@ -211,6 +235,9 @@ public class PlatformGateway {
             b.setBrandId(m.path("brandId").asText(null));
             b.setBrandName(m.path("brandName").asText(null));
             b.setLogo(m.path("logo").asText(null));
+            if (m.path("categoryIdList").isArray()) {
+                b.setCategoryIdList(objectMapper.convertValue(m.get("categoryIdList"), new TypeReference<List<Long>>() {}));
+            }
             return b;
         });
     }

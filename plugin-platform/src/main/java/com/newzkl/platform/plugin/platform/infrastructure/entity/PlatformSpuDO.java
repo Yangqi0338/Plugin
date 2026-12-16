@@ -3,7 +3,6 @@ package com.newzkl.platform.plugin.platform.infrastructure.entity;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.newzkl.platform.base.biz.tenant.infrastructure.tenant.TenantTable;
 import com.newzkl.platform.base.common.core.model.money.Money;
-import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -11,7 +10,7 @@ import lombok.EqualsAndHashCode;
  * SPU (总平台视角)
  *
  * <p>与 biz {@link com.newzkl.platform.base.biz.goods.infrastructure.entity.SpuDO} 共用 spu 表,
- * 追加总平台独有价格和复审信息。</p>
+ * 复审标记继承自商品表，平台价由总平台维护。</p>
  *
  * <p>价格层级：
  * <ul>
@@ -43,10 +42,4 @@ public class PlatformSpuDO extends com.newzkl.platform.base.biz.goods.infrastruc
      * @ext 授权市场须复审通过且平台价为正，自有专属渠道保留初审价格
      */
     private Money platformSalePrice;
-
-    /** 平台复审状态，独立于租户初审。 */
-    private AuditEnum.State platformAuditState;
-
-    /** 平台复审拒绝原因，不覆盖初审拒绝原因。 */
-    private String platformAuditReason;
 }

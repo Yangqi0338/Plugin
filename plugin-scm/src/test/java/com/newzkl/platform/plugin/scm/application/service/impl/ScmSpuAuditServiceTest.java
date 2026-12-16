@@ -1,23 +1,34 @@
 package com.newzkl.platform.plugin.scm.application.service.impl;
 
+import cn.hutool.http.HttpResponse;
+import cn.hutool.http.HttpUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.newzkl.platform.base.biz.goods.model.goods.query.SpuQuery;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.money.Money;
+import com.newzkl.platform.base.common.core.model.money.MoneyJsonDeserializer;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.goods.PalletGoodsEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
+import com.newzkl.platform.plugin.scm.service.PlatformFreightTemplateService;
+import com.newzkl.platform.plugin.scm.service.PlatformCatalogService;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -39,7 +50,70 @@ class ScmSpuAuditServiceTest {
     private final PlatformGateway gateway = mock(PlatformGateway.class);
     private final SpuRepository repository = mock(SpuRepository.class);
     private final SpuDomain domain = mock(SpuDomain.class);
-    private final SpuAuditServiceImpl service = new SpuAuditServiceImpl(gateway, repository, domain, new PlatformApiConfig());
+    private final PlatformFreightTemplateService freightTemplates = mock(PlatformFreightTemplateService.class);
+    private final SpuAuditServiceImpl service = new SpuAuditServiceImpl(gateway, repository, domain,
+            new PlatformApiConfig(), freightTemplates, mock(PlatformCatalogService.class));
+
+    @Test
+    void pendingHttpSnapshotPreservesSupplierTimesAndDistinctPricesInListAndDetail() {
+        PlatformGateway remote = new PlatformGateway();
+        PlatformApiConfig config = new PlatformApiConfig();
+        config.setBaseUrl("https://platform.invalid");
+        config.setAppId("test-app");
+        config.setAppSecret("test-secret");
+        ReflectionTestUtils.setField(remote, "apiConfig", config);
+        ReflectionTestUtils.setField(remote, "objectMapper", new ObjectMapper().findAndRegisterModules()
+                .registerModule(new SimpleModule().addDeserializer(Money.class, new MoneyJsonDeserializer())));
+        String url = config.getBaseUrl() + "/api/v1/spus/supplier/pending/page";
+        var outbound = spy(HttpUtil.createPost(url));
+        HttpResponse response = mock(HttpResponse.class);
+        when(response.isOk()).thenReturn(true);
+        when(response.body()).thenReturn("""
+                {"success":true,"data":{"total":1,"records":[{"spu":{
+                  "id":11,"accountId":37,"accountName":"供应商甲","industryName":"食品",
+                  "createTime":"2026-11-01T10:00:00","updateTime":"2026-11-02T10:00:00",
+                  "marketPrice":"31","marketPriceBegan":"31","marketPriceEnd":"39",
+                  "salePrice":"20","salePriceBegan":"20","salePriceEnd":"23",
+                  "supplierPriceBegan":"18","supplierPriceEnd":"19"},
+                  "skuList":[{"id":12,"spuId":11,"marketPrice":"39","salePrice":"23"}]}]}}
+                """);
+        doReturn(response).when(outbound).execute();
+        try (var http = mockStatic(HttpUtil.class)) {
+            http.when(() -> HttpUtil.createPost(url)).thenReturn(outbound);
+            var audit = new SpuAuditServiceImpl(remote, repository, domain, config, freightTemplates, mock(PlatformCatalogService.class));
+            var row = audit.pendingPage(new SpuQuery()).getRecords().getFirst();
+            var detail = audit.pendingDetail(11L);
+            assertEquals(LocalDateTime.of(2026, 11, 1, 10, 0), row.getCreateTime());
+            assertEquals(row.getCreateTime().plusDays(1), row.getUpdateTime());
+            assertEquals(row.getCreateTime(), detail.getCreateTime());
+            assertEquals(row.getUpdateTime(), detail.getUpdateTime());
+            assertEquals(Money.of("31"), row.getMarketPrice());
+            assertEquals(Money.of("20"), row.getSalePrice());
+            assertEquals(Money.of("18"), row.getSupplyPrice());
+            assertEquals(row.getMarketPrice(), detail.getMarketPrice());
+            assertEquals(row.getSalePrice(), detail.getSalePrice());
+            assertEquals(row.getSupplyPrice(), detail.getSupplyPrice());
+            for (var expand : List.of(row.getExpand(), detail.getExpand())) {
+                assertEquals("供应商甲", expand.getAccountName());
+                assertEquals(Money.of("31"), expand.getMarketPriceBegan());
+                assertEquals(Money.of("39"), expand.getMarketPriceEnd());
+                assertEquals(Money.of("20"), expand.getSalePriceBegan());
+                assertEquals(Money.of("23"), expand.getSalePriceEnd());
+                assertEquals(Money.of("18"), expand.getSupplierPriceBegan());
+                assertEquals(Money.of("19"), expand.getSupplierPriceEnd());
+            }
+            var mapper = new ObjectMapper().findAndRegisterModules();
+            for (var result : List.of(row, detail)) {
+                var output = mapper.valueToTree(result);
+                assertEquals("食品", output.path("industryName").asText());
+                assertEquals("供应商甲", output.path("accountName").asText());
+                assertEquals(mapper.valueToTree(Money.of("39")), output.path("marketPriceEnd"));
+                assertEquals(mapper.valueToTree(Money.of("23")), output.path("salePriceEnd"));
+            }
+            assertEquals(Money.of("39"), detail.getSkuList().getFirst().getMarketPrice());
+            assertEquals(Money.of("23"), detail.getSkuList().getFirst().getSalePrice());
+        }
+    }
 
     @Test
     void pagePreservesFiltersAndOriginalIds() {
@@ -79,6 +153,8 @@ class ScmSpuAuditServiceTest {
         when(gateway.approveSupplierSpu(SUPPLIER, SPU, PRICES)).thenReturn(true);
         when(repository.spuId(SpuEnum.ChannelType.OUT, SPU.toString(), PlatformTypeEnum.LE_TAI)).thenReturn(null);
         ApiSpuDetailVO approved = detail();
+        approved.getSpu().setFreightTemplateId(999L);
+        when(freightTemplates.localId(approved.getSpu())).thenReturn(81L);
         approved.getSkuList().getFirst().setSalePrice(Money.of("16.00"));
         when(gateway.getSpuDetail(SPU)).thenReturn(approved);
         prepareImport();
@@ -93,6 +169,7 @@ class ScmSpuAuditServiceTest {
         order.verify(domain).spuPreSave(captured.capture());
         SpuDTO local = captured.getValue();
         assertNull(local.getId());
+        assertEquals(81L, local.getFreightTemplateId());
         assertEquals(SpuEnum.ChannelType.OUT, local.getChannelType());
         assertEquals(PlatformTypeEnum.LE_TAI, local.getPlatformType());
         assertEquals(SPU.toString(), local.getOutSpuId());
@@ -107,10 +184,30 @@ class ScmSpuAuditServiceTest {
     }
 
     @Test
+    void approvedOnShelfSpuIsImmediatelySaleableWithoutWaitingForNotification() {
+        when(gateway.getSupplierPendingSpuPage(any())).thenReturn(page(detail()));
+        when(gateway.approveSupplierSpu(SUPPLIER, SPU, PRICES)).thenReturn(true);
+        ApiSpuDetailVO approved = detail();
+        approved.getSpu().setSaleState(CommonEnum.YesOrNo.YES);
+        when(gateway.getSpuDetail(SPU)).thenReturn(approved);
+        when(repository.spuId(SpuEnum.ChannelType.OUT, SPU.toString(), PlatformTypeEnum.LE_TAI)).thenReturn(null);
+        prepareImport();
+
+        service.approveSupplierSpu(SPU, null, PRICES);
+
+        verify(domain).spuPreSave(argThat(local -> local.getOutState() == PalletGoodsEnum.OutState.ON_SHELF));
+        verify(repository).spuAuditStateEdit(argThat(update -> update.getId() == 71L
+                && update.getState() == SpuEnum.State.SALE && update.getAuditState() == AuditEnum.State.SUCCESS),
+                eq(List.of(AuditEnum.State.CUSTOM)), eq(true));
+        verify(repository).markFirstListTime(List.of(71L));
+    }
+
+    @Test
     void retryAfterRemoteSuccessOnlyRebuildsMissingLocalProduct() {
         when(gateway.getSupplierPendingSpuPage(any())).thenReturn(new Page<>());
         ApiSpuDetailVO selected = detail();
         selected.setChoose(true);
+        selected.getSpu().setSaleState(CommonEnum.YesOrNo.NO);
         when(gateway.getSpuDetail(SPU)).thenReturn(selected);
         when(repository.spuId(SpuEnum.ChannelType.OUT, SPU.toString(), PlatformTypeEnum.LE_TAI)).thenReturn(null, 71L);
         when(domain.spuPreSave(any())).thenReturn(71L);
@@ -122,6 +219,9 @@ class ScmSpuAuditServiceTest {
         verify(gateway, never()).approveSupplierSpu(any(), any(), any());
         verify(gateway, never()).createZeroProfitStoreGoods(any(), any());
         verify(domain).spuPreSave(any());
+        verify(repository).spuAuditStateEdit(argThat(update -> update.getState() == SpuEnum.State.DOWN),
+                eq(List.of(AuditEnum.State.CUSTOM)), eq(true));
+        verify(repository, never()).markFirstListTime(any());
     }
 
     @Test

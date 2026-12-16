@@ -19,7 +19,6 @@ import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPageReq;
 import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPassReq;
-import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditRejectReq;
 import com.newzkl.platform.plugin.platform.model.res.PlatformSpuAuditRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -43,10 +42,10 @@ public class PlatformSpuAuditService {
     private final GoodsQueryService goodsQueryService;
 
     /**
-     * 平台待审核 SPU 分页
+     * 平台 SPU 复审分页，未指定审核标记时默认待审
      *
      * @param request          分页条件
-     * @return 待审核分页
+     * @return 复审分页
      */
     public Page<PlatformSpuAuditRes> pendingPage(PlatformSpuAuditPageReq request) {
         if (request.getPageNo() == null || request.getPageNo() < 1
@@ -55,13 +54,18 @@ public class PlatformSpuAuditService {
         }
         return TenantContext.callIgnore(() -> {
             LambdaQueryWrapper<PlatformSpuDO> wrapper = new LambdaQueryWrapper<PlatformSpuDO>()
-                    .eq(PlatformSpuDO::getAuditState, AuditEnum.State.SUCCESS)
-                    .eq(PlatformSpuDO::getPlatformAuditState, AuditEnum.State.AUDITING);
+                    .eq(PlatformSpuDO::getAuditState, AuditEnum.State.SUCCESS);
             if (StrUtil.isNotBlank(request.getName())) {
                 wrapper.like(PlatformSpuDO::getName, request.getName());
             }
             if (request.getCategoryId() != null) {
                 wrapper.eq(PlatformSpuDO::getCategoryId, request.getCategoryId());
+            }
+            if (request.getPlatformAuditFlag() == CommonEnum.YesOrNo.YES) {
+                wrapper.eq(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES);
+            } else {
+                wrapper.and(p -> p.eq(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.NO)
+                        .or().isNull(PlatformSpuDO::getPlatformAuditFlag));
             }
             wrapper.orderByDesc(PlatformSpuDO::getCreateTime);
             Page<PlatformSpuDO> source = platformSpuDAO.selectPage(
@@ -98,25 +102,16 @@ public class PlatformSpuAuditService {
             updateReview(pendingReview(request.getSpuId())
                     .and(p -> p.isNull(PlatformSpuDO::getSalePrice).or().le(PlatformSpuDO::getSalePrice, platformPrice))
                     .set(PlatformSpuDO::getPlatformSalePrice, platformPrice)
-                    .set(PlatformSpuDO::getPlatformAuditState, AuditEnum.State.SUCCESS)
-                    .set(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES)
-                    .set(PlatformSpuDO::getPlatformAuditReason, null));
+                    .set(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES));
         });
-    }
-
-    /** 复审拒绝不改变初审结果、上架状态和商品位。 */
-    public void reject(PlatformSpuAuditRejectReq request) {
-        TenantContext.runIgnore(() -> updateReview(pendingReview(request.getSpuId())
-                .set(PlatformSpuDO::getPlatformAuditState, AuditEnum.State.FAIL)
-                .set(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.NO)
-                .set(PlatformSpuDO::getPlatformAuditReason, request.getReason())));
     }
 
     private LambdaUpdateWrapper<PlatformSpuDO> pendingReview(Long spuId) {
         return new LambdaUpdateWrapper<PlatformSpuDO>()
                 .eq(PlatformSpuDO::getId, spuId)
                 .eq(PlatformSpuDO::getAuditState, AuditEnum.State.SUCCESS)
-                .eq(PlatformSpuDO::getPlatformAuditState, AuditEnum.State.AUDITING);
+                .and(p -> p.eq(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.NO)
+                        .or().isNull(PlatformSpuDO::getPlatformAuditFlag));
     }
 
     private void updateReview(LambdaUpdateWrapper<PlatformSpuDO> update) {

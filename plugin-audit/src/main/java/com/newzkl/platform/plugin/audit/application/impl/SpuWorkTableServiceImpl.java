@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
+import com.newzkl.platform.base.biz.goods.model.goods.event.SpuSaleChangedByWorkTable;
+import org.springframework.context.ApplicationEventPublisher;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
@@ -47,6 +49,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
     private final SpuWorkTableDomain spuWorkTableDomain;
     private final SpuDomain spuDomain;
     private final StoreGoodsDomain storeGoodsDomain;
+    private final ApplicationEventPublisher events;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -59,6 +62,11 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
         execute(current, skuSalePrice);
         // 变更成功后更新工单状态并落审核价快照
         spuWorkTableDomain.markPass(workTableId, skuSalePrice);
+        // 复审覆盖 SKU 和销售规格的增删改，下架仍沿用原有涨价判断。
+        if (current.getOperateTarget() == SpuEnum.OperateTarget.SKU_BASE
+                || current.getOperateTarget() == SpuEnum.OperateTarget.SALE_ATTRIBUTE) {
+            events.publishEvent(new SpuSaleChangedByWorkTable(current.getSpuEditInfo().getId()));
+        }
     }
 
     @Override

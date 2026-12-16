@@ -108,6 +108,7 @@ public final class OpenApiPaths {
     public static final class ScmNotify {
         public static final String BASE = "/scm/notify";
         public static final String GOODS = "/goods";
+        public static final String GOODS_METADATA_REFRESH = "GOODS_METADATA_REFRESH";
         public static final String ORDER = "/order";
         public static final String REFUND = "/refund";
 

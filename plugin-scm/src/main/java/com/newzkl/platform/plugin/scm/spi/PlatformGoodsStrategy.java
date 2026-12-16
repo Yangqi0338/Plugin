@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.scm.spi;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
+import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.domain.spi.ThirdPartyGoodsStrategy;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
@@ -13,7 +14,7 @@ import com.newzkl.platform.base.biz.goods.model.pallet.*;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
-import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
+import com.newzkl.platform.base.common.ddd.utils.BizUtil;
 import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSkuVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
@@ -26,6 +27,8 @@ import com.newzkl.platform.plugin.openapi.action.cmd.GoodsCmd;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
 import com.newzkl.platform.plugin.scm.config.PlatformApiConfig;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
+import com.newzkl.platform.plugin.scm.service.PlatformFreightTemplateService;
+import com.newzkl.platform.plugin.scm.service.PlatformCatalogService;
 import com.newzkl.platform.plugin.scm.service.PalletGoodsService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -61,7 +64,25 @@ public class PlatformGoodsStrategy implements ThirdPartyGoodsStrategy {
 
     @Override
     public List<ApiCategoryVO> palletCategoryList(PalletCategoryQuery query) {
-        return TransferUtils.transfers(getCategoryList(), ApiCategoryVO.class);
+        Long pid = query.getPid();
+        List<ApiCategoryVO> categories = loadCategories(pid);
+        return pid == null || pid == 0L ? BizUtil.listToTree(categories) : categories;
+    }
+
+    @Autowired
+    private PlatformFreightTemplateService freightTemplates;
+
+    @Autowired
+    private PlatformCatalogService catalog;
+
+    @Override
+    public void bindLocalReferences(SpuDTO local) {
+        Long sourceId = Long.valueOf(local.getOutSpuId());
+        ApiSpuDetailVO detail = platformGateway.getSpuDetail(sourceId);
+        ThrowsException.isTrue(detail == null || detail.getSpu() == null || !sourceId.equals(detail.getSpu().getId()),
+                SpuErrorCode.THIRD_PARTY_DATA_UNAVAILABLE);
+        catalog.bind(detail.getSpu(), local);
+        local.setFreightTemplateId(freightTemplates.localId(detail.getSpu()));
     }
 
     @Override
@@ -128,18 +149,25 @@ public class PlatformGoodsStrategy implements ThirdPartyGoodsStrategy {
 
     @Override
     public List<PalletCategory> getCategoryList() {
-        try {
-            GoodsCmd.CategoryListReq req = new GoodsCmd.CategoryListReq();
-            req.setPid(0L);
-            List<ApiCategoryVO> list = platformGateway.getCategoryList(req);
-            if (CollUtil.isEmpty(list)) {
-                return new ArrayList<>();
-            }
-            return TransferUtils.transfers(list, PalletCategory.class);
-        } catch (Exception e) {
-            log.error("查询平台类目列表失败", e);
-            return new ArrayList<>();
+        return loadCategories(0L).stream().map(category -> {
+            PalletCategory item = new PalletCategory();
+            item.setCategoryId(category.getId().toString());
+            item.setCategoryName(category.getName());
+            item.setParentId(category.getPid().toString());
+            return item;
+        }).toList();
+    }
+
+    private List<ApiCategoryVO> loadCategories(Long pid) {
+        GoodsCmd.CategoryListReq req = new GoodsCmd.CategoryListReq();
+        req.setPid(pid == null ? 0L : pid);
+        List<ApiCategoryVO> categories = platformGateway.getCategoryList(req);
+        if (CollUtil.isEmpty(categories)) {
+            return List.of();
         }
+        // 历史根分类的父 ID 可能为空，统一为分类树使用的虚拟根。
+        categories.stream().filter(item -> item.getPid() == null).forEach(item -> item.setPid(0L));
+        return categories;
     }
 
     @Override

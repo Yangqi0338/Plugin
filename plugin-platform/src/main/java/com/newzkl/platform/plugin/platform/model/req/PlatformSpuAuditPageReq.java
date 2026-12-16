@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.platform.model.req;
 
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.ddd.model.query.PageQuery;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -22,4 +23,7 @@ public class PlatformSpuAuditPageReq extends PageQuery {
      * 分类 ID
      */
     private Long categoryId;
+
+    /** 初审通过后，1 查已复审，0 或未传查待复审（含历史 NULL）。 */
+    private CommonEnum.YesOrNo platformAuditFlag;
 }
