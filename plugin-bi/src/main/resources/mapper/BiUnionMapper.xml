@@ -22,6 +22,21 @@
                         AND ${column} = #{value}
                     </foreach>
                 </if>
+                <if test="inFilters != null">
+                    <foreach collection="inFilters" index="column" item="values">
+                        <choose>
+                            <when test="values == null or values.size() == 0">
+                                AND 1 = 0
+                            </when>
+                            <otherwise>
+                                AND ${column} IN
+                                <foreach collection="values" item="v" open="(" separator="," close=")">
+                                    #{v}
+                                </foreach>
+                            </otherwise>
+                        </choose>
+                    </foreach>
+                </if>
                 <if test="fromTime != null">AND event_time &gt;= #{fromTime}</if>
                 <if test="toTime != null">AND event_time &lt;= #{toTime}</if>
             </where>
@@ -31,6 +46,21 @@
                 <if test="dimFilters != null">
                     <foreach collection="dimFilters" index="column" item="value">
                         AND ${column} = #{value}
+                    </foreach>
+                </if>
+                <if test="inFilters != null">
+                    <foreach collection="inFilters" index="column" item="values">
+                        <choose>
+                            <when test="values == null or values.size() == 0">
+                                AND 1 = 0
+                            </when>
+                            <otherwise>
+                                AND ${column} IN
+                                <foreach collection="values" item="v" open="(" separator="," close=")">
+                                    #{v}
+                                </foreach>
+                            </otherwise>
+                        </choose>
                     </foreach>
                 </if>
                 <if test="fromDate != null">AND biz_date &gt;= #{fromDate}</if>

@@ -23,4 +23,6 @@ public abstract class OverviewFieldsDO extends BIBaseDO {
     protected Integer evidenceCount;
     /** 新增商品数 */
     protected Integer newGoodsCount;
+    /** 新增门店数 */
+    protected Integer newStoreCount;
 }

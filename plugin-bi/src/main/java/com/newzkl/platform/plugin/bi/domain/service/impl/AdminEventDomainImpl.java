@@ -4,6 +4,7 @@ import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.biz.ai.model.enums.AiEnum;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
 import com.newzkl.platform.plugin.bi.domain.service.AdminEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.*;
@@ -46,7 +47,7 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         log.info("[BI] 商品订单支付: orderId={}, payAmount={}", orderId, amount);
     }
 
-    /** 订单创建(下单): OverviewDO.gmv+amount + orderCount+1 + MonthSummaryDO 同口径累计 + TradeDO.amount(近7日交易趋势) */
+    /** 会员订单正式提交: OverviewDO.gmv+amount + orderCount+1 + MonthSummaryDO 同口径累计 + TradeDO.amount(近7日交易趋势) */
     @Override
     public void onOrderCreated(AccountEnum.Client client, Long orderId, Money amount,
                                LocalDateTime occurredAt, String eventId) {
@@ -70,13 +71,35 @@ public class AdminEventDomainImpl implements AdminEventDomain {
 
     /** 退款通过: MonthSummaryDO.refundAmount+refundAmount(本月退款金额) */
     @Override
-    public void onRefundPass(AccountEnum.Client client, Long refundId, Long userId, Money refundAmount,
-                             LocalDateTime occurredAt, String eventId) {
+    public void onRefundPass(AccountEnum.Client client, Long refundId, Long originalOrderId, Money refundAmount,
+                             OrderEnum.OrderType orderType, LocalDateTime occurredAt, String eventId) {
+        if (refundId == null || refundAmount == null) {
+            log.warn("[BI] 退款通过事件缺少售后单或金额, 跳过: refundId={}, amount={}", refundId, refundAmount);
+            return;
+        }
+        if (originalOrderId == null) {
+            log.warn("[BI] 退款通过事件缺少原交易主单, 金额保留但退款订单数无法归属: refundId={}", refundId);
+        }
         // 本月累计: 退款通过时 +refundAmount
         MonthSummaryDO month = new MonthSummaryDO();
         month.setRefundAmount(refundAmount);
-        eventWriteDomain.write(month, client, userId, refundId, BiEventType.ORDER_REFUND, occurredAt, eventId);
+        month.setOriginalOrderId(originalOrderId);
+        month.setMemberOrder(orderType == OrderEnum.OrderType.MEMBER);
+        eventWriteDomain.write(month, client, null, refundId, BiEventType.ORDER_REFUND, occurredAt, eventId);
         log.info("[BI] 退款通过: refundId={}, 金额 {}, 本月退款金额+{}", refundId, refundAmount, refundAmount);
+    }
+
+    /** 门店开业: OverviewDO.newStoreCount+1，按门店主键去重累计历史存量 */
+    @Override
+    public void onStoreOpened(AccountEnum.Client client, Long storeId, LocalDateTime occurredAt, String eventId) {
+        if (storeId == null) {
+            log.warn("[BI] 门店开业事件缺少门店主键, 跳过");
+            return;
+        }
+        OverviewDO overview = new OverviewDO();
+        overview.setNewStoreCount(1);
+        eventWriteDomain.write(overview, client, null, storeId, BiEventType.STORE_ENTER, occurredAt, eventId);
+        log.info("[BI] 门店开业: storeId={}, newStoreCount+1", storeId);
     }
 
     // ==================== 待接入 tag ====================
