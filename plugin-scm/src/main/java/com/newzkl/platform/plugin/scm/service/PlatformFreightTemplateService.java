@@ -2,17 +2,13 @@ package com.newzkl.platform.plugin.scm.service;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.newzkl.platform.base.biz.goods.infrastructure.dao.SpuDAO;
-import com.newzkl.platform.base.biz.goods.infrastructure.entity.SpuDO;
-import com.newzkl.platform.base.biz.order.infrastructure.dao.FreightTemplateDAO;
-import com.newzkl.platform.base.biz.order.infrastructure.entity.FreightTemplateDO;
+import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
+import com.newzkl.platform.base.biz.order.domain.freight.repository.FreightTemplateRepository;
+import com.newzkl.platform.base.biz.order.domain.freight.repository.FreightTemplateRepository.PlatformTemplate;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
-import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuVO;
 import com.newzkl.platform.base.common.ddd.model.constant.SpuErrorCode;
-import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
 import com.newzkl.platform.base.common.ddd.model.vo.FreightTemplateInfo;
 import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
@@ -34,8 +30,8 @@ public class PlatformFreightTemplateService {
 
     private static final int BATCH_SIZE = 100;
 
-    private final FreightTemplateDAO templates;
-    private final SpuDAO spus;
+    private final FreightTemplateRepository templates;
+    private final SpuRepository spus;
     private final PlatformGateway gateway;
 
     /** 未配置模板时不绑定，已配置时只返回本地生成的主键。 */
@@ -45,17 +41,17 @@ public class PlatformFreightTemplateService {
         if (sourceId == null) {
             return null;
         }
-        FreightTemplateDO local = snapshot(spu);
-        FreightTemplateDO existing = templates.findPlatformTemplate(sourceId, false);
+        FreightTemplateInfo local = snapshot(spu);
+        PlatformTemplate existing = templates.findPlatformTemplate(sourceId, false);
         if (existing != null) {
             return refresh(existing, local);
         }
         try {
-            int rows = templates.insert(local);
-            ThrowsException.isTrue(rows != 1 || local.getId() == null, SpuErrorCode.THIRD_PARTY_DATA_UNAVAILABLE);
-            return local.getId();
+            Long id = templates.insertPlatformTemplate(sourceId, local);
+            ThrowsException.isTrue(id == null, SpuErrorCode.THIRD_PARTY_DATA_UNAVAILABLE);
+            return id;
         } catch (DuplicateKeyException conflict) {
-            FreightTemplateDO winner = templates.findPlatformTemplate(sourceId, true);
+            PlatformTemplate winner = templates.findPlatformTemplate(sourceId, true);
             if (winner == null) {
                 throw conflict;
             }
@@ -67,10 +63,7 @@ public class PlatformFreightTemplateService {
     public void reconcile() {
         long cursor = 0L;
         while (true) {
-            List<FreightTemplateDO> batch = templates.selectList(Wrappers.<FreightTemplateDO>lambdaQuery()
-                    .isNotNull(FreightTemplateDO::getPlatformTemplateId)
-                    .gt(FreightTemplateDO::getId, cursor)
-                    .orderByAsc(FreightTemplateDO::getId).last("LIMIT " + BATCH_SIZE));
+            List<PlatformTemplate> batch = templates.listPlatformTemplatesAfter(cursor, BATCH_SIZE);
             if (batch.isEmpty()) {
                 return;
             }
@@ -78,21 +71,15 @@ public class PlatformFreightTemplateService {
             if (batch.size() < BATCH_SIZE) {
                 return;
             }
-            cursor = batch.getLast().getId();
+            cursor = batch.getLast().id();
         }
     }
 
-    private void reconcileBatch(List<FreightTemplateDO> batch) {
-        var pending = new HashMap<Long, FreightTemplateDO>();
-        batch.forEach(template -> pending.put(template.getId(), template));
-        List<SpuDO> products = spus.selectList(Wrappers.<SpuDO>lambdaQuery()
-                .select(SpuDO::getFreightTemplateId, SpuDO::getOutSpuId)
-                .eq(SpuDO::getChannelType, SpuEnum.ChannelType.OUT)
-                .eq(SpuDO::getPlatformType, PlatformTypeEnum.LE_TAI)
-                .in(SpuDO::getFreightTemplateId, pending.keySet())
-                .isNotNull(SpuDO::getOutSpuId));
-        for (SpuDO product : products) {
-            FreightTemplateDO template = pending.get(product.getFreightTemplateId());
+    private void reconcileBatch(List<PlatformTemplate> batch) {
+        var pending = new HashMap<Long, PlatformTemplate>();
+        batch.forEach(template -> pending.put(template.id(), template));
+        for (var product : spus.listByFreightTemplateIds(pending.keySet(), PlatformTypeEnum.LE_TAI)) {
+            PlatformTemplate template = pending.get(product.getFreightTemplateId());
             if (template == null) {
                 continue;
             }
@@ -104,39 +91,27 @@ public class PlatformFreightTemplateService {
                     continue;
                 }
                 ApiSpuVO spu = detail.getSpu();
-                if (!outId.equals(spu.getId()) || !template.getPlatformTemplateId().equals(spu.getFreightTemplateId())) {
+                if (!outId.equals(spu.getId()) || !template.sourceId().equals(spu.getFreightTemplateId())) {
                     continue;
                 }
                 refresh(template, snapshot(spu));
-                pending.remove(template.getId());
+                pending.remove(template.id());
             } catch (RuntimeException ex) {
                 log.warn("运费模板校对失败，继续尝试其他关联商品 templateId={} outSpuId={}",
-                        template.getId(), product.getOutSpuId(), ex);
+                        template.id(), product.getOutSpuId(), ex);
             }
         }
     }
 
-    private Long refresh(FreightTemplateDO existing, FreightTemplateDO latest) {
-        if (TransferUtils.transfer(existing, FreightTemplateInfo.class)
-                .equals(TransferUtils.transfer(latest, FreightTemplateInfo.class))) {
-            return existing.getId();
+    private Long refresh(PlatformTemplate existing, FreightTemplateInfo latest) {
+        if (!existing.rules().equals(latest)) {
+            ThrowsException.isFalse(templates.replacePlatformRules(existing.id(), existing.sourceId(), latest),
+                    SpuErrorCode.THIRD_PARTY_DATA_UNAVAILABLE);
         }
-        // 并发插入失败后实体可能已分配主键。只更新原副本，JSON 非空值走实体序列化，已移除的规则显式清空。
-        latest.setId(null);
-        var update = Wrappers.<FreightTemplateDO>lambdaUpdate()
-                .eq(FreightTemplateDO::getId, existing.getId())
-                .eq(FreightTemplateDO::getPlatformTemplateId, latest.getPlatformTemplateId())
-                .set(latest.getPricingManner() == null, FreightTemplateDO::getPricingManner, null)
-                .set(latest.getIsGroupCalculate() == null, FreightTemplateDO::getIsGroupCalculate, null)
-                .set(latest.getIsDefault() == null, FreightTemplateDO::getIsDefault, null)
-                .set(latest.getIsFreePostCondition() == null, FreightTemplateDO::getIsFreePostCondition, null)
-                .set(latest.getFreePostCondition() == null, FreightTemplateDO::getFreePostCondition, null)
-                .set(latest.getRegionSpec() == null, FreightTemplateDO::getRegionSpec, null);
-        ThrowsException.isTrue(templates.update(latest, update) != 1, SpuErrorCode.THIRD_PARTY_DATA_UNAVAILABLE);
-        return existing.getId();
+        return existing.id();
     }
 
-    private FreightTemplateDO snapshot(ApiSpuVO spu) {
+    private FreightTemplateInfo snapshot(ApiSpuVO spu) {
         Long sourceId = spu.getFreightTemplateId();
         FreightTemplateInfo info = spu.getFreightTemplate();
         ThrowsException.isTrue(sourceId <= 0 || info == null || StrUtil.isBlank(info.getName())
@@ -145,8 +120,6 @@ public class PlatformFreightTemplateService {
                 || (info.getIsFreePostCondition() == CommonEnum.YesOrNo.YES && (info.getFreePostCondition() == null
                 || info.getFreePostCondition().getType() == null || info.getFreePostCondition().getValue() == null)),
                 SpuErrorCode.THIRD_PARTY_DATA_UNAVAILABLE);
-        FreightTemplateDO local = TransferUtils.transfer(info, FreightTemplateDO.class);
-        local.setPlatformTemplateId(sourceId);
-        return local;
+        return info;
     }
 }

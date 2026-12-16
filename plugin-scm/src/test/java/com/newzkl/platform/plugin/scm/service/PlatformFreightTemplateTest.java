@@ -5,9 +5,12 @@ import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.newzkl.platform.base.biz.goods.infrastructure.adapt.repository.SpuRepositoryImpl;
+import com.newzkl.platform.base.biz.goods.infrastructure.dao.SkuDAO;
 import com.newzkl.platform.base.biz.goods.infrastructure.dao.SpuDAO;
 import com.newzkl.platform.base.biz.goods.infrastructure.entity.SpuDO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuExpandVO;
+import com.newzkl.platform.base.biz.order.infrastructure.adapt.repository.freight.FreightTemplateRepositoryImpl;
 import com.newzkl.platform.base.biz.order.infrastructure.dao.FreightTemplateDAO;
 import com.newzkl.platform.base.biz.order.infrastructure.entity.FreightTemplateDO;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
@@ -39,7 +42,8 @@ class PlatformFreightTemplateTest {
     private final FreightTemplateDAO dao = mock(FreightTemplateDAO.class);
     private final SpuDAO spus = mock(SpuDAO.class);
     private final PlatformGateway gateway = mock(PlatformGateway.class);
-    private final PlatformFreightTemplateService service = new PlatformFreightTemplateService(dao, spus, gateway);
+    private final PlatformFreightTemplateService service = new PlatformFreightTemplateService(
+            new FreightTemplateRepositoryImpl(dao), new SpuRepositoryImpl(spus, mock(SkuDAO.class)), gateway);
 
     @BeforeAll
     static void initTableInfo() {

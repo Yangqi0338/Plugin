@@ -1,11 +1,10 @@
 package com.newzkl.platform.plugin.scm.service;
 
 import cn.hutool.core.util.StrUtil;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.newzkl.platform.base.biz.goods.infrastructure.dao.BrandDAO;
-import com.newzkl.platform.base.biz.goods.infrastructure.dao.SpuCategoryDAO;
-import com.newzkl.platform.base.biz.goods.infrastructure.entity.BrandDO;
-import com.newzkl.platform.base.biz.goods.infrastructure.entity.SpuCategoryDO;
+import com.newzkl.platform.base.biz.goods.domain.brand.repository.BrandRepository;
+import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuCategoryRepository;
+import com.newzkl.platform.base.biz.goods.model.goods.entity.BrandDTO;
+import com.newzkl.platform.base.biz.goods.model.goods.vo.brand.SpuCategoryVO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.spu.SpuDTO;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum.YesOrNo;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
@@ -17,7 +16,6 @@ import com.newzkl.platform.plugin.scm.gateway.PlatformGateway;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 
 import java.util.HashSet;
 import java.util.List;
@@ -31,9 +29,11 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class PlatformCatalogService {
+    private static final Long SYNC_CREATOR_ID = 0L;
+
     private final PlatformGateway gateway;
-    private final SpuCategoryDAO categories;
-    private final BrandDAO brands;
+    private final SpuCategoryRepository categories;
+    private final BrandRepository brands;
 
     /** 初审和选品均以渠道回查的商品为准，和本地建品共用事务。 */
     @Transactional(rollbackFor = Exception.class)
@@ -41,10 +41,10 @@ public class PlatformCatalogService {
         Long categoryId = source.getCategoryId();
         Long brandId = source.getBrandId();
         require((categoryId == null || categoryId >= 0) && (brandId == null || brandId >= 0));
-        var category = categoryId == null || categoryId == 0 ? null : categories.selectById(categoryId);
-        var brand = brandId == null || brandId == 0 ? null : brands.selectById(brandId);
-        require(category == null || Boolean.TRUE.equals(category.getPlatformMirror()));
-        require(brand == null || Boolean.TRUE.equals(brand.getPlatformMirror()));
+        var category = categoryId == null || categoryId == 0 ? null : categories.category(categoryId);
+        var brand = brandId == null || brandId == 0 ? null : brands.brandById(brandId);
+        require(category == null || SYNC_CREATOR_ID.equals(category.getCreatorId()));
+        require(brand == null || SYNC_CREATOR_ID.equals(brand.getCreatorId()));
         boolean missingCategory = categoryId != null && categoryId > 0 && category == null;
         boolean missingBrand = brandId != null && brandId > 0 && brand == null;
         if (missingCategory || missingBrand) {
@@ -70,14 +70,13 @@ public class PlatformCatalogService {
             require(node != null && node.getId() != null && node.getId() > 0 && StrUtil.isNotBlank(node.getName()));
             require(nodes.put(node.getId(), node) == null);
         }
-        var existing = categories.selectList(Wrappers.<SpuCategoryDO>lambdaQuery()
-                .in(SpuCategoryDO::getId, nodes.keySet()).or().eq(SpuCategoryDO::getPlatformMirror, true))
-                .stream().collect(Collectors.toMap(SpuCategoryDO::getId, row -> row));
+        var existing = categories.listByIdsOrCreatorId(nodes.keySet(), SYNC_CREATOR_ID)
+                .stream().collect(Collectors.toMap(SpuCategoryVO::getId, row -> row));
         var inserts = new HashSet<Long>();
-        Map<Long, SpuCategoryDO> rows = new TreeMap<>();
+        Map<Long, SpuCategoryVO> rows = new TreeMap<>();
         for (var node : nodes.values()) {
             var old = existing.remove(node.getId());
-            require(old == null || Boolean.TRUE.equals(old.getPlatformMirror()));
+            require(old == null || SYNC_CREATOR_ID.equals(old.getCreatorId()));
             if (old == null) {
                 inserts.add(node.getId());
             }
@@ -88,26 +87,26 @@ public class PlatformCatalogService {
         }
         for (var row : rows.values()) {
             if (inserts.contains(row.getId())) {
-                require(categories.insert(row) == 1);
+                require(categories.insert(row));
             } else {
-                require(categories.updateById(row) == 1);
+                require(categories.updateById(row));
             }
         }
         for (var missing : existing.values()) {
-            if (Boolean.TRUE.equals(missing.getPlatformMirror()) && missing.getIsEnabled() != YesOrNo.NO) {
-                var disabled = new SpuCategoryDO();
+            if (SYNC_CREATOR_ID.equals(missing.getCreatorId()) && missing.getIsEnabled() != YesOrNo.NO) {
+                var disabled = new SpuCategoryVO();
                 disabled.setId(missing.getId());
                 disabled.setIsEnabled(YesOrNo.NO);
-                require(categories.updateById(disabled) == 1);
+                require(categories.updateById(disabled));
             }
         }
         return nodes.keySet();
     }
 
-    private SpuCategoryDO category(ApiCategoryVO node, Map<Long, ApiCategoryVO> nodes) {
-        var row = new SpuCategoryDO();
+    private SpuCategoryVO category(ApiCategoryVO node, Map<Long, ApiCategoryVO> nodes) {
+        var row = new SpuCategoryVO();
         row.setId(node.getId());
-        row.setPlatformMirror(true);
+        row.setCreatorId(SYNC_CREATOR_ID);
         row.setAccountId(0L);
         row.setName(node.getName());
         row.setImg(node.getImg());
@@ -128,7 +127,7 @@ public class PlatformCatalogService {
         return row;
     }
 
-    private boolean sameCategory(SpuCategoryDO old, SpuCategoryDO row) {
+    private boolean sameCategory(SpuCategoryVO old, SpuCategoryVO row) {
         return Objects.equals(old.getPidList(), row.getPidList()) && Objects.equals(old.getLevel(), row.getLevel())
                 && Objects.equals(old.getPid(), row.getPid()) && Objects.equals(old.getName(), row.getName())
                 && Objects.equals(old.getImg(), row.getImg()) && Objects.equals(old.getDesc(), row.getDesc())
@@ -137,9 +136,7 @@ public class PlatformCatalogService {
 
     /** 仅校对已导入的品牌，删除或暂时不可查的品牌保留历史引用。 */
     public void reconcileBrands(Set<Long> visible) {
-        List<Long> ids = brands.selectList(Wrappers.<BrandDO>lambdaQuery().select(BrandDO::getId)
-                .eq(BrandDO::getPlatformMirror, true).orderByAsc(BrandDO::getId))
-                .stream().map(BrandDO::getId).toList();
+        List<Long> ids = brands.listIdsByCreatorId(SYNC_CREATOR_ID);
         for (int start = 0; start < ids.size(); start += 100) {
             refreshBrands(ids.subList(start, Math.min(start + 100, ids.size())), visible, false);
         }
@@ -153,21 +150,21 @@ public class PlatformCatalogService {
         for (var item : snapshot) {
             require(item != null && request.getBrandIds().contains(item.getBrandId()) && StrUtil.isNotBlank(item.getBrandName()));
             Long id = Long.valueOf(item.getBrandId());
-            var old = brands.selectById(id);
-            require(old == null || Boolean.TRUE.equals(old.getPlatformMirror()));
-            var row = new BrandDO();
+            var old = brands.brandById(id);
+            require(old == null || SYNC_CREATOR_ID.equals(old.getCreatorId()));
+            var row = new BrandDTO();
             row.setId(id);
             row.setAccountId(0L);
-            row.setPlatformMirror(true);
+            row.setCreatorId(SYNC_CREATOR_ID);
             row.setName(item.getBrandName());
             row.setLogo(item.getLogo());
             row.setCategoryIdList(item.getCategoryIdList() == null ? List.of() : item.getCategoryIdList().stream()
                     .filter(visible::contains).distinct().toList());
             if (old == null) {
-                require(brands.insert(row) == 1);
+                require(brands.insert(row));
             } else if (!Objects.equals(old.getName(), row.getName()) || !Objects.equals(old.getLogo(), row.getLogo())
                     || !Objects.equals(old.getCategoryIdList(), row.getCategoryIdList())) {
-                require(brands.updateById(row) == 1);
+                require(brands.updateById(row));
             }
         }
     }
