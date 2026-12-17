@@ -1,5 +1,12 @@
 package com.newzkl.platform.plugin.platform.application.service;
 
+import java.util.HashMap;
+import com.newzkl.platform.base.common.ddd.facade.SettlementConfigVO;
+import com.newzkl.platform.base.common.ddd.facade.SettlementConfigOutVO;
+import com.newzkl.platform.base.biz.order.model.support.api.ReceiveAddressOutVO;
+import com.alibaba.fastjson2.JSON;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierDetailRes;
+import com.newzkl.platform.base.biz.order.model.support.api.SupplierRefundVO;
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -512,5 +519,100 @@ public class PlatformOpenapiSpuService {
             sku.setSalesStatus(source.getExpand().getSalesStatus());
         }
         return sku;
+    }
+
+    /**
+     * 查询自有供应商及已有采购凭证的授权供应商的订单结算配置
+     *
+     * @param channelId   渠道账号 ID
+     * @param supplierIds 供应商账号 ID 集合
+     * @return 按请求顺序排列的结算配置，未配置时保留空配置
+     */
+    public List<SettlementConfigOutVO> settlementConfigs(Long channelId, List<Long> supplierIds) {
+        return withChannel(channelId, () -> {
+            ThrowsException.isTrue(CollUtil.isEmpty(supplierIds) || supplierIds.stream().anyMatch(Objects::isNull),
+                    BaseErrorCode.PARAM, "供应商账号不能为空");
+            var ids = supplierIds.stream().distinct().toList();
+            requireSupplierAccess(channelId, ids);
+            Map<Long, SettlementConfigVO> configs = new HashMap<>();
+            for (var supplier : supplierDomain.listByIds(ids)) {
+                var source = supplier.getPeriodSetConfig();
+                if (source != null) {
+                    var config = new SettlementConfigVO();
+                    config.setOrderType(source.getOrderType());
+                    config.setOrderTypeDay(source.getOrderTypeDay());
+                    config.setDataType(source.getDataType());
+                    config.setDataOne(source.getDataOne());
+                    config.setDataTow(source.getDataTow());
+                    configs.put(supplier.getId(), config);
+                }
+            }
+            return supplierIds.stream().map(id -> {
+                var result = new SettlementConfigOutVO();
+                result.setId(id);
+                result.setConfig(configs.get(id));
+                return result;
+            }).toList();
+        });
+    }
+
+    private void requireSupplierAccess(Long channelId, List<Long> ids) {
+        var owned = new HashSet<>(supplierDAO.selectIdsByChannelId(channelId));
+        var external = ids.stream().filter(id -> !owned.contains(id)).toList();
+        if (!external.isEmpty()) {
+            var products = platformSpuDAO.supplierProducts(external);
+            var spuIds = products.stream().map(PlatformSpuDO::getId).toList();
+            ThrowsException.isTrue(spuIds.isEmpty(), BaseErrorCode.NO_AUTH, "渠道未采购该供应商商品");
+            var vouchers = new HashSet<>(storeGoodsFacade.purchaseVoucherSpuIds(ChannelGoodsRpcQuery.of(channelId, spuIds)));
+            products.stream().filter(spu -> vouchers.contains(spu.getId())).map(PlatformSpuDO::getAccountId)
+                    .forEach(owned::add);
+            ThrowsException.isTrue(!owned.containsAll(ids), BaseErrorCode.NO_AUTH, "渠道未采购该供应商商品");
+        }
+    }
+
+    private SupplierDTO requireSupplier(Long channelId, Long supplierId) {
+        ThrowsException.isNull(supplierId, BaseErrorCode.PARAM, "供应商账号不能为空");
+        requireSupplierAccess(channelId, List.of(supplierId));
+        var supplier = supplierDomain.getById(supplierId);
+        ThrowsException.isNull(supplier, BaseErrorCode.NODATA, "供应商不存在");
+        return supplier;
+    }
+
+    /**
+     * 查询渠道可访问的供应商详情
+     *
+     * @param channelId  渠道账号 ID
+     * @param supplierId 供应商账号 ID
+     * @return 供应商基本信息
+     */
+    public SupplierDetailRes supplierDetail(Long channelId, Long supplierId) {
+        return withChannel(channelId, () -> {
+            var supplier = requireSupplier(channelId, supplierId);
+            var detail = new SupplierDetailRes();
+            detail.setId(supplier.getId());
+            detail.setName(supplier.getName());
+            detail.setState(supplier.getState());
+            return detail;
+        });
+    }
+
+    /**
+     * 查询供应商退货收件信息
+     *
+     * @param channelId  渠道账号 ID
+     * @param supplierId 供应商账号 ID
+     * @return 供应商退货信息，未配置时收件地址为空
+     */
+    public SupplierRefundVO refundAddress(Long channelId, Long supplierId) {
+        return withChannel(channelId, () -> {
+            var supplier = requireSupplier(channelId, supplierId);
+            var result = new SupplierRefundVO();
+            result.setId(supplier.getId());
+            String address = supplier.getReceiveAddress();
+            if (address != null && !address.isBlank()) {
+                result.setReceiveAddressVO(JSON.parseObject(address, ReceiveAddressOutVO.class));
+            }
+            return result;
+        });
     }
 }

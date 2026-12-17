@@ -9,6 +9,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.newzkl.platform.base.biz.order.model.support.api.SupplierRefundVO;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierDetailRes;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierDetailReq;
+import com.newzkl.platform.base.common.ddd.facade.SettlementConfigOutVO;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
@@ -29,6 +33,7 @@ import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
 import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
 import com.newzkl.platform.plugin.openapi.model.util.SignatureUtil;
 import com.newzkl.platform.plugin.openapi.platform.constant.OpenapiConstants;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierSettlementReq;
 import com.newzkl.platform.plugin.openapi.platform.model.PendingSpuVO;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
@@ -577,5 +582,52 @@ public class PlatformGateway {
         }
         ThrowsException.isTrue(!isSuccess(response) || (response.path("data").isBoolean() && !response.path("data").asBoolean()),
                 BaseErrorCode.REMOTE, "平台未确认操作成功");
+    }
+
+    /**
+     * 查询供应商订单结算配置
+     *
+     * @param supplierIds 供应商账号 ID 集合
+     * @return 按请求顺序排列的结算配置
+     */
+    public List<SettlementConfigOutVO> settlementConfigs(List<Long> supplierIds) {
+        var request = new SupplierSettlementReq();
+        request.setSupplierIds(supplierIds);
+        List<SettlementConfigOutVO> configs = execute(OpenapiConstants.API_BASE_PATH + OpenapiConstants.SupplierAPI.SETTLEMENT,
+                request, data -> objectMapper.convertValue(data, new TypeReference<List<SettlementConfigOutVO>>() {}));
+        ThrowsException.isTrue(configs == null || configs.contains(null)
+                        || !supplierIds.equals(configs.stream().map(SettlementConfigOutVO::getId).toList()),
+                BaseErrorCode.REMOTE, "平台供应商结算配置查询失败");
+        return configs;
+    }
+
+    /**
+     * 查询供应商详情
+     *
+     * @param supplierId 供应商账号 ID
+     * @return 供应商基本信息
+     */
+    public SupplierDetailRes supplierDetail(Long supplierId) {
+        return querySupplier(supplierId, OpenapiConstants.SupplierAPI.DETAIL, SupplierDetailRes.class, SupplierDetailRes::getId);
+    }
+
+    /**
+     * 查询供应商退货地址
+     *
+     * @param supplierId 供应商账号 ID
+     * @return 供应商退货收件信息
+     */
+    public SupplierRefundVO refundAddress(Long supplierId) {
+        return querySupplier(supplierId, OpenapiConstants.SupplierAPI.REFUND_ADDRESS, SupplierRefundVO.class, SupplierRefundVO::getId);
+    }
+
+    private <T> T querySupplier(Long supplierId, String path, Class<T> type, Function<T, Long> id) {
+        ThrowsException.isNull(supplierId, BaseErrorCode.PARAM, "供应商账号不能为空");
+        var request = new SupplierDetailReq();
+        request.setSupplierId(supplierId);
+        T result = execute(OpenapiConstants.API_BASE_PATH + path, request, data -> objectMapper.convertValue(data, type));
+        ThrowsException.isTrue(result == null || !supplierId.equals(id.apply(result)), BaseErrorCode.REMOTE,
+                "平台供应商信息查询失败");
+        return result;
     }
 }

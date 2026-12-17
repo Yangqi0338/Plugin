@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.platform.infrastructure.dao;
 
+import java.util.List;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -51,5 +52,20 @@ public interface PlatformSpuDAO extends BaseMapper<PlatformSpuDO> {
         update(null, new LambdaUpdateWrapper<PlatformSpuDO>()
                 .eq(PlatformSpuDO::getId, spuId)
                 .set(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.NO));
+    }
+
+    /**
+     * 查询供应商商品的归属信息
+     *
+     * @param supplierIds 供应商账号 ID 集合
+     * @return 商品 ID 及所属供应商账号 ID
+     */
+    default List<PlatformSpuDO> supplierProducts(List<Long> supplierIds) {
+        if (supplierIds.isEmpty()) {
+            return List.of();
+        }
+        return selectList(new LambdaQueryWrapper<PlatformSpuDO>()
+                .select(PlatformSpuDO::getId, PlatformSpuDO::getAccountId)
+                .in(PlatformSpuDO::getAccountId, supplierIds));
     }
 }

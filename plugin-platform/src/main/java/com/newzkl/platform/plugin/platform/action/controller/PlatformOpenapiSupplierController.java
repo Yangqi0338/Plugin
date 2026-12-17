@@ -1,12 +1,20 @@
 package com.newzkl.platform.plugin.platform.action.controller;
 
+import com.newzkl.platform.base.biz.order.model.support.api.SupplierRefundVO;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierDetailRes;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierDetailReq;
+import com.newzkl.platform.base.common.ddd.facade.SettlementConfigOutVO;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.openapi.model.constants.Constants;
 import com.newzkl.platform.plugin.openapi.model.util.DeveloperContextUtil;
 import com.newzkl.platform.plugin.openapi.platform.constant.OpenapiConstants;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierSettlementReq;
 import com.newzkl.platform.plugin.openapi.platform.model.SupplierSpuApproveReq;
 import com.newzkl.platform.plugin.platform.application.service.PlatformOpenapiSpuService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+
+import java.util.List;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,9 +23,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 开放平台供应商 SPU 审核接口
- *
- * <p>供 SCM 入口在 A 侧渠道审核后同步平台状态，并发布到租户专属市场。</p>
+ * 渠道供应商及商品审核接口
  *
  * @author KC
  */
@@ -74,5 +80,41 @@ public class PlatformOpenapiSupplierController {
                                           @RequestParam(value = "reason", required = false) String reason) {
         Long channelId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
         return PlatformResult.success(spuService.rejectSupplierSpu(channelId, supplierId, spuId, reason));
+    }
+
+    /**
+     * 查询当前渠道可用的供应商订单结算配置
+     *
+     * @param request 供应商查询条件
+     * @return 供应商订单结算配置列表
+     */
+    @PostMapping(OpenapiConstants.SupplierAPI.SETTLEMENT)
+    public PlatformResult<List<SettlementConfigOutVO>> settlementConfigs(@Valid @RequestBody SupplierSettlementReq request) {
+        Long channelId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
+        return PlatformResult.success(spuService.settlementConfigs(channelId, request.getSupplierIds()));
+    }
+
+    /**
+     * 查询供应商详情
+     *
+     * @param request 供应商查询条件
+     * @return 供应商基本信息
+     */
+    @PostMapping(OpenapiConstants.SupplierAPI.DETAIL)
+    public PlatformResult<SupplierDetailRes> detail(@Valid @RequestBody SupplierDetailReq request) {
+        Long channelId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
+        return PlatformResult.success(spuService.supplierDetail(channelId, request.getSupplierId()));
+    }
+
+    /**
+     * 查询供应商退货地址
+     *
+     * @param request 供应商查询条件
+     * @return 供应商退货收件信息
+     */
+    @PostMapping(OpenapiConstants.SupplierAPI.REFUND_ADDRESS)
+    public PlatformResult<SupplierRefundVO> refundAddress(@Valid @RequestBody SupplierDetailReq request) {
+        Long channelId = DeveloperContextUtil.get(Constants.ACCOUNT_ID, Long.class);
+        return PlatformResult.success(spuService.refundAddress(channelId, request.getSupplierId()));
     }
 }

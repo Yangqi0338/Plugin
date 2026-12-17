@@ -534,4 +534,49 @@ class PlatformOpenapiSpuServiceTest {
         when(goods.spuVO(id, false)).thenReturn(spu);
         return spu;
     }
+
+    @Test
+    void settlementRequiresOwnershipOrPurchaseVoucher() {
+        when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(10L));
+        var spu = new PlatformSpuDO();
+        spu.setId(22L);
+        spu.setAccountId(11L);
+        when(spus.supplierProducts(List.of(11L))).thenReturn(List.of(spu));
+        when(store.purchaseVoucherSpuIds(any())).thenReturn(List.of(), List.of(22L));
+        var ids = List.of(10L, 11L);
+        assertThrows(BusinessException.class, () -> service.settlementConfigs(7L, ids));
+        verifyNoInteractions(supplierDomain);
+        var supplier = new SupplierDTO();
+        supplier.setId(11L);
+        var config = new com.newzkl.platform.base.common.ddd.facade.SettlementConfigVO();
+        config.setOrderTypeDay(3);
+        config.setLimitAmount(Money.of("100"));
+        supplier.setPeriodSetConfig(config);
+        when(supplierDomain.listByIds(ids)).thenReturn(List.of(supplier));
+        var result = service.settlementConfigs(7L, ids);
+        assertEquals(10L, result.getFirst().getId());
+        assertNull(result.getFirst().getConfig());
+        assertEquals(3, result.getLast().getConfig().getOrderTypeDay());
+        assertNull(result.getLast().getConfig().getLimitAmount());
+    }
+
+    @Test
+    void supplierDetailAndRefundAddressRespectChannelScope() {
+        when(suppliers.selectIdsByChannelId(7L)).thenReturn(List.of(37L));
+        var supplier = new SupplierDTO();
+        supplier.setId(37L);
+        supplier.setName("供应商甲");
+        when(supplierDomain.getById(37L)).thenReturn(supplier);
+        assertEquals("供应商甲", service.supplierDetail(7L, 37L).getName());
+        assertNull(service.refundAddress(7L, 37L).getReceiveAddressVO());
+        supplier.setReceiveAddress("""
+                {"shipName":"收件人","shipPhone":"123","shipArea":"上海","shipAddress":"测试路"}
+                """);
+        var address = service.refundAddress(7L, 37L);
+        assertEquals(37L, address.getId());
+        assertEquals("测试路", address.getReceiveAddressVO().getShipAddress());
+        assertThrows(BusinessException.class, () -> service.supplierDetail(7L, 38L));
+        assertThrows(BusinessException.class, () -> service.refundAddress(7L, 38L));
+        verify(supplierDomain, never()).getById(38L);
+    }
 }

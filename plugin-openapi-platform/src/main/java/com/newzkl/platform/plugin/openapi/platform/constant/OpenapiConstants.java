@@ -37,6 +37,10 @@ public class OpenapiConstants {
      * 供应商相关接口
      */
     public static class SupplierAPI {
+        public static final String DETAIL = "/suppliers/detail";
+        public static final String REFUND_ADDRESS = "/suppliers/refund-address";
+        public static final String SETTLEMENT = "/suppliers/settlement-configs";
+
         public static final String PENDING_SPUS = API_BASE_PATH + "/suppliers/{id}/spus/pending";
         public static final String APPROVE_SPU = API_BASE_PATH + "/suppliers/{id}/spus/{spuId}/approve";
         public static final String REJECT_SPU = API_BASE_PATH + "/suppliers/{id}/spus/{spuId}/reject";
