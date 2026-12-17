@@ -5,7 +5,6 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.ChannelDatase
 import com.newzkl.platform.plugin.bi.model.dto.ChannelDatasetStatsDTO;
 import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -24,20 +23,6 @@ public interface ChannelDatasetRecordRepository {
      * @return 统计结果, userId 空返回全零
      */
     ChannelDatasetStatsDTO stats(Long userId, Long storeId);
-
-    /**
-     * 区间内数据集聚合统计 (单次聚合 IO)
-     *
-     * <p>口径同 {@link #stats(Long, Long)}, 按记录事件时间收显式闭区间; 门店经营数据流
-     * 本期/上期两个 30 天区间环比用</p>
-     *
-     * @param userId    渠道商账号 (数据隔离, 必填)
-     * @param storeId   门店 id (可空, 空为登录渠道商全部门店汇总)
-     * @param startTime 开始时间(含), null 表示不限
-     * @param endTime   结束时间(含), null 表示不限
-     * @return 统计结果, userId 空返回全零
-     */
-    ChannelDatasetStatsDTO statsByRange(Long userId, Long storeId, LocalDateTime startTime, LocalDateTime endTime);
 
     /**
      * 查最新明细快照 (按业务时间倒序)

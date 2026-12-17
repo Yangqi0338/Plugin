@@ -9,7 +9,6 @@ import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.dto.ChannelDatasetStatsDTO;
-import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeTrendRes;
@@ -22,26 +21,24 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.sql.Timestamp;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
  * {@code StoreStatDomainImpl} 门店级指标推导测试
  *
- * <p>锁定: 新客首单日判定、复购阈值判定、趋势补 0 连续、门店级 S1 豁免过滤</p>
+ * <p>锁定: 新客首单日判定、复购阈值判定、趋势补 0 连续、门店级 S1 豁免过滤、数据流累计口径不限区间</p>
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("门店端统计领域")
@@ -211,97 +208,63 @@ class StoreStatDomainImplTest {
     void shouldFailClosedWhenDataflowStoreMissing() {
         StoreDataflowRes res = domain.dataflow(USER_ID, null);
 
-        assertEquals(0L, res.getPageExpose().getValue());
+        assertEquals(0L, res.getPageExpose());
         assertNull(res.getAddToCart());
-        assertEquals(6L, res.getDataDomains().getValue());
-        assertNull(res.getDataDomains().getPrevValue());
-        assertTrue(res.getDynamics().isEmpty());
+        assertEquals(6L, res.getDataDomains());
         verifyNoInteractions(statSumDomain, datasetRecordRepository);
     }
 
     @Test
-    @DisplayName("经营数据流: 12 项指标本期/上期区间正确, UV 去重, 上链双源, 轮播跳过未识别类型")
-    void shouldDeriveDataflowAcrossTwoRanges() {
-        LocalDate currentStart = LocalDate.now().minusDays(29);
-        LocalDate previousStart = LocalDate.now().minusDays(59);
+    @DisplayName("经营数据流: 12 项指标累计总量不限区间, UV 去重, 上链双源")
+    void shouldDeriveDataflowByAccumulatedTotal() {
         List<Map<String, Object>> capturedFilters = new ArrayList<>();
+        List<DateTime> capturedStarts = new ArrayList<>();
         when(statSumDomain.sumAcrossTables(any(), anyMap(), any(), any(), any())).thenAnswer(invocation -> {
             Map<String, Object> filters = invocation.getArgument(1);
             capturedFilters.add(filters);
-            DateTime start = invocation.getArgument(2);
+            capturedStarts.add(invocation.getArgument(2));
             QuerySupport query = invocation.getArgument(4);
             String sql = String.join("|", query.getField());
             if (sql.contains("COUNT(DISTINCT object_id)")) {
-                // 访客 uv: 本期 3 / 上期 1
-                return mapOf(Map.of("uv_count", isCurrentRange(start) ? 3L : 1L));
+                // 访客 uv 累计
+                return mapOf(Map.of("uv_count", 3L));
             }
-            if (sql.contains("flow_type") && sql.contains("event_time")) {
-                // 轮播: 最新 2 行含一条未识别类型
-                return mapOf(
-                        Map.of("flow_type", "STORE_ORDER_PAY",
-                                "event_time", Timestamp.valueOf(LocalDate.now().atTime(9, 30)), "count", 1L),
-                        Map.of("flow_type", "NOT_A_TYPE",
-                                "event_time", Timestamp.valueOf(LocalDate.now().atTime(8, 0)), "count", 1L));
-            }
-            return flowSumRows((String) filters.get("flow_type"), start);
+            return flowSumRows((String) filters.get("flow_type"));
         });
-        when(datasetRecordRepository.statsByRange(eq(USER_ID), eq(STORE_ID), any(), any()))
-                .thenAnswer(invocation -> {
-                    LocalDateTime start = invocation.getArgument(2);
-                    ChannelDatasetStatsDTO stats = new ChannelDatasetStatsDTO();
-                    if (start.toLocalDate().equals(currentStart)) {
-                        stats.setTradeNodes(30L);
-                        stats.setTrustedEvidence(50L);
-                    } else {
-                        stats.setTradeNodes(5L);
-                        stats.setTrustedEvidence(8L);
-                    }
-                    return stats;
-                });
+        ChannelDatasetStatsDTO onchain = new ChannelDatasetStatsDTO();
+        onchain.setTradeNodes(30L);
+        onchain.setTrustedEvidence(50L);
+        when(datasetRecordRepository.stats(USER_ID, STORE_ID)).thenReturn(onchain);
 
         StoreDataflowRes res = domain.dataflow(USER_ID, STORE_ID);
 
-        assertEquals(12L, res.getPageExpose().getValue());
-        assertEquals(3L, res.getPageExpose().getPrevValue());
-        assertEquals(2L, res.getOrderPayCount().getValue());
-        assertEquals(1L, res.getOrderPayCount().getPrevValue());
-        assertEquals(0L, res.getDeliverCount().getValue());
-        assertEquals(0L, res.getDeliverCount().getPrevValue());
-        assertEquals(3L, res.getVisitorCount().getValue());
-        assertEquals(1L, res.getVisitorCount().getPrevValue());
-        assertEquals(30L, res.getTradeNodes().getValue());
-        assertEquals(5L, res.getTradeNodes().getPrevValue());
-        assertEquals(50L, res.getTrustedEvidence().getValue());
-        assertEquals(8L, res.getTrustedEvidence().getPrevValue());
+        assertEquals(12L, res.getPageExpose());
+        assertEquals(2L, res.getOrderPayCount());
+        assertEquals(0L, res.getDeliverCount());
+        assertEquals(3L, res.getVisitorCount());
+        assertEquals(30L, res.getTradeNodes());
+        assertEquals(50L, res.getTrustedEvidence());
         assertNull(res.getAddToCart());
-        assertEquals(6L, res.getDataDomains().getValue());
-        assertEquals(1, res.getDynamics().size());
-        assertEquals(BiEventType.STORE_ORDER_PAY, res.getDynamics().getFirst().getFlowType());
+        assertEquals(6L, res.getDataDomains());
         // 所有 flow 查询只按 store_id 维度收口, 不串店
         assertTrue(capturedFilters.stream()
                 .allMatch(filters -> Long.valueOf(STORE_ID).equals(filters.get("store_id"))));
+        // 累计口径: 所有宽表查询不限时间区间
+        assertTrue(capturedStarts.stream().allMatch(Objects::isNull));
     }
 
     /**
-     * flow 计数行: 页面曝光本期 12 / 上期 3, 下单支付本期 2 / 上期 1, 其余全零
+     * flow 计数行: 页面曝光 12, 下单支付 2, 其余全零 (累计口径无区间)
      */
-    private BizCountMap flowSumRows(String flowType, DateTime start) {
-        boolean current = isCurrentRange(start);
+    private BizCountMap flowSumRows(String flowType) {
         long value;
         if ("STORE_PAGE_EXPOSE".equals(flowType)) {
-            value = current ? 12L : 3L;
+            value = 12L;
         } else if ("STORE_ORDER_PAY".equals(flowType)) {
-            value = current ? 2L : 1L;
+            value = 2L;
         } else {
             value = 0L;
         }
         return mapOf(Map.of("count", value));
-    }
-
-    /**
-     * 判断查询区间开始日是否为本期(近 30 天)开始日
-     */
-    private boolean isCurrentRange(DateTime start) {
-        return start != null && start.toLocalDateTime().toLocalDate().equals(LocalDate.now().minusDays(29));
     }
 }

@@ -79,7 +79,7 @@ public class StoreServiceImpl implements StoreService {
     }
 
     /**
-     * 门店经营数据流 (12 项指标 + 轮播动态, 缓存 key 组合账号+门店防跨门店串读)
+     * 门店经营数据流 (12 项指标累计总量, 缓存 key 组合账号+门店防跨门店串读)
      */
     @Override
     public StoreDataflowRes dataflow(StoreHomeReq req) {

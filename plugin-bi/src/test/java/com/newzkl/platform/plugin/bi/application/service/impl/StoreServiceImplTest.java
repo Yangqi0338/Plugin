@@ -178,8 +178,7 @@ class StoreServiceImplTest {
 
             StoreDataflowRes res = storeService.dataflow(new StoreHomeReq());
 
-            assertEquals(0L, res.getPageExpose().getValue());
-            assertTrue(res.getDynamics().isEmpty());
+            assertEquals(0L, res.getPageExpose());
             verifyNoInteractions(storeStatDomain);
         }
     }

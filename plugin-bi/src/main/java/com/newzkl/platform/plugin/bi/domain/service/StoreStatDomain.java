@@ -42,11 +42,11 @@ public interface StoreStatDomain {
     StoreOnchainSummaryRes onchainSummary(Long userId, Long storeId);
 
     /**
-     * 门店经营数据流 (12 项指标近 30 天汇总 + 上一个 30 天区间环比基线 + 轮播最新动态)
+     * 门店经营数据流 (12 项指标累计总量)
      *
-     * <p>11 项取门店流量宽表(flow_type 维度, PV/计数类 SUM(count)、UV 类区间内 COUNT(DISTINCT object_id)),
-     * 上链 2 项(交易节点/可信存证)取 bi_dataset_record 同口径按两个区间取数; 商品加购链路暂缓出 null;
-     * 接入数据域为常量 6</p>
+     * <p>11 项取门店流量宽表(flow_type 维度, PV/计数类 SUM(count)、UV 类 COUNT(DISTINCT object_id),
+     * 不限时间区间取累计总量), 上链 2 项(交易节点/可信存证)取 bi_dataset_record 同口径累计值;
+     * 商品加购链路暂缓出 null; 接入数据域为常量 6</p>
      *
      * @param userId  渠道商账号 (上链 2 项数据隔离)
      * @param storeId 门店ID

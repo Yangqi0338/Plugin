@@ -14,8 +14,6 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
 import com.newzkl.platform.plugin.bi.model.dto.ChannelDatasetStatsDTO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes;
-import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes.FlowDynamic;
-import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes.Metric;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes.TradeMetrics;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeTrendRes;
@@ -31,11 +29,8 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /**
  * 门店端统计领域实现
@@ -51,9 +46,6 @@ public class StoreStatDomainImpl implements StoreStatDomain {
     private static final int TREND_DAYS = 30;
     private static final int OVERVIEW_DAYS = 30;
     private static final int REPEAT_ORDER_THRESHOLD = 2;
-    private static final int DATAFLOW_DAYS = 30;
-    private static final int DYNAMIC_LIMIT = 5;
-    private static final int DATA_DOMAIN_COUNT = 6;
 
     private final BiStatSumDomain statSumDomain;
 
@@ -140,35 +132,25 @@ public class StoreStatDomainImpl implements StoreStatDomain {
             log.warn("[BI][store] 经营数据流缺少门店ID, fail-closed");
             return res;
         }
-        LocalDate today = LocalDate.now();
-        LocalDate currentStart = today.minusDays(DATAFLOW_DAYS - 1L);
-        LocalDate previousEnd = currentStart.minusDays(1L);
-        LocalDate previousStart = previousEnd.minusDays(DATAFLOW_DAYS - 1L);
 
-        // PV/计数类: flow 宽表 SUM(count)
-        res.setPageExpose(flowMetric(storeId, BiEventType.STORE_PAGE_EXPOSE, currentStart, today, previousStart, previousEnd));
-        res.setPageView(flowMetric(storeId, BiEventType.STORE_PAGE_VIEW, currentStart, today, previousStart, previousEnd));
-        res.setGoodsVisit(flowMetric(storeId, BiEventType.STORE_GOODS_VISIT, currentStart, today, previousStart, previousEnd));
-        res.setGoodsCollect(flowMetric(storeId, BiEventType.STORE_GOODS_COLLECT, currentStart, today, previousStart, previousEnd));
-        res.setOrderPayCount(flowMetric(storeId, BiEventType.STORE_ORDER_PAY, currentStart, today, previousStart, previousEnd));
-        res.setDeliverCount(flowMetric(storeId, BiEventType.STORE_FULFILL_DELIVER, currentStart, today, previousStart, previousEnd));
-        res.setSignedCount(flowMetric(storeId, BiEventType.STORE_FULFILL_SIGNED, currentStart, today, previousStart, previousEnd));
-        res.setSettleCount(flowMetric(storeId, BiEventType.STORE_FULFILL_SETTLE, currentStart, today, previousStart, previousEnd));
-        res.setVerifyCount(flowMetric(storeId, BiEventType.STORE_EVIDENCE_VERIFY, currentStart, today, previousStart, previousEnd));
+        // PV/计数类: flow 宽表 SUM(count), 累计总量不限时间区间
+        res.setPageExpose(flowSum(storeId, BiEventType.STORE_PAGE_EXPOSE));
+        res.setPageView(flowSum(storeId, BiEventType.STORE_PAGE_VIEW));
+        res.setGoodsVisit(flowSum(storeId, BiEventType.STORE_GOODS_VISIT));
+        res.setGoodsCollect(flowSum(storeId, BiEventType.STORE_GOODS_COLLECT));
+        res.setOrderPayCount(flowSum(storeId, BiEventType.STORE_ORDER_PAY));
+        res.setDeliverCount(flowSum(storeId, BiEventType.STORE_FULFILL_DELIVER));
+        res.setSignedCount(flowSum(storeId, BiEventType.STORE_FULFILL_SIGNED));
+        res.setSettleCount(flowSum(storeId, BiEventType.STORE_FULFILL_SETTLE));
+        res.setVerifyCount(flowSum(storeId, BiEventType.STORE_EVIDENCE_VERIFY));
 
         // UV 类: 合并集合后按 object_id 去重, 不能两张表各自去重相加
-        res.setVisitorCount(Metric.of(
-                flowUv(storeId, currentStart, today), flowUv(storeId, previousStart, previousEnd)));
+        res.setVisitorCount(flowUv(storeId));
 
-        // 上链 2 项: bi_dataset_record 同口径, 本期/上期各取一次
-        ChannelDatasetStatsDTO currentOnchain = datasetRecordRepository.statsByRange(userId, storeId,
-                currentStart.atStartOfDay(), today.atTime(LocalTime.MAX));
-        ChannelDatasetStatsDTO previousOnchain = datasetRecordRepository.statsByRange(userId, storeId,
-                previousStart.atStartOfDay(), previousEnd.atTime(LocalTime.MAX));
-        res.setTradeNodes(Metric.of(currentOnchain.getTradeNodes(), previousOnchain.getTradeNodes()));
-        res.setTrustedEvidence(Metric.of(currentOnchain.getTrustedEvidence(), previousOnchain.getTrustedEvidence()));
-
-        res.setDynamics(latestDynamics(storeId));
+        // 上链 2 项: bi_dataset_record 同口径, 累计总量
+        ChannelDatasetStatsDTO onchain = datasetRecordRepository.stats(userId, storeId);
+        res.setTradeNodes(onchain.getTradeNodes());
+        res.setTrustedEvidence(onchain.getTrustedEvidence());
         return res;
     }
 
@@ -286,23 +268,13 @@ public class StoreStatDomainImpl implements StoreStatDomain {
     }
 
     /**
-     * 经营数据流本期/上期指标对: flow 宽表按 flowType 维度 SUM(count)
+     * flow 宽表计数累计合计 (实时表 + 日表全量, 不限时间区间, SUM(count) 还原 delta)
      */
-    private Metric flowMetric(Long storeId, BiEventType flowType, LocalDate currentStart, LocalDate currentEnd,
-                              LocalDate previousStart, LocalDate previousEnd) {
-        return Metric.of(flowSum(storeId, flowType, currentStart, currentEnd),
-                flowSum(storeId, flowType, previousStart, previousEnd));
-    }
-
-    /**
-     * 区间内 flow 宽表计数合计 (实时表 event_time + 日表 biz_date 收边界, SUM(count) 还原 delta)
-     */
-    private long flowSum(Long storeId, BiEventType flowType, LocalDate start, LocalDate end) {
+    private long flowSum(Long storeId, BiEventType flowType) {
         QuerySupport query = new QuerySupport();
         query.addSumField("count");
         BizCountMap map = statSumDomain.sumAcrossTables(StoreFlowDO.class,
-                flowFilters(storeId, flowType),
-                toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), query);
+                flowFilters(storeId, flowType), null, null, query);
         if (CollUtil.isEmpty(map)) {
             return 0L;
         }
@@ -310,14 +282,13 @@ public class StoreStatDomainImpl implements StoreStatDomain {
     }
 
     /**
-     * 区间内访客进入 uv: 实时表与日表合并成单一集合后 COUNT(DISTINCT object_id)
+     * 访客进入 uv 累计: 实时表与日表合并成单一集合后 COUNT(DISTINCT object_id)
      */
-    private long flowUv(Long storeId, LocalDate start, LocalDate end) {
+    private long flowUv(Long storeId) {
         QuerySupport query = new QuerySupport();
         query.addField("COUNT(DISTINCT object_id) AS uv_count");
         BizCountMap map = statSumDomain.sumAcrossTables(StoreFlowDO.class,
-                flowFilters(storeId, BiEventType.STORE_VISITOR),
-                toDateTime(start), toDateTime(end.atTime(LocalTime.MAX)), query);
+                flowFilters(storeId, BiEventType.STORE_VISITOR), null, null, query);
         if (CollUtil.isEmpty(map)) {
             return 0L;
         }
@@ -325,77 +296,12 @@ public class StoreStatDomainImpl implements StoreStatDomain {
     }
 
     /**
-     * 轮播最新动态: 实时表与日表 UNION 后按业务时间倒序取前 N 条 flow 事件
-     */
-    private List<FlowDynamic> latestDynamics(Long storeId) {
-        QuerySupport query = new QuerySupport();
-        query.addField("flow_type");
-        query.addField("event_time");
-        query.addField("count");
-        query.addDescSortField("event_time");
-        query.setLimit(DYNAMIC_LIMIT);
-        BizCountMap map = statSumDomain.sumAcrossTables(StoreFlowDO.class, storeOnlyFilters(storeId),
-                null, null, query);
-        if (CollUtil.isEmpty(map)) {
-            return List.of();
-        }
-        return map.stream()
-                .map(this::toFlowDynamic)
-                .filter(Objects::nonNull)
-                .toList();
-    }
-
-    /**
-     * 聚合行 → 轮播动态项 (flow_type 落库为枚举 name, 未识别类型跳过不进轮播)
-     */
-    private FlowDynamic toFlowDynamic(Map<String, Object> row) {
-        String typeName = toStr(row.get("flow_type"));
-        BiEventType flowType = Arrays.stream(BiEventType.values())
-                .filter(type -> type.name().equals(typeName))
-                .findFirst()
-                .orElse(null);
-        if (flowType == null) {
-            log.warn("[BI][store] 轮播动态出现未识别的流量类型, 跳过: flowType={}", typeName);
-            return null;
-        }
-        FlowDynamic dynamic = new FlowDynamic();
-        dynamic.setFlowType(flowType);
-        dynamic.setEventTime(toLocalDateTime(row.get("event_time")));
-        dynamic.setCount(toInt(row.get("count")));
-        return dynamic;
-    }
-
-    /**
-     * 数据库时间值 → LocalDateTime (兼容字符串/时间戳两种 JDBC 返回形态)
-     */
-    private LocalDateTime toLocalDateTime(Object value) {
-        if (value instanceof LocalDateTime time) {
-            return time;
-        }
-        if (value instanceof java.sql.Timestamp timestamp) {
-            return timestamp.toLocalDateTime();
-        }
-        if (value instanceof String text && !text.isBlank()) {
-            return LocalDateTime.parse(text.replace(' ', 'T'));
-        }
-        return null;
-    }
-
-    /**
      * flow 宽表维度过滤: store_id + flow_type, 不按 user_id(门店行跨供应商)
      */
     private Map<String, Object> flowFilters(Long storeId, BiEventType flowType) {
-        Map<String, Object> filters = storeOnlyFilters(storeId);
-        filters.put("flow_type", flowType.name());
-        return filters;
-    }
-
-    /**
-     * flow 宽表维度过滤: 仅 store_id (轮播取全部流量类型)
-     */
-    private Map<String, Object> storeOnlyFilters(Long storeId) {
         Map<String, Object> filters = new HashMap<>();
         filters.put("store_id", storeId);
+        filters.put("flow_type", flowType.name());
         return filters;
     }
 

@@ -11,7 +11,6 @@ import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -26,12 +25,7 @@ public class ChannelDatasetRecordRepositoryImpl implements ChannelDatasetRecordR
 
     @Override
     public ChannelDatasetStatsDTO stats(Long userId, Long storeId) {
-        return statsOf(userId, buildStatsWrapper(userId, storeId, null, null));
-    }
-
-    @Override
-    public ChannelDatasetStatsDTO statsByRange(Long userId, Long storeId, LocalDateTime startTime, LocalDateTime endTime) {
-        return statsOf(userId, buildStatsWrapper(userId, storeId, startTime, endTime));
+        return statsOf(userId, buildStatsWrapper(userId, storeId));
     }
 
     /**
@@ -45,15 +39,12 @@ public class ChannelDatasetRecordRepositoryImpl implements ChannelDatasetRecordR
     }
 
     /**
-     * 统计查询条件 (userId 数据隔离维度必拼, 区间按记录事件时间收闭区间)
+     * 统计查询条件 (userId 数据隔离维度必拼, 累计总量不限时间区间)
      */
-    private QueryWrapper<ChannelDatasetRecordDO> buildStatsWrapper(Long userId, Long storeId,
-                                                                   LocalDateTime startTime, LocalDateTime endTime) {
+    private QueryWrapper<ChannelDatasetRecordDO> buildStatsWrapper(Long userId, Long storeId) {
         QueryWrapper<ChannelDatasetRecordDO> qw = new QueryWrapper<ChannelDatasetRecordDO>()
                 .select("count(distinct biz_type, biz_no) AS tradeNodes", "count(*) AS trustedEvidence")
-                .eq("user_id", userId)
-                .ge(startTime != null, "event_time", startTime)
-                .le(endTime != null, "event_time", endTime);
+                .eq("user_id", userId);
         if (storeId != null) {
             qw.eq("store_id", storeId);
         }
