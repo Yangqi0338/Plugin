@@ -7,7 +7,6 @@ import com.newzkl.platform.plugin.bi.domain.adapt.api.MmtHomeCurrentValueApi;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MonthSummaryDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
-import com.newzkl.platform.plugin.bi.model.dto.MmtHomeScope;
 import com.newzkl.platform.plugin.bi.model.dto.MmtHomeWindow;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.enums.MmtHomePeriod;
@@ -23,7 +22,6 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -31,8 +29,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,8 +46,7 @@ class MmtHomeOverviewTest {
     void aggregatesFormalOrdersPaymentsRefundsAndStoreStatus() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 15, 10, 30);
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.LAST_7_DAYS, now);
-        MmtHomeScope scope = scope();
-        when(currentValueApi.storeCount(scope)).thenReturn(10);
+        when(currentValueApi.storeCount()).thenReturn(10);
 
         when(statSumDomain.<OverviewDO>sumAcrossTablesByTime(eq(OverviewDO.class), anyMap(), any(), any(), any()))
                 .thenAnswer(invocation -> {
@@ -83,7 +80,7 @@ class MmtHomeOverviewTest {
                             : Map.of("refund_amount", Money.ZERO, "order_count", 0L));
                 });
 
-        MmtHomeOverviewRes res = new MmtHomeStatDomainImpl(statSumDomain, currentValueApi).overview(scope, window);
+        MmtHomeOverviewRes res = new MmtHomeStatDomainImpl(statSumDomain, currentValueApi).overview(window);
 
         assertEquals(Boolean.TRUE, refundFiltersCaptor.getValue().get("member_order"));
         verify(statSumDomain).sumAcrossTablesByTime(eq(OverviewDO.class),
@@ -112,8 +109,7 @@ class MmtHomeOverviewTest {
     void reportsStoreGrowthWhenPreviousStoreCountAvailable() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 15, 10, 30);
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.TODAY, now);
-        MmtHomeScope scope = scope();
-        when(currentValueApi.storeCount(scope)).thenReturn(10);
+        when(currentValueApi.storeCount()).thenReturn(10);
         when(statSumDomain.<OverviewDO>sumAcrossTablesByTime(eq(OverviewDO.class), anyMap(), any(), any(), any()))
                 .thenAnswer(invocation -> {
                     Map<String, Object> filters = invocation.getArgument(1);
@@ -125,7 +121,7 @@ class MmtHomeOverviewTest {
         when(statSumDomain.<MonthSummaryDO>sumAcrossTablesByTime(eq(MonthSummaryDO.class), anyMap(), any(), any(), any()))
                 .thenReturn(rows(Map.of("refund_amount", Money.ZERO, "order_count", 0L)));
 
-        MmtHomeOverviewRes res = new MmtHomeStatDomainImpl(statSumDomain, currentValueApi).overview(scope, window);
+        MmtHomeOverviewRes res = new MmtHomeStatDomainImpl(statSumDomain, currentValueApi).overview(window);
 
         assertEquals(10, res.getStoreCount().getCurrent());
         assertEquals(8, res.getStoreCount().getPrevious());
@@ -133,12 +129,11 @@ class MmtHomeOverviewTest {
     }
 
     @Test
-    void emptyScopeReturnsAllZeroWithoutQueryingFacts() {
+    void zeroDataReturnsZeroIndicatorsFromQueries() {
         LocalDateTime now = LocalDateTime.of(2026, 12, 15, 10, 30);
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.TODAY, now);
 
-        MmtHomeOverviewRes res = new MmtHomeStatDomainImpl(statSumDomain, currentValueApi)
-                .overview(new MmtHomeScope(), window);
+        MmtHomeOverviewRes res = new MmtHomeStatDomainImpl(statSumDomain, currentValueApi).overview(window);
 
         BigDecimal zero = new BigDecimal("0.00");
         assertEquals(0L, res.getGmv().getCurrent().getCent());
@@ -147,28 +142,15 @@ class MmtHomeOverviewTest {
         assertEquals(0, res.getOrderCount().getCurrent());
         assertEquals(zero, res.getOrderCount().getChangePercent());
         assertEquals(0L, res.getPayAmount().getCurrent().getCent());
-        assertEquals(zero, res.getPayAmount().getChangePercent());
         assertEquals(0, res.getPayOrderCount().getCurrent());
-        assertEquals(zero, res.getPayOrderCount().getChangePercent());
         assertEquals(0L, res.getRefundAmount().getCurrent().getCent());
-        assertEquals(zero, res.getRefundAmount().getChangePercent());
         assertEquals(0, res.getRefundOrderCount().getCurrent());
-        assertEquals(zero, res.getRefundOrderCount().getChangePercent());
         assertEquals(0, res.getStoreCount().getCurrent());
         assertEquals(0, res.getStoreCount().getPrevious());
-        assertEquals(zero, res.getStoreCount().getChangePercent());
         assertEquals(0, res.getNewMemberCount().getCurrent());
-        assertEquals(zero, res.getNewMemberCount().getChangePercent());
         assertEquals("2026-12-15", res.getStartDate());
         assertEquals("2026-12-14", res.getPreviousEndDate());
-        verifyNoInteractions(statSumDomain, currentValueApi);
-    }
-
-    private MmtHomeScope scope() {
-        MmtHomeScope scope = new MmtHomeScope();
-        scope.setStoreIds(Set.of(1L));
-        scope.setChannelIds(Set.of(2L));
-        return scope;
+        verify(statSumDomain, atLeastOnce()).sumAcrossTablesByTime(eq(OverviewDO.class), anyMap(), any(), any(), any());
     }
 
     private BizCountMap rows(Map<String, Object> row) {

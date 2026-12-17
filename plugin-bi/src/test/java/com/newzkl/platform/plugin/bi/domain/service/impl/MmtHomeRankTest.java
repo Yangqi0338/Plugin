@@ -8,7 +8,6 @@ import com.newzkl.platform.plugin.bi.domain.adapt.api.MmtHomeCurrentValueApi;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.StoreGoodsSalesDO;
-import com.newzkl.platform.plugin.bi.model.dto.MmtHomeScope;
 import com.newzkl.platform.plugin.bi.model.dto.MmtHomeWindow;
 import com.newzkl.platform.plugin.bi.model.dto.MmtSpuBrief;
 import com.newzkl.platform.plugin.bi.model.dto.MmtStoreBrief;
@@ -28,9 +27,9 @@ import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -52,8 +51,6 @@ class MmtHomeRankTest {
 
     @Test
     void ranksGoodsBySalesWithFullDenominatorShareAndTieBreakers() {
-        MmtHomeScope scope = new MmtHomeScope();
-        scope.setChannelIds(Set.of(10L, 20L));
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.TODAY,
                 LocalDateTime.of(2026, 12, 15, 10, 30));
         ArgumentCaptor<Map<String, Object>> filtersCaptor = ArgumentCaptor.forClass(Map.class);
@@ -70,11 +67,11 @@ class MmtHomeRankTest {
                 101L, spuBrief(101L, "商品101", "img101")));
 
         List<MmtGoodsRankRes> ranks = new MmtHomeRankDomainImpl(statSumDomain, currentValueApi)
-                .goodsTop5(scope, window);
+                .goodsTop5(window);
 
         Map<String, Object> filters = filtersCaptor.getValue();
         assertEquals(BiEventType.ADMIN_GOODS_SOLD.name(), filters.get("event_type"));
-        assertEquals(Set.of(10L, 20L), filters.get("channel_id"));
+        assertFalse(filters.containsKey("channel_id"));
         assertEquals(Boolean.TRUE, filters.get("member_order"));
         assertTrue(queryCaptor.getValue().getGroupField().contains("spu_id"));
         assertTrue(queryCaptor.getValue().getField().stream()
@@ -97,8 +94,6 @@ class MmtHomeRankTest {
 
     @Test
     void keepsRankWhenSpuBriefMissingAndReturnsEmptyForNoData() {
-        MmtHomeScope scope = new MmtHomeScope();
-        scope.setChannelIds(Set.of(10L));
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.TODAY,
                 LocalDateTime.of(2026, 12, 15, 10, 30));
         when(statSumDomain.sumAcrossTablesByTime(eq(GoodsSalesDO.class), anyMap(), any(), any(), any()))
@@ -108,19 +103,17 @@ class MmtHomeRankTest {
         when(currentValueApi.spuBriefs(anyCollection())).thenReturn(Map.of());
 
         MmtHomeRankDomainImpl domain = new MmtHomeRankDomainImpl(statSumDomain, currentValueApi);
-        List<MmtGoodsRankRes> ranks = domain.goodsTop5(scope, window);
+        List<MmtGoodsRankRes> ranks = domain.goodsTop5(window);
         assertEquals(1, ranks.size());
         assertNull(ranks.getFirst().getName());
         assertNull(ranks.getFirst().getImage());
         assertEquals(new BigDecimal("100.00"), ranks.getFirst().getSharePercent());
 
-        assertTrue(domain.goodsTop5(scope, window).isEmpty());
+        assertTrue(domain.goodsTop5(window).isEmpty());
     }
 
     @Test
     void ranksStoresByAmountWithTieBreakersAndCurrentValues() {
-        MmtHomeScope scope = new MmtHomeScope();
-        scope.setStoreIds(Set.of(1L, 2L, 3L));
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.LAST_7_DAYS,
                 LocalDateTime.of(2026, 12, 15, 10, 30));
         ArgumentCaptor<Map<String, Object>> filtersCaptor = ArgumentCaptor.forClass(Map.class);
@@ -140,11 +133,11 @@ class MmtHomeRankTest {
         when(currentValueApi.memberCount(anyCollection())).thenReturn(Map.of(1L, 3, 3L, 2));
 
         List<MmtStoreRankRes> ranks = new MmtHomeRankDomainImpl(statSumDomain, currentValueApi)
-                .storeTop5(scope, window, 1L);
+                .storeTop5(window, 1L);
 
         Map<String, Object> filters = filtersCaptor.getValue();
         assertEquals(BiEventType.ADMIN_STORE_GOODS_SOLD.name(), filters.get("event_type"));
-        assertEquals(Set.of(1L, 2L, 3L), filters.get("store_id"));
+        assertFalse(filters.containsKey("store_id"));
         assertEquals(Boolean.TRUE, filters.get("member_order"));
         assertTrue(queryCaptor.getValue().getGroupField().contains("store_id"));
         assertTrue(queryCaptor.getValue().getField().stream()
@@ -172,8 +165,6 @@ class MmtHomeRankTest {
 
     @Test
     void reportsStoreBlockUnavailableWhenHistoricalAmountMissing() {
-        MmtHomeScope scope = new MmtHomeScope();
-        scope.setStoreIds(Set.of(1L));
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.TODAY,
                 LocalDateTime.of(2026, 12, 15, 10, 30));
         when(statSumDomain.sumAcrossTablesByTime(eq(StoreGoodsSalesDO.class), anyMap(), any(), any(), any()))
@@ -182,21 +173,21 @@ class MmtHomeRankTest {
                                 "row_count", 2L, "amount_row_count", 1L)));
 
         BusinessException error = assertThrows(BusinessException.class,
-                () -> new MmtHomeRankDomainImpl(statSumDomain, currentValueApi).storeTop5(scope, window, 1L));
+                () -> new MmtHomeRankDomainImpl(statSumDomain, currentValueApi).storeTop5(window, 1L));
 
         assertEquals(BiErrorCode.MMT_HOME_DATA_UNAVAILABLE.getCode(), error.getCode());
         verifyNoInteractions(currentValueApi);
     }
 
     @Test
-    void returnsEmptyForEmptyScopeAndNoData() {
+    void returnsEmptyWhenNoData() {
         MmtHomeRankDomainImpl domain = new MmtHomeRankDomainImpl(statSumDomain, currentValueApi);
         MmtHomeWindow window = MmtHomeWindow.of(MmtHomePeriod.TODAY,
                 LocalDateTime.of(2026, 12, 15, 10, 30));
-        MmtHomeScope emptyScope = new MmtHomeScope();
-        assertTrue(domain.goodsTop5(emptyScope, window).isEmpty());
-        assertTrue(domain.storeTop5(emptyScope, window, 1L).isEmpty());
-        verifyNoInteractions(statSumDomain, currentValueApi);
+
+        assertTrue(domain.goodsTop5(window).isEmpty());
+        assertTrue(domain.storeTop5(window, 1L).isEmpty());
+        verifyNoInteractions(currentValueApi);
     }
 
     private MmtSpuBrief spuBrief(Long spuId, String name, String image) {

@@ -4,6 +4,7 @@ import com.newzkl.platform.plugin.bi.model.req.admin.MmtHomePeriodReq;
 import com.newzkl.platform.plugin.bi.model.res.admin.MmtGoodsRankRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeMonthTrendRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.MmtHomeTodoRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MmtStoreRankRes;
 
 import java.util.List;
@@ -43,4 +44,11 @@ public interface MmtHomeService {
      * @return 店铺排行
      */
     List<MmtStoreRankRes> storeTop5(MmtHomePeriodReq req);
+
+    /**
+     * 待办事项汇总
+     *
+     * @return 六项待办数量
+     */
+    MmtHomeTodoRes todo();
 }
