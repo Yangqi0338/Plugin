@@ -6,16 +6,16 @@ import lombok.Data;
 import java.io.Serializable;
 
 /**
- * 渠道商数据资源数据集查询
+ * 门店数据资源数据集查询
  *
- * <p>summary/trend/detail-overview/detail-page 四接口共用筛选入参, 按接口取用各自字段;
+ * <p>summary/trend/dynamic/detail-overview/detail-page 各接口共用筛选入参, 按接口取用各自字段;
  * userId 由应用层从登录态注入, 不由前端传入</p>
  */
 @Data
-public class ChannelDatasetQuery implements Serializable {
+public class StoreDatasetQuery implements Serializable {
 
     /**
-     * 数据集类型 (trend/detail 必传)
+     * 数据集类型 (detail 接口必传)
      */
     private DatasetTypeEnum datasetType;
 

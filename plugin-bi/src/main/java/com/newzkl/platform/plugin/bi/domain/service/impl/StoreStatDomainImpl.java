@@ -5,13 +5,13 @@ import cn.hutool.core.date.DateTime;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
-import com.newzkl.platform.plugin.bi.domain.adapt.repository.ChannelDatasetRecordRepository;
+import com.newzkl.platform.plugin.bi.domain.adapt.repository.StoreDatasetRecordRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreFlowDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
-import com.newzkl.platform.plugin.bi.model.dto.ChannelDatasetStatsDTO;
+import com.newzkl.platform.plugin.bi.model.dto.StoreDatasetStatsDTO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
@@ -49,7 +49,7 @@ public class StoreStatDomainImpl implements StoreStatDomain {
 
     private final BiStatSumDomain statSumDomain;
 
-    private final ChannelDatasetRecordRepository datasetRecordRepository;
+    private final StoreDatasetRecordRepository datasetRecordRepository;
 
     @Override
     public StoreHomeOverviewRes overview(Long storeId) {
@@ -116,7 +116,7 @@ public class StoreStatDomainImpl implements StoreStatDomain {
             log.warn("[BI][store] 上链统计缺少渠道商账号, fail-closed");
             return StoreOnchainSummaryRes.empty();
         }
-        ChannelDatasetStatsDTO stats = datasetRecordRepository.stats(userId, storeId);
+        StoreDatasetStatsDTO stats = datasetRecordRepository.stats(userId, storeId);
         StoreOnchainSummaryRes res = new StoreOnchainSummaryRes();
         res.setTradeNodes(stats.getTradeNodes());
         res.setTrustedEvidence(stats.getTrustedEvidence());
@@ -148,7 +148,7 @@ public class StoreStatDomainImpl implements StoreStatDomain {
         res.setVisitorCount(flowUv(storeId));
 
         // 上链 2 项: bi_dataset_record 同口径, 累计总量
-        ChannelDatasetStatsDTO onchain = datasetRecordRepository.stats(userId, storeId);
+        StoreDatasetStatsDTO onchain = datasetRecordRepository.stats(userId, storeId);
         res.setTradeNodes(onchain.getTradeNodes());
         res.setTrustedEvidence(onchain.getTrustedEvidence());
         return res;

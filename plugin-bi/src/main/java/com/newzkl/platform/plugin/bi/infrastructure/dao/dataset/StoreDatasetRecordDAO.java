@@ -1,7 +1,7 @@
 package com.newzkl.platform.plugin.bi.infrastructure.dao.dataset;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.ChannelDatasetRecordDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 
@@ -9,7 +9,7 @@ import org.apache.ibatis.annotations.Mapper;
  * 渠道商数据集明细快照数据访问
  */
 @Mapper
-public interface ChannelDatasetRecordDAO extends BaseMapper<ChannelDatasetRecordDO> {
+public interface StoreDatasetRecordDAO extends BaseMapper<StoreDatasetRecordDO> {
 
     /**
      * 幂等写入明细快照
@@ -27,5 +27,5 @@ public interface ChannelDatasetRecordDAO extends BaseMapper<ChannelDatasetRecord
                     #{datasetType}, #{storeId}, #{bizType}, #{bizNo}, #{snapshot})
             ON DUPLICATE KEY UPDATE event_id = event_id
             """)
-    int insertIgnore(ChannelDatasetRecordDO row);
+    int insertIgnore(StoreDatasetRecordDO row);
 }

@@ -4,12 +4,12 @@ import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 import lombok.Data;
 
 import java.io.Serializable;
-import java.util.List;
+import java.math.BigDecimal;
 
 /**
  * 数据集概要出参 (数据资源中心卡片)
  *
- * <p>累计条数 + 最新 3 条明细摘要 (原型批注「展示最新3条数据集数据明细合计」)</p>
+ * <p>累计条数 (实时+日表全量聚合)</p>
  */
 @Data
 public class DatasetSummaryRes implements Serializable {
@@ -30,7 +30,7 @@ public class DatasetSummaryRes implements Serializable {
     private Long total;
 
     /**
-     * 最新明细摘要 (按业务时间倒序, 最多 3 条)
+     * 占 6 数据集合计的百分比 (两位小数, 资源结构环形图)
      */
-    private List<DatasetRecordRes> latestRecords;
+    private BigDecimal percent = BigDecimal.ZERO;
 }

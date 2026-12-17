@@ -5,15 +5,16 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
-import com.newzkl.platform.plugin.bi.application.service.ChannelDatasetService;
+import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
 import com.newzkl.platform.plugin.bi.domain.service.DatasetStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
-import com.newzkl.platform.plugin.bi.model.query.ChannelDatasetQuery;
+import com.newzkl.platform.plugin.bi.model.query.StoreDatasetQuery;
+import com.newzkl.platform.plugin.bi.model.res.channel.DatasetDynamicRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetRecordRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetSummaryRes;
-import com.newzkl.platform.plugin.bi.model.res.channel.DatasetTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.channel.DatasetTrendRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -21,12 +22,12 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 /**
- * 渠道商数据集应用服务实现: 登录渠道商注入 + 门店归属校验(fail-closed)
+ * 门店数据集应用服务实现: 登录渠道商注入 + 门店归属校验(fail-closed)
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class ChannelDatasetServiceImpl implements ChannelDatasetService {
+public class StoreDatasetServiceImpl implements StoreDatasetService {
 
     private final DatasetStatDomain datasetStatDomain;
 
@@ -34,32 +35,38 @@ public class ChannelDatasetServiceImpl implements ChannelDatasetService {
     private final StoreContextApi storeContextApi;
 
     @Override
-    public List<DatasetSummaryRes> summary(ChannelDatasetQuery query) {
+    public List<DatasetSummaryRes> summary(StoreDatasetQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         return datasetStatDomain.summary(accountId, validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
-    public List<DatasetTrendItemRes> trend(ChannelDatasetQuery query) {
+    public List<DatasetTrendRes> trend(StoreDatasetQuery query) {
         Long accountId = SecurityUtils.getAccountId();
-        return datasetStatDomain.trend(accountId, query.getDatasetType(), query.getDays(),
+        return datasetStatDomain.trend(accountId, query.getDays(),
                 validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
-    public DatasetOverviewRes detailOverview(ChannelDatasetQuery query) {
+    public DatasetOverviewRes detailOverview(StoreDatasetQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         return datasetStatDomain.overview(accountId, query.getDatasetType(),
                 validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
-    public Page<DatasetRecordRes> detailPage(ChannelDatasetQuery query) {
+    public Page<DatasetRecordRes> detailPage(StoreDatasetQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         long pageNum = query.getPageNum() == null || query.getPageNum() < 1 ? 1 : query.getPageNum();
         long pageSize = query.getPageSize() == null || query.getPageSize() < 1 ? 10 : query.getPageSize();
         return datasetStatDomain.page(accountId, query.getDatasetType(),
                 validatedStoreId(accountId, query.getStoreId()), pageNum, pageSize);
+    }
+
+    @Override
+    public List<DatasetDynamicRes> dynamic(StoreDatasetQuery query) {
+        Long accountId = SecurityUtils.getAccountId();
+        return datasetStatDomain.dynamic(accountId, validatedStoreId(accountId, query.getStoreId()));
     }
 
     /**

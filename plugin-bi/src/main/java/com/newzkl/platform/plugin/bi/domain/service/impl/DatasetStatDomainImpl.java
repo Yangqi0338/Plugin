@@ -4,29 +4,40 @@ import cn.hutool.core.date.DateTime;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
-import com.newzkl.platform.plugin.bi.domain.adapt.repository.ChannelDatasetRecordRepository;
+import com.newzkl.platform.plugin.bi.domain.adapt.repository.StoreDatasetRecordRepository;
+import com.newzkl.platform.plugin.bi.domain.adapt.repository.DatasetDynamicRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.DatasetStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.ChannelDatasetRecordDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
+import com.newzkl.platform.plugin.bi.model.dto.channel.DatasetDynamicDTO;
+import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 import com.newzkl.platform.plugin.bi.model.query.ChannelHomeQuery;
+import com.newzkl.platform.plugin.bi.model.res.channel.DatasetDynamicRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetRecordRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.channel.DatasetTrendRes;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 渠道商数据集统计领域实现
@@ -40,58 +51,79 @@ import java.util.Map;
 public class DatasetStatDomainImpl implements DatasetStatDomain {
 
     /**
-     * 概要接口每数据集最新明细条数 (原型批注「展示最新3条数据集数据明细合计」)
-     */
-    private static final int SUMMARY_LATEST_LIMIT = 3;
-
-    /**
      * 趋势默认天数
      */
     private static final int DEFAULT_TREND_DAYS = 30;
 
+    /**
+     * 动态卡片取条数 (增量倒序前 3)
+     */
+    private static final int DYNAMIC_TOP_LIMIT = 3;
+
     private final BiStatSumDomain statSumDomain;
-    private final ChannelDatasetRecordRepository datasetRecordRepository;
+    private final StoreDatasetRecordRepository datasetRecordRepository;
+    private final DatasetDynamicRepository datasetDynamicRepository;
 
     @Override
     public List<DatasetSummaryRes> summary(Long accountId, Long storeId) {
         List<DatasetSummaryRes> list = new ArrayList<>();
+        long totalSum = 0L;
         for (DatasetTypeEnum dataset : DatasetTypeEnum.values()) {
             DatasetSummaryRes res = new DatasetSummaryRes();
             res.setDatasetType(dataset);
             res.setDatasetName(dataset.getValue());
             res.setTotal(sumRecordCount(accountId, dataset, storeId, null, null));
-            res.setLatestRecords(toRecordRes(datasetRecordRepository
-                    .latest(accountId, dataset, storeId, SUMMARY_LATEST_LIMIT)));
+            totalSum += res.getTotal();
             list.add(res);
+        }
+        // 占比按合计归一, 合计为 0 保持全 0
+        if (totalSum > 0) {
+            BigDecimal base = BigDecimal.valueOf(totalSum);
+            for (DatasetSummaryRes res : list) {
+                res.setPercent(BigDecimal.valueOf(res.getTotal())
+                        .multiply(BigDecimal.valueOf(100)).divide(base, 2, RoundingMode.HALF_UP));
+            }
         }
         return list;
     }
 
     @Override
-    public List<DatasetTrendItemRes> trend(Long accountId, DatasetTypeEnum datasetType, Integer days, Long storeId) {
+    public List<DatasetTrendRes> trend(Long accountId, Integer days, Long storeId) {
         int trendDays = days == null || days <= 0 ? DEFAULT_TREND_DAYS : days;
         LocalDate today = LocalDate.now();
         LocalDate start = today.minusDays(trendDays - 1L);
 
-        // 宽表只落有数据的日期, 按完整日期序列重建结果, 无数据日补 0
-        Map<String, ChannelDatasetDO> rowsByDate = new HashMap<>();
-        BizCountMap map = statSumDomain.sum(ChannelDatasetDO.class, dimFilters(accountId, datasetType, storeId),
+        // 单条聚合按 日期+数据集类型 分组取全量区间, 再按类型拆成逐日序列
+        Map<DatasetTypeEnum, Map<String, Long>> countByType = new EnumMap<>(DatasetTypeEnum.class);
+        BizCountMap map = statSumDomain.sum(ChannelDatasetDO.class, trendDimFilters(accountId, storeId),
                 toDateTime(start.atStartOfDay()), toDateTime(today.atTime(23, 59, 59)), trendQuery());
         if (map != null) {
             for (ChannelDatasetDO row : map.toList(ChannelDatasetDO.class)) {
-                if (row.getTrendDate() != null) {
-                    rowsByDate.put(row.getTrendDate(), row);
+                if (row.getDatasetType() == null || row.getTrendDate() == null) {
+                    continue;
                 }
+                countByType.computeIfAbsent(row.getDatasetType(), key -> new HashMap<>())
+                        .put(row.getTrendDate(),
+                                row.getRecordCount() == null ? 0L : row.getRecordCount().longValue());
             }
         }
 
-        List<DatasetTrendItemRes> list = new ArrayList<>();
-        for (LocalDate day = start; !day.isAfter(today); day = day.plusDays(1)) {
-            DatasetTrendItemRes item = new DatasetTrendItemRes();
-            item.setDate(day.toString());
-            ChannelDatasetDO row = rowsByDate.get(day.toString());
-            item.setCount(row == null || row.getRecordCount() == null ? 0L : row.getRecordCount().longValue());
-            list.add(item);
+        // 宽表只落有数据的日期, 按完整日期序列重建结果, 无数据日补 0
+        List<DatasetTrendRes> list = new ArrayList<>();
+        for (DatasetTypeEnum dataset : DatasetTypeEnum.values()) {
+            DatasetTrendRes res = new DatasetTrendRes();
+            res.setDatasetType(dataset);
+            res.setDatasetName(dataset.getValue());
+            Map<String, Long> countByDate = countByType.getOrDefault(dataset, Map.of());
+            List<DatasetTrendItemRes> trendList = new ArrayList<>(trendDays);
+            for (LocalDate day = start; !day.isAfter(today); day = day.plusDays(1)) {
+                DatasetTrendItemRes item = new DatasetTrendItemRes();
+                item.setDate(day.toString());
+                item.setCount(countByDate.getOrDefault(day.toString(), 0L));
+                trendList.add(item);
+            }
+            res.setTrendList(trendList);
+            list.add(res);
         }
         return list;
     }
@@ -109,9 +141,77 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
     @Override
     public Page<DatasetRecordRes> page(Long accountId, DatasetTypeEnum datasetType, Long storeId,
                                        long pageNum, long pageSize) {
-        Page<ChannelDatasetRecordDO> page = datasetRecordRepository
+        Page<StoreDatasetRecordDO> page = datasetRecordRepository
                 .page(accountId, datasetType, storeId, pageNum, pageSize);
         return TransferUtils.transferPage(page, DatasetRecordRes.class);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void summarizeDynamic() {
+        // 全表按 主体+门店+数据集 分组取当前累计 (实时+日表结果按分组对齐合并)
+        BizCountMap map = statSumDomain.sum(ChannelDatasetDO.class, (Long) null, BiStatRange.TOTAL, dynamicQuery());
+        if (map == null) {
+            return;
+        }
+        LocalDateTime batchTime = LocalDateTime.now();
+        Map<Long, Map<Long, List<ChannelDatasetDO>>> rowsBySubject = new HashMap<>();
+        for (ChannelDatasetDO row : map.toList(ChannelDatasetDO.class)) {
+            if (row.getUserId() == null || row.getDatasetType() == null) {
+                continue;
+            }
+            rowsBySubject.computeIfAbsent(row.getUserId(), key -> new HashMap<>())
+                    .computeIfAbsent(row.getStoreId(), key -> new ArrayList<>())
+                    .add(row);
+        }
+        // 逐主体取上次快照基线求差, 差值法不受宽表日归档影响
+        for (Map.Entry<Long, Map<Long, List<ChannelDatasetDO>>> subjectEntry : rowsBySubject.entrySet()) {
+            for (Map.Entry<Long, List<ChannelDatasetDO>> storeEntry : subjectEntry.getValue().entrySet()) {
+                Long userId = subjectEntry.getKey();
+                Long storeId = storeEntry.getKey();
+                LocalDateTime lastBatchTime = datasetDynamicRepository.latestBatchTime(userId, storeId);
+                Map<DatasetTypeEnum, Long> lastTotals = lastBatchTime == null ? Map.of()
+                        : datasetDynamicRepository.listByBatchTime(userId, storeId, lastBatchTime).stream()
+                        .collect(Collectors.toMap(DatasetDynamicDTO::getDatasetType,
+                                DatasetDynamicDTO::getTotalCount, (first, second) -> first));
+                for (ChannelDatasetDO row : storeEntry.getValue()) {
+                    long cumulative = row.getRecordCount() == null ? 0L : row.getRecordCount();
+                    // 无基线(首次汇总/新出现的数据集)增量=累计
+                    long increment = lastTotals.containsKey(row.getDatasetType())
+                            ? cumulative - lastTotals.get(row.getDatasetType())
+                            : cumulative;
+                    DatasetDynamicDTO dto = new DatasetDynamicDTO();
+                    dto.setUserId(userId);
+                    dto.setStoreId(storeId);
+                    dto.setDatasetType(row.getDatasetType());
+                    dto.setIncrementCount(increment);
+                    dto.setTotalCount(cumulative);
+                    dto.setSummaryTime(batchTime);
+                    datasetDynamicRepository.insert(dto);
+                }
+            }
+        }
+    }
+
+    @Override
+    public List<DatasetDynamicRes> dynamic(Long accountId, Long storeId) {
+        LocalDateTime batchTime = datasetDynamicRepository.latestBatchTime(accountId, storeId);
+        if (batchTime == null) {
+            return List.of();
+        }
+        return datasetDynamicRepository.listByBatchTime(accountId, storeId, batchTime).stream()
+                .filter(row -> row.getIncrementCount() != null && row.getIncrementCount() > 0)
+                .sorted(Comparator.comparingLong(DatasetDynamicDTO::getIncrementCount).reversed())
+                .limit(DYNAMIC_TOP_LIMIT)
+                .map(row -> {
+                    DatasetDynamicRes res = new DatasetDynamicRes();
+                    res.setDatasetType(row.getDatasetType());
+                    res.setDatasetName(row.getDatasetType().getValue());
+                    res.setIncrement(row.getIncrementCount());
+                    res.setSummaryTime(row.getSummaryTime());
+                    return res;
+                })
+                .toList();
     }
 
     // ==================== 私有 ====================
@@ -144,12 +244,29 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
     }
 
     /**
-     * 趋势聚合字段声明 (按趋势日期分组 SUM 记录数, 对齐交易走势先例)
+     * 趋势聚合字段声明 (按趋势日期+数据集类型分组 SUM 记录数, 对齐交易走势先例)
      */
     private ChannelHomeQuery trendQuery() {
         ChannelHomeQuery query = new ChannelHomeQuery();
         query.addField("trend_date");
+        query.addField("dataset_type");
         query.addGroupField("trend_date");
+        query.addGroupField("dataset_type");
+        query.addSumField("record_count");
+        return query;
+    }
+
+    /**
+     * 动态汇总聚合字段声明 (按 主体+门店+数据集 分组 SUM 记录数, 全表口径)
+     */
+    private ChannelHomeQuery dynamicQuery() {
+        ChannelHomeQuery query = new ChannelHomeQuery();
+        query.addField("user_id");
+        query.addField("store_id");
+        query.addField("dataset_type");
+        query.addGroupField("user_id");
+        query.addGroupField("store_id");
+        query.addGroupField("dataset_type");
         query.addSumField("record_count");
         return query;
     }
@@ -166,10 +283,13 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
     }
 
     /**
-     * 快照行转出参
+     * 趋势维度过滤 (跨全部数据集, 仅账号隔离 + 门店; storeId 为空时由聚合域自动跳过该条件)
      */
-    private List<DatasetRecordRes> toRecordRes(List<ChannelDatasetRecordDO> rows) {
-        return TransferUtils.transfers(rows, DatasetRecordRes.class);
+    private Map<String, Object> trendDimFilters(Long accountId, Long storeId) {
+        Map<String, Object> filters = new HashMap<>();
+        filters.put("user_id", accountId);
+        filters.put("store_id", storeId);
+        return filters;
     }
 
     /** LocalDateTime → hutool DateTime(经 {@code Date} 桥接, 兼容任意 hutool 版本) */

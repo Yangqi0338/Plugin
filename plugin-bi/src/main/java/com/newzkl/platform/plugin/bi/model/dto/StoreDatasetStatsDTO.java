@@ -10,7 +10,7 @@ import java.io.Serializable;
  * @author noah
  */
 @Data
-public class ChannelDatasetStatsDTO implements Serializable {
+public class StoreDatasetStatsDTO implements Serializable {
 
     /**
      * 交易节点数 (已成功上链业务事件数, 按 bizType+bizNo 去重, 同事件归集多数据集分片只计一)

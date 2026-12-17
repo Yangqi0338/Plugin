@@ -14,7 +14,7 @@ import org.dromara.autotable.annotation.enums.IndexTypeEnum;
 import org.dromara.autotable.annotation.mysql.MysqlTypeConstant;
 
 /**
- * 渠道商数据集明细快照
+ * 门店数据集明细快照
  *
  * <p>一行 = 一条存证计入一个数据集的行级明细, 支撑数据资源中心明细页分页;
  * 快照与 block_evidence.subject 同源 (上链成功事件带回, handler 组装一次)</p>
@@ -26,7 +26,7 @@ import org.dromara.autotable.annotation.mysql.MysqlTypeConstant;
         @TableIndex(name = "idx_dataset_record_user", fields = {"userId", "datasetType", "eventTime"}),
         @TableIndex(name = "idx_dataset_record_store", fields = {"storeId"})
 })
-public class ChannelDatasetRecordDO extends BIBaseDO {
+public class StoreDatasetRecordDO extends BIBaseDO {
 
     /**
      * 数据集类型

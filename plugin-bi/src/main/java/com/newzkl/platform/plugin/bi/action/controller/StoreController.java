@@ -4,14 +4,15 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.plugin.bi.application.service.ChannelDatasetService;
+import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
 import com.newzkl.platform.plugin.bi.application.service.StoreService;
-import com.newzkl.platform.plugin.bi.model.query.ChannelDatasetQuery;
+import com.newzkl.platform.plugin.bi.model.query.StoreDatasetQuery;
 import com.newzkl.platform.plugin.bi.model.req.store.StoreHomeReq;
+import com.newzkl.platform.plugin.bi.model.res.channel.DatasetDynamicRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetRecordRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetSummaryRes;
-import com.newzkl.platform.plugin.bi.model.res.channel.DatasetTrendItemRes;
+import com.newzkl.platform.plugin.bi.model.res.channel.DatasetTrendRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeTrendRes;
@@ -38,7 +39,7 @@ public class StoreController {
     /**
      * 数据资源中心数据集应用服务
      */
-    private final ChannelDatasetService channelDatasetService;
+    private final StoreDatasetService storeDatasetService;
 
     /**
      * 门店经营数据总览
@@ -81,9 +82,8 @@ public class StoreController {
      * 数据资源中心概要
      */
     @PostMapping("/dataset/summary")
-    public PlatformResult<List<DatasetSummaryRes>> datasetSummary(
-            @RequestBody(required = false) ChannelDatasetQuery query) {
-        return PlatformResult.success(channelDatasetService.summary(orEmptyDatasetQuery(query)));
+    public PlatformResult<List<DatasetSummaryRes>> datasetSummary(@RequestBody(required = false) StoreDatasetQuery query) {
+        return PlatformResult.success(storeDatasetService.summary(orEmptyDatasetQuery(query)));
     }
 
     /**
@@ -91,30 +91,38 @@ public class StoreController {
      *
      */
     @PostMapping("/dataset/trend")
-    public PlatformResult<List<DatasetTrendItemRes>> datasetTrend(@RequestBody ChannelDatasetQuery query) {
-        return PlatformResult.success(channelDatasetService.trend(query));
+    public PlatformResult<List<DatasetTrendRes>> datasetTrend(@RequestBody StoreDatasetQuery query) {
+        return PlatformResult.success(storeDatasetService.trend(query));
+    }
+
+    /**
+     * 最新数据动态 (最新批次增量最多的前 3 个数据集)
+     */
+    @PostMapping("/dataset/dynamic")
+    public PlatformResult<List<DatasetDynamicRes>> datasetDynamic(@RequestBody(required = false) StoreDatasetQuery query) {
+        return PlatformResult.success(storeDatasetService.dynamic(orEmptyDatasetQuery(query)));
     }
 
     /**
      * 数据集明细页概览
      */
     @PostMapping("/dataset/detail/overview")
-    public PlatformResult<DatasetOverviewRes> datasetDetailOverview(@RequestBody ChannelDatasetQuery query) {
-        return PlatformResult.success(channelDatasetService.detailOverview(query));
+    public PlatformResult<DatasetOverviewRes> datasetDetailOverview(@RequestBody StoreDatasetQuery query) {
+        return PlatformResult.success(storeDatasetService.detailOverview(query));
     }
 
     /**
      * 数据集行级明细分页
      */
     @PostMapping("/dataset/detail/page")
-    public PlatformResult<Page<DatasetRecordRes>> datasetDetailPage(@RequestBody ChannelDatasetQuery query) {
-        return PlatformResult.success(channelDatasetService.detailPage(query));
+    public PlatformResult<Page<DatasetRecordRes>> datasetDetailPage(@RequestBody StoreDatasetQuery query) {
+        return PlatformResult.success(storeDatasetService.detailPage(query));
     }
 
     /**
      * dataset summary 入参可空兜底 (前端不传筛选时按渠道商全量口径)
      */
-    private ChannelDatasetQuery orEmptyDatasetQuery(ChannelDatasetQuery query) {
-        return query == null ? new ChannelDatasetQuery() : query;
+    private StoreDatasetQuery orEmptyDatasetQuery(StoreDatasetQuery query) {
+        return query == null ? new StoreDatasetQuery() : query;
     }
 }

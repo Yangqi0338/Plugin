@@ -6,14 +6,14 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BlockchainEventDomain;
-import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.ChannelDatasetRecordDAO;
+import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.StoreDatasetRecordDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.ChannelDatasetRecordDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
@@ -40,7 +40,7 @@ import java.util.List;
 public class BlockchainEventDomainImpl implements BlockchainEventDomain {
 
     private final BiEventWriteDomain eventWriteDomain;
-    private final ChannelDatasetRecordDAO datasetRecordDAO;
+    private final StoreDatasetRecordDAO datasetRecordDAO;
 
     @Override
     public void onEvidenceOnChain(Integer accountType, Long accountId, Long evidenceId,
@@ -127,7 +127,7 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
             eventWriteDomain.write(row, AccountEnum.Client.CHANNEL, accountId, evidenceId,
                     BiEventType.EVIDENCE_ON_CHAIN, occurredAt, datasetEventId);
 
-            ChannelDatasetRecordDO record = new ChannelDatasetRecordDO();
+            StoreDatasetRecordDO record = new StoreDatasetRecordDO();
             record.setDatasetType(dataset);
             record.setStoreId(storeId);
             record.setBizType(bizType.getCode());
