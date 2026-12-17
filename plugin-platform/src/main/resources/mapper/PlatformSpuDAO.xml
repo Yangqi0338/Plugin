@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO">
+    <resultMap id="skuPrice" type="com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO$SkuPrice">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="sale_price" javaType="com.newzkl.platform.base.common.core.model.money.Money"
+                 typeHandler="com.newzkl.platform.base.common.core.mybatis.handler.MoneyTypeHandler"/>
+            <arg column="platform_sale_price" javaType="com.newzkl.platform.base.common.core.model.money.Money"
+                 typeHandler="com.newzkl.platform.base.common.core.mybatis.handler.MoneyTypeHandler"/>
+        </constructor>
+    </resultMap>
+
+    <select id="lockSkuPrices" resultMap="skuPrice">
+        SELECT id, sale_price, platform_sale_price FROM sku
+        WHERE spu_id = #{spuId} AND del_flag = 0
+        ORDER BY id FOR UPDATE
+    </select>
+
+    <select id="listSkuPrices" resultMap="skuPrice">
+        SELECT id, sale_price, platform_sale_price FROM sku
+        WHERE del_flag = 0 AND platform_sale_price IS NOT NULL AND spu_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <update id="updateSkuPrice">
+        UPDATE sku
+        SET platform_sale_price = #{price,typeHandler=com.newzkl.platform.base.common.core.mybatis.handler.MoneyTypeHandler}
+        WHERE id = #{id} AND spu_id = #{spuId} AND del_flag = 0
+          AND sale_price &lt;= #{price,typeHandler=com.newzkl.platform.base.common.core.mybatis.handler.MoneyTypeHandler}
+    </update>
+</mapper>
