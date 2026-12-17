@@ -7,17 +7,9 @@ import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 /**
- * SPU (总平台视角)
+ * 总平台商品
  *
- * <p>与 biz {@link com.newzkl.platform.base.biz.goods.infrastructure.entity.SpuDO} 共用 spu 表,
- * 复审标记继承自商品表，平台价由总平台维护。</p>
- *
- * <p>价格层级：
- * <ul>
- *   <li>supplyPrice  — 供货价 (供应商定, 如 18 元)</li>
- *   <li>salePrice    — 渠道价 (渠道平台对其下游的卖价, 如 20 元)</li>
- *   <li>platformSalePrice — 平台价 (授权市场渠道的采购价, 如 30 元)</li>
- * </ul>
+ * <p>供货价由供应商确定，渠道销售价由所属租户确定，平台销售价为授权市场的最低规格采购价</p>
  *
  * @author KC
  */

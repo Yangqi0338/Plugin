@@ -1,15 +1,14 @@
 package com.newzkl.platform.plugin.platform.application.service;
 
-import java.util.HashMap;
-import com.newzkl.platform.base.common.ddd.facade.SettlementConfigVO;
-import com.newzkl.platform.base.common.ddd.facade.SettlementConfigOutVO;
-import com.newzkl.platform.base.biz.order.model.support.api.ReceiveAddressOutVO;
-import com.alibaba.fastjson2.JSON;
-import com.newzkl.platform.plugin.openapi.platform.model.SupplierDetailRes;
-import com.newzkl.platform.base.biz.order.model.support.api.SupplierRefundVO;
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.biz.order.model.support.api.SupplierRefundVO;
+import com.newzkl.platform.plugin.openapi.platform.model.SupplierDetailRes;
+import com.alibaba.fastjson2.JSON;
+import com.newzkl.platform.base.biz.order.model.support.api.ReceiveAddressOutVO;
+import com.newzkl.platform.base.common.ddd.facade.SettlementConfigOutVO;
+import com.newzkl.platform.base.common.ddd.facade.SettlementConfigVO;
 import com.newzkl.platform.base.biz.finance.facade.AccountConfigFacade;
 import com.newzkl.platform.base.biz.finance.facade.model.ChannelConfigRes;
 import com.newzkl.platform.base.biz.finance.facade.model.ChannelConfigRpcQuery;
@@ -55,10 +54,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * 渠道供应商商品开放接口应用服务
@@ -120,13 +121,17 @@ public class PlatformOpenapiSpuService {
         return withChannel(channelId, () -> {
             List<Long> supplierIds = supplierDAO.selectIdsByChannelId(channelId);
             Page<PlatformSpuDO> source = selectEligibleSpus(channelId, supplierIds, request, request.getSpuIdList());
+            List<Long> authorized = authorizedIds(source.getRecords(), supplierIds);
+            Map<Long, Money> prices = authorized.isEmpty() ? Map.of() : platformSpuDAO.skuPrices(authorized);
             List<ApiSpuDetailVO> details = source.getRecords().stream()
                     .map(spuDO -> {
                         SpuVO spu = spuService.spuVO(spuDO.getId(), false);
                         if (spu == null) {
                             return null;
                         }
-                        return purchaseDetail(spu, purchasePrice(spuDO, supplierIds));
+                        PurchaseQuote quote = authorized.contains(spuDO.getId())
+                                ? quote(spuDO, spu.getSkuList(), prices) : null;
+                        return purchaseDetail(spu, quote);
                     })
                     .filter(Objects::nonNull)
                     .toList();
@@ -139,7 +144,7 @@ public class PlatformOpenapiSpuService {
     /**
      * A 侧审核通过同步到平台
      *
-     * <p>SCM 入口完成渠道审核后调用，平台侧复用本地初审并发布到渠道专属市场。</p>
+     * <p>初审通过的商品进入渠道专属市场</p>
      *
      * @param channelId  开放平台认证的渠道账号 ID
      * @param supplierId 供应商账号 ID
@@ -180,8 +185,7 @@ public class PlatformOpenapiSpuService {
     /**
      * A 侧审核通过后创建 P 侧零利润铺货记录
      *
-     * <p>销售价直接取渠道销售价，利润为 0；记录默认不上架，仅用于订单统一对接
-     * storeGoods 与模板装修。</p>
+     * <p>零利润铺货沿用渠道销售价，商品默认不上架</p>
      *
      * @param channelId  开放平台认证的渠道账号 ID
      * @param supplierId 供应商账号 ID
@@ -267,7 +271,7 @@ public class PlatformOpenapiSpuService {
     }
 
     // 下单与运费入口已校验签名渠道的租户身份，按原始 SKU 批量复核当前采购资格。
-    void requirePurchasableSkus(Long channelId, List<Long> skuIds) {
+    Map<Long, Money> requirePurchasableSkus(Long channelId, List<Long> skuIds) {
         ThrowsException.isTrue(CollUtil.isEmpty(skuIds) || skuIds.stream().anyMatch(Objects::isNull),
                 BaseErrorCode.PARAM, "订单商品不能为空");
         SkuQuery query = new SkuQuery();
@@ -281,7 +285,18 @@ public class PlatformOpenapiSpuService {
         ThrowsException.isTrue(!missing.isEmpty(), BaseErrorCode.NO_AUTH, "订单商品无效");
         List<Long> spuIds = skus.stream().map(SkuVO::getSpuId).distinct().toList();
         List<Long> supplierIds = supplierDAO.selectIdsByChannelId(channelId);
-        requireEligibleSpus(channelId, supplierIds, spuIds).forEach(spu -> purchasePrice(spu, supplierIds));
+        var quotes = purchaseQuotes(requireEligibleSpus(channelId, supplierIds, spuIds), supplierIds);
+        // 只返回本单授权 SKU 的覆盖价，自有商品继续使用原渠道价。
+        Map<Long, Money> result = new HashMap<>();
+        for (SkuVO sku : skus) {
+            PurchaseQuote quote = quotes.get(sku.getSpuId());
+            if (quote != null) {
+                Money price = quote.prices().get(sku.getId());
+                ThrowsException.isNull(price, BaseErrorCode.NO_AUTH, "订单规格缺少平台价");
+                result.put(sku.getId(), price);
+            }
+        }
+        return result;
     }
 
     private List<PlatformSpuDO> requireEligibleSpus(Long channelId, List<Long> supplierIds, List<Long> requestedIds) {
@@ -295,25 +310,70 @@ public class PlatformOpenapiSpuService {
 
     private void createVouchers(Long channelId, List<Long> supplierIds, List<Long> requestedIds) {
         List<PlatformSpuDO> eligible = requireEligibleSpus(channelId, supplierIds, requestedIds);
+        var quotes = purchaseQuotes(eligible, supplierIds);
         List<StoreGoodsZeroProfitRpcReq> vouchers = eligible.stream().map(spu -> {
             StoreGoodsZeroProfitRpcReq req = new StoreGoodsZeroProfitRpcReq();
             req.setChannelId(channelId);
             req.setSpuId(spu.getId());
-            req.setPurchasePrice(purchasePrice(spu, supplierIds));
+            PurchaseQuote quote = quotes.get(spu.getId());
+            if (quote != null) {
+                req.setPurchasePrice(quote.min());
+                req.setSkuPurchasePrices(quote.prices());
+            }
             return req;
         }).toList();
         vouchers.forEach(storeGoodsFacade::createZeroProfitStoreGoods);
     }
 
-    /** 自有专属商品按各 SKU 渠道价采购，授权商品必须有已复审的统一平台价。 */
-    private Money purchasePrice(PlatformSpuDO spu, List<Long> supplierIds) {
-        if (CollUtil.contains(supplierIds, spu.getAccountId())) {
-            return null;
+    private record PurchaseQuote(Map<Long, Money> prices, Money min, Money max) {}
+
+    private List<Long> authorizedIds(List<PlatformSpuDO> rows, List<Long> supplierIds) {
+        return rows.stream().filter(row -> !CollUtil.contains(supplierIds, row.getAccountId()))
+                .map(PlatformSpuDO::getId).toList();
+    }
+
+    // 选品和下单均按完整规格集检查，避免仅购买已定价的规格时漏掉同商品的缺价规格。
+    private Map<Long, PurchaseQuote> purchaseQuotes(List<PlatformSpuDO> rows, List<Long> supplierIds) {
+        List<Long> authorized = authorizedIds(rows, supplierIds);
+        if (authorized.isEmpty()) {
+            return Map.of();
         }
-        Money price = spu.getPlatformSalePrice();
-        ThrowsException.isTrue(spu.getPlatformAuditFlag() != CommonEnum.YesOrNo.YES
-                || price == null || price.getCent() <= 0, BaseErrorCode.NO_AUTH, "商品未通过平台定价审核");
-        return price;
+        SkuQuery query = new SkuQuery();
+        query.setSpuIdList(authorized);
+        var skus = spuDomain.skuVOList(query).stream().collect(Collectors.groupingBy(SkuVO::getSpuId));
+        Map<Long, Money> prices = platformSpuDAO.skuPrices(authorized);
+        Map<Long, PurchaseQuote> quotes = new HashMap<>();
+        for (PlatformSpuDO row : rows) {
+            if (authorized.contains(row.getId())) {
+                quotes.put(row.getId(), quote(row, skus.get(row.getId()), prices));
+            }
+        }
+        return quotes;
+    }
+
+    // 仅整件商品没有任何 SKU 平台价时，兼容历史 SPU 统一价。
+    private PurchaseQuote quote(PlatformSpuDO spu, List<SkuVO> skus, Map<Long, Money> prices) {
+        ThrowsException.isTrue(spu.getPlatformAuditFlag() != CommonEnum.YesOrNo.YES || CollUtil.isEmpty(skus),
+                BaseErrorCode.NO_AUTH, "商品未通过平台定价审核");
+        ThrowsException.isTrue(skus.stream().anyMatch(sku -> sku == null || sku.getId() == null),
+                BaseErrorCode.NO_AUTH, "商品规格无效");
+        boolean legacy = skus.stream().noneMatch(sku -> prices.containsKey(sku.getId()));
+        Map<Long, Money> resolved = new HashMap<>();
+        Money min = null;
+        Money max = null;
+        for (SkuVO sku : skus) {
+            Money price = legacy ? spu.getPlatformSalePrice() : prices.get(sku.getId());
+            ThrowsException.isTrue(Money.isNull(price) || !price.greaterThanZero(),
+                    BaseErrorCode.NO_AUTH, "商品规格平台价缺失或无效");
+            resolved.put(sku.getId(), price);
+            if (min == null || min.greaterThan(price)) {
+                min = price;
+            }
+            if (max == null || price.greaterThan(max)) {
+                max = price;
+            }
+        }
+        return new PurchaseQuote(resolved, min, max);
     }
 
     // OpenAPI 的归属由签名渠道限定，避免入口域名影响 SQL 和上下架切面。退出时恢复原上下文。
@@ -376,7 +436,6 @@ public class PlatformOpenapiSpuService {
                     if (includeAuthorized) {
                         scope.or(market -> {
                             market.eq(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES)
-                                    .gt(PlatformSpuDO::getPlatformSalePrice, Money.ZERO)
                                     .notIn(CollUtil.isNotEmpty(supplierIds), PlatformSpuDO::getAccountId, supplierIds);
                             requireMarket(market, channelId, MarketEnum.MarketTypeEnum.AUTHORIZED);
                         });
@@ -413,20 +472,21 @@ public class PlatformOpenapiSpuService {
         return result;
     }
 
-    /** 自有商品保留供应商供货价与 A 初审售价。只有授权商品使用平台价隐藏上游价格。 */
-    private ApiSpuDetailVO purchaseDetail(SpuVO source, Money platformPrice) {
+    // 自有商品保留供应商供货价与 A 初审售价。只有授权商品使用平台价隐藏上游价格。
+    private ApiSpuDetailVO purchaseDetail(SpuVO source, PurchaseQuote quote) {
         ApiSpuDetailVO detail = toDetail(source, TransferUtils.transfer(source, ApiSpuVO.class));
-        if (platformPrice == null) {
+        if (quote == null) {
             return detail;
         }
         ApiSpuVO spu = detail.getSpu();
         spu.setAuthorized(true);
-        spu.setSalePrice(platformPrice);
-        spu.setSalePriceBegan(platformPrice);
-        spu.setSalePriceEnd(platformPrice);
-        spu.setSupplierPriceBegan(platformPrice);
-        spu.setSupplierPriceEnd(platformPrice);
+        spu.setSalePrice(quote.min());
+        spu.setSalePriceBegan(quote.min());
+        spu.setSalePriceEnd(quote.max());
+        spu.setSupplierPriceBegan(quote.min());
+        spu.setSupplierPriceEnd(quote.max());
         for (ApiSkuVO sku : detail.getSkuList()) {
+            Money platformPrice = quote.prices().get(sku.getId());
             sku.setSalePrice(platformPrice);
             sku.setSupplyPrice(platformPrice);
         }
@@ -477,7 +537,7 @@ public class PlatformOpenapiSpuService {
         return detail;
     }
 
-    /** 行业只随本渠道自有供应商展示，不向授权市场披露其他供应商的经营范围。 */
+    // 行业只随本渠道自有供应商展示，不向授权市场披露其他供应商的经营范围。
     private void fillIndustries(List<ApiSpuDetailVO> details, List<Long> supplierIds) {
         if (CollUtil.isEmpty(supplierIds)) {
             return;

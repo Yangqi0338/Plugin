@@ -5,12 +5,21 @@ import com.newzkl.platform.base.common.core.model.money.Money;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
-/** 客户商品复审的列表扩展，仅在总平台返回。 */
+/**
+ * 总平台客户商品复审列表项
+ *
+ * @author KC
+ */
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class PlatformSpuAuditRes extends SpuAuditRes {
+    /**
+     * 商品所属租户 ID
+     */
     private Long tenantId;
 
-    /** 未定价时为空，不能用渠道价代替。 */
+    /**
+     * 商品最低平台销售价，未定价时为空
+     */
     private Money platformSalePrice;
 }

@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.platform.infrastructure.dao;
 
-import java.util.List;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -11,6 +10,12 @@ import com.newzkl.platform.base.common.ddd.model.enums.audit.AuditEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * SPU (总平台视角) DAO
@@ -20,9 +25,65 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface PlatformSpuDAO extends BaseMapper<PlatformSpuDO> {
 
-    /** 客户商品必须归属已绑定渠道的租户，列表、详情、复审写入使用相同范围。 */
+    /**
+     * 商品规格定价
+     *
+     * @param id                SKU ID
+     * @param salePrice         渠道销售价
+     * @param platformSalePrice 平台销售价，未定价时为空
+     */
+    record SkuPrice(Long id, Money salePrice, Money platformSalePrice) {}
+
+    /**
+     * 查询待定价商品的全部有效规格并锁定价格
+     *
+     * @param spuId 商品 ID
+     * @return 按 SKU ID 升序排列的规格价格
+     */
+    List<SkuPrice> lockSkuPrices(@Param("spuId") Long spuId);
+
+    /**
+     * 查询已设置平台价的有效规格
+     *
+     * @param ids 非空商品 ID 集合
+     * @return 规格价格列表
+     */
+    List<SkuPrice> listSkuPrices(@Param("ids") Collection<Long> ids);
+
+    /**
+     * 查询商品的规格平台价
+     *
+     * @param spuIds 商品 ID 集合
+     * @return 按 SKU ID 索引的平台销售价，仅包含已定价规格
+     */
+    default Map<Long, Money> skuPrices(Collection<Long> spuIds) {
+        if (spuIds == null || spuIds.isEmpty()) {
+            return Map.of();
+        }
+        return listSkuPrices(spuIds).stream().collect(Collectors.toMap(SkuPrice::id, SkuPrice::platformSalePrice));
+    }
+
+    /**
+     * 设置有效规格的平台销售价
+     *
+     * @param spuId 商品 ID
+     * @param id    SKU ID
+     * @param price 不低于渠道价的平台销售价
+     * @return 更新的规格数量
+     */
+    int updateSkuPrice(@Param("spuId") Long spuId, @Param("id") Long id, @Param("price") Money price);
+
+    /**
+     * 已绑定渠道的客户商品范围
+     */
     String CUSTOMER_SCOPE = "tenant_id IN (SELECT id FROM tenant WHERE del_flag = 0 AND channel_id > 0)";
 
+    /**
+     * 查询符合平台复审条件的客户商品
+     *
+     * @param spuId 商品 ID
+     * @return 客户商品，不符合条件时为空
+     */
     default PlatformSpuDO selectReview(Long spuId) {
         return selectOne(new LambdaQueryWrapper<PlatformSpuDO>()
                 .eq(PlatformSpuDO::getId, spuId)
@@ -32,7 +93,13 @@ public interface PlatformSpuDAO extends BaseMapper<PlatformSpuDO> {
                 .apply(CUSTOMER_SCOPE));
     }
 
-    /** 同时校验复审资格和渠道价，防止并发改价或重复通过。 */
+    /**
+     * 通过客户商品复审
+     *
+     * @param spuId         商品 ID
+     * @param platformPrice 最低规格平台价
+     * @return 通过复审的商品数量
+     */
     default int approveReview(Long spuId, Money platformPrice) {
         return update(null, new LambdaUpdateWrapper<PlatformSpuDO>()
                 .eq(PlatformSpuDO::getId, spuId)
@@ -47,7 +114,11 @@ public interface PlatformSpuDAO extends BaseMapper<PlatformSpuDO> {
                 .set(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES));
     }
 
-    /** 初审或商品变更后清除旧复审结果。 */
+    /**
+     * 重置商品的平台复审状态
+     *
+     * @param spuId 商品 ID
+     */
     default void resetPlatformAudit(Long spuId) {
         update(null, new LambdaUpdateWrapper<PlatformSpuDO>()
                 .eq(PlatformSpuDO::getId, spuId)
