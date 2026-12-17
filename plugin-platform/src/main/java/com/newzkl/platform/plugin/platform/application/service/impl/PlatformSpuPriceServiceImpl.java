@@ -1,7 +1,10 @@
 package com.newzkl.platform.plugin.platform.application.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.newzkl.platform.base.biz.market.facade.AuthorizedMarketPolicy;
 import com.newzkl.platform.base.biz.tenant.domain.context.TenantContext;
+import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
@@ -14,7 +17,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -28,9 +33,25 @@ import java.util.Objects;
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class PlatformSpuPriceServiceImpl {
+public class PlatformSpuPriceServiceImpl implements AuthorizedMarketPolicy {
 
     private final PlatformSpuDAO platformSpuDAO;
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void validateAdmission(List<Long> spuIds) {
+        if (spuIds.isEmpty()) {
+            return;
+        }
+        var eligible = new HashSet<>(platformSpuDAO.authorizedMarketSpuIds(spuIds, CommonEnum.YesOrNo.YES));
+        for (Long spuId : spuIds) {
+            if (!eligible.contains(spuId)) {
+                throw new BusinessException(SpuErrorCode.AUDIT_STATE, "商品 {} 未通过平台复审或平台定价不完整，无法加入授权市场", spuId);
+            }
+        }
+    }
 
     /**
      * 统一设置商品全部有效规格的平台销售价
@@ -42,7 +63,7 @@ public class PlatformSpuPriceServiceImpl {
     public void setPlatformSalePrice(Long spuId, Money platformSalePrice) {
         ThrowsException.isTrue(Money.isNull(platformSalePrice) || !platformSalePrice.greaterThanZero(), AccountErrorCode.PARAM_ERROR, "平台价必须为正数");
         TenantContext.runIgnore(() -> {
-            PlatformSpuDO spu = requireSpu(spuId);
+            PlatformSpuDO spu = this.requireSpu(spuId);
 
             // 校验: platformSalePrice >= salePrice (不允许倒价)
             if (!Money.isNull(spu.getSalePrice()) && platformSalePrice.smallerThan(spu.getSalePrice())) {
@@ -50,7 +71,7 @@ public class PlatformSpuPriceServiceImpl {
                         "平台价 {} 元不能低于渠道价 {} 元", platformSalePrice, spu.getSalePrice());
             }
 
-            applyPrices(spuId, platformSalePrice, null, false);
+            this.applyPrices(spuId, platformSalePrice, null, false);
             log.info("[PlatformSpuPrice] SPU {} 平台价设为 {} 元", spuId, platformSalePrice);
         });
     }
@@ -64,7 +85,7 @@ public class PlatformSpuPriceServiceImpl {
      */
     @Transactional(rollbackFor = Exception.class)
     public void approvePrices(Long spuId, Money uniform, Map<Long, Money> prices) {
-        applyPrices(spuId, uniform, prices, true);
+        this.applyPrices(spuId, uniform, prices, true);
     }
 
     private void applyPrices(Long spuId, Money uniform, Map<Long, Money> prices, boolean review) {
@@ -103,7 +124,7 @@ public class PlatformSpuPriceServiceImpl {
     @Transactional(rollbackFor = Exception.class)
     public void setChannelSalePrice(Long spuId, Money salePrice) {
         ThrowsException.isTrue(Money.isNull(salePrice) || !salePrice.greaterThanZero(), AccountErrorCode.PARAM_ERROR, "渠道价必须为正数");
-        PlatformSpuDO spu = requireSpu(spuId);
+        PlatformSpuDO spu = this.requireSpu(spuId);
 
         Long tenantId = TenantContext.get();
         ThrowsException.isTrue(tenantId == null || !tenantId.equals(spu.getTenantId()),
@@ -129,7 +150,7 @@ public class PlatformSpuPriceServiceImpl {
      * @return 展示价格
      */
     public Money queryDisplayPrice(Long spuId, Long clientId) {
-        PlatformSpuDO spu = requireSpu(spuId);
+        PlatformSpuDO spu = this.requireSpu(spuId);
         if (clientId == null && !Money.isNull(spu.getPlatformSalePrice())) {
             return spu.getPlatformSalePrice();
         }
