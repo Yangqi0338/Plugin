@@ -41,6 +41,15 @@ class HuiDingHuoGoodsStrategyTest {
             goodsDomain, mock(SpuDomain.class), palletGoodsService);
 
     @Test
+    void excludesPlatformGoodsFromHdhPageAndDetail() {
+        PalletGoodsService service = new PalletGoodsService();
+        PalletSpuQuery query = new PalletSpuQuery();
+        query.setSpuChannelSource(SpuEnum.SpuChannelSource.PLATFORM);
+        assertTrue(service.palletSpuPage(query).getRecords().isEmpty());
+        assertNull(service.palletSpuDetail(query));
+    }
+
+    @Test
     void delegatesPalletReadsAndDoesNotRequireRemoteSelection() {
         PalletSpuQuery query = new PalletSpuQuery();
         PalletCategoryQuery category = new PalletCategoryQuery();
@@ -73,7 +82,7 @@ class HuiDingHuoGoodsStrategyTest {
         try (MockedStatic<HuiDingHuoApiUtils> api = mockStatic(HuiDingHuoApiUtils.class)) {
             api.when(() -> HuiDingHuoApiUtils.batchGetProducts(any())).thenReturn(response);
             PalletSpuQuery query = new PalletSpuQuery();
-            query.setPlatformType("hdh");
+            query.setPlatformType(PlatformTypeEnum.HUI_DING_HUO);
             var page = service.palletSpuPage(query);
             assertEquals(10, page.getSize());
             var spu = page.getRecords().getFirst();

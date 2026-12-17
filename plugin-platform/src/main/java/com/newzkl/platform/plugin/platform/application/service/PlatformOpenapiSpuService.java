@@ -25,6 +25,7 @@ import com.newzkl.platform.base.biz.store.facade.model.StoreGoodsZeroProfitRpcRe
 import com.newzkl.platform.base.biz.tenant.domain.context.TenantContext;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.redis.aspect.DistributedLock;
@@ -51,6 +52,7 @@ import com.newzkl.platform.base.biz.supplier.domain.SupplierDomain;
 import com.newzkl.platform.base.biz.supplier.model.dto.SupplierDTO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -66,6 +68,7 @@ import java.util.stream.Collectors;
  *
  * @author KC
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class PlatformOpenapiSpuService {
@@ -91,20 +94,20 @@ public class PlatformOpenapiSpuService {
      * @return 待审核商品分页
      */
     public Page<ApiSpuDetailVO> supplierPendingPage(Long channelId, SpuPageReq request) {
-        return withChannel(channelId, () -> {
+        return this.withChannel(channelId, () -> {
             List<Long> supplierIds = supplierDAO.selectIdsByChannelId(channelId);
             if (CollUtil.isEmpty(supplierIds)) {
-                return emptyPage(request);
+                return this.emptyPage(request);
             }
 
-            SpuQuery query = pageQuery(request);
+            SpuQuery query = this.pageQuery(request);
             query.setAccountIdList(supplierIds);
             query.setIdList(request.getSpuIdList());
             query.setAuditState(AuditEnum.State.AUDITING);
             Page<SpuVO> source = spuDomain.querySpuPage(query);
             List<ApiSpuDetailVO> details = source.getRecords().stream().map(this::pendingDetail).toList();
-            fillIndustries(details, supplierIds);
-            return toDetailPage(source, details);
+            this.fillIndustries(details, supplierIds);
+            return this.toDetailPage(source, details);
         });
     }
 
@@ -118,10 +121,11 @@ public class PlatformOpenapiSpuService {
      * @return 可选商品分页
      */
     public Page<ApiSpuDetailVO> supplierPage(Long channelId, SpuPageReq request) {
-        return withChannel(channelId, () -> {
+        return this.withChannel(channelId, () -> {
             List<Long> supplierIds = supplierDAO.selectIdsByChannelId(channelId);
-            Page<PlatformSpuDO> source = selectEligibleSpus(channelId, supplierIds, request, request.getSpuIdList());
-            List<Long> authorized = authorizedIds(source.getRecords(), supplierIds);
+            Page<PlatformSpuDO> source = this.selectEligibleSpus(
+                    channelId, supplierIds, request, request.getSpuIdList());
+            List<Long> authorized = this.authorizedIds(source.getRecords(), supplierIds);
             Map<Long, Money> prices = authorized.isEmpty() ? Map.of() : platformSpuDAO.skuPrices(authorized);
             List<ApiSpuDetailVO> details = source.getRecords().stream()
                     .map(spuDO -> {
@@ -130,14 +134,14 @@ public class PlatformOpenapiSpuService {
                             return null;
                         }
                         PurchaseQuote quote = authorized.contains(spuDO.getId())
-                                ? quote(spuDO, spu.getSkuList(), prices) : null;
-                        return purchaseDetail(spu, quote);
+                                ? this.quote(spuDO, spu.getSkuList(), prices) : null;
+                        return this.purchaseDetail(spu, quote);
                     })
                     .filter(Objects::nonNull)
                     .toList();
-            fillIndustries(details, supplierIds);
-            markSelected(channelId, details);
-            return toDetailPage(source, details);
+            this.fillIndustries(details, supplierIds);
+            this.markSelected(channelId, details);
+            return this.toDetailPage(source, details);
         });
     }
 
@@ -154,8 +158,8 @@ public class PlatformOpenapiSpuService {
      */
     public Boolean approveSupplierSpu(Long channelId, Long supplierId, Long spuId,
                                       Map<Long, String> skuSalePriceMap) {
-        withChannel(channelId, () -> {
-            PlatformSpuDO platformSpu = requireOwnedSpu(channelId, supplierId, spuId);
+        this.withChannel(channelId, () -> {
+            PlatformSpuDO platformSpu = this.requireOwnedSpu(channelId, supplierId, spuId);
             if (platformSpu.getAuditState() != AuditEnum.State.SUCCESS) {
                 auditService.firstPass(spuId, skuSalePriceMap);
             }
@@ -173,8 +177,8 @@ public class PlatformOpenapiSpuService {
      * @return 是否处理成功
      */
     public Boolean rejectSupplierSpu(Long channelId, Long supplierId, Long spuId, String reason) {
-        withChannel(channelId, () -> {
-            PlatformSpuDO platformSpu = requireOwnedSpu(channelId, supplierId, spuId);
+        this.withChannel(channelId, () -> {
+            PlatformSpuDO platformSpu = this.requireOwnedSpu(channelId, supplierId, spuId);
             if (platformSpu.getAuditState() != AuditEnum.State.FAIL) {
                 auditService.firstReject(spuId, reason);
             }
@@ -195,10 +199,10 @@ public class PlatformOpenapiSpuService {
     @DistributedLock(key = VOUCHER_LOCK, leaseTime = -1)
     @Transactional(rollbackFor = Exception.class)
     public Boolean createZeroProfitStoreGoods(Long channelId, Long supplierId, Long spuId) {
-        withChannel(channelId, () -> {
-            PlatformSpuDO spu = requireOwnedSpu(channelId, supplierId, spuId);
+        this.withChannel(channelId, () -> {
+            PlatformSpuDO spu = this.requireOwnedSpu(channelId, supplierId, spuId);
             ThrowsException.isTrue(spu.getAuditState() != AuditEnum.State.SUCCESS, SpuErrorCode.AUDIT_STATE);
-            createVouchers(channelId, List.of(supplierId), List.of(spuId));
+            this.createVouchers(channelId, List.of(supplierId), List.of(spuId));
         });
         return Boolean.TRUE;
     }
@@ -212,8 +216,8 @@ public class PlatformOpenapiSpuService {
      */
     @Transactional(rollbackFor = Exception.class)
     public Boolean syncSupplierSpuEdit(Long channelId, SupplierSpuEditReq request) {
-        withChannel(channelId, () -> {
-            PlatformSpuDO current = requireOwnedSpu(channelId, request.getSupplierId(), request.getSpuId());
+        this.withChannel(channelId, () -> {
+            PlatformSpuDO current = this.requireOwnedSpu(channelId, request.getSupplierId(), request.getSpuId());
             ThrowsException.isTrue(current.getAuditState() != AuditEnum.State.SUCCESS, SpuErrorCode.AUDIT_STATE);
             ThrowsException.isNull(request.getSpu(), BaseErrorCode.PARAM, "商品数据不能为空");
             SpuDTO spu = request.getSpu();
@@ -259,14 +263,14 @@ public class PlatformOpenapiSpuService {
     @DistributedLock(key = VOUCHER_LOCK, leaseTime = -1)
     @Transactional(rollbackFor = Exception.class)
     public void select(Long channelId, SpuSelectReq request) {
-        withChannel(channelId, () -> {
+        this.withChannel(channelId, () -> {
             List<Long> supplierIds = supplierDAO.selectIdsByChannelId(channelId);
             ThrowsException.isTrue(CollUtil.isEmpty(request.getSpuIdList()), BaseErrorCode.PARAM, "商品不能为空");
             List<Long> requestedIds = request.getSpuIdList().stream()
                     .map(Long::valueOf)
                     .distinct()
                     .toList();
-            createVouchers(channelId, supplierIds, requestedIds);
+            this.createVouchers(channelId, supplierIds, requestedIds);
         });
     }
 
@@ -285,14 +289,18 @@ public class PlatformOpenapiSpuService {
         ThrowsException.isTrue(!missing.isEmpty(), BaseErrorCode.NO_AUTH, "订单商品无效");
         List<Long> spuIds = skus.stream().map(SkuVO::getSpuId).distinct().toList();
         List<Long> supplierIds = supplierDAO.selectIdsByChannelId(channelId);
-        var quotes = purchaseQuotes(requireEligibleSpus(channelId, supplierIds, spuIds), supplierIds);
+        List<PlatformSpuDO> eligible = this.requireEligibleSpus(channelId, supplierIds, spuIds);
+        var quotes = this.purchaseQuotes(eligible, supplierIds);
+
         // 只返回本单授权 SKU 的覆盖价，自有商品继续使用原渠道价。
         Map<Long, Money> result = new HashMap<>();
         for (SkuVO sku : skus) {
             PurchaseQuote quote = quotes.get(sku.getSpuId());
             if (quote != null) {
                 Money price = quote.prices().get(sku.getId());
-                ThrowsException.isNull(price, BaseErrorCode.NO_AUTH, "订单规格缺少平台价");
+                if (Money.isNull(price)) {
+                    throw this.pricingFailure(sku.getSpuId(), sku.getId(), "订单规格缺少平台价");
+                }
                 result.put(sku.getId(), price);
             }
         }
@@ -300,7 +308,8 @@ public class PlatformOpenapiSpuService {
     }
 
     private List<PlatformSpuDO> requireEligibleSpus(Long channelId, List<Long> supplierIds, List<Long> requestedIds) {
-        List<PlatformSpuDO> eligible = selectEligibleSpus(channelId, supplierIds, null, requestedIds).getRecords();
+        List<PlatformSpuDO> eligible = this.selectEligibleSpus(channelId, supplierIds, null, requestedIds)
+                .getRecords();
         var missing = new HashSet<>(requestedIds);
         eligible.forEach(spu -> missing.remove(spu.getId()));
         ThrowsException.isTrue(!missing.isEmpty() || eligible.size() != requestedIds.size(), BaseErrorCode.NO_AUTH,
@@ -309,8 +318,8 @@ public class PlatformOpenapiSpuService {
     }
 
     private void createVouchers(Long channelId, List<Long> supplierIds, List<Long> requestedIds) {
-        List<PlatformSpuDO> eligible = requireEligibleSpus(channelId, supplierIds, requestedIds);
-        var quotes = purchaseQuotes(eligible, supplierIds);
+        List<PlatformSpuDO> eligible = this.requireEligibleSpus(channelId, supplierIds, requestedIds);
+        var quotes = this.purchaseQuotes(eligible, supplierIds);
         List<StoreGoodsZeroProfitRpcReq> vouchers = eligible.stream().map(spu -> {
             StoreGoodsZeroProfitRpcReq req = new StoreGoodsZeroProfitRpcReq();
             req.setChannelId(channelId);
@@ -334,7 +343,7 @@ public class PlatformOpenapiSpuService {
 
     // 选品和下单均按完整规格集检查，避免仅购买已定价的规格时漏掉同商品的缺价规格。
     private Map<Long, PurchaseQuote> purchaseQuotes(List<PlatformSpuDO> rows, List<Long> supplierIds) {
-        List<Long> authorized = authorizedIds(rows, supplierIds);
+        List<Long> authorized = this.authorizedIds(rows, supplierIds);
         if (authorized.isEmpty()) {
             return Map.of();
         }
@@ -345,7 +354,7 @@ public class PlatformOpenapiSpuService {
         Map<Long, PurchaseQuote> quotes = new HashMap<>();
         for (PlatformSpuDO row : rows) {
             if (authorized.contains(row.getId())) {
-                quotes.put(row.getId(), quote(row, skus.get(row.getId()), prices));
+                quotes.put(row.getId(), this.quote(row, skus.get(row.getId()), prices));
             }
         }
         return quotes;
@@ -353,18 +362,27 @@ public class PlatformOpenapiSpuService {
 
     // 仅整件商品没有任何 SKU 平台价时，兼容历史 SPU 统一价。
     private PurchaseQuote quote(PlatformSpuDO spu, List<SkuVO> skus, Map<Long, Money> prices) {
-        ThrowsException.isTrue(spu.getPlatformAuditFlag() != CommonEnum.YesOrNo.YES || CollUtil.isEmpty(skus),
-                BaseErrorCode.NO_AUTH, "商品未通过平台定价审核");
-        ThrowsException.isTrue(skus.stream().anyMatch(sku -> sku == null || sku.getId() == null),
-                BaseErrorCode.NO_AUTH, "商品规格无效");
+        if (spu.getPlatformAuditFlag() != CommonEnum.YesOrNo.YES) {
+            throw this.pricingFailure(spu.getId(), null, "商品未通过平台定价审核");
+        }
+        if (CollUtil.isEmpty(skus)) {
+            throw this.pricingFailure(spu.getId(), null, "商品没有有效规格");
+        }
+        if (skus.stream().anyMatch(sku -> sku == null || sku.getId() == null)) {
+            throw this.pricingFailure(spu.getId(), null, "商品规格或规格 ID 缺失");
+        }
         boolean legacy = skus.stream().noneMatch(sku -> prices.containsKey(sku.getId()));
         Map<Long, Money> resolved = new HashMap<>();
         Money min = null;
         Money max = null;
         for (SkuVO sku : skus) {
             Money price = legacy ? spu.getPlatformSalePrice() : prices.get(sku.getId());
-            ThrowsException.isTrue(Money.isNull(price) || !price.greaterThanZero(),
-                    BaseErrorCode.NO_AUTH, "商品规格平台价缺失或无效");
+            if (Money.isNull(price)) {
+                throw this.pricingFailure(spu.getId(), sku.getId(), legacy ? "历史 SPU 平台价缺失" : "SKU 平台价缺失");
+            }
+            if (!price.greaterThanZero()) {
+                throw this.pricingFailure(spu.getId(), sku.getId(), legacy ? "历史 SPU 平台价非正数" : "SKU 平台价非正数");
+            }
             resolved.put(sku.getId(), price);
             if (min == null || min.greaterThan(price)) {
                 min = price;
@@ -374,6 +392,19 @@ public class PlatformOpenapiSpuService {
             }
         }
         return new PurchaseQuote(resolved, min, max);
+    }
+
+    /**
+     * 记录授权商品定价失败的具体原因，对外保留原权限错误
+     *
+     * @param spuId  商品 ID
+     * @param skuId  规格 ID，商品级校验失败或未取得规格 ID 时为空
+     * @param reason 定价失败原因
+     * @return 权限业务异常
+     */
+    private BusinessException pricingFailure(Long spuId, Long skuId, String reason) {
+        log.warn("授权商品定价失败 spuId={} skuId={} reason={}", spuId, skuId, reason);
+        return new BusinessException(BaseErrorCode.NO_AUTH);
     }
 
     // OpenAPI 的归属由签名渠道限定，避免入口域名影响 SQL 和上下架切面。退出时恢复原上下文。
@@ -388,7 +419,7 @@ public class PlatformOpenapiSpuService {
     }
 
     private void withChannel(Long channelId, Runnable action) {
-        withChannel(channelId, () -> {
+        this.withChannel(channelId, () -> {
             action.run();
             return null;
         });
@@ -415,38 +446,56 @@ public class PlatformOpenapiSpuService {
         if (!includeAuthorized && CollUtil.isEmpty(supplierIds)) {
             return page;
         }
-        LambdaQueryWrapper<PlatformSpuDO> wrapper = new LambdaQueryWrapper<PlatformSpuDO>()
+        var query = new LambdaQueryWrapper<PlatformSpuDO>()
                 .eq(PlatformSpuDO::getDelFlag, 0)
                 .eq(PlatformSpuDO::getState, SpuEnum.State.SALE)
-                .eq(PlatformSpuDO::getAuditState, AuditEnum.State.SUCCESS)
-                // 授权市场只扩展已有专属市场的渠道，授权商品本身无需同时进入专属市场。
-                .exists(includeAuthorized, """
-                        SELECT 1 FROM market_relation ec
-                        JOIN market em ON em.id = ec.market_id AND em.del_flag = 0
-                        WHERE ec.target_id = {0} AND ec.relation_type = {1} AND em.market_type = {2}
-                        """, channelId, GoodsRelationEnum.GoodsRelation.MARKET_CHANNEL.getCode(),
-                        MarketEnum.MarketTypeEnum.EXCLUSIVE.getCode())
-                .and(scope -> {
-                    if (CollUtil.isNotEmpty(supplierIds)) {
-                        scope.and(own -> {
-                            own.in(PlatformSpuDO::getAccountId, supplierIds);
-                            requireMarket(own, channelId, MarketEnum.MarketTypeEnum.EXCLUSIVE);
-                        });
-                    }
-                    if (includeAuthorized) {
-                        scope.or(market -> {
-                            market.eq(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES)
-                                    .notIn(CollUtil.isNotEmpty(supplierIds), PlatformSpuDO::getAccountId, supplierIds);
-                            requireMarket(market, channelId, MarketEnum.MarketTypeEnum.AUTHORIZED);
-                        });
-                    }
-                })
-                .like(request != null && request.getName() != null,
-                        PlatformSpuDO::getName, request == null ? null : request.getName())
-                .eq(request != null && request.getCategoryId() != null,
-                        PlatformSpuDO::getCategoryId, request == null ? null : request.getCategoryId())
-                .in(CollUtil.isNotEmpty(requestedIds), PlatformSpuDO::getId, requestedIds);
-        return platformSpuDAO.selectPage(page, wrapper);
+                .eq(PlatformSpuDO::getAuditState, AuditEnum.State.SUCCESS);
+        if (includeAuthorized) {
+            this.requireExclusiveBinding(query, channelId);
+        }
+
+        // 两类市场取并集，名称、分类和指定商品条件对整个并集生效
+        query.and(scope -> scope
+                .and(CollUtil.isNotEmpty(supplierIds),
+                        own -> this.exclusiveGoods(own, channelId, supplierIds))
+                .or(includeAuthorized,
+                        other -> this.authorizedGoods(other, channelId, supplierIds)));
+
+        if (request != null) {
+            query.like(request.getName() != null, PlatformSpuDO::getName, request.getName())
+                    .eq(request.getCategoryId() != null, PlatformSpuDO::getCategoryId, request.getCategoryId());
+        }
+        query.in(CollUtil.isNotEmpty(requestedIds), PlatformSpuDO::getId, requestedIds);
+        return platformSpuDAO.selectPage(page, query);
+    }
+
+    /**
+     * 授权市场只向已绑定专属市场的渠道开放
+     */
+    private void requireExclusiveBinding(LambdaQueryWrapper<PlatformSpuDO> query, Long channelId) {
+        query.exists("""
+                SELECT 1 FROM market_relation ec
+                JOIN market em ON em.id = ec.market_id AND em.del_flag = 0
+                WHERE ec.target_id = {0} AND ec.relation_type = {1} AND em.market_type = {2}
+                """, channelId, GoodsRelationEnum.GoodsRelation.MARKET_CHANNEL.getCode(),
+                MarketEnum.MarketTypeEnum.EXCLUSIVE.getCode());
+    }
+
+    /**
+     * 专属市场仅包含本渠道供应商的商品
+     */
+    private void exclusiveGoods(LambdaQueryWrapper<PlatformSpuDO> query, Long channelId, List<Long> supplierIds) {
+        query.in(PlatformSpuDO::getAccountId, supplierIds);
+        this.requireMarket(query, channelId, MarketEnum.MarketTypeEnum.EXCLUSIVE);
+    }
+
+    /**
+     * 授权市场仅补充平台复审通过的其他供应商商品
+     */
+    private void authorizedGoods(LambdaQueryWrapper<PlatformSpuDO> query, Long channelId, List<Long> supplierIds) {
+        query.eq(PlatformSpuDO::getPlatformAuditFlag, CommonEnum.YesOrNo.YES)
+                .notIn(CollUtil.isNotEmpty(supplierIds), PlatformSpuDO::getAccountId, supplierIds);
+        this.requireMarket(query, channelId, MarketEnum.MarketTypeEnum.AUTHORIZED);
     }
 
     private void requireMarket(LambdaQueryWrapper<PlatformSpuDO> scope, Long channelId,
@@ -474,7 +523,7 @@ public class PlatformOpenapiSpuService {
 
     // 自有商品保留供应商供货价与 A 初审售价。只有授权商品使用平台价隐藏上游价格。
     private ApiSpuDetailVO purchaseDetail(SpuVO source, PurchaseQuote quote) {
-        ApiSpuDetailVO detail = toDetail(source, TransferUtils.transfer(source, ApiSpuVO.class));
+        ApiSpuDetailVO detail = this.toDetail(source, TransferUtils.transfer(source, ApiSpuVO.class));
         if (quote == null) {
             return detail;
         }
@@ -507,7 +556,7 @@ public class PlatformOpenapiSpuService {
                 spu.setSalePrice(expand.getSalePriceBegan());
             }
         }
-        return toDetail(source, spu);
+        return this.toDetail(source, spu);
     }
 
     private ApiSpuDetailVO toDetail(SpuVO source, ApiSpuVO spu) {
@@ -589,11 +638,11 @@ public class PlatformOpenapiSpuService {
      * @return 按请求顺序排列的结算配置，未配置时保留空配置
      */
     public List<SettlementConfigOutVO> settlementConfigs(Long channelId, List<Long> supplierIds) {
-        return withChannel(channelId, () -> {
+        return this.withChannel(channelId, () -> {
             ThrowsException.isTrue(CollUtil.isEmpty(supplierIds) || supplierIds.stream().anyMatch(Objects::isNull),
                     BaseErrorCode.PARAM, "供应商账号不能为空");
             var ids = supplierIds.stream().distinct().toList();
-            requireSupplierAccess(channelId, ids);
+            this.requireSupplierAccess(channelId, ids);
             Map<Long, SettlementConfigVO> configs = new HashMap<>();
             for (var supplier : supplierDomain.listByIds(ids)) {
                 var source = supplier.getPeriodSetConfig();
@@ -632,7 +681,7 @@ public class PlatformOpenapiSpuService {
 
     private SupplierDTO requireSupplier(Long channelId, Long supplierId) {
         ThrowsException.isNull(supplierId, BaseErrorCode.PARAM, "供应商账号不能为空");
-        requireSupplierAccess(channelId, List.of(supplierId));
+        this.requireSupplierAccess(channelId, List.of(supplierId));
         var supplier = supplierDomain.getById(supplierId);
         ThrowsException.isNull(supplier, BaseErrorCode.NODATA, "供应商不存在");
         return supplier;
@@ -646,8 +695,8 @@ public class PlatformOpenapiSpuService {
      * @return 供应商基本信息
      */
     public SupplierDetailRes supplierDetail(Long channelId, Long supplierId) {
-        return withChannel(channelId, () -> {
-            var supplier = requireSupplier(channelId, supplierId);
+        return this.withChannel(channelId, () -> {
+            var supplier = this.requireSupplier(channelId, supplierId);
             var detail = new SupplierDetailRes();
             detail.setId(supplier.getId());
             detail.setName(supplier.getName());
@@ -664,8 +713,8 @@ public class PlatformOpenapiSpuService {
      * @return 供应商退货信息，未配置时收件地址为空
      */
     public SupplierRefundVO refundAddress(Long channelId, Long supplierId) {
-        return withChannel(channelId, () -> {
-            var supplier = requireSupplier(channelId, supplierId);
+        return this.withChannel(channelId, () -> {
+            var supplier = this.requireSupplier(channelId, supplierId);
             var result = new SupplierRefundVO();
             result.setId(supplier.getId());
             String address = supplier.getReceiveAddress();

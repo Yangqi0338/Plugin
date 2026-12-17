@@ -63,11 +63,10 @@ public class PalletGoodsService {
      * @return SPU 分页
      */
     public Page<SpuVO> palletSpuPage(PalletSpuQuery spuQuery) {
-        SpuEnum.SpuChannelSource channelSource = SpuEnum.SpuChannelSource.findByCode(spuQuery.getSpuChannelSource());
         // PageQuery 默认不分页，会订货沿用原每页 10 条的约定
         int pageSize = spuQuery.getPageSize() == Integer.MAX_VALUE ? 10 : spuQuery.getPageSize();
         Page<SpuVO> page = new Page<>(spuQuery.getPageNo(), pageSize);
-        if (spuQuery.getSpuChannelSource() != null && channelSource != SpuEnum.SpuChannelSource.HDH) {
+        if (spuQuery.getSpuChannelSource() == SpuEnum.SpuChannelSource.PLATFORM) {
             return page;
         }
         HuiDingHuoProductBatchGetReq req = new HuiDingHuoProductBatchGetReq();
@@ -86,7 +85,7 @@ public class PalletGoodsService {
             HuiDingHuoProductBatchRes.DataDTO data = productListRes.getData();
             page.setTotal(data.getTotal());
             List<SpuVO> spuList = data.getItemList().stream()
-                    .map(it -> buildSpuVOByHdhItem(it, channelTypes))
+                    .map(it -> this.buildSpuVOByHdhItem(it, channelTypes))
                     .collect(Collectors.toList());
             page.setRecords(spuList);
         }
@@ -100,8 +99,7 @@ public class PalletGoodsService {
      * @return SPU 详情, 未命中返 null
      */
     public SpuVO palletSpuDetail(PalletSpuQuery spuQuery) {
-        SpuEnum.SpuChannelSource channelSource = SpuEnum.SpuChannelSource.findByCode(spuQuery.getSpuChannelSource());
-        if (spuQuery.getSpuChannelSource() != null && channelSource != SpuEnum.SpuChannelSource.HDH) {
+        if (spuQuery.getSpuChannelSource() == SpuEnum.SpuChannelSource.PLATFORM) {
             return null;
         }
         HuiDingHuoProductGetReq req = new HuiDingHuoProductGetReq();
@@ -111,7 +109,8 @@ public class PalletGoodsService {
         HuiDingHuoProductDetailRes productRes = HuiDingHuoApiUtils.getProductById(req);
         if (productRes.getSuccess() == 1 && CollUtil.isNotEmpty(productRes.getData())) {
             HuiDingHuoProductDetailRes.Item data = CollUtil.getFirst(productRes.getData());
-            return buildSpuVOByHdhItem(BeanUtil.copyProperties(data, HuiDingHuoProductBatchRes.Item.class), channelTypes);
+            var item = BeanUtil.copyProperties(data, HuiDingHuoProductBatchRes.Item.class);
+            return this.buildSpuVOByHdhItem(item, channelTypes);
         }
         return null;
     }
@@ -128,7 +127,7 @@ public class PalletGoodsService {
         List<CategoryLayerVO> categoryVOList = new ArrayList<>();
         if (categoryList.getSuccess() == 1 && CollUtil.isNotEmpty(categoryList.getData())) {
             categoryList.getData().forEach(category ->
-                    categoryVOList.add(buildCategoryVOByHdhCategory(category, 0L)));
+                    categoryVOList.add(this.buildCategoryVOByHdhCategory(category, 0L)));
         }
         return categoryVOList;
     }
@@ -148,7 +147,7 @@ public class PalletGoodsService {
         categoryVO.setImg(category.getLogoUrl());
         if (CollUtil.isNotEmpty(category.getSubCategoryList())) {
             categoryVO.setChildren(category.getSubCategoryList().stream()
-                    .map(it -> buildCategoryVOByHdhCategory(it, category.getId()))
+                    .map(it -> this.buildCategoryVOByHdhCategory(it, category.getId()))
                     .collect(Collectors.toList()));
         }
         return categoryVO;
@@ -203,7 +202,7 @@ public class PalletGoodsService {
             });
         }
 
-        List<SkuVO> skuList = buildSkuList(itemSkuList, channelTypes);
+        List<SkuVO> skuList = this.buildSkuList(itemSkuList, channelTypes);
         if (CollUtil.isNotEmpty(itemSkuList)) {
             List<Money> originalPriceList = skuList.stream().map(SkuVO::getMarketPrice)
                     .filter(Objects::nonNull).sorted(Comparator.comparing(Money::getCent))

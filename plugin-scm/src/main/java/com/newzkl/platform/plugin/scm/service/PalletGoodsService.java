@@ -5,6 +5,8 @@ import cn.hutool.core.util.StrUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletSpuQuery;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
@@ -37,6 +39,7 @@ public class PalletGoodsService {
      *
      * @param spuQuery 查询条件
      * @return SPU 分页（platform openapi 结构）
+     * @throws BusinessException 平台货盘查询失败
      */
     public Page<ApiSpuDetailVO> palletSpuPage(PalletSpuQuery spuQuery) {
         SpuPageReq req = new SpuPageReq();
@@ -47,7 +50,7 @@ public class PalletGoodsService {
         req.setCategoryId(spuQuery.getCategoryId());
         Page<ApiSpuDetailVO> page = platformGateway.getSupplierSpuPage(req);
         if (page == null) {
-            return new Page<>(spuQuery.getPageNo(), spuQuery.getPageSize());
+            throw new BusinessException(BaseErrorCode.REMOTE, "查询平台货盘商品失败，请稍后重试");
         }
         page.getRecords().forEach(this::bindPalletGoods);
         return page;
@@ -66,7 +69,7 @@ public class PalletGoodsService {
         }
 
         ApiSpuDetailVO detail = platformGateway.getSpuDetail(Long.valueOf(spuQuery.getOutSpuId()));
-        bindPalletGoods(detail);
+        this.bindPalletGoods(detail);
         return detail;
     }
 
@@ -74,7 +77,7 @@ public class PalletGoodsService {
         if (detail == null || detail.getSpu() == null) {
             return;
         }
-        bindExternalIds(detail);
+        PalletGoodsService.bindExternalIds(detail);
         String outSpuId = detail.getSpu().getOutSpuId();
         detail.setChoose(outSpuId != null && spuRepository.spuId(
                 SpuEnum.ChannelType.OUT, outSpuId, PlatformTypeEnum.LE_TAI) != null);

@@ -44,8 +44,8 @@ public class PlatformSpuAuditService {
      * @return 包含商品归属和各规格平台价的复审详情
      */
     public PlatformSpuAuditDetailRes detail(Long spuId) {
-        var spu = requireReview(spuId);
-        var detail = TransferUtils.transfer(requireSpuVO(spuId), PlatformSpuAuditDetailRes.class);
+        var spu = this.requireReview(spuId);
+        var detail = TransferUtils.transfer(this.requireSpuVO(spuId), PlatformSpuAuditDetailRes.class);
         detail.setTenantId(spu.getTenantId());
         detail.setPlatformSalePrice(spu.getPlatformSalePrice());
         detail.setPlatformAuditFlag(spu.getPlatformAuditFlag() == null ? CommonEnum.YesOrNo.NO : spu.getPlatformAuditFlag());
@@ -68,7 +68,7 @@ public class PlatformSpuAuditService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void firstPass(Long spuId, Map<Long, String> skuSalePriceMap) {
-        spuDomain.spuAuditSuccess(requireSpuVO(spuId), skuSalePriceMap == null ? Map.of() : skuSalePriceMap);
+        spuDomain.spuAuditSuccess(this.requireSpuVO(spuId), skuSalePriceMap == null ? Map.of() : skuSalePriceMap);
     }
 
     /**
@@ -79,7 +79,7 @@ public class PlatformSpuAuditService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void firstReject(Long spuId, String reason) {
-        spuDomain.spuAuditFail(requireSpuVO(spuId), reason);
+        spuDomain.spuAuditFail(this.requireSpuVO(spuId), reason);
     }
 
     /**
@@ -89,7 +89,7 @@ public class PlatformSpuAuditService {
      */
     @Transactional(rollbackFor = Exception.class)
     public void pass(PlatformSpuAuditPassReq request) {
-        var spu = requireReview(request.getSpuId());
+        var spu = this.requireReview(request.getSpuId());
         Money price = request.getPlatformSalePrice();
         ThrowsException.isTrue(!Money.isNull(price) && !Money.isNull(spu.getSalePrice())
                         && price.smallerThan(spu.getSalePrice()),
