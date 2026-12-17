@@ -1,6 +1,5 @@
 package com.newzkl.platform.plugin.wxapp.action.controller;
 
-
 import com.newzkl.platform.base.biz.content.domain.service.BannerDomain;
 import com.newzkl.platform.base.biz.content.model.query.BannerQuery;
 import com.newzkl.platform.base.biz.content.model.res.BannerRes;

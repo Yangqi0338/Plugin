@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.newzkl.platform.plugin.activity.infrastructure.dao.CciCommissionRecordDAO">
+
+    <!-- 钱包「待入账金额」余额科目口径: 待入账 (WAIT_ENTRY, state=0) 分佣的 balance_amount 合计, accountId 空=全部用户 -->
+    <select id="sumPendingCommissionBalance" resultType="com.newzkl.platform.base.common.core.model.money.Money">
+        SELECT CAST(COALESCE(SUM(balance_amount), 0) AS SIGNED)
+        FROM cci_commission_record
+        WHERE state = 0
+          AND del_flag = 0
+        <if test="accountId != null">
+          AND benefit_account_id = #{accountId}
+        </if>
+    </select>
+
+    <!-- 钱包「待入账金额」CCI 科目口径: 待入账 (WAIT_ENTRY, state=0) 分佣的 cci_amount 合计, accountId 空=全部用户 -->
+    <select id="sumPendingCommissionCci" resultType="com.newzkl.platform.base.common.core.model.money.Money">
+        SELECT CAST(COALESCE(SUM(cci_amount), 0) AS SIGNED)
+        FROM cci_commission_record
+        WHERE state = 0
+          AND del_flag = 0
+        <if test="accountId != null">
+          AND benefit_account_id = #{accountId}
+        </if>
+    </select>
+
+    <!-- 钱包「平台钱包用户列表」余额科目累计结算金额口径: 已入账 (ENTERED, state=1) 分佣按受益账号分组的 balance_amount 合计 -->
+    <select id="listEnteredCommissionBalance" resultType="com.newzkl.platform.plugin.activity.model.dto.CciCommissionEnteredSumDTO">
+        SELECT benefit_account_id AS accountId,
+               CAST(COALESCE(SUM(balance_amount), 0) AS SIGNED) AS amount
+        FROM cci_commission_record
+        WHERE state = 1
+          AND del_flag = 0
+          AND benefit_account_id IN
+        <foreach collection="accountIds" item="accountId" open="(" separator="," close=")">
+            #{accountId}
+        </foreach>
+        GROUP BY benefit_account_id
+    </select>
+
+    <!-- 钱包「平台钱包用户列表」CCI 科目累计结算金额口径: 已入账 (ENTERED, state=1) 分佣按受益账号分组的 cci_amount 合计 -->
+    <select id="listEnteredCommissionCci" resultType="com.newzkl.platform.plugin.activity.model.dto.CciCommissionEnteredSumDTO">
+        SELECT benefit_account_id AS accountId,
+               CAST(COALESCE(SUM(cci_amount), 0) AS SIGNED) AS amount
+        FROM cci_commission_record
+        WHERE state = 1
+          AND del_flag = 0
+          AND benefit_account_id IN
+        <foreach collection="accountIds" item="accountId" open="(" separator="," close=")">
+            #{accountId}
+        </foreach>
+        GROUP BY benefit_account_id
+    </select>
+
+</mapper>

@@ -49,28 +49,29 @@ class WxappStoreGoodsControllerTest {
         detail.setGoodsId(10L);
         detail.setStoreId(20L);
         detail.setGoodsName("商品名称");
-        when(storeGoodsService.getDistributionGoodsDetail(20L, 10L)).thenReturn(detail);
+        when(storeGoodsService.getDistributionGoodsDetail(20L, 10L, 99L)).thenReturn(detail);
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         mockMvc.perform(get("/wxapi/distribution/getDistributionGoodsDetail")
                         .param("goodsId", "10")
-                        .param("storeId", "20"))
+                        .param("storeId", "20")
+                        .param("activityId", "99"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.goodsId").value(10))
                 .andExpect(jsonPath("$.data.storeId").value(20))
                 .andExpect(jsonPath("$.data.goodsName").value("商品名称"));
-        verify(storeGoodsService).getDistributionGoodsDetail(20L, 10L);
+        verify(storeGoodsService).getDistributionGoodsDetail(20L, 10L, 99L);
     }
 
     @Test
     void anonymousDistributionDetailAllowsMissingStore() throws Exception {
-        when(storeGoodsService.getDistributionGoodsDetail(null, 10L)).thenReturn(new DistributionGoodsDetailRes());
+        when(storeGoodsService.getDistributionGoodsDetail(null, 10L, null)).thenReturn(new DistributionGoodsDetailRes());
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         mockMvc.perform(get("/wxapi/distribution/getDistributionGoodsDetail").param("goodsId", "10"))
                 .andExpect(status().isOk());
-        verify(storeGoodsService).getDistributionGoodsDetail(null, 10L);
+        verify(storeGoodsService).getDistributionGoodsDetail(null, 10L, null);
     }
 
     @Test
