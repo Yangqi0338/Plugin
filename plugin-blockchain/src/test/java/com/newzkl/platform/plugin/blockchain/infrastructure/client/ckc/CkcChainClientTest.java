@@ -143,6 +143,47 @@ class CkcChainClientTest {
     }
 
     @Test
+    @DisplayName("证书类走 cert/create, cert_id=存证编号, title=业务类型描述")
+    void submit_cert_routesToCertCreate() {
+        CKCResponse<CKCChainData> resp = new CKCResponse<>();
+        resp.setCode(200);
+        CKCChainData data = new CKCChainData();
+        data.setChainId("cert-chain-xyz");
+        resp.setData(data);
+        when(ckcChainApi.createCert(anyMap())).thenReturn(resp);
+
+        EvidenceSubmitResult result = client.submit(BizType.CERTIFICATE_ISSUE, "CKC-20261215-000001", "hash-cert", "{\"tag\":\"certificate:issued\"}");
+
+        assertEquals("cert-chain-xyz", result.getChainTxHash());
+        verify(ckcChainApi).createCert(bizCaptor.capture());
+        Map<String, String> biz = bizCaptor.getValue();
+        assertEquals("CKC-20261215-000001", biz.get("cert_id"));
+        assertEquals(BizType.CERTIFICATE_ISSUE.getDesc(), biz.get("title"));
+        assertEquals("hash-cert", biz.get("hash"));
+        assertEquals("{\"tag\":\"certificate:issued\"}", biz.get("meta"));
+        verify(ckcChainApi, org.mockito.Mockito.never()).createOrderHash(anyMap());
+    }
+
+    @Test
+    @DisplayName("证书类预查走 cert/query, 按 cert_id 定位")
+    void queryChainTxHash_cert_routesToCertQuery() {
+        CKCChainData data = new CKCChainData();
+        data.setChainId("cert-chain-xyz");
+        CKCResponse<CKCChainData> resp = new CKCResponse<>();
+        resp.setCode(200);
+        resp.setData(data);
+        when(ckcChainApi.queryCert(anyMap())).thenReturn(resp);
+
+        Optional<String> chainTxHash = client.queryChainTxHash(BizType.CERTIFICATE_ISSUE, "CKC-20261215-000001");
+
+        assertTrue(chainTxHash.isPresent());
+        assertEquals("cert-chain-xyz", chainTxHash.get());
+        verify(ckcChainApi).queryCert(bizCaptor.capture());
+        assertEquals("CKC-20261215-000001", bizCaptor.getValue().get("cert_id"));
+        verify(ckcChainApi, org.mockito.Mockito.never()).queryOrderHash(anyMap());
+    }
+
+    @Test
     @DisplayName("实现 EvidenceClient SPI")
     void implementsEvidenceClientSpi() {
         EvidenceClient spi = client;

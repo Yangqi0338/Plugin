@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.blockchain.model.query;
 
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
 import com.newzkl.platform.base.common.ddd.model.query.BizPageQuery;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
@@ -7,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
+
+import java.util.List;
 
 /**
  * 存证记录查询
@@ -31,6 +34,16 @@ public class EvidenceQuery extends BizPageQuery {
      * 排除状态 (!= 查询; 控制台分页排除 WAIT 即「上链中及以后」, 新增状态自动包含)
      */
     private State excludeState;
+
+    /**
+     * 业务类型集合 (in 查询; 门店 tab 商品/订单子页签按场景过滤, 空集合不拼条件)
+     */
+    private List<BizType> bizTypeList;
+
+    /**
+     * 关键字 (summary 与 evidenceNo 双列 like or 模糊; 商品名称/订单号命中摘要, 上链编码命中存证编号)
+     */
+    private String keyword;
 
     /**
      * 排序字段

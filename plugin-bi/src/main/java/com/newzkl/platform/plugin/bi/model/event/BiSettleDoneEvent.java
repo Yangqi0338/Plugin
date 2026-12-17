@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 结算完成事件(BI 侧镜像)
@@ -32,4 +33,9 @@ public class BiSettleDoneEvent implements Serializable {
 
     /** 实际入账时间 */
     private LocalDateTime occurredAt;
+
+    /** 涉及门店id列表
+     * @ext 结算行为供应商维度一单跨门店, 生产端按结算行关联交易单去重得出; 空列表 = 无门店维度订单, 门店维度不落表
+     */
+    private List<Long> storeIds;
 }

@@ -52,4 +52,13 @@ public class BlockchainVerifyEvent implements Serializable {
      * 存证业务类型(跑马灯动态消费用, 序列化为 code 数值)
      */
     private BizType bizType;
+    /**
+     * 归属门店id
+     * @ext 取自存证记录归属门店; 非门店维度存证(如账号级证书)为 null, 订阅方按空值跳过门店维度落表
+     */
+    private Long storeId;
+    /**
+     * 存证归属角色 (PurseEnum.User code, 门店维度统计按渠道商存证路由)
+     */
+    private Integer accountType;
 }

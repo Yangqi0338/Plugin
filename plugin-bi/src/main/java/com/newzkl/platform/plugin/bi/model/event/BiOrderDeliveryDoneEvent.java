@@ -26,6 +26,12 @@ public class BiOrderDeliveryDoneEvent implements Serializable {
     /** 归属供应商账号 */
     private Long supplierId;
 
+    /** 订单归属门店 */
+    private Long storeId;
+
     /** 全部发货完成时间 */
     private LocalDateTime occurredAt;
+
+    /** 归属渠道商账号 (门店流量宽表主体隔离 user_id) */
+    private Long channelId;
 }

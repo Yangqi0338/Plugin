@@ -41,7 +41,6 @@ public class EvidenceSubmitApiImpl implements EvidenceSubmitApi {
     @Override
     public String chainName(String clientId) {
         // 历史记录可能由切换前的介质落库, 介质不符不冒名展示
-        return clientId != null && clientId.equals(evidenceClient.clientId())
-                ? evidenceClient.chainName() : null;
+        return clientId != null && clientId.equals(evidenceClient.clientId()) ? evidenceClient.chainName() : null;
     }
 }

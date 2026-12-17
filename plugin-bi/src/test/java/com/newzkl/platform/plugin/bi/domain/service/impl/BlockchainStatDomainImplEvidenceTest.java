@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatDayRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
@@ -66,12 +67,12 @@ class BlockchainStatDomainImplEvidenceTest {
 
         assertEquals(2, res.getTypeDistribution().size());
         EvidenceTypeItemRes first = res.getTypeDistribution().get(0);
-        assertEquals(1, first.getType());
+        assertEquals(BizType.GOODS_AUDIT, first.getType());
         assertEquals("商品审核通过", first.getTypeName());
         assertEquals(60L, first.getCount());
         assertEquals(new BigDecimal("60.00"), first.getRatio());
         EvidenceTypeItemRes second = res.getTypeDistribution().get(1);
-        assertEquals(2, second.getType());
+        assertEquals(BizType.ORDER_PAY, second.getType());
         assertEquals(40L, second.getCount());
         assertEquals(new BigDecimal("40.00"), second.getRatio());
     }
@@ -88,7 +89,7 @@ class BlockchainStatDomainImplEvidenceTest {
         EvidenceDataStatRes res = blockchainStatDomain.evidenceStatistics();
 
         assertEquals(2, res.getTypeDistribution().size());
-        assertEquals(2, res.getTypeDistribution().get(0).getType());
+        assertEquals(BizType.ORDER_PAY, res.getTypeDistribution().get(0).getType());
         assertEquals(new BigDecimal("66.67"), res.getTypeDistribution().get(0).getRatio());
         assertEquals(new BigDecimal("33.33"), res.getTypeDistribution().get(1).getRatio());
     }

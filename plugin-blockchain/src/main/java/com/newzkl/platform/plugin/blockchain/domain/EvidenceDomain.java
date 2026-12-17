@@ -82,6 +82,15 @@ public interface EvidenceDomain {
     EvidenceVerifyDTO verify(Long id);
 
     /**
+     * 按编号核验存证 (存证编号/证书编号单字段自适应: 先按存证编号查, 未命中再按证书编号查;
+     * 归属校验同 {@link #verify(Long)}, 非平台仅可核验自己链账户的记录)
+     *
+     * @param no 存证编号 (CKC-yyyymmdd-序号) 或证书编号 (证书类型存证的摘要哈希)
+     * @return 核验结果
+     */
+    EvidenceVerifyDTO verifyByNo(String no);
+
+    /**
      * 最近上链成功记录 (含已核验, 倒序取前 10 条; 平台查全量, 非平台圈定登录人)
      */
     List<BlockEvidenceDTO> listRecentChained();

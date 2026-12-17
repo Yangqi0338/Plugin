@@ -65,6 +65,8 @@ public class LogisticsSignedNodeHandler extends AbstractEvidenceNodeHandler {
             }
             BlockEvidenceDTO record = newRecord(role, accountId, summary);
             record.setBizGroupNo(order.getOrderNo());
+            // 门店维度进存证, 上链成功事件透传 BI 做门店级统计
+            record.setStoreId(order.getStoreId());
             record.setBizTime(bizTime);
             records.add(record);
         }

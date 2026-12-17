@@ -9,6 +9,7 @@ import com.newzkl.platform.base.common.core.mq.infrastructure.utils.MQUtil;
 import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceDomain;
 import com.newzkl.platform.plugin.blockchain.domain.EvidenceNoGenerator;
+import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.CertificateRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.ChainAccountApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
@@ -56,7 +57,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 /**
  * 知链存证领域实现
@@ -83,6 +83,10 @@ public class EvidenceDomainImpl implements EvidenceDomain {
      */
     private static final String VIEW_CACHE_KEY = "blockchain:evidence:view:";
 
+    /**
+     * 订单上链数据节点集合 (含确认收货共 5 节点; 结算节点渠道商归属落 CHANNEL_SETTLE,
+     * ORDER_SETTLE 为供应商归属, 一并纳入为归属切换留口)
+     */
     private final EvidenceRepository evidenceRepository;
 
     private final EvidenceSubmitApi evidenceSubmitApi;
@@ -94,6 +98,8 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     private final BlockchainConfigApi blockchainConfigApi;
 
     private final ChainAccountApi chainAccountApi;
+
+    private final CertificateRepository certificateRepository;
 
     private final ObjectProvider<EvidenceDomainImpl> self;
 
@@ -124,6 +130,10 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         String clientId = evidenceSubmitApi.clientId();
         record.setClientId(clientId);
         record.setContentHash(SecureUtil.sha256(record.getSummary()));
+        // 证书类型存证: 证书编号与摘要哈希同源 (唯一落值点, 核验/展示按 cert_no 读取)
+        if (record.getBizType() == BizType.CERTIFICATE_ISSUE) {
+            record.setCertNo(record.getContentHash());
+        }
         record.setEvidenceNo(evidenceNoGenerator.generate(clientId));
         if (evidenceRepository.find(null, record.getBizType(), record.getBizNo(), record.getAccountType()) != null) {
             return false;
@@ -296,6 +306,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         TransactionTemplate transactionTemplate = new TransactionTemplate(transactionManager);
         transactionTemplate.execute(status -> {
             evidenceRepository.update(EvidenceUpdate.success(record.getId(), contentHash, chainTxHash, blockHeight));
+            writeBackCertificate(record);
             // 回填内存对象使 record 与库内行一致, 节点 onChainSuccess 可读取链上结果
             record.setContentHash(contentHash);
             record.setChainTxHash(chainTxHash);
@@ -310,6 +321,44 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
+     * 证书编号回写 (证书类型存证上链成功即回写: 证书编号=存证编号, 证书处理状态转已持有)
+     *
+     * <p>与存证 SUCCESS 同事务生效; 回写 0 行 (记录不存在/已未通过等) 只记 ERROR 不抛——
+     * 存证是权威数据, 证书表为展示冗余, 不阻断存证成功; 重复回调 CAS 不命中幂等无害</p>
+     *
+     * @param record 上链成功的存证记录
+     */
+    private void writeBackCertificate(BlockEvidenceDTO record) {
+        if (record.getBizType() != BizType.CERTIFICATE_ISSUE) {
+            return;
+        }
+        Long certId = parseCertId(record.getBizNo());
+        if (certId == null) {
+            log.error("证书存证 bizNo 非法, 证书编号回写跳过, id : {}, bizNo : {}", record.getId(), record.getBizNo());
+            return;
+        }
+        boolean updated = certificateRepository.writeBackCertNo(certId, record.getEvidenceNo());
+        if (!updated) {
+            log.error("证书编号回写未命中 (证书不存在或状态非申请中), certId : {}, evidenceNo : {}",
+                    certId, record.getEvidenceNo());
+        }
+    }
+
+    /**
+     * 存证 bizNo 解析证书 id (非数字返回 null)
+     */
+    private Long parseCertId(String bizNo) {
+        if (StrUtil.isBlank(bizNo)) {
+            return null;
+        }
+        try {
+            return Long.valueOf(bizNo);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /**
      * 登记上链成功事件投递 (BI 统计口径; 须在事务体内调用, 框架于事务提交后统一投递)
      *
      * <p>MQUtil.send 落库失败吞异常返回 null, 此处判空补 BI 口径缺失日志;
@@ -318,7 +367,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     private void sendOnChainEvent(BlockEvidenceDTO record) {
         SendResult sendResult = MQUtil.send(MQ.Tag.BLOCKCHAIN_ON, new BlockchainOnChainEvent(
                 record.getAccountId(), record.getAccountType(), record.getId(), record.getBizType(), LocalDateTime.now(),
-                record.getBizNo(), record.getSubject(), record.getBlockHeight()));
+                record.getBizNo(), record.getSubject(), record.getBlockHeight(), record.getStoreId()));
         if (sendResult == null) {
             log.error("上链成功事件登记失败, BI 口径缺失, id : {}, evidenceNo : {}", record.getId(), record.getEvidenceNo());
             return;
@@ -409,10 +458,28 @@ public class EvidenceDomainImpl implements EvidenceDomain {
     }
 
     /**
+     * 按编号核验存证 (存证编号/证书编号单字段自适应, 未命中文案与越权一致防探测)
+     */
+    @DistributedLock(key = "'blockchain:evidence:no:' + #no", waitTime = 0, leaseTime = 60, errorMsg = "核验处理中, 请勿重复提交")
+    @Override
+    public EvidenceVerifyDTO verifyByNo(String no) {
+        if (StrUtil.isBlank(no)) {
+            throw new BusinessException(BaseErrorCode.PARAM, "编号不能为空");
+        }
+        BlockEvidenceDTO record = evidenceRepository.findByEvidenceNo(no);
+        if (record == null) {
+            record = evidenceRepository.findByCertNo(no);
+        }
+        // 非平台仅可核验自己链账户的记录 (越权与不存在同文案防探测), 先于核验历史/链回查副作用
+        checkOwn(record);
+
+        return doVerify(record);
+    }
+
+    /**
      * 核验单条编排 (调用方已持分布式锁)
      */
-    private EvidenceVerifyDTO doVerify(BlockEvidenceDTO record) {
-        // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
+    private EvidenceVerifyDTO doVerify(BlockEvidenceDTO record) {        // 已核验记录核验 = 查询语义: 直接回显卡片字段, 不回查链不改状态
         if (record.getEvidenceState() == State.VERIFIED) {
             evidenceRepository.saveVerifyLog(record);
             publishVerifyEvent(record, VerifyResult.PASS);
@@ -453,15 +520,30 @@ public class EvidenceDomainImpl implements EvidenceDomain {
 
 
     /**
-     * 投递存证核验事件 (BI 统计口径, 通过/拦截共用; 渠道按登录身份: 平台走监管审计, 其余按供应商核验)
+     * 投递存证核验事件 (BI 统计口径, 通过/拦截共用; 渠道按登录身份映射, 未映射身份按供应商核验兜底)
      */
     private void publishVerifyEvent(BlockEvidenceDTO record, VerifyResult result) {
-        VerifyChannel channel = isPlatform() ? VerifyChannel.PLATFORM : VerifyChannel.SUPPLIER;
+        VerifyChannel channel = verifyChannelOfLogin();
         MQUtil.send(MQ.Tag.BLOCKCHAIN_VERIFY, new BlockchainVerifyEvent(
                 record.getAccountId(), record.getId(), channel, result, LocalDateTime.now(),
-                record.getBizNo(), record.getEvidenceNo(), record.getBizType()));
+                record.getBizNo(), record.getEvidenceNo(), record.getBizType(), record.getStoreId(),
+                record.getAccountType()));
         log.info("存证核验事件已投递, tag : {}, id : {}, accountId : {}, channel : {}, result : {}",
                 MQ.Tag.BLOCKCHAIN_VERIFY, record.getId(), record.getAccountId(), channel, result);
+    }
+
+    /**
+     * 按登录身份解析核验渠道 (平台/员工走监管审计, 供应商/渠道商各走己方渠道, 其余按供应商核验兜底)
+     */
+    private VerifyChannel verifyChannelOfLogin() {
+        AccountEnum.Identity identity = SecurityUtils.getIdentity();
+        if (identity == AccountEnum.Identity.PLATFORM || identity == AccountEnum.Identity.EMP) {
+            return VerifyChannel.PLATFORM;
+        }
+        if (identity == AccountEnum.Identity.CHANNEL) {
+            return VerifyChannel.CHANNEL;
+        }
+        return VerifyChannel.SUPPLIER;
     }
 
 
@@ -537,6 +619,7 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         result.setEvidenceNo(record.getEvidenceNo());
         result.setBizTypeDesc(record.getBizType() == null ? null : record.getBizType().getDesc());
         result.setContentHash(record.getContentHash());
+        result.setCertNo(record.getCertNo());
         result.setChainTxHash(record.getChainTxHash());
         result.setEvidenceTime(record.getEvidenceTime());
         result.setBlockHeight(record.getBlockHeight());

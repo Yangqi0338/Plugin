@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.model.res.supplier;
 
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -12,14 +13,14 @@ import java.math.BigDecimal;
 public class SupplierEvidenceTypeItemRes implements Serializable {
 
     /**
-     * 存证类型码
+     * 存证类型
      */
-    private Integer type;
+    private BlockchainEnum.BizType type;
 
     /**
      * 存证类型名称
      *
-     * @ext 未知类型码为空
+     * @ext 取自 {@link BlockchainEnum.BizType#getDesc()}, 未知类型码为空
      */
     private String typeName;
 

@@ -6,8 +6,12 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
+import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.ChannelDatasetRecordDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.ChannelDatasetRecordDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
+import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
@@ -83,17 +87,20 @@ class BlockchainEventDomainImplTest {
     @Mock
     private BiEventWriteDomain eventWriteDomain;
 
+    @Mock
+    private ChannelDatasetRecordDAO datasetRecordDAO;
+
     private BlockchainEventDomainImpl blockchainEventDomain;
 
     @BeforeEach
     void setUp() {
-        blockchainEventDomain = new BlockchainEventDomainImpl(eventWriteDomain);
+        blockchainEventDomain = new BlockchainEventDomainImpl(eventWriteDomain, datasetRecordDAO);
     }
 
     @Test
     @DisplayName("存证一次调用写平台四张表(存证看板2 + 首页2)与供应商两张表")
     void shouldDualWriteEvidence() {
-        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID, null, null, null);
 
         List<BIBaseDO> rows = captureRows(6);
         assertAdminOverviewRow(rows);
@@ -141,7 +148,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("归属账号缺失时存证零写入")
     void shouldSkipEvidenceWhenAccountIdMissing() {
-        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, null, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, null, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID, null, null, null);
 
         verifyNoInteractions(eventWriteDomain);
     }
@@ -149,7 +156,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("事件ID为空时存证零写入")
     void shouldSkipEvidenceWhenEventIdBlank() {
-        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, " ");
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, " ", null, null, null);
 
         verifyNoInteractions(eventWriteDomain);
     }
@@ -157,7 +164,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("存证类型为空时存证零写入")
     void shouldSkipEvidenceWhenBizTypeMissing() {
-        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, null, OCCURRED_AT, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, null, OCCURRED_AT, EVENT_ID, null, null, null);
 
         verifyNoInteractions(eventWriteDomain);
     }
@@ -165,19 +172,35 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("归属角色非法时存证零写入")
     void shouldSkipEvidenceWhenRoleInvalid() {
-        blockchainEventDomain.onEvidenceOnChain(9, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(9, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID, null, null, null);
 
         verifyNoInteractions(eventWriteDomain);
     }
 
     @Test
-    @DisplayName("渠道商归属记录只写平台端四张表, 端侧宽表未建跳过")
-    void shouldPlatformOnlyWriteWhenRoleChannel() {
-        blockchainEventDomain.onEvidenceOnChain(ROLE_CHANNEL, CHANNEL_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID);
+    @DisplayName("渠道商归属记录写平台端四张表, 并按 bizType 双计数据集宽表与明细快照")
+    void shouldWriteChannelDatasetWhenRoleChannel() {
+        blockchainEventDomain.onEvidenceOnChain(ROLE_CHANNEL, CHANNEL_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID, null, null, null);
 
-        List<BIBaseDO> rows = captureRows(4);
+        // 平台四张 + 数据集双计 (订单+消费) 两条宽表
+        List<BIBaseDO> rows = captureRows(6);
         assertAdminOverviewRow(rows);
         assertAdminHomeRows(rows);
+
+        List<ChannelDatasetDO> datasetRows = rows.stream()
+                .filter(ChannelDatasetDO.class::isInstance)
+                .map(ChannelDatasetDO.class::cast)
+                .toList();
+        assertEquals(2, datasetRows.size());
+        assertTrue(datasetRows.stream().allMatch(r -> r.getRecordCount() == 1));
+        assertTrue(datasetRows.stream().anyMatch(r -> r.getDatasetType() == DatasetTypeEnum.ORDER));
+        assertTrue(datasetRows.stream().anyMatch(r -> r.getDatasetType() == DatasetTypeEnum.CONSUMPTION));
+        // 数据集行幂等键按数据集分片, 双计互不冲突
+        verify(eventWriteDomain).write(same(datasetRows.get(0)), eq(AccountEnum.Client.CHANNEL), eq(CHANNEL_ID),
+                eq(EVIDENCE_ID), eq(BiEventType.EVIDENCE_ON_CHAIN), eq(OCCURRED_AT), eq(EVENT_ID + ":" + datasetRows.get(0).getDatasetType().getCode()));
+
+        // 明细快照双行
+        verify(datasetRecordDAO, times(2)).insertIgnore(any(ChannelDatasetRecordDO.class));
     }
 
     @Test
@@ -276,7 +299,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("核验渠道非法时零写入")
     void shouldSkipVerifyWhenChannelInvalid() {
-        for (Integer channel : Arrays.asList(null, 0, 5)) {
+        for (Integer channel : Arrays.asList(null, 0, 99)) {
             blockchainEventDomain.onVerifyQueried(SUPPLIER_ID, EVIDENCE_ID,
                     VerifyChannel.getByCode(channel), RESULT_PASS,
                     OCCURRED_AT, VERIFY_EVENT_ID);
@@ -306,7 +329,7 @@ class BlockchainEventDomainImplTest {
     @Test
     @DisplayName("业务时间为空时所有行使用同一个退化时间")
     void shouldUseSameOccurredAtWhenInputMissing() {
-        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, null, EVENT_ID);
+        blockchainEventDomain.onEvidenceOnChain(ROLE_SUPPLIER, SUPPLIER_ID, EVIDENCE_ID, BIZ_TYPE, null, EVENT_ID, null, null, null);
 
         ArgumentCaptor<LocalDateTime> timeCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
         verify(eventWriteDomain, times(6)).write(any(), any(), any(), any(), any(), timeCaptor.capture(), any());

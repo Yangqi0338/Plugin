@@ -106,6 +106,28 @@ class LogisticsSignedNodeHandlerTest {
         verifyNoInteractions(orderQueryService);
     }
 
+    @Test
+    @DisplayName("交易单带渠道商归属: 供应商与渠道商各出一条存证, 渠道商记录归属 channelId")
+    void build_channelOrder_emitsBothRoleRecords() {
+        OrderRes order = supplierOrder(88L, "DD2026003");
+        order.setChannelId(66L);
+        when(orderQueryService.orderAggVOList(org.mockito.ArgumentMatchers.any(OrderQuery.class)))
+                .thenReturn(orderPage(order));
+
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj("{\"expressNo\":\"YT3\",\"outOrderNo\":\"OUT2026003\"}"));
+
+        assertEquals(2, records.size());
+        BlockEvidenceDTO channelRecord = records.stream()
+                .filter(r -> PurseEnum.User.CHANNEL.getCode().equals(r.getAccountType())).findFirst().orElseThrow();
+        assertEquals(BizType.LOGISTICS_SIGNED, channelRecord.getBizType());
+        assertEquals("YT3", channelRecord.getBizNo());
+        assertEquals(66L, channelRecord.getAccountId());
+        assertEquals("DD2026003", channelRecord.getBizGroupNo());
+        BlockEvidenceDTO supplierRecord = records.stream()
+                .filter(r -> PurseEnum.User.SUPPLIER.getCode().equals(r.getAccountType())).findFirst().orElseThrow();
+        assertEquals(88L, supplierRecord.getAccountId());
+    }
+
     /**
      * 构造单记录分页
      */

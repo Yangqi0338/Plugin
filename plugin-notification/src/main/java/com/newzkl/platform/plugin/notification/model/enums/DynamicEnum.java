@@ -141,6 +141,9 @@ public class DynamicEnum {
                 case LOGISTICS_SIGNED -> List.of(LOGISTICS_SIGNED);
                 case ORDER_RECEIVE -> List.of(ORDER_RECEIVE);
                 case ORDER_SETTLE -> List.of(ORDER_SETTLE, FULL_CHAIN);
+                // 新场景 (证书/选品/信息修改/渠道结算/会员与行为数据集) 暂不产生动态行, 跑马灯不纳入
+                case CERTIFICATE_ISSUE, GOODS_DISTRIBUTION, GOODS_MODIFY, CHANNEL_SETTLE,
+                     MEMBER_REGISTER, MEMBER_UPDATE, BEHAVIOR_DATASET -> List.of();
             };
         }
 
@@ -170,6 +173,9 @@ public class DynamicEnum {
                 case GOODS_AUDIT -> List.of(GOODS_VERIFY);
                 case ORDER_PAY, LOGISTICS_DELIVERY, LOGISTICS_SIGNED, ORDER_RECEIVE, ORDER_SETTLE ->
                         List.of(ORDER_VERIFY);
+                // 新场景 (证书/选品/信息修改/渠道结算/会员与行为数据集) 暂不产生动态行, 跑马灯不纳入
+                case CERTIFICATE_ISSUE, GOODS_DISTRIBUTION, GOODS_MODIFY, CHANNEL_SETTLE,
+                     MEMBER_REGISTER, MEMBER_UPDATE, BEHAVIOR_DATASET -> List.of();
             };
         }
 

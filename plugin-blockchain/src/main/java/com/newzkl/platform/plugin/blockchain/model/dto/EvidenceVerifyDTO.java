@@ -31,6 +31,11 @@ public class EvidenceVerifyDTO implements Serializable {
     private String contentHash;
 
     /**
+     * 证书编号 (证书类型存证专用, 通用存证为 null)
+     */
+    private String certNo;
+
+    /**
      * 链上交易 hash (伪存证阶段为 null)
      */
     private String chainTxHash;

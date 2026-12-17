@@ -78,6 +78,8 @@ public enum BiEventType {
 
     /** 商户入驻(账户注册成功, 本月新入驻+1, 仅增不减) */
     MERCHANT_REGISTER,
+    /** 数字中台/MMT 账号注册(数字底座主体统计) */
+    PARTICIPANT_ENTER,
 
     // ==================== 门店 ====================
 
@@ -87,6 +89,29 @@ public enum BiEventType {
     STORE_AUDIT,
     /** 门店证书签发 */
     STORE_CERT_ISSUED,
+
+    // ==================== 门店经营数据流 (flow_type 维度, 落渠道商门店流量宽表) ====================
+
+    /** 页面曝光 pv (来源页: 集市门店商品/短视频曝光/商品推荐/门店曝光等, 请求 page 字段区分来源) */
+    STORE_PAGE_EXPOSE,
+    /** 页面浏览 pv (门店页落地浏览) */
+    STORE_PAGE_VIEW,
+    /** 访客进入门店 uv (objectId = 访客账号, 去重口径由查询侧 COUNT(DISTINCT object_id) 还原) */
+    STORE_VISITOR,
+    /** 门店商品详情访问 pv (C 端商品浏览, 与供应商 UV 双落) */
+    STORE_GOODS_VISIT,
+    /** 门店商品收藏 +1 (只加不减, 取消收藏不投递) */
+    STORE_GOODS_COLLECT,
+    /** 门店下单支付 +1 (订单归属门店) */
+    STORE_ORDER_PAY,
+    /** 门店履约: 全部发货完成 +1 */
+    STORE_FULFILL_DELIVER,
+    /** 门店履约: 物流签收 +1 (逐包裹) */
+    STORE_FULFILL_SIGNED,
+    /** 门店履约: 结算入账 +1 (结算单 fan-out 逐门店) */
+    STORE_FULFILL_SETTLE,
+    /** 门店数据上链核验 +1 (核验事件归属门店) */
+    STORE_EVIDENCE_VERIFY,
 
     // ==================== 商品销售(通用宽表, 三端共用) ====================
 

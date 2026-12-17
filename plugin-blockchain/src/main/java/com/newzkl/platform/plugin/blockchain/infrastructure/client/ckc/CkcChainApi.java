@@ -35,4 +35,18 @@ public interface CkcChainApi {
      */
     @Post(url = "/api/order_hash/query")
     CKCResponse<CKCChainData> queryOrderHash(@DataObject Map<String, String> bizParams);
+
+    /**
+     * 证书类存证上链 (POST /api/cert/create)
+     *
+     * <p>字段名为公开文档参考值, 以联调文档为准</p>
+     */
+    @Post(url = "/api/cert/create")
+    CKCResponse<CKCChainData> createCert(@DataObject Map<String, String> bizParams);
+
+    /**
+     * 证书类链上记录查询 (POST /api/cert/query; 本期 create 已回填, 留作对账/补查扩展)
+     */
+    @Post(url = "/api/cert/query")
+    CKCResponse<CKCChainData> queryCert(@DataObject Map<String, String> bizParams);
 }

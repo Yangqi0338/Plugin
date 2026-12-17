@@ -53,6 +53,11 @@
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-order-application</artifactId>
         </dependency>
+        <!-- 证书申请上链信息快照/开通前置校验, 查渠道商门店经 StoreService -->
+        <dependency>
+            <groupId>com.newzkl.platform.Base</groupId>
+            <artifactId>biz-store-application</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>
             <artifactId>biz-order-facade</artifactId>
