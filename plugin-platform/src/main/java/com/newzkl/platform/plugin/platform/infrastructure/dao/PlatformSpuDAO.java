@@ -27,6 +27,15 @@ import java.util.stream.Collectors;
 public interface PlatformSpuDAO extends BaseMapper<PlatformSpuDO> {
 
     /**
+     * 查询已复审且平台定价完整的授权市场候选商品
+     *
+     * @param ids 商品 ID 集合
+     * @param approved 平台复审通过标记
+     * @return 允许加入授权市场的商品 ID
+     */
+    List<Long> authorizedMarketSpuIds(@Param("ids") List<Long> ids, @Param("approved") CommonEnum.YesOrNo approved);
+
+    /**
      * 商品规格定价
      *
      * @param id                SKU ID
