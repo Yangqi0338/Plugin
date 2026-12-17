@@ -57,6 +57,28 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
     }
 
     @Override
+    public BlockEvidenceDTO findByEvidenceNo(String evidenceNo) {
+        if (StrUtil.isEmpty(evidenceNo)) {
+            return null;
+        }
+        BlockEvidenceDO entity = blockEvidenceDAO.selectOne(new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                .eq(BlockEvidenceDO::getEvidenceNo, evidenceNo)
+                .last("limit 1"));
+        return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
+    }
+
+    @Override
+    public BlockEvidenceDTO findByCertNo(String certNo) {
+        if (StrUtil.isEmpty(certNo)) {
+            return null;
+        }
+        BlockEvidenceDO entity = blockEvidenceDAO.selectOne(new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                .eq(BlockEvidenceDO::getCertNo, certNo)
+                .last("limit 1"));
+        return TransferUtils.transfer(entity, BlockEvidenceDTO.class);
+    }
+
+    @Override
     public List<BlockEvidenceDTO> listRecentChained(int limit, Long accountId, Integer accountType) {
         List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(
                 new BaseLambdaQueryWrapper<BlockEvidenceDO>()
@@ -79,6 +101,18 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
                 .notNullEq(BlockEvidenceDO::getAccountType, accountType)
                 .in(BlockEvidenceDO::getBizNo, bizNos)
                 .in(BlockEvidenceDO::getEvidenceState, State.SUCCESS, State.VERIFIED));
+        return TransferUtils.transfers(records, BlockEvidenceDTO.class);
+    }
+
+    @Override
+    public List<BlockEvidenceDTO> listAllByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType) {
+        if (bizNos == null || bizNos.isEmpty()) {
+            return List.of();
+        }
+        List<BlockEvidenceDO> records = blockEvidenceDAO.selectList(new BaseLambdaQueryWrapper<BlockEvidenceDO>()
+                .notEmptyEq(BlockEvidenceDO::getBizType, bizType)
+                .notNullEq(BlockEvidenceDO::getAccountType, accountType)
+                .in(BlockEvidenceDO::getBizNo, bizNos));
         return TransferUtils.transfers(records, BlockEvidenceDTO.class);
     }
 

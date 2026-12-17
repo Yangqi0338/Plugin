@@ -68,6 +68,8 @@ class OrderReceiveNodeHandlerTest {
         assertEquals(PurseEnum.User.SUPPLIER.getCode(), record.getAccountType());
         assertEquals(88L, record.getAccountId());
         assertEquals("交易单 DD2026001 已确认收货", record.getSummary());
+        // subject 快照: 前端自解析上链数据 (订单号)
+        assertEquals("{\"orderNo\":\"DD2026001\"}", record.getSubject());
         assertEquals(LocalDateTime.of(2026, 11, 15, 10, 30), record.getBizTime());
     }
 
@@ -127,6 +129,26 @@ class OrderReceiveNodeHandlerTest {
                 "{\"orderNo\":\"DD2026002\",\"afterOrderState\":\"" + OrderEnum.State.DOWN_RECEIVE.name() + "\"}"));
 
         assertTrue(records.isEmpty());
+    }
+
+    @Test
+    @DisplayName("交易单带渠道商归属: 供应商与渠道商各出一条存证, 渠道商记录归属 channelId")
+    void build_channelOrder_emitsBothRoleRecords() {
+        OrderRes order = supplierOrder(88L, "DD2026003");
+        order.setChannelId(66L);
+        when(orderQueryService.orderAggVOList(any(OrderQuery.class))).thenReturn(orderPage(order));
+
+        List<BlockEvidenceDTO> records = handler.build(JSONUtil.parseObj(
+                "{\"orderNo\":\"DD2026003\",\"afterOrderState\":\"" + OrderEnum.State.DOWN_RECEIVE.name() + "\"}"));
+
+        assertEquals(2, records.size());
+        BlockEvidenceDTO channelRecord = records.stream()
+                .filter(r -> PurseEnum.User.CHANNEL.getCode().equals(r.getAccountType())).findFirst().orElseThrow();
+        assertEquals(BizType.ORDER_RECEIVE, channelRecord.getBizType());
+        assertEquals("DD2026003", channelRecord.getBizNo());
+        assertEquals(66L, channelRecord.getAccountId());
+        assertEquals("交易单 DD2026003 已确认收货", channelRecord.getSummary());
+        assertEquals("{\"orderNo\":\"DD2026003\"}", channelRecord.getSubject());
     }
 
     /**

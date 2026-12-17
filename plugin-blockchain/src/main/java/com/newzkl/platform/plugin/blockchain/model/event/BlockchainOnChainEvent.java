@@ -50,4 +50,8 @@ public class BlockchainOnChainEvent implements Serializable {
      * 区块高度(链上预查命中中断窗口的补取路径为 null, 跑马灯动态消费用)
      */
     private Long blockHeight;
+    /**
+     * 门店 id (门店级统计维度, 事件归属门店; 渠道商级/无门店语义的节点为 null)
+     */
+    private Long storeId;
 }

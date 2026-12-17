@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.domain.service;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.OrderEnum;
+import com.newzkl.platform.plugin.bi.model.enums.BiParticipantType;
 
 import java.time.LocalDateTime;
 
@@ -85,6 +86,19 @@ public interface AdminEventDomain {
 
     /** 商户入驻: MonthSummaryDO.newEnterCount+1(仅增不减) */
     void onMerchantRegistered(AccountEnum.Client client, Long accountId, LocalDateTime occurredAt, String eventId);
+
+    /**
+     * 主体接入: ParticipantTypeDO.participantCount+1(数字底座「接入经营主体」, 仅增不减)
+     *
+     * <p>供应商/数字中台/MMT 账号注册、门店创建成功各 +1, 按 {@code participantType} 区分;
+     * 事件类型按主体映射: SUPPLIER→SUPPLIER_ENTER / STORE→STORE_ENTER / 其余→PARTICIPANT_ENTER</p>
+     *
+     * @param participantType 主体类型(见 BiParticipantType)
+     * @param participantId   主体主键(账号 ID 或门店 ID, 用于明细追溯与幂等)
+     * @param occurredAt  业务真实发生时间(注册/创建成功时刻), 为 null 时退化为消费时间并告警
+     * @param eventId     事件ID(幂等键)
+     */
+    void onParticipantEnter(BiParticipantType participantType, Long participantId, LocalDateTime occurredAt, String eventId);
 
     /**
      * AI 生成任务创建: AiOverviewDO.callCount+1(调用次数)

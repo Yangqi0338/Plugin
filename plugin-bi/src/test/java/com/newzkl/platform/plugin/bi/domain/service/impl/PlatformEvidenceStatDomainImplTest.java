@@ -10,10 +10,12 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.ParticipantTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceTypeItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.VerifyQueryStatRes;
+import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformEvidenceRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformHomePageRes;
 import org.junit.jupiter.api.BeforeEach;
@@ -189,6 +191,52 @@ class PlatformEvidenceStatDomainImplTest {
      * @param value 聚合值
      * @return 单行合计 Map
      */
+    /**
+     * AI 工作台落地页三卡片: 供应商主体累计 + 存证总览累计 + 当日 AI 调用合计
+     */
+    @Test
+    @DisplayName("AI 工作台落地页: 供应商/链上存证/今日AI生成三口径各归其源")
+    void aiWorkbenchLanding() {
+        BlockchainOverviewRes overview = new BlockchainOverviewRes();
+        overview.setTotalEvidenceCount(100L);
+        when(blockchainStatDomain.overview()).thenReturn(overview);
+        when(biStatSumDomain.sum(eq(ParticipantTypeDO.class), eq(Map.of("participant_type", 1)),
+                eq(BiStatRange.TOTAL), any(QuerySupport.class))).thenReturn(countMap("participant_count", 13L));
+        AiTodayCallCountRes today = new AiTodayCallCountRes();
+        today.setCallCount(66);
+        when(adminStatDomain.todayCallCount(any())).thenReturn(today);
+
+        AiWorkbenchLandingRes res = domain.aiWorkbenchLanding();
+
+        // 入驻供应商 = 主体宽表供应商主体(participant_type=1)累计
+        assertEquals(13L, res.getSupplierCount());
+        // 链上存证 = 存证总览累计
+        assertEquals(100L, res.getEvidenceCount());
+        // 今日 AI 生成 = AI 概览实时宽表当日 call_count
+        assertEquals(66L, res.getTodayAiCount());
+        // 数据资产登记口径未定恒 null; 区块高度 BI 侧无数据源恒 null
+        assertNull(res.getDataAssetCount());
+        assertNull(res.getBlockHeight());
+    }
+
+    /**
+     * AI 工作台落地页: 三源全空归零不抛错
+     */
+    @Test
+    @DisplayName("AI 工作台落地页: 三源无数据全归 0")
+    void aiWorkbenchLandingEmpty() {
+        when(blockchainStatDomain.overview()).thenReturn(null);
+        when(biStatSumDomain.sum(eq(ParticipantTypeDO.class), ArgumentMatchers.<Map<String, Object>>any(),
+                ArgumentMatchers.<BiStatRange>any(), any(QuerySupport.class))).thenReturn(null);
+        when(adminStatDomain.todayCallCount(any())).thenReturn(null);
+
+        AiWorkbenchLandingRes res = domain.aiWorkbenchLanding();
+
+        assertEquals(0L, res.getSupplierCount());
+        assertEquals(0L, res.getEvidenceCount());
+        assertEquals(0L, res.getTodayAiCount());
+    }
+
     private BizCountMap countMap(String field, Long value) {
         BizCountMap countMap = new BizCountMap();
         countMap.add(Map.of(field, value));

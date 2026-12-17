@@ -6,6 +6,7 @@ import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.SupplierGoodsApi;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
@@ -43,6 +44,8 @@ class BiClientEventDomainImplSpuVideoTest {
     @Mock
     private SupplierGoodsApi supplierGoodsApi;
     @Mock
+    private StoreContextApi storeContextApi;
+    @Mock
     private BiEventWriteDomain eventWriteDomain;
     @Mock
     private VideoDomain videoDomain;
@@ -55,7 +58,7 @@ class BiClientEventDomainImplSpuVideoTest {
     void setUp() {
         SecurityContextHolder.set(TokenConstants.DETAILS_CLIENT, AccountEnum.Client.USER.getCode());
         SecurityContextHolder.set(TokenConstants.DETAILS_ACCOUNT_ID, String.valueOf(VISITOR_ID));
-        domain = new BiClientEventDomainImpl(supplierGoodsApi, eventWriteDomain, videoDomain);
+        domain = new BiClientEventDomainImpl(supplierGoodsApi, storeContextApi, eventWriteDomain, videoDomain);
         effectiveRatio = BiProperties.videoMaterialEffectivePlayRatio;
         completionRatio = BiProperties.videoMaterialCompletionRatio;
         BiProperties.videoMaterialEffectivePlayRatio = 0.5;

@@ -65,6 +65,9 @@ class OrderSettleNodeHandlerTest {
         assertEquals("交易单 DD2026001 结算打款完成, 结算金额 150.00 元", first.getSummary());
         assertEquals("交易单 DD2026002 结算打款完成, 结算金额 88.50 元", records.get(1).getSummary());
         assertEquals("DD2026002", records.get(1).getBizGroupNo());
+        // subject 快照: 前端自解析上链数据 (订单号+结算金额)
+        assertEquals("{\"orderNo\":\"DD2026001\",\"settleAmount\":\"150.00\"}", first.getSubject());
+        assertEquals("{\"orderNo\":\"DD2026002\",\"settleAmount\":\"88.50\"}", records.get(1).getSubject());
     }
 
     @Test
@@ -80,6 +83,7 @@ class OrderSettleNodeHandlerTest {
         assertEquals(1, records.size());
         assertEquals("DD2026003", records.get(0).getBizGroupNo());
         assertEquals("交易单 DD2026003 结算打款完成, 结算金额 150.00 元", records.get(0).getSummary());
+        assertEquals("{\"orderNo\":\"DD2026003\",\"settleAmount\":\"150.00\"}", records.get(0).getSubject());
     }
 
     @Test

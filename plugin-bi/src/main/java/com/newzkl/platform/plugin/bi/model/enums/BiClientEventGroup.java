@@ -18,5 +18,10 @@ public enum BiClientEventGroup {
     /**
      * 课程章节视频事件
      */
-    COURSE_VIDEO
+    COURSE_VIDEO,
+
+    /**
+     * 门店流量事件 (页面曝光/页面浏览/访客进入, 直写门店流量宽表)
+     */
+    STORE_FLOW
 }

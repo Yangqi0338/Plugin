@@ -60,49 +60,56 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         String statDate = businessDate(occurredAt);
         writeVideoPay(event, eventId, occurredAt);
 
-        Map<Long, List<BiOrderGoodsSoldItem>> bySupplier = new LinkedHashMap<>();
+        Map<Long, Map<Long, List<BiOrderGoodsSoldItem>>> bySupplierStore = new LinkedHashMap<>();
         for (BiOrderGoodsSoldItem item : items) {
             if (item != null && item.getSupplierId() != null) {
-                bySupplier.computeIfAbsent(item.getSupplierId(), k -> new java.util.ArrayList<>()).add(item);
+                bySupplierStore.computeIfAbsent(item.getSupplierId(), k -> new LinkedHashMap<>())
+                        .computeIfAbsent(item.getStoreId(), k -> new java.util.ArrayList<>()).add(item);
             }
         }
-        if (bySupplier.isEmpty()) {
+        if (bySupplierStore.isEmpty()) {
             log.info("[BI][supplier] 支付成功事件无供应商归属, 不写供应商宽表: orderId={}", event.getOrderId());
             return;
         }
 
-        for (Map.Entry<Long, List<BiOrderGoodsSoldItem>> entry : bySupplier.entrySet()) {
-            Long supplierId = entry.getKey();
-            List<BiOrderGoodsSoldItem> supplierItems = entry.getValue();
-            Money payAmount = Money.ZERO;
-            for (BiOrderGoodsSoldItem item : supplierItems) {
-                payAmount = Money.add(payAmount, item.getSupplierAmount());
-            }
+        for (Map.Entry<Long, Map<Long, List<BiOrderGoodsSoldItem>>> supplierEntry : bySupplierStore.entrySet()) {
+            Long supplierId = supplierEntry.getKey();
+            for (Map.Entry<Long, List<BiOrderGoodsSoldItem>> storeEntry : supplierEntry.getValue().entrySet()) {
+                Long storeId = storeEntry.getKey();
+                List<BiOrderGoodsSoldItem> storeItems = storeEntry.getValue();
+                Money payAmount = Money.ZERO;
+                for (BiOrderGoodsSoldItem item : storeItems) {
+                    payAmount = Money.add(payAmount, item.getSupplierAmount());
+                }
 
-            TradeDO trade = new TradeDO();
-            trade.setSupplierOrderId(event.getOrderId());
-            trade.setChannelId(event.getChannelId());
-            trade.setPayAmount(payAmount);
-            trade.setPayOrderCount(1);
-            trade.setStatDate(statDate);
-            eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
-                    BiEventType.SUPPLIER_TRADE_PAY, occurredAt, eventId + ":trade:" + supplierId);
+                TradeDO trade = new TradeDO();
+                trade.setSupplierOrderId(event.getOrderId());
+                trade.setChannelId(event.getChannelId());
+                trade.setStoreId(storeId);
+                trade.setPayAmount(payAmount);
+                trade.setPayOrderCount(1);
+                trade.setStatDate(statDate);
+                eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
+                        BiEventType.SUPPLIER_TRADE_PAY, occurredAt,
+                        eventId + ":trade:" + supplierId + ":" + storeId);
 
-            for (BiOrderGoodsSoldItem item : supplierItems) {
-                writeSaleRow(supplierId, event, item, statDate, occurredAt, eventId);
-            }
+                for (BiOrderGoodsSoldItem item : storeItems) {
+                    writeSaleRow(supplierId, event, item, statDate, occurredAt, eventId);
+                }
 
-            if (event.getMemberId() == null) {
-                log.warn("[BI][supplier] 支付成功事件缺少买家账号, 买家 UV 不写: orderId={}, supplierId={}",
-                        event.getOrderId(), supplierId);
-                continue;
+                if (event.getMemberId() == null) {
+                    log.warn("[BI][supplier] 支付成功事件缺少买家账号, 买家 UV 不写: orderId={}, supplierId={}",
+                            event.getOrderId(), supplierId);
+                    continue;
+                }
+                UvDO uv = new UvDO();
+                uv.setObjectId(String.valueOf(event.getMemberId()));
+                uv.setStoreId(storeId);
+                uv.setStatDate(statDate);
+                eventWriteDomain.write(uv, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
+                        BiEventType.SUPPLIER_UV_PAY_BUYER, occurredAt,
+                        eventId + ":uv:" + supplierId + ":" + storeId);
             }
-            UvDO uv = new UvDO();
-            uv.setObjectId(String.valueOf(event.getMemberId()));
-            uv.setStatDate(statDate);
-            eventWriteDomain.write(uv, AccountEnum.Client.SUPPLIER, supplierId, event.getOrderId(),
-                    BiEventType.SUPPLIER_UV_PAY_BUYER, occurredAt,
-                    eventId + ":uv:" + supplierId);
         }
     }
 
@@ -128,10 +135,12 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
 
         TradeDO trade = new TradeDO();
         trade.setSupplierOrderId(event.getOrderId());
+        trade.setStoreId(event.getStoreId());
         trade.setRefundAmount(refundAmount);
         trade.setStatDate(statDate);
         eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, supplierId, event.getId(),
-                BiEventType.SUPPLIER_TRADE_REFUND, occurredAt, eventId + ":trade:" + supplierId);
+                BiEventType.SUPPLIER_TRADE_REFUND, occurredAt,
+                eventId + ":trade:" + supplierId + ":" + event.getStoreId());
         writeVideoRefund(event, eventId, occurredAt);
 
         if (event.getItem() == null) {
@@ -166,10 +175,12 @@ public class SupplierEventDomainImpl implements SupplierEventDomain {
         LocalDateTime occurredAt = event.getOccurredAt();
         TradeDO trade = new TradeDO();
         trade.setSupplierOrderId(event.getOrderId());
+        trade.setStoreId(event.getStoreId());
         trade.setSupplyOrderCount(1);
         trade.setStatDate(businessDate(occurredAt));
         eventWriteDomain.write(trade, AccountEnum.Client.SUPPLIER, event.getSupplierId(), event.getOrderId(),
-                BiEventType.SUPPLIER_TRADE_DELIVER, occurredAt, eventId + ":trade:" + event.getSupplierId());
+                BiEventType.SUPPLIER_TRADE_DELIVER, occurredAt,
+                eventId + ":trade:" + event.getSupplierId() + ":" + event.getStoreId());
     }
 
     @Override

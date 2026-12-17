@@ -60,6 +60,7 @@ public class OrderSettleNodeHandler extends AbstractEvidenceNodeHandler {
         List<BlockEvidenceDTO> records = new ArrayList<>();
         settleAmountByOrder.forEach((orderNo, settleAmount) -> {
             String summary = StrUtil.format("交易单 {} 结算打款完成, 结算金额 {} 元", orderNo, settleAmount);
+            String subject = buildSubject(orderNo, settleAmount);
             for (PurseEnum.User role : bizType().getChainRoles()) {
                 // 结算单据仅供应商归属, 其余角色 (枚举扩展新增时) 无归属跳过
                 Long accountId = role == PurseEnum.User.SUPPLIER ? supplierId : null;
@@ -69,11 +70,28 @@ public class OrderSettleNodeHandler extends AbstractEvidenceNodeHandler {
                 }
                 BlockEvidenceDTO record = newRecord(role, accountId, summary);
                 record.setBizGroupNo(orderNo);
+                record.setSubject(subject);
                 record.setBizTime(bizTime);
                 records.add(record);
             }
         });
         return records;
+    }
+
+    /**
+     * 构建展示主体快照 (订单结构化字段, 组装时点定格, 供前端自解析)
+     *
+     * @param orderNo      交易单号
+     * @param settleAmount 结算金额 (同订单多行合并值)
+     * @return 快照 JSON: orderNo/settleAmount
+     */
+    private String buildSubject(String orderNo, Money settleAmount) {
+        JSONObject subject = new JSONObject();
+        subject.set("orderNo", orderNo);
+        if (settleAmount != null) {
+            subject.set("settleAmount", settleAmount.toString());
+        }
+        return subject.toString();
     }
 
     /**

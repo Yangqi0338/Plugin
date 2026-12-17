@@ -30,6 +30,6 @@ public class BlockchainOnBiConsumer extends AbstractMessageMQPushConsumer<BiBloc
                 message.getAccountType(), message.getAccountId(), message.getEvidenceId(), message.getBizType());
         blockchainEventDomain.onEvidenceOnChain(message.getAccountType(), message.getAccountId(),
                 message.getEvidenceId(), message.getBizType(), message.getOccurredAt(),
-                BiMessageExtUtils.eventId(extMap));
+                BiMessageExtUtils.eventId(extMap), message.getStoreId(), message.getBizNo(), message.getSubject());
     }
 }

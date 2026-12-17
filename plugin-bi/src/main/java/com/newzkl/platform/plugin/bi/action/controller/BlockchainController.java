@@ -9,6 +9,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.action.stream.BiStatSseRegistry;
 import com.newzkl.platform.plugin.bi.application.service.PlatformEvidenceService;
 import com.newzkl.platform.plugin.bi.model.req.platform.HomePageConfigSaveReq;
+import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.HomePageConfigRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformHomePageRes;
 import jakarta.validation.Valid;
@@ -71,6 +72,19 @@ public class BlockchainController {
     public PlatformResult<Void> pushHomePage() {
         biAppService.pushHomePage();
         return PlatformResult.success();
+    }
+
+    /**
+     * 数字中台 AI 工作台落地页统计 (非登录开放)
+     *
+     * <p>落地页顶部三卡片指标: 入驻供应商/链上存证/今日 AI 生成;
+     * 非登录可查依赖入口侧 Nacos platform.secure.skipUrl 放行本路径</p>
+     *
+     * @return 落地页三卡片指标
+     */
+    @GetMapping("/aiWorkbench")
+    public PlatformResult<AiWorkbenchLandingRes> aiWorkbench() {
+        return PlatformResult.success(biAppService.aiWorkbenchLanding());
     }
 
     // ==================== 知链数据展示策略 ====================

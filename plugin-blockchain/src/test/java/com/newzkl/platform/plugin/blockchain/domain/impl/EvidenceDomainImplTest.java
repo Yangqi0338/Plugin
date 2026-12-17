@@ -1,17 +1,30 @@
 package com.newzkl.platform.plugin.blockchain.domain.impl;
 
+import com.newzkl.platform.base.common.core.mq.infrastructure.utils.MQUtil;
+import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.redis.utils.RedisUtil;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.State;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
 import com.newzkl.platform.base.common.ddd.model.vo.ChainVO;
 import com.newzkl.platform.base.common.ddd.model.vo.ChainVOBuilder;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.api.EvidenceSubmitApi;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.EvidenceRepository;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
+import com.newzkl.platform.plugin.blockchain.model.dto.EvidenceVerifyDTO;
+import com.newzkl.platform.plugin.blockchain.model.event.BlockchainVerifyEvent;
+import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
@@ -20,19 +33,23 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -197,4 +214,111 @@ class EvidenceDomainImplTest {
 
         verify(evidenceRepository, never()).listAllByGroupNo(anyString(), anyInt());
     }
+
+    @Test
+    @DisplayName("verifyByNo: 按存证编号命中已核验记录, 查询语义直出 + PASS 核验事件, 不回查链")
+    void verifyByNo_evidenceNoHit_verifiedQuerySemantics() {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class);
+             MockedStatic<MQUtil> mq = mockStatic(MQUtil.class)) {
+            security.when(SecurityUtils::getIdentity).thenReturn(AccountEnum.Identity.PLATFORM);
+            BlockEvidenceDTO record = record(9L, "90", State.VERIFIED, "0x90", "CKC-20261215-000009");
+            record.setCertNo("hash-cert-9");
+            when(evidenceRepository.findByEvidenceNo("CKC-20261215-000009")).thenReturn(record);
+
+            EvidenceVerifyDTO result = evidenceDomain.verifyByNo("CKC-20261215-000009");
+
+            assertEquals("CKC-20261215-000009", result.getEvidenceNo());
+            assertEquals("hash-cert-9", result.getCertNo());
+            verify(evidenceRepository).saveVerifyLog(record);
+            verify(evidenceRepository, never()).findByCertNo(anyString());
+            verify(evidenceSubmitApi, never()).queryChainTxHash(any(), anyString());
+            mq.verify(() -> MQUtil.send(eq(MQ.Tag.BLOCKCHAIN_VERIFY),
+                    argThat(event -> ((BlockchainVerifyEvent) event).getResult() == VerifyResult.PASS)));
+        }
+    }
+
+    @Test
+    @DisplayName("verifyByNo: 存证编号未命中自适应落证书编号查询")
+    void verifyByNo_fallsBackToCertNo() {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getIdentity).thenReturn(AccountEnum.Identity.PLATFORM);
+            when(evidenceRepository.findByEvidenceNo("hash-cert-8")).thenReturn(null);
+            when(evidenceRepository.findByCertNo("hash-cert-8")).thenReturn(
+                    record(8L, "80", State.WAIT, null, "CKC-20261215-000008"));
+
+            BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verifyByNo("hash-cert-8"));
+
+            assertEquals("仅已上链记录可核验", ex.getMessage());
+            verify(evidenceRepository).findByCertNo("hash-cert-8");
+        }
+    }
+
+    @Test
+    @DisplayName("verifyByNo: 双编号均未命中, 非平台按不存在拒绝 (防探测同文案)")
+    void verifyByNo_notFound_antiProbe() {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getIdentity).thenReturn(AccountEnum.Identity.SUPPLIER);
+            security.when(SecurityUtils::getAccountId).thenReturn(1L);
+            when(evidenceRepository.findByEvidenceNo("CKC-X")).thenReturn(null);
+            when(evidenceRepository.findByCertNo("CKC-X")).thenReturn(null);
+
+            BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verifyByNo("CKC-X"));
+
+            assertEquals("存证记录不存在", ex.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("verifyByNo: 非平台核验他人记录被拒")
+    void verifyByNo_otherOwnerRejected() {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getIdentity).thenReturn(AccountEnum.Identity.CHANNEL);
+            security.when(SecurityUtils::getAccountId).thenReturn(66L);
+            BlockEvidenceDTO record = record(7L, "70", State.SUCCESS, "0x70", "CKC-20261215-000007");
+            record.setAccountId(77L);
+            record.setCertNo("hash-cert-7");
+            when(evidenceRepository.findByEvidenceNo("CKC-20261215-000007")).thenReturn(null);
+            when(evidenceRepository.findByCertNo("CKC-20261215-000007")).thenReturn(record);
+
+            BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verifyByNo("CKC-20261215-000007"));
+
+            assertEquals("存证记录不存在", ex.getMessage());
+        }
+    }
+
+    @Test
+    @DisplayName("verifyByNo: 链上未查到记 FAIL 核验事件, 渠道商身份落渠道商核验渠道")
+    void verifyByNo_chainMiss_publishesFailEventWithChannel() {
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class);
+             MockedStatic<MQUtil> mq = mockStatic(MQUtil.class)) {
+            security.when(SecurityUtils::getIdentity).thenReturn(AccountEnum.Identity.CHANNEL);
+            security.when(SecurityUtils::getAccountId).thenReturn(66L);
+            BlockEvidenceDTO record = record(6L, "60", State.SUCCESS, "0x60", "CKC-20261215-000006");
+            record.setAccountId(66L);
+            when(evidenceRepository.findByEvidenceNo("CKC-20261215-000006")).thenReturn(record);
+            when(evidenceSubmitApi.queryChainTxHash(BizType.GOODS_AUDIT, "CKC-20261215-000006"))
+                    .thenReturn(Optional.empty());
+
+            BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verifyByNo("CKC-20261215-000006"));
+
+            assertEquals("核验失败: 链上未查到该存证", ex.getMessage());
+            mq.verify(() -> MQUtil.send(eq(MQ.Tag.BLOCKCHAIN_VERIFY),
+                    argThat(event -> {
+                        BlockchainVerifyEvent verifyEvent = (BlockchainVerifyEvent) event;
+                        return verifyEvent.getResult() == VerifyResult.FAIL
+                                && verifyEvent.getChannel() == VerifyChannel.CHANNEL;
+                    })));
+        }
+    }
+
+    @Test
+    @DisplayName("verifyByNo: 编号空白直接拒绝, 零仓储交互")
+    void verifyByNo_blank_rejected() {
+        BusinessException ex = assertThrows(BusinessException.class, () -> evidenceDomain.verifyByNo(" "));
+
+        assertEquals("编号不能为空", ex.getMessage());
+        verifyNoInteractions(evidenceRepository);
+    }
+
 }
+

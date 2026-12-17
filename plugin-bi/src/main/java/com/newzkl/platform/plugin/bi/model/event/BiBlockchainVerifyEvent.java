@@ -44,4 +44,15 @@ public class BiBlockchainVerifyEvent implements Serializable {
      * 业务真实发生时间(核验发起时刻, 由生产方携带)
      */
     private LocalDateTime occurredAt;
+
+    /**
+     * 归属门店id
+     * @ext 非门店维度存证(如账号级证书)为 null, 订阅方照渠道商级行落表(65 号先例)
+     */
+    private Long storeId;
+
+    /**
+     * 存证归属角色 (PurseEnum.User code, 门店维度统计按渠道商存证路由)
+     */
+    private Integer accountType;
 }

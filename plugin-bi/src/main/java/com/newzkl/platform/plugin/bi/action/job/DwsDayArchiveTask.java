@@ -8,9 +8,12 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.AiOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.ParticipantTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreFlowDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.partner.PartnerHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.GoodsSalesDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.MarketGoodsSalesDO;
@@ -78,10 +81,13 @@ public class DwsDayArchiveTask {
             BlockchainOverviewDO.class,
             EvidenceTypeDO.class,
             EvidenceVerifyDO.class,
+            ParticipantTypeDO.class,
             SupplierEvidenceOverviewDO.class,
             SupplierEvidenceTypeDO.class,
             LearningVisitPvDO.class,
-            LearningVisitUvDO.class
+            LearningVisitUvDO.class,
+            ChannelDatasetDO.class,
+            StoreFlowDO.class
     );
 
     /** 返回归档实体清单 */

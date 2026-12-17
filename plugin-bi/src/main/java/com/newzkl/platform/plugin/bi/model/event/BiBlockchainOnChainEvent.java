@@ -47,4 +47,19 @@ public class BiBlockchainOnChainEvent implements Serializable {
      * 业务真实发生时间(上链成功时刻, 由生产方携带)
      */
     private LocalDateTime occurredAt;
+
+    /**
+     * 业务单据编号(单据号/SPU 编码原文, 明细快照追溯)
+     */
+    private String bizNo;
+
+    /**
+     * 展示快照原文 (block_evidence.subject 同源, 明细快照页原样吐出)
+     */
+    private String subject;
+
+    /**
+     * 门店 id (门店级统计维度, 渠道商级/无门店语义的节点为 null)
+     */
+    private Long storeId;
 }
