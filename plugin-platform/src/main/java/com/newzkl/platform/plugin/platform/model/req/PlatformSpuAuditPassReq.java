@@ -28,5 +28,5 @@ public class PlatformSpuAuditPassReq {
     /**
      * 各规格的平台销售价，按 SKU ID 覆盖全部有效规格
      */
-    private Map<Long, @NotNull Money> skuPlatformSalePriceMap;
+    private Map<Long, @NotNull Money> skuPlatformSalePriceJson;
 }

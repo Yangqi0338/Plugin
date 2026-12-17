@@ -250,12 +250,12 @@ class PlatformSpuAuditServiceTest {
         when(platformSpuDAO.lockSkuPrices(10L)).thenReturn(List.of(
                 new SkuPrice(11L, Money.of("20"), null), new SkuPrice(12L, Money.of("40"), null)));
         var request = passReq(10L, null);
-        request.setSkuPlatformSalePriceMap(Map.of(11L, Money.of("25.50"), 12L, Money.of("39.99")));
+        request.setSkuPlatformSalePriceJson(Map.of(11L, Money.of("25.50"), 12L, Money.of("39.99")));
         assertThrows(BusinessException.class, () -> service.pass(request));
-        request.setSkuPlatformSalePriceMap(Map.of(11L, Money.of("25.50"), 13L, Money.of("42.80")));
+        request.setSkuPlatformSalePriceJson(Map.of(11L, Money.of("25.50"), 13L, Money.of("42.80")));
         assertThrows(BusinessException.class, () -> service.pass(request));
         verify(platformSpuDAO, never()).approveReview(any(), any());
-        request.setSkuPlatformSalePriceMap(Map.of(11L, Money.of("25.50"), 12L, Money.of("42.80")));
+        request.setSkuPlatformSalePriceJson(Map.of(11L, Money.of("25.50"), 12L, Money.of("42.80")));
         when(platformSpuDAO.approveReview(10L, Money.of("25.50"))).thenReturn(1);
         when(platformSpuDAO.updateSkuPrice(10L, 11L, Money.of("25.50"))).thenReturn(1);
         when(platformSpuDAO.updateSkuPrice(10L, 12L, Money.of("42.80"))).thenReturn(1);

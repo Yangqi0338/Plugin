@@ -94,7 +94,7 @@ public class PlatformSpuAuditService {
         ThrowsException.isTrue(!Money.isNull(price) && !Money.isNull(spu.getSalePrice())
                         && price.smallerThan(spu.getSalePrice()),
                 BaseErrorCode.PARAM, "平台价不能低于渠道价");
-        priceService.approvePrices(request.getSpuId(), price, request.getSkuPlatformSalePriceMap());
+        priceService.approvePrices(request.getSpuId(), price, request. getSkuPlatformSalePriceJson());
     }
 
     /**

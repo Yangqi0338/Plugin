@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.platform.infrastructure.dao;
 
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -40,6 +41,7 @@ public interface PlatformSpuDAO extends BaseMapper<PlatformSpuDO> {
      * @param spuId 商品 ID
      * @return 按 SKU ID 升序排列的规格价格
      */
+    @InterceptorIgnore(tenantLine = "true")
     List<SkuPrice> lockSkuPrices(@Param("spuId") Long spuId);
 
     /**

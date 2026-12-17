@@ -34,7 +34,7 @@ class PlatformSkuMoneyTest {
         var request = mapper.readValue("""
                 {"spuId":10,"skuPlatformSalePriceMap":{"11":"25.50","12":42.80}}
                 """, PlatformSpuAuditPassReq.class);
-        assertThat(request.getSkuPlatformSalePriceMap()).containsExactlyInAnyOrderEntriesOf(
+        assertThat(request.getSkuPlatformSalePriceJson()).containsExactlyInAnyOrderEntriesOf(
                 Map.of(11L, Money.of("25.50"), 12L, Money.of("42.80")));
     }
 
