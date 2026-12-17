@@ -2,13 +2,14 @@ package com.newzkl.platform.plugin.platform.application.service;
 
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
+import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
-import com.newzkl.platform.base.common.ddd.model.constant.SpuErrorCode;
+import com.newzkl.platform.plugin.platform.application.service.impl.PlatformSpuPriceServiceImpl;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPassReq;
@@ -17,12 +18,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.Map;
 
 /**
  * 平台 SPU 审核服务
  *
- * <p>本地和签名渠道共用初审。平台复审只维护平台价格和复审结果。</p>
+ * <p>平台复审仅确定平台销售价和复审结果</p>
  *
  * @author KC
  */
@@ -33,38 +35,66 @@ public class PlatformSpuAuditService {
     private final PlatformSpuDAO platformSpuDAO;
     private final SpuDomain spuDomain;
     private final GoodsQueryService goodsQueryService;
+    private final PlatformSpuPriceServiceImpl priceService;
 
-    /** 复用完整商品详情，另取平台独有的定价和归属信息。 */
+    /**
+     * 查询客户商品复审详情
+     *
+     * @param spuId 商品 ID
+     * @return 包含商品归属和各规格平台价的复审详情
+     */
     public PlatformSpuAuditDetailRes detail(Long spuId) {
         var spu = requireReview(spuId);
         var detail = TransferUtils.transfer(requireSpuVO(spuId), PlatformSpuAuditDetailRes.class);
         detail.setTenantId(spu.getTenantId());
         detail.setPlatformSalePrice(spu.getPlatformSalePrice());
         detail.setPlatformAuditFlag(spu.getPlatformAuditFlag() == null ? CommonEnum.YesOrNo.NO : spu.getPlatformAuditFlag());
+        if (detail.getSkuList() != null && !detail.getSkuList().isEmpty()) {
+            var prices = platformSpuDAO.skuPrices(List.of(spuId));
+            detail.setSkuList(detail.getSkuList().stream().<SkuVO>map(sku -> {
+                var item = TransferUtils.transfer(sku, PlatformSpuAuditDetailRes.Sku.class);
+                item.setPlatformSalePrice(prices.isEmpty() ? spu.getPlatformSalePrice() : prices.get(sku.getId()));
+                return item;
+            }).toList());
+        }
         return detail;
     }
 
-    /** 初审通过，SKU 定价来自所属租户。 */
+    /**
+     * 通过商品初审
+     *
+     * @param spuId           商品 ID
+     * @param skuSalePriceMap 所属租户指定的规格销售价
+     */
     @Transactional(rollbackFor = Exception.class)
     public void firstPass(Long spuId, Map<Long, String> skuSalePriceMap) {
         spuDomain.spuAuditSuccess(requireSpuVO(spuId), skuSalePriceMap == null ? Map.of() : skuSalePriceMap);
     }
 
-    /** 初审拒绝，重复操作由商品域的审核状态 CAS 拦截。 */
+    /**
+     * 拒绝商品初审
+     *
+     * @param spuId  商品 ID
+     * @param reason 拒绝原因
+     */
     @Transactional(rollbackFor = Exception.class)
     public void firstReject(Long spuId, String reason) {
         spuDomain.spuAuditFail(requireSpuVO(spuId), reason);
     }
 
-    /** 平台复审通过，平台价与审核结果在同一次条件更新中生效。 */
+    /**
+     * 通过客户商品平台复审
+     *
+     * @param request 商品及平台定价
+     */
+    @Transactional(rollbackFor = Exception.class)
     public void pass(PlatformSpuAuditPassReq request) {
-        Long price = request.getPlatformSalePrice();
-        ThrowsException.isTrue(price == null || price <= 0, BaseErrorCode.PARAM, "平台价必须为正数");
         var spu = requireReview(request.getSpuId());
-        ThrowsException.isTrue(spu.getSalePrice() != null && price < spu.getSalePrice().getCent(),
+        Money price = request.getPlatformSalePrice();
+        ThrowsException.isTrue(!Money.isNull(price) && !Money.isNull(spu.getSalePrice())
+                        && price.smallerThan(spu.getSalePrice()),
                 BaseErrorCode.PARAM, "平台价不能低于渠道价");
-        int updated = platformSpuDAO.approveReview(request.getSpuId(), Money.of(price));
-        ThrowsException.isTrue(updated != 1, SpuErrorCode.AUDIT_STATE);
+        priceService.approvePrices(request.getSpuId(), price, request.getSkuPlatformSalePriceMap());
     }
 
     /**

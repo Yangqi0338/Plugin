@@ -1,8 +1,10 @@
 package com.newzkl.platform.plugin.platform.model.req;
 
+import com.newzkl.platform.base.common.core.model.money.Money;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import lombok.Data;
+
+import java.util.Map;
 
 /**
  * 平台 SPU 审核通过入参
@@ -19,9 +21,12 @@ public class PlatformSpuAuditPassReq {
     private Long spuId;
 
     /**
-     * 平台销售价（分）
+     * 全规格统一平台价，与逐规格平台价二选一
      */
-    @NotNull
-    @Positive
-    private Long platformSalePrice;
+    private Money platformSalePrice;
+
+    /**
+     * 各规格的平台销售价，按 SKU ID 覆盖全部有效规格
+     */
+    private Map<Long, @NotNull Money> skuPlatformSalePriceMap;
 }

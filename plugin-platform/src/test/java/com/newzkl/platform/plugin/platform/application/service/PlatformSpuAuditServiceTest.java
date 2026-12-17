@@ -31,9 +31,11 @@ import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.plugin.platform.action.controller.PlatformSpuAuditController;
 import com.newzkl.platform.plugin.platform.application.service.impl.PlatformSpuPriceServiceImpl;
 import com.newzkl.platform.plugin.platform.infrastructure.aop.PlatformSpuAuditAspect;
+import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO.SkuPrice;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import com.newzkl.platform.plugin.platform.model.req.PlatformSpuAuditPassReq;
+import com.newzkl.platform.plugin.platform.model.res.PlatformSpuAuditDetailRes;
 import com.newzkl.platform.plugin.platform.model.res.PlatformSpuAuditRes;
 import com.newzkl.platform.plugin.platform.service.PlatformSpuAuditFacade;
 import org.apache.ibatis.builder.MapperBuilderAssistant;
@@ -53,6 +55,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -102,7 +105,8 @@ class PlatformSpuAuditServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PlatformSpuAuditService(platformSpuDAO, spuDomain, goodsQueryService);
+        service = new PlatformSpuAuditService(platformSpuDAO, spuDomain, goodsQueryService,
+                new PlatformSpuPriceServiceImpl(platformSpuDAO));
     }
 
     @Test
@@ -208,10 +212,10 @@ class PlatformSpuAuditServiceTest {
 
     @ParameterizedTest
     @NullSource
-    @org.junit.jupiter.params.provider.ValueSource(longs = 3000L)
-    void detailPreservesGoodsDataAndDoesNotSubstituteChannelPrice(Long cents) {
+    @org.junit.jupiter.params.provider.ValueSource(strings = "30.25")
+    void detailPreservesGoodsDataAndDoesNotSubstituteChannelPrice(String amount) {
         var row = externalSpu();
-        row.setPlatformSalePrice(cents == null ? null : Money.of(cents));
+        row.setPlatformSalePrice(amount == null ? null : Money.of(amount));
         row.setPlatformAuditFlag(null);
         org.mockito.Mockito.doCallRealMethod().when(platformSpuDAO).selectReview(10L);
         when(platformSpuDAO.selectOne(any())).thenAnswer(call -> {
@@ -241,8 +245,47 @@ class PlatformSpuAuditServiceTest {
     }
 
     @Test
+    void reviewUsesEachSkuFloorAndStoresMinimumForListing() {
+        when(platformSpuDAO.selectReview(10L)).thenReturn(externalSpu());
+        when(platformSpuDAO.lockSkuPrices(10L)).thenReturn(List.of(
+                new SkuPrice(11L, Money.of("20"), null), new SkuPrice(12L, Money.of("40"), null)));
+        var request = passReq(10L, null);
+        request.setSkuPlatformSalePriceMap(Map.of(11L, Money.of("25.50"), 12L, Money.of("39.99")));
+        assertThrows(BusinessException.class, () -> service.pass(request));
+        request.setSkuPlatformSalePriceMap(Map.of(11L, Money.of("25.50"), 13L, Money.of("42.80")));
+        assertThrows(BusinessException.class, () -> service.pass(request));
+        verify(platformSpuDAO, never()).approveReview(any(), any());
+        request.setSkuPlatformSalePriceMap(Map.of(11L, Money.of("25.50"), 12L, Money.of("42.80")));
+        when(platformSpuDAO.approveReview(10L, Money.of("25.50"))).thenReturn(1);
+        when(platformSpuDAO.updateSkuPrice(10L, 11L, Money.of("25.50"))).thenReturn(1);
+        when(platformSpuDAO.updateSkuPrice(10L, 12L, Money.of("42.80"))).thenReturn(1);
+        service.pass(request);
+        verify(platformSpuDAO).approveReview(10L, Money.of("25.50"));
+        verify(platformSpuDAO).updateSkuPrice(10L, 12L, Money.of("42.80"));
+    }
+
+    @Test
+    void detailDistinguishesSkuPrices() {
+        var spu = externalSpu();
+        spu.setPlatformSalePrice(Money.of("25.50"));
+        when(platformSpuDAO.selectReview(10L)).thenReturn(spu);
+        when(platformSpuDAO.skuPrices(List.of(10L))).thenReturn(Map.of(11L, Money.of("25.50"), 12L, Money.of("42.80")));
+        var goods = new SpuVO();
+        goods.setSkuList(List.of(11L, 12L).stream().map(id -> {
+            var sku = new com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO();
+            sku.setId(id);
+            return sku;
+        }).toList());
+        when(goodsQueryService.spuVO(10L, true)).thenReturn(goods);
+        var detail = service.detail(10L);
+        assertEquals(Money.of("42.80"), ((PlatformSpuAuditDetailRes.Sku) detail.getSkuList().getLast()).getPlatformSalePrice());
+    }
+
+    @Test
     void reviewOnlyWritesPlatformPriceAndReviewFields() {
         when(platformSpuDAO.selectReview(10L)).thenReturn(externalSpu());
+        when(platformSpuDAO.lockSkuPrices(10L)).thenReturn(List.of(new SkuPrice(11L, Money.of("20"), null)));
+        when(platformSpuDAO.updateSkuPrice(10L, 11L, Money.of("30"))).thenReturn(1);
         Mockito.doCallRealMethod().when(platformSpuDAO).approveReview(Mockito.eq(10L), any());
         when(platformSpuDAO.update(isNull(), any())).thenAnswer(invocation -> {
             LambdaUpdateWrapper<PlatformSpuDO> update = invocation.getArgument(1);
@@ -262,7 +305,7 @@ class PlatformSpuAuditServiceTest {
             assertFalse(update.getSqlSet().contains("platform_audit_reason"));
             return 1;
         });
-        TenantContext.runWithTenant(2L, () -> service.pass(passReq(10L, 3000L)));
+        TenantContext.runWithTenant(2L, () -> service.pass(passReq(10L, Money.of("30"))));
         verifyNoInteractions(spuDomain, goodsQueryService);
     }
 
@@ -280,7 +323,8 @@ class PlatformSpuAuditServiceTest {
     @Test
     void reviewCasRejectsNonPendingOrConcurrentDecision() {
         when(platformSpuDAO.selectReview(10L)).thenReturn(externalSpu());
-        assertThrows(BusinessException.class, () -> service.pass(passReq(10L, 3000L)));
+        when(platformSpuDAO.lockSkuPrices(10L)).thenReturn(List.of(new SkuPrice(11L, Money.of("20"), null)));
+        assertThrows(BusinessException.class, () -> service.pass(passReq(10L, Money.of("30"))));
         verifyNoInteractions(spuDomain);
     }
 
@@ -317,7 +361,7 @@ class PlatformSpuAuditServiceTest {
         when(platformSpuDAO.selectReview(10L)).thenReturn(spu);
 
         assertThrows(BusinessException.class,
-                () -> service.pass(passReq(10L, 1999L)));
+                () -> service.pass(passReq(10L, Money.of("19.99"))));
     }
 
     private PlatformSpuDO externalSpu() {
@@ -340,7 +384,7 @@ class PlatformSpuAuditServiceTest {
         return spu;
     }
 
-    private PlatformSpuAuditPassReq passReq(Long spuId, Long price) {
+    private PlatformSpuAuditPassReq passReq(Long spuId, Money price) {
         PlatformSpuAuditPassReq req = new PlatformSpuAuditPassReq();
         req.setSpuId(spuId);
         req.setPlatformSalePrice(price);
@@ -354,7 +398,7 @@ class PlatformSpuAuditServiceTest {
         when(platformSpuDAO.selectById(10L)).thenReturn(spu);
         PlatformSpuPriceServiceImpl prices = new PlatformSpuPriceServiceImpl(platformSpuDAO);
         TenantContext.runWithTenant(PLATFORM_TENANT_ID, () -> TenantContext.runIgnore(() ->
-                assertThrows(BusinessException.class, () -> prices.setChannelSalePrice(10L, 4000L))));
+                assertThrows(BusinessException.class, () -> prices.setChannelSalePrice(10L, Money.of("40")))));
         verify(platformSpuDAO, never()).update(any(), any());
     }
 }

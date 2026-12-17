@@ -25,9 +25,9 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * 平台 SPU 审核数据落地切面
+ * 客户商品平台复审
  *
- * <p>基础 {@code SpuDomain} 只负责通用审核状态流转；平台侧在初审或销售数据变更后重置复审标记。</p>
+ * <p>初审或销售数据变更后，商品需重新复审</p>
  *
  * @author KC
  */
@@ -40,7 +40,11 @@ public class PlatformSpuAuditAspect {
 
     private static final String AUDIT_PAGE = "execution(* com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain.spuAuditPage(..)) && args(query)";
 
-    /** 仅审核列表显式传复审标记时启用，市场选品也使用同一标记。 */
+    /**
+     * 设置客户商品复审筛选条件
+     *
+     * @param query 商品审核查询条件
+     */
     @Before(AUDIT_PAGE)
     public void prepareReview(SpuQuery query) {
         if (query.getPlatformAuditFlag() == null) {
@@ -52,7 +56,12 @@ public class PlatformSpuAuditAspect {
         query.setIdentity(AccountEnum.Identity.SUPPLIER);
     }
 
-    /** 在分页及总数查询前限定客户范围，沿用当前域名的租户上下文。 */
+    /**
+     * 限定客户商品复审范围
+     *
+     * @param query   商品审核查询条件
+     * @param wrapper 商品筛选条件
+     */
     @AfterReturning(pointcut = "execution(* com.newzkl.platform.base.biz.goods.infrastructure.dao.SpuDAO.getLw(..)) && args(query)",
             returning = "wrapper")
     public void restrictReview(SpuQuery query, LambdaQueryWrapper<?> wrapper) {
@@ -61,7 +70,12 @@ public class PlatformSpuAuditAspect {
         }
     }
 
-    /** 一次批量读取本页的总平台字段，保留原列表顺序和总数。 */
+    /**
+     * 补充客户商品的归属和平台售价
+     *
+     * @param query 商品审核查询条件
+     * @param page  商品审核分页结果
+     */
     @AfterReturning(pointcut = AUDIT_PAGE, returning = "page")
     public void enrichReview(SpuQuery query, Page<SpuAuditRes> page) {
         if (query.getReturnType() != PlatformSpuAuditRes.class || page.getRecords().isEmpty()) {
@@ -84,7 +98,11 @@ public class PlatformSpuAuditAspect {
         }).toList());
     }
 
-    /** 工单修改销售数据后，清除旧复审结果并重新进入待审列表。 */
+    /**
+     * 销售数据变更后重置商品复审状态
+     *
+     * @param event 商品销售数据变更事件
+     */
     @EventListener
     public void onSaleChanged(SpuSaleChangedByWorkTable event) {
         platformSpuDAO.resetPlatformAudit(event.spuId());

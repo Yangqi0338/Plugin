@@ -1,17 +1,22 @@
 package com.newzkl.platform.plugin.platform.application.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
+import com.newzkl.platform.base.biz.tenant.domain.context.TenantContext;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.model.constant.AccountErrorCode;
+import com.newzkl.platform.base.common.ddd.model.constant.SpuErrorCode;
 import com.newzkl.platform.plugin.platform.infrastructure.dao.PlatformSpuDAO;
 import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
-import com.newzkl.platform.base.biz.tenant.domain.context.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * 总平台 SPU 价格服务 (platformSalePrice 管理)
@@ -28,49 +33,92 @@ public class PlatformSpuPriceServiceImpl {
     private final PlatformSpuDAO platformSpuDAO;
 
     /**
-     * 设置平台销售价 (总平台专属)
+     * 统一设置商品全部有效规格的平台销售价
+     *
+     * @param spuId             商品 ID
+     * @param platformSalePrice 不低于各规格渠道价的平台销售价
      */
     @Transactional(rollbackFor = Exception.class)
-    public void setPlatformSalePrice(Long spuId, long platformSalePrice) {
-        ThrowsException.isTrue(platformSalePrice <= 0, AccountErrorCode.PARAM_ERROR, "平台价必须为正数");
+    public void setPlatformSalePrice(Long spuId, Money platformSalePrice) {
+        ThrowsException.isTrue(Money.isNull(platformSalePrice) || !platformSalePrice.greaterThanZero(), AccountErrorCode.PARAM_ERROR, "平台价必须为正数");
         TenantContext.runIgnore(() -> {
             PlatformSpuDO spu = requireSpu(spuId);
 
             // 校验: platformSalePrice >= salePrice (不允许倒价)
-            if (spu.getSalePrice() != null && platformSalePrice < spu.getSalePrice().getCent()) {
+            if (!Money.isNull(spu.getSalePrice()) && platformSalePrice.smallerThan(spu.getSalePrice())) {
                 ThrowsException.isTrue(true, AccountErrorCode.PARAM_ERROR,
-                        "平台价 {} 分不能低于渠道价 {} 分", platformSalePrice, spu.getSalePrice().getCent());
+                        "平台价 {} 元不能低于渠道价 {} 元", platformSalePrice, spu.getSalePrice());
             }
 
-            platformSpuDAO.update(null, new LambdaUpdateWrapper<PlatformSpuDO>()
-                    .eq(PlatformSpuDO::getId, spuId)
-                    .set(PlatformSpuDO::getPlatformSalePrice, Money.of(platformSalePrice)));
-            log.info("[PlatformSpuPrice] SPU {} 平台价设为 {} 分", spuId, platformSalePrice);
+            applyPrices(spuId, platformSalePrice, null, false);
+            log.info("[PlatformSpuPrice] SPU {} 平台价设为 {} 元", spuId, platformSalePrice);
         });
     }
 
     /**
-     * 渠道平台设置渠道销售价 (salePrice)
+     * 通过商品复审并确定平台销售价
+     *
+     * @param spuId   商品 ID
+     * @param uniform 统一平台价，与逐规格定价二选一
+     * @param prices  按 SKU ID 指定的全部有效规格平台价
      */
     @Transactional(rollbackFor = Exception.class)
-    public void setChannelSalePrice(Long spuId, long salePrice) {
-        ThrowsException.isTrue(salePrice <= 0, AccountErrorCode.PARAM_ERROR, "渠道价必须为正数");
+    public void approvePrices(Long spuId, Money uniform, Map<Long, Money> prices) {
+        applyPrices(spuId, uniform, prices, true);
+    }
+
+    private void applyPrices(Long spuId, Money uniform, Map<Long, Money> prices, boolean review) {
+        ThrowsException.isTrue(Money.isNull(uniform) == (prices == null), BaseErrorCode.PARAM, "请指定统一平台价或逐规格平台价");
+        var rows = platformSpuDAO.lockSkuPrices(spuId);
+        ThrowsException.isTrue(rows.isEmpty() || (prices != null && prices.size() != rows.size()),
+                BaseErrorCode.PARAM, "请为全部有效规格定价");
+        Map<Long, Money> changes = new LinkedHashMap<>();
+        Money minimum = null;
+        for (var row : rows) {
+            Money price = prices == null ? uniform : prices.get(row.id());
+            ThrowsException.isTrue(Money.isNull(price) || !price.greaterThanZero()
+                            || Money.isNull(row.salePrice()) || price.smallerThan(row.salePrice()),
+                    BaseErrorCode.PARAM, "SKU {} 平台价缺失、无效或低于渠道价", row.id());
+            if (minimum == null || price.smallerThan(minimum)) {
+                minimum = price;
+            }
+            if (!Objects.equals(row.platformSalePrice(), price)) {
+                changes.put(row.id(), price);
+            }
+        }
+        int updated = review ? platformSpuDAO.approveReview(spuId, minimum) : platformSpuDAO.update(null,
+                new LambdaUpdateWrapper<PlatformSpuDO>().eq(PlatformSpuDO::getId, spuId)
+                        .set(PlatformSpuDO::getPlatformSalePrice, minimum));
+        ThrowsException.isTrue(updated != 1, SpuErrorCode.AUDIT_STATE);
+        changes.forEach((id, price) -> ThrowsException.isTrue(platformSpuDAO.updateSkuPrice(spuId, id, price) != 1,
+                SpuErrorCode.AUDIT_STATE));
+    }
+
+    /**
+     * 设置当前租户的渠道销售价
+     *
+     * @param spuId     商品 ID
+     * @param salePrice 不低于供货价的渠道销售价
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public void setChannelSalePrice(Long spuId, Money salePrice) {
+        ThrowsException.isTrue(Money.isNull(salePrice) || !salePrice.greaterThanZero(), AccountErrorCode.PARAM_ERROR, "渠道价必须为正数");
         PlatformSpuDO spu = requireSpu(spuId);
 
         Long tenantId = TenantContext.get();
         ThrowsException.isTrue(tenantId == null || !tenantId.equals(spu.getTenantId()),
                 BaseErrorCode.NO_AUTH, "只能设置当前租户的渠道价");
         // 校验: salePrice >= supplyPrice
-        if (spu.getSupplyPrice() != null && salePrice < spu.getSupplyPrice().getCent()) {
+        if (!Money.isNull(spu.getSupplyPrice()) && salePrice.smallerThan(spu.getSupplyPrice())) {
             ThrowsException.isTrue(true, AccountErrorCode.PARAM_ERROR,
-                    "渠道价 {} 分不能低于供货价 {} 分", salePrice, spu.getSupplyPrice().getCent());
+                    "渠道价 {} 元不能低于供货价 {} 元", salePrice, spu.getSupplyPrice());
         }
 
         platformSpuDAO.update(null, new LambdaUpdateWrapper<PlatformSpuDO>()
                 .eq(PlatformSpuDO::getId, spuId)
                 .eq(PlatformSpuDO::getTenantId, tenantId)
-                .set(PlatformSpuDO::getSalePrice, Money.of(salePrice)));
-        log.info("[PlatformSpuPrice] SPU {} 渠道价设为 {} 分", spuId, salePrice);
+                .set(PlatformSpuDO::getSalePrice, salePrice));
+        log.info("[PlatformSpuPrice] SPU {} 渠道价设为 {} 元", spuId, salePrice);
     }
 
     /**
@@ -78,15 +126,14 @@ public class PlatformSpuPriceServiceImpl {
      *
      * @param spuId    SPU ID
      * @param clientId null=总平台, 否则=渠道平台
-     * @return 展示价格 (分)
+     * @return 展示价格
      */
-    public long queryDisplayPrice(Long spuId, Long clientId) {
+    public Money queryDisplayPrice(Long spuId, Long clientId) {
         PlatformSpuDO spu = requireSpu(spuId);
-        if (clientId == null) {
-            return spu.getPlatformSalePrice() != null ? spu.getPlatformSalePrice().getCent()
-                    : (spu.getSalePrice() != null ? spu.getSalePrice().getCent() : 0L);
+        if (clientId == null && !Money.isNull(spu.getPlatformSalePrice())) {
+            return spu.getPlatformSalePrice();
         }
-        return spu.getSalePrice() != null ? spu.getSalePrice().getCent() : 0L;
+        return Money.isNull(spu.getSalePrice()) ? Money.ZERO : spu.getSalePrice();
     }
 
     private PlatformSpuDO requireSpu(Long spuId) {
