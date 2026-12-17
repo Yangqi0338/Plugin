@@ -33,6 +33,9 @@ import com.newzkl.platform.plugin.platform.infrastructure.entity.PlatformSpuDO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.aop.aspectj.annotation.AspectJProxyFactory;
@@ -456,6 +459,17 @@ class PlatformOpenapiSpuServiceTest {
                 && Map.of(221L, Money.of("36.00")).equals(r.getSkuPurchasePrices())));
         assertEquals(Map.of(211L, Money.of("42.00"), 221L, Money.of("36.00")),
                 service.requirePurchasableSkus(7L, List.of(201L, 211L, 221L, 211L)));
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void mixedPageLogsTheAuthorizedSkuThatFailedPricing(CapturedOutput output) {
+        mockMarket(eligible(20L, 10L, null), eligible(21L, 11L, Money.of("90.00")));
+        product(20L);
+        product(21L);
+        when(spus.skuPrices(List.of(21L))).thenReturn(Map.of(211L, Money.of("42.00")));
+        assertThrows(BusinessException.class, () -> service.supplierPage(7L, new SpuPageReq()));
+        assertTrue(output.getAll().contains("spuId=21 skuId=212 reason=SKU 平台价缺失"));
     }
 
     @Test

@@ -1,12 +1,16 @@
 package com.newzkl.platform.plugin.scm.service;
 
 import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.newzkl.platform.base.biz.goods.domain.spu.repository.SpuRepository;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
-import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletCategoryQuery;
 import com.newzkl.platform.base.biz.goods.model.pallet.PalletSpuQuery;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.action.config.json.JacksonConfig;
+import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.SpuEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum.PlatformTypeEnum;
 import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
@@ -38,10 +42,36 @@ class PlatformPalletIdContractTest {
             """;
 
     @Test
+    void distinguishesFailedPalletRequestFromAnEmptyPage() {
+        PlatformGateway gateway = mock(PlatformGateway.class);
+        PalletGoodsService service = new PalletGoodsService();
+        ReflectionTestUtils.setField(service, "platformGateway", gateway);
+        Page<ApiSpuDetailVO> empty = new Page<>(1, 10);
+        when(gateway.getSupplierSpuPage(any())).thenReturn(null).thenReturn(empty);
+        PalletSpuQuery query = new PalletSpuQuery();
+        BusinessException failure = assertThrows(BusinessException.class, () -> service.palletSpuPage(query));
+        assertTrue(failure.equalsCode(BaseErrorCode.REMOTE));
+        assertSame(empty, service.palletSpuPage(query));
+    }
+
+    @Test
+    void palletQueriesUseBusinessEnums() throws IOException {
+        ObjectMapper mapper = new ObjectMapper().registerModule(new JacksonConfig().enumDeserializeModule());
+        PalletSpuQuery query = mapper.readValue("""
+                {"platformType":"HUI_DING_HUO","spuChannelSource":2}
+                """, PalletSpuQuery.class);
+        assertEquals(PlatformTypeEnum.HUI_DING_HUO, query.getPlatformType());
+        assertEquals(SpuEnum.SpuChannelSource.HDH, query.getSpuChannelSource());
+        assertEquals(PlatformTypeEnum.LE_TAI, mapper.readValue("{\"platformType\":\"LE_TAI\"}",
+                PalletCategoryQuery.class).getPlatformType());
+        assertNull(mapper.readValue("{}", PalletSpuQuery.class).getPlatformType());
+        assertEquals("\"HUI_DING_HUO\"", mapper.writeValueAsString(query.getPlatformType()));
+        assertEquals("2", mapper.writeValueAsString(query.getSpuChannelSource()));
+    }
+
+    @Test
     void queriesPalletAndPreservesExternalIds() throws IOException {
         withPlatform((gateway, config, mapper, requests) -> {
-            assertEquals(PlatformTypeEnum.HUI_DING_HUO, mapper.readValue("{\"platformType\":\"hdh\"}", SpuVO.class).getPlatformType());
-            assertEquals(PlatformTypeEnum.LE_TAI, mapper.readValue("{\"platformType\":\"le_tai\"}", SpuVO.class).getPlatformType());
             PalletGoodsService goods = new PalletGoodsService();
             SpuRepository repository = mock(SpuRepository.class);
             when(repository.spuId(SpuEnum.ChannelType.OUT, Long.toString(SPU_ID), PlatformTypeEnum.LE_TAI)).thenReturn(1L);
