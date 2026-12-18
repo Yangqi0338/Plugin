@@ -52,7 +52,6 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class DatasetStatDomainImpl implements DatasetStatDomain {
-
     /**
      * 趋势默认天数
      */
@@ -84,8 +83,7 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
         if (totalSum > 0) {
             BigDecimal base = BigDecimal.valueOf(totalSum);
             for (DatasetSummaryRes res : list) {
-                res.setPercent(BigDecimal.valueOf(res.getTotal())
-                        .multiply(BigDecimal.valueOf(100)).divide(base, 2, RoundingMode.HALF_UP));
+                res.setPercent(BigDecimal.valueOf(res.getTotal()).multiply(BigDecimal.valueOf(100)).divide(base, 2, RoundingMode.HALF_UP));
             }
         }
         return list;
@@ -176,11 +174,11 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
         // 逐主体取上次快照基线求差, 差值法不受宽表日归档影响
         for (Map.Entry<Long, Map<Long, List<StoreDatasetDO>>> subjectEntry : rowsBySubject.entrySet()) {
             for (Map.Entry<Long, List<StoreDatasetDO>> storeEntry : subjectEntry.getValue().entrySet()) {
-                Long userId = subjectEntry.getKey();
+                Long channelId = subjectEntry.getKey();
                 Long storeId = storeEntry.getKey();
-                LocalDateTime lastBatchTime = datasetDynamicRepository.latestBatchTime(userId, storeId);
+                LocalDateTime lastBatchTime = datasetDynamicRepository.latestBatchTime(channelId, storeId);
                 Map<DatasetTypeEnum, Long> lastTotals = lastBatchTime == null ? Map.of()
-                        : datasetDynamicRepository.listByBatchTime(userId, storeId, lastBatchTime).stream()
+                        : datasetDynamicRepository.listByBatchTime(channelId, storeId, lastBatchTime).stream()
                         .collect(Collectors.toMap(DatasetDynamicDTO::getDatasetType,
                                 DatasetDynamicDTO::getTotalCount, (first, second) -> first));
                 for (StoreDatasetDO row : storeEntry.getValue()) {
@@ -190,7 +188,7 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
                             ? cumulative - lastTotals.get(row.getDatasetType())
                             : cumulative;
                     DatasetDynamicDTO dto = new DatasetDynamicDTO();
-                    dto.setUserId(userId);
+                    dto.setChannelId(channelId);
                     dto.setStoreId(storeId);
                     dto.setDatasetType(row.getDatasetType());
                     dto.setIncrementCount(increment);
@@ -316,7 +314,9 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
         return filters;
     }
 
-    /** LocalDateTime → hutool DateTime(经 {@code Date} 桥接, 兼容任意 hutool 版本) */
+    /**
+     * LocalDateTime → hutool DateTime(经 {@code Date} 桥接, 兼容任意 hutool 版本)
+     */
     private DateTime toDateTime(LocalDateTime localDateTime) {
         return DateTime.of(Date.from(localDateTime.atZone(ZoneId.systemDefault()).toInstant()));
     }

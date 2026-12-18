@@ -24,19 +24,20 @@ import java.time.LocalDateTime;
 @EqualsAndHashCode(callSuper = true)
 @TableName("bi_dataset_dynamic")
 @TableIndexes({
-        @TableIndex(name = "idx_dataset_dynamic_batch", fields = {"userId", "storeId", "summaryTime"})
+        @TableIndex(name = "idx_dataset_dynamic_batch", fields = {"channelId", "storeId", "summaryTime"})
 })
 public class DatasetDynamicDO extends BaseIdDO {
 
     /**
-     * 渠道商账号 (数据隔离)
+     * 渠道 id (数据隔离)
      */
     @ColumnNotNull
-    private Long userId;
+    private Long channelId;
 
     /**
-     * 门店 id (可空, 空=渠道商级事件, 查询侧按 IS NULL 匹配)
+     * 门店 id
      */
+    @ColumnNotNull
     private Long storeId;
 
     /**

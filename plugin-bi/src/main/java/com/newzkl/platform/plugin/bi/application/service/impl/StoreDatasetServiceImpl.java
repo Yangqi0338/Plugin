@@ -31,7 +31,9 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
 
     private final DatasetStatDomain datasetStatDomain;
 
-    /** 门店上下文出站端口: storeId 传值时校验名下归属 */
+    /**
+     * 门店上下文出站端口: storeId 传值时校验名下归属
+     */
     private final StoreContextApi storeContextApi;
 
     @Override
@@ -43,15 +45,13 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
     @Override
     public List<DatasetTrendRes> trend(StoreDatasetQuery query) {
         Long accountId = SecurityUtils.getAccountId();
-        return datasetStatDomain.trend(accountId, query.getDays(),
-                validatedStoreId(accountId, query.getStoreId()));
+        return datasetStatDomain.trend(accountId, query.getDays(), validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
     public DatasetOverviewRes detailOverview(StoreDatasetQuery query) {
         Long accountId = SecurityUtils.getAccountId();
-        return datasetStatDomain.overview(accountId, query.getDatasetType(),
-                validatedStoreId(accountId, query.getStoreId()));
+        return datasetStatDomain.overview(accountId, query.getDatasetType(), validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
@@ -59,8 +59,7 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
         Long accountId = SecurityUtils.getAccountId();
         long pageNum = query.getPageNum() == null || query.getPageNum() < 1 ? 1 : query.getPageNum();
         long pageSize = query.getPageSize() == null || query.getPageSize() < 1 ? 10 : query.getPageSize();
-        return datasetStatDomain.page(accountId, query.getDatasetType(),
-                validatedStoreId(accountId, query.getStoreId()), pageNum, pageSize);
+        return datasetStatDomain.page(accountId, query.getDatasetType(), validatedStoreId(accountId, query.getStoreId()), pageNum, pageSize);
     }
 
     @Override
@@ -81,9 +80,9 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
             return null;
         }
         List<StoreBrief> stores = storeContextApi.listByChannel(accountId);
-        ThrowsException.isTrue(CollUtil.isNotEmpty(stores)
-                        && stores.stream().anyMatch(store -> storeId.equals(store.getStoreId())),
-                BaseErrorCode.PARAM, "门店不属于当前渠道商");
+        ThrowsException.isTrue(CollUtil.isNotEmpty(stores) && stores.stream().anyMatch(store -> storeId.equals(store.getStoreId())),
+                BaseErrorCode.PARAM,
+                "门店不属于当前渠道商");
         return storeId;
     }
 }

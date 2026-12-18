@@ -23,7 +23,7 @@ public class DatasetDynamicRepositoryImpl implements DatasetDynamicRepository {
     @Override
     public void insert(DatasetDynamicDTO row) {
         DatasetDynamicDO entity = new DatasetDynamicDO();
-        entity.setUserId(row.getUserId());
+        entity.setChannelId(row.getChannelId());
         entity.setStoreId(row.getStoreId());
         entity.setDatasetType(row.getDatasetType());
         entity.setIncrementCount(row.getIncrementCount());
@@ -35,8 +35,8 @@ public class DatasetDynamicRepositoryImpl implements DatasetDynamicRepository {
     }
 
     @Override
-    public LocalDateTime latestBatchTime(Long userId, Long storeId) {
-        LambdaQueryWrapper<DatasetDynamicDO> wrapper = baseWrapper(userId, storeId)
+    public LocalDateTime latestBatchTime(Long channelId, Long storeId) {
+        LambdaQueryWrapper<DatasetDynamicDO> wrapper = baseWrapper(channelId, storeId)
                 .orderByDesc(DatasetDynamicDO::getSummaryTime)
                 .last("LIMIT 1");
         DatasetDynamicDO row = datasetDynamicDAO.selectOne(wrapper);
@@ -44,18 +44,18 @@ public class DatasetDynamicRepositoryImpl implements DatasetDynamicRepository {
     }
 
     @Override
-    public List<DatasetDynamicDTO> listByBatchTime(Long userId, Long storeId, LocalDateTime batchTime) {
-        List<DatasetDynamicDO> rows = datasetDynamicDAO.selectList(baseWrapper(userId, storeId)
+    public List<DatasetDynamicDTO> listByBatchTime(Long channelId, Long storeId, LocalDateTime batchTime) {
+        List<DatasetDynamicDO> rows = datasetDynamicDAO.selectList(baseWrapper(channelId, storeId)
                 .eq(DatasetDynamicDO::getSummaryTime, batchTime));
         return rows.stream().map(this::toDto).toList();
     }
 
     /**
-     * 拼主体过滤条件 (userId 数据隔离必拼; storeId 空=渠道商级事件按 IS NULL 匹配)
+     * 拼主体过滤条件 (channelId 数据隔离必拼; storeId 空=渠道商级事件按 IS NULL 匹配)
      */
-    private LambdaQueryWrapper<DatasetDynamicDO> baseWrapper(Long userId, Long storeId) {
+    private LambdaQueryWrapper<DatasetDynamicDO> baseWrapper(Long channelId, Long storeId) {
         LambdaQueryWrapper<DatasetDynamicDO> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(DatasetDynamicDO::getUserId, userId);
+        wrapper.eq(DatasetDynamicDO::getChannelId, channelId);
         if (storeId == null) {
             wrapper.isNull(DatasetDynamicDO::getStoreId);
         } else {
@@ -69,7 +69,7 @@ public class DatasetDynamicRepositoryImpl implements DatasetDynamicRepository {
      */
     private DatasetDynamicDTO toDto(DatasetDynamicDO row) {
         DatasetDynamicDTO dto = new DatasetDynamicDTO();
-        dto.setUserId(row.getUserId());
+        dto.setChannelId(row.getChannelId());
         dto.setStoreId(row.getStoreId());
         dto.setDatasetType(row.getDatasetType());
         dto.setIncrementCount(row.getIncrementCount());
