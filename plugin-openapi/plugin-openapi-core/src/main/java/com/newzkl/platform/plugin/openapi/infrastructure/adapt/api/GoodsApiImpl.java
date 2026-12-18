@@ -190,7 +190,7 @@ public class GoodsApiImpl implements GoodsApi {
         SpuCategoryQuery query = new SpuCategoryQuery();
         // 平台公共分类归属 0，渠道私有分类仅返回当前签名账号的数据。
         ThrowsException.isNull(accountId, BaseErrorCode.NO_AUTH, "分类查询缺少渠道账号");
-        query.setAccountIdList(accountId == 0L ? List.of(0L) : List.of(0L, accountId));
+//        query.setAccountIdList(accountId == 0L ? List.of(0L) : List.of(0L, accountId));
         query.setPid(pid != null && pid == 0L ? null : pid);
         List<SpuCategoryVO> list = spuCategoryService.categoryList(query);
         return TransferUtils.transfers(list, ApiCategoryVO.class);
