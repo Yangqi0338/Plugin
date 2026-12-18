@@ -101,6 +101,7 @@ version: "1.2"
 | HTTP | BlockchainController#stream | GET /bi/blockchain/stream(SSE) | 数字底座首页实时订阅 | 登录态(CHANNEL/ADMIN) | BiStatSseRegistry 连接表; 连上推首帧 PlatformEvidenceService#homePage | 源码核实 2026-12-11(自 BiStatPushController 迁入并删除原类) |
 | HTTP | BlockchainController#homePage | GET /bi/blockchain/homepage | 页面全量指标 HTTP 兜底 | 登录态(CHANNEL/ADMIN) | PlatformEvidenceService#homePage(缓存外叠加演示值) | 源码核实 2026-12-11(自 BiStatPushController 迁入) |
 | JOB | BlockchainGrowthScheduler | 应用内 1s tick + Redisson tryLock(bi:blockchain:growth:lock) | 常驻自调度, 按块配置间隔触发增长 | 无 | HomePageStrategyDomain#growBlock(随机抽样累加演示值) → 有变化清缓存 + publishPush | 源码核实 2026-12-11 |
+| JOB | StoreGrowthScheduler | 应用内 1s tick + Redisson tryLock(bi:store:display:growth:lock) | 常驻自调度, 按节奏配置间隔触发累加 | 无 | StoreDisplayDomain#growTick(随机抽样累加演示值) → 抽中 dataflow 类指标 publishPush(缓存清理由 StoreStatPushListener 按连接门店执行) | 源码核实 2026-12-18 |
 
 端点表只登记已确认的 route、消息消费者或任务入口。路径、HTTP 方法、参数、权限和调用方不得凭空填写。
 
