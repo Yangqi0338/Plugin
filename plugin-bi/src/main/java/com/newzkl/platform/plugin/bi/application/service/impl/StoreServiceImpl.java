@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.service.StoreService;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
+import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
 import com.newzkl.platform.plugin.bi.model.req.store.StoreHomeReq;
@@ -36,6 +37,9 @@ public class StoreServiceImpl implements StoreService {
     /** 门店上下文出站端口(基础层实现): 名下门店解析/平台门店总量 */
     private final StoreContextApi storeContextApi;
 
+    /** 门店展示配置领域服务: 选中门店判定与演示值叠加(缓存只装真实值, 叠加在缓存读取之后) */
+    private final StoreDisplayDomain storeDisplayDomain;
+
     @Override
     public StoreHomeOverviewRes homeOverview(StoreHomeReq req) {
         StoreBrief store = resolveStore(req);
@@ -44,8 +48,13 @@ public class StoreServiceImpl implements StoreService {
         }
         Long accountId = SecurityUtils.getAccountId();
         String key = RedisEnum.Key.BI_STORE_OVERVIEW.getCode(accountId, store.getStoreId());
-        return BiCache.getOrSet(key, BiProperties.overviewCacheTtl,
+        StoreHomeOverviewRes res = BiCache.getOrSet(key, BiProperties.overviewCacheTtl,
                 () -> storeStatDomain.overview(store.getStoreId()));
+        // 选中门店仅本期(current)叠加演示值, 非选中门店纯真实
+        if (storeDisplayDomain.isSelectedStore(store.getStoreId())) {
+            res = storeDisplayDomain.overlayOverview(res);
+        }
+        return res;
     }
 
     @Override
@@ -75,7 +84,7 @@ public class StoreServiceImpl implements StoreService {
             log.warn("[BI][store] 门店ID不属于当前渠道商, fail-closed: accountId={}, storeId={}", accountId, storeId);
             return StoreOnchainSummaryRes.empty();
         }
-        return storeStatDomain.onchainSummary(accountId, storeId);
+        return overlayOnchainIfSelected(storeId, storeStatDomain.onchainSummary(accountId, storeId));
     }
 
     /**
@@ -89,8 +98,13 @@ public class StoreServiceImpl implements StoreService {
         }
         Long accountId = SecurityUtils.getAccountId();
         String key = RedisEnum.Key.BI_STORE_DATAFLOW.getCode(accountId, store.getStoreId());
-        return BiCache.getOrSet(key, BiProperties.overviewCacheTtl,
+        StoreDataflowRes res = BiCache.getOrSet(key, BiProperties.overviewCacheTtl,
                 () -> storeStatDomain.dataflow(accountId, store.getStoreId()));
+        // 口径对齐 SSE 首帧(决策 3): 选中门店叠加演示值, 非选中门店纯真实; 缓存只装真实值
+        if (storeDisplayDomain.isSelectedStore(store.getStoreId())) {
+            res = storeDisplayDomain.overlayDataflow(res);
+        }
+        return res;
     }
 
     /**
@@ -146,5 +160,22 @@ public class StoreServiceImpl implements StoreService {
                     accountId, reqStoreId);
         }
         return matched;
+    }
+
+    /**
+     * 上链统计按选中门店叠加演示值
+     *
+     * <p>交易节点/可信存证与数据流卡片同源叠加(同一份演示配置); 未传门店(渠道商全量汇总口径)不叠加,
+     * 选中判定与 SSE 首帧同源(决策 1/3)</p>
+     *
+     * @param storeId 门店ID, 可空
+     * @param real    真实上链统计出参
+     * @return 展示出参
+     */
+    private StoreOnchainSummaryRes overlayOnchainIfSelected(Long storeId, StoreOnchainSummaryRes real) {
+        if (real != null && storeDisplayDomain.isSelectedStore(storeId)) {
+            return storeDisplayDomain.overlayOnchain(real);
+        }
+        return real;
     }
 }

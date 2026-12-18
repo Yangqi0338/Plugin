@@ -4,6 +4,7 @@ import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.action.config.BiProperties;
 import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
+import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
 import com.newzkl.platform.plugin.bi.model.req.store.StoreHomeReq;
@@ -52,11 +53,14 @@ class StoreServiceImplTest {
     @Mock
     private StoreContextApi storeContextApi;
 
+    @Mock
+    private StoreDisplayDomain storeDisplayDomain;
+
     private StoreServiceImpl storeService;
 
     @BeforeEach
     void setUp() {
-        storeService = new StoreServiceImpl(storeStatDomain, storeContextApi);
+        storeService = new StoreServiceImpl(storeStatDomain, storeContextApi, storeDisplayDomain);
     }
 
     private static StoreBrief brief(Long storeId) {
