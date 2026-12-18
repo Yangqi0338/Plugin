@@ -5,6 +5,7 @@ import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.StoreDisplayConfigService;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreStatPushApi;
 import com.newzkl.platform.plugin.bi.model.dto.StoreDisplayStoreDTO;
 import com.newzkl.platform.plugin.bi.model.query.StoreSelectableQuery;
 import com.newzkl.platform.plugin.bi.model.req.store.StoreDisplayConfigSaveReq;
@@ -35,6 +36,11 @@ import java.util.List;
 public class StoreDisplayController {
 
     private final StoreDisplayConfigService storeDisplayConfigService;
+
+    /**
+     * 门店经营数据推送触发出站端口(手动触发调试)
+     */
+    private final StoreStatPushApi storeStatPushApi;
 
     /**
      * 门店展示配置查询
@@ -120,5 +126,19 @@ public class StoreDisplayController {
      */
     private StoreSelectableQuery orEmpty(StoreSelectableQuery query) {
         return query == null ? new StoreSelectableQuery() : query;
+    }
+
+    /**
+     * 手动触发门店经营数据推送 (调试)
+     *
+     * <p>广播推送触发信号, 各实例对本实例有 SSE 连接的选中门店重聚合(真实+演示)按店推帧;
+     * 供验收联调用, 常规推送由累加任务抽中 dataflow 类指标时自动触发</p>
+     *
+     * @return 空
+     */
+    @PostMapping("/push")
+    public PlatformResult<Void> push() {
+        storeStatPushApi.publishPush();
+        return PlatformResult.success();
     }
 }

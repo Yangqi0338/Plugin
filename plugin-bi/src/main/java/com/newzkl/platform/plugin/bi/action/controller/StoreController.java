@@ -1,11 +1,17 @@
 package com.newzkl.platform.plugin.bi.action.controller;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
+import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
+import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.plugin.bi.action.stream.StoreStatSseRegistry;
 import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
 import com.newzkl.platform.plugin.bi.application.service.StoreService;
+import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
+import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.DatasetOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetRecordPageQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetStoreQuery;
@@ -21,10 +27,14 @@ import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeTrendRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreOnchainSummaryRes;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 
@@ -43,6 +53,21 @@ public class StoreController {
      * 数据资源中心数据集应用服务
      */
     private final StoreDatasetService storeDatasetService;
+
+    /**
+     * 门店经营数据 SSE 连接表(按门店分组)
+     */
+    private final StoreStatSseRegistry storeStatSseRegistry;
+
+    /**
+     * 门店端统计领域服务(首帧真实聚合)
+     */
+    private final StoreStatDomain storeStatDomain;
+
+    /**
+     * 门店展示配置领域服务(首帧演示值叠加)
+     */
+    private final StoreDisplayDomain storeDisplayDomain;
 
     /**
      * 门店经营数据总览
@@ -77,6 +102,28 @@ public class StoreController {
     @PostMapping("/dataflow")
     public PlatformResult<StoreDataflowRes> dataflow(@RequestBody(required = false) StoreHomeReq req) {
         return PlatformResult.success(biAppService.dataflow(req));
+    }
+
+    /**
+     * 订阅门店经营数据流推送 (SSE)
+     *
+     * <p>数字门店端「经营数据流」主标块实时订阅: 管理端累加任务抽中 dataflow 类指标后广播触发信号,
+     * 各实例对本实例有连接的门店重聚合(真实+演示)按店推全量帧; 连上先推首帧当前快照</p>
+     *
+     * @param storeId 门店ID
+     * @return SSE 连接
+     */
+    @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@RequestParam Long storeId) {
+        Long accountId = SecurityUtils.getAccountId();
+        ThrowsException.isNull(accountId, BaseErrorCode.USER_NOT_LOGIN, "请先登录");
+        SseEmitter emitter = storeStatSseRegistry.register(storeId, accountId);
+        // 连接建立先推一帧当前快照(直连领域出站口不经缓存, 保证首帧含最新演示累加); 首帧失败不断连
+        StoreDataflowRes frame = storeDisplayDomain.overlayDataflow(storeStatDomain.dataflow(accountId, storeId));
+        if (frame != null) {
+            storeStatSseRegistry.sendTo(emitter, frame);
+        }
+        return emitter;
     }
 
     // ==================== 数据资源中心数据集 ====================
