@@ -36,14 +36,14 @@ public class AiWorkbenchLandingRes implements Serializable {
     /**
      * 数据资产登记数
      *
-     * @ext TODO 口径未标注, 数据源待业务口径定稿后补充, 当前恒为 null
+     * @ext 口径 = BI 6 大数据集宽表累计记录数合计 (实时+日表 TOTAL), 全平台不加主体过滤
      */
     private Long dataAssetCount;
 
     /**
-     * 区块高度
+     * 当前区块高度
      *
-     * @ext TODO BI 侧无区块高度数据源 (block_height 落 plugin-blockchain block_evidence, 介质未返回时为 null), 接源需评估跨插件依赖或宽表加列, 当前恒为 null
+     * @ext 口径 = 存证表上链成功记录 block_height 最大值, 经存证域端口直查
      */
     private Long blockHeight;
 }

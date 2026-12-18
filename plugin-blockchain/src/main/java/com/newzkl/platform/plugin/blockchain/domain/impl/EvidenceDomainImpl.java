@@ -710,4 +710,9 @@ public class EvidenceDomainImpl implements EvidenceDomain {
         }
         return evidenceRepository.listAllByGroupNo(bizGroupNo, accountType);
     }
+
+    @Override
+    public Long latestBlockHeight() {
+        return evidenceRepository.latestBlockHeight();
+    }
 }

@@ -25,6 +25,7 @@ public interface BlockEvidenceDAO extends BaseMapper<BlockEvidenceDO> {
                 .notNullEq(BlockEvidenceDO::getEvidenceState, query.getEvidenceState())
                 .notNullNe(BlockEvidenceDO::getEvidenceState, query.getExcludeState())
                 .notEmptyIn(BlockEvidenceDO::getBizType, query.getBizTypeList())
+                .notNullEq(BlockEvidenceDO::getStoreId, query.getStoreId())
                 ;
         // 关键字: 摘要 (商品名称/订单号) 与存证编号 (上链编码) 双列 or 模糊
         lw.andLike(query.getKeyword(), BlockEvidenceDO::getSummary, BlockEvidenceDO::getEvidenceNo);

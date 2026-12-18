@@ -8,7 +8,7 @@ import lombok.EqualsAndHashCode;
 /** 渠道商数据集宽表业务字段 */
 @EqualsAndHashCode(callSuper = true)
 @Data
-public abstract class ChannelDatasetFieldsDO extends BIBaseDO {
+public abstract class StoreDatasetFieldsDO extends BIBaseDO {
     /** 数据集类型 */
     protected DatasetTypeEnum datasetType;
     /** 门店 id (门店级过滤维度, 渠道商级事件为 null) */

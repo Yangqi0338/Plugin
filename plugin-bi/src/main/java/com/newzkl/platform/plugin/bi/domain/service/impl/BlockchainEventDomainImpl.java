@@ -12,7 +12,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreDatasetDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
@@ -103,7 +103,7 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
 
         // 渠道商数据资源: 按 bizType 归集写数据集宽表(一次上链可双计多数据集) + 行级明细快照
         if (role == PurseEnum.User.CHANNEL) {
-            writeChannelDataset(accountId, evidenceId, bizType, effectiveOccurredAt, eventId, storeId, bizNo, subject);
+            writeStoreDataset(accountId, evidenceId, bizType, effectiveOccurredAt, eventId, storeId, bizNo, subject);
         }
     }
 
@@ -113,13 +113,13 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
      * <p>eventId 按数据集追加分片 (原 eventId + ":" + datasetType), 同一上链事件双计两个数据集时
      * 两行幂等键互不冲突; 未收录 bizType 返回空列表天然跳过</p>
      */
-    private void writeChannelDataset(Long accountId, Long evidenceId, BizType bizType, LocalDateTime occurredAt,
+    private void writeStoreDataset(Long accountId, Long evidenceId, BizType bizType, LocalDateTime occurredAt,
                                      String eventId, Long storeId, String bizNo, String subject) {
         List<DatasetTypeEnum> datasets = DatasetTypeEnum.ofBizType(bizType);
         for (DatasetTypeEnum dataset : datasets) {
             String datasetEventId = eventId + ":" + dataset.getCode();
 
-            ChannelDatasetDO row = new ChannelDatasetDO();
+            StoreDatasetDO row = new StoreDatasetDO();
             row.setDatasetType(dataset);
             row.setStoreId(storeId);
             row.setRecordCount(1);

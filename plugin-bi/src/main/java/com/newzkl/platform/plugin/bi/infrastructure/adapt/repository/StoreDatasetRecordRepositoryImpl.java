@@ -1,20 +1,17 @@
 package com.newzkl.platform.plugin.bi.infrastructure.adapt.repository;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.StoreDatasetRecordRepository;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.StoreDatasetRecordDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
 import com.newzkl.platform.plugin.bi.model.dto.StoreDatasetStatsDTO;
-import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
 import java.util.Map;
 
 /**
- * 渠道商数据集明细快照仓储实现
+ * 渠道商数据集明细快照仓储实现 (明细行读已改走存证表, 只留聚合统计)
  */
 @Repository
 @RequiredArgsConstructor
@@ -59,28 +56,5 @@ public class StoreDatasetRecordRepositoryImpl implements StoreDatasetRecordRepos
         stats.setTradeNodes(row.get("tradeNodes") == null ? 0L : ((Number) row.get("tradeNodes")).longValue());
         stats.setTrustedEvidence(row.get("trustedEvidence") == null ? 0L : ((Number) row.get("trustedEvidence")).longValue());
         return stats;
-    }
-
-    @Override
-    public Page<StoreDatasetRecordDO> page(Long userId, DatasetTypeEnum datasetType, Long storeId,
-                                             long pageNum, long pageSize) {
-        LambdaQueryWrapper<StoreDatasetRecordDO> wrapper = new LambdaQueryWrapper<>();
-        buildFilter(wrapper, userId, datasetType, storeId);
-        wrapper.orderByDesc(StoreDatasetRecordDO::getEventTime);
-        return datasetRecordDAO.selectPage(new Page<>(pageNum, pageSize), wrapper);
-    }
-
-    /**
-     * 拼数据隔离与筛选条件 (userId 数据隔离维度必拼)
-     */
-    private void buildFilter(LambdaQueryWrapper<StoreDatasetRecordDO> wrapper,
-                             Long userId, DatasetTypeEnum datasetType, Long storeId) {
-        wrapper.eq(StoreDatasetRecordDO::getUserId, userId);
-        if (datasetType != null) {
-            wrapper.eq(StoreDatasetRecordDO::getDatasetType, datasetType);
-        }
-        if (storeId != null) {
-            wrapper.eq(StoreDatasetRecordDO::getStoreId, storeId);
-        }
     }
 }

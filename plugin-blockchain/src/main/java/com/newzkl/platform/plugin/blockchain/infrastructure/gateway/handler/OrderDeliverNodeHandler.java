@@ -6,6 +6,7 @@ import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
+import com.newzkl.platform.base.biz.order.model.vo.DeliverVO;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
@@ -46,7 +47,7 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 已发货", order.getOrderNo());
-        String subject = buildSubject(order);
+        String subject = buildSubject(order, bizNo);
         // 业务发生时间: 负载 occurredAt 优先, 缺失回查单据发货时间
         LocalDateTime bizTime = payload.getLocalDateTime("occurredAt", null) != null
                 ? payload.getLocalDateTime("occurredAt", null) : order.getDeliveredTime();
@@ -71,16 +72,31 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
     }
 
     /**
-     * 构建展示主体快照 (订单结构化字段, 组装时点定格, 供前端自解析)
+     * 构建展示主体快照 (履约结构化字段, 组装时点定格, 供前端自解析)
      *
-     * @param order 交易单
-     * @return 快照 JSON: orderNo; 订单号缺失返回 null
+     * @param order     交易单
+     * @param outOrderNo 发货单号 (bizNo 同源)
+     * @return 快照 JSON: orderNo/deliverNo/supplierId/expressCompanyName/expressNo; 订单号缺失返回 null
      */
-    private String buildSubject(OrderRes order) {
+    private String buildSubject(OrderRes order, String outOrderNo) {
         if (StrUtil.isBlank(order.getOrderNo())) {
             return null;
         }
-        return new JSONObject().set("orderNo", order.getOrderNo()).toString();
+        JSONObject subject = new JSONObject();
+        subject.set("orderNo", order.getOrderNo());
+        subject.set("orderTime", order.getOrderTime() == null ? null : order.getOrderTime().toString());
+        if (StrUtil.isNotBlank(outOrderNo)) {
+            subject.set("deliverNo", outOrderNo);
+        }
+        if (order.getSupplierId() != null) {
+            subject.set("supplierId", order.getSupplierId());
+        }
+        DeliverVO deliver = DeliverSubjectSupport.findDeliver(order, outOrderNo);
+        if (deliver != null) {
+            subject.set("expressCompanyName", deliver.getExpressCompanyName());
+            subject.set("expressNo", deliver.getExpressNo());
+        }
+        return subject.toString();
     }
 
     /**

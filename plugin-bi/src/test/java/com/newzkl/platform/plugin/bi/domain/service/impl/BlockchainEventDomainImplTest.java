@@ -8,7 +8,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.StoreDatasetRecordDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreDatasetDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
 import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
@@ -179,7 +179,7 @@ class BlockchainEventDomainImplTest {
 
     @Test
     @DisplayName("渠道商归属记录写平台端四张表, 并按 bizType 双计数据集宽表与明细快照")
-    void shouldWriteChannelDatasetWhenRoleChannel() {
+    void shouldWriteStoreDatasetWhenRoleChannel() {
         blockchainEventDomain.onEvidenceOnChain(ROLE_CHANNEL, CHANNEL_ID, EVIDENCE_ID, BIZ_TYPE, OCCURRED_AT, EVENT_ID, null, null, null);
 
         // 平台四张 + 数据集双计 (订单+消费) 两条宽表
@@ -187,9 +187,9 @@ class BlockchainEventDomainImplTest {
         assertAdminOverviewRow(rows);
         assertAdminHomeRows(rows);
 
-        List<ChannelDatasetDO> datasetRows = rows.stream()
-                .filter(ChannelDatasetDO.class::isInstance)
-                .map(ChannelDatasetDO.class::cast)
+        List<StoreDatasetDO> datasetRows = rows.stream()
+                .filter(StoreDatasetDO.class::isInstance)
+                .map(StoreDatasetDO.class::cast)
                 .toList();
         assertEquals(2, datasetRows.size());
         assertTrue(datasetRows.stream().allMatch(r -> r.getRecordCount() == 1));

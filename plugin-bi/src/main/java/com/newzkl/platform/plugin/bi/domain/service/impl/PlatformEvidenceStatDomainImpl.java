@@ -4,11 +4,13 @@ import cn.hutool.core.collection.CollUtil;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.DatasetEvidenceApi;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BlockchainStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.PlatformEvidenceStatDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreDatasetDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.ParticipantTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.enums.BiParticipantType;
@@ -54,6 +56,7 @@ public class PlatformEvidenceStatDomainImpl implements PlatformEvidenceStatDomai
     private final BlockchainStatDomain blockchainStatDomain;
     private final BiStatSumDomain biStatSumDomain;
     private final AdminStatDomain adminStatDomain;
+    private final DatasetEvidenceApi datasetEvidenceApi;
 
     /**
      * 平台总览聚合(内部方法)
@@ -127,10 +130,8 @@ public class PlatformEvidenceStatDomainImpl implements PlatformEvidenceStatDomai
         res.setSupplierCount(supplierCount());
         res.setEvidenceCount(evidenceCount());
         res.setTodayAiCount(todayAiCount());
-        // TODO 数据资产登记: 口径未标注, 数据源待业务口径定稿后接入, 先恒为 null
-        res.setDataAssetCount(null);
-        // TODO 区块高度: BI 侧无数据源 (block_height 在 plugin-blockchain block_evidence), 接源前恒为 null
-        res.setBlockHeight(null);
+        res.setDataAssetCount(datasetRecordCount());
+        res.setBlockHeight(datasetEvidenceApi.latestBlockHeight());
         return res;
     }
 
@@ -189,6 +190,21 @@ public class PlatformEvidenceStatDomainImpl implements PlatformEvidenceStatDomai
         BizCountMap countMap = biStatSumDomain.sum(ParticipantTypeDO.class, dimFilters, BiStatRange.TOTAL, query);
         ParticipantTypeDO participant = countMap == null ? null : CollUtil.getFirst(countMap.toList(ParticipantTypeDO.class));
         return participant == null || participant.getParticipantCount() == null ? 0L : participant.getParticipantCount();
+    }
+
+    /**
+     * 数据资产登记数(6 大数据集记录合计, 全平台口径)
+     *
+     * <p>数据集宽表累计记录数 TOTAL 口径, 实时+日表合并求和</p>
+     *
+     * @return 数据集记录合计, 无数据返回 0
+     */
+    private long datasetRecordCount() {
+        QuerySupport query = new QuerySupport();
+        query.addSumField("record_count");
+        BizCountMap countMap = biStatSumDomain.sum(StoreDatasetDO.class, (Long) null, BiStatRange.TOTAL, query);
+        StoreDatasetDO row = countMap == null ? null : CollUtil.getFirst(countMap.toList(StoreDatasetDO.class));
+        return row == null || row.getRecordCount() == null ? 0L : row.getRecordCount().longValue();
     }
 
     /**

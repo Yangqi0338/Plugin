@@ -20,19 +20,19 @@ public interface DatasetDynamicRepository {
     /**
      * 查主体最新汇总批次时间
      *
-     * @param userId  渠道商账号 (数据隔离, 必填)
-     * @param storeId 门店 id (可空, 空取渠道商级批次)
+     * @param channelId 渠道 id (数据隔离, 必填)
+     * @param storeId   门店 id (可空, 空取渠道商级批次)
      * @return 最新批次时间, 无快照返回 null
      */
-    LocalDateTime latestBatchTime(Long userId, Long storeId);
+    LocalDateTime latestBatchTime(Long channelId, Long storeId);
 
     /**
      * 按批次时间取整批快照行
      *
-     * @param userId     渠道商账号 (数据隔离, 必填)
-     * @param storeId    门店 id (可空, 空取渠道商级批次)
-     * @param batchTime  批次时间 (来自 {@link #latestBatchTime})
+     * @param channelId 渠道 id (数据隔离, 必填)
+     * @param storeId   门店 id (可空, 空取渠道商级批次)
+     * @param batchTime 批次时间 (来自 {@link #latestBatchTime})
      * @return 该批全部快照行, 永不为 null
      */
-    List<DatasetDynamicDTO> listByBatchTime(Long userId, Long storeId, LocalDateTime batchTime);
+    List<DatasetDynamicDTO> listByBatchTime(Long channelId, Long storeId, LocalDateTime batchTime);
 }

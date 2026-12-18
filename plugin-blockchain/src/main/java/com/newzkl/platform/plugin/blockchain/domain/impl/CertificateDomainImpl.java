@@ -25,6 +25,7 @@ import com.newzkl.platform.plugin.blockchain.model.enums.CertificateType;
 import com.newzkl.platform.plugin.blockchain.model.event.CertificateIssuedEvent;
 import com.newzkl.platform.plugin.blockchain.model.query.CertificateQuery;
 import com.newzkl.platform.plugin.blockchain.model.res.CertificateRes;
+import com.newzkl.platform.plugin.blockchain.model.res.CertificateStatusRes;
 import com.newzkl.platform.plugin.blockchain.model.update.CertificateUpdate;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -109,6 +110,31 @@ public class CertificateDomainImpl implements CertificateDomain {
         record.setCertState(CertificateState.APPLYING);
         record.setSubmitTime(now);
         certificateRepository.create(record);
+    }
+
+    @Override
+    public CertificateStatusRes status() {
+        Long accountId = SecurityUtils.getAccountId();
+        CertificateStatusRes res = new CertificateStatusRes();
+        if (accountId == null) {
+            return res;
+        }
+        res.setStoreOpened(storeService.storeByChannel(accountId) != null);
+        res.setStoreOwnershipCert(ownedOf(accountId, CertificateType.STORE_OWNERSHIP));
+        res.setDataResourceCert(ownedOf(accountId, CertificateType.DATA_RESOURCE_OWNERSHIP));
+        return res;
+    }
+
+    /**
+     * 登录渠道商是否已持有某类型证书 (已签发 OWNED 口径, 申请中/驳回均不算)
+     *
+     * @param accountId 渠道商账号 id
+     * @param certType  证书类型
+     * @return 已持有返回 true
+     */
+    private boolean ownedOf(Long accountId, CertificateType certType) {
+        CertificateDTO record = certificateRepository.findByAccount(accountId, certType);
+        return record != null && resolveState(record) == CertificateState.OWNED;
     }
 
     @Override

@@ -99,4 +99,11 @@ public interface EvidenceDomain {
      * 核验历史最新记录 (倒序取前 10 条, 圈定口径同 {@link #listRecentChained()})
      */
     List<EvidenceVerifyLogDTO> listRecentVerifyLogs();
+
+    /**
+     * 当前区块高度 (上链成功记录 block_height 最大值)
+     *
+     * @return 最新区块高度, 无成功存证返回 null
+     */
+    Long latestBlockHeight();
 }

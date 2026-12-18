@@ -15,12 +15,12 @@ import java.time.LocalDateTime;
 public class DatasetDynamicDTO implements Serializable {
 
     /**
-     * 渠道商账号 (数据隔离)
+     * 渠道 id (数据隔离)
      */
-    private Long userId;
+    private Long channelId;
 
     /**
-     * 门店 id (可空, 空=渠道商级事件)
+     * 门店 id
      */
     private Long storeId;
 

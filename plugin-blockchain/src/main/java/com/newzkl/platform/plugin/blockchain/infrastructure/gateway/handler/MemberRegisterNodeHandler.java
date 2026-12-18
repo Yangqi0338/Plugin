@@ -69,12 +69,15 @@ public class MemberRegisterNodeHandler extends AbstractEvidenceNodeHandler {
      * 构建展示主体快照 (会员档案字段, 组装时点定格)
      *
      * @param member 会员
-     * @return 快照 JSON: memberId/name/gender/birthday/residence/channelId, 空字段不落
+     * @return 快照 JSON: memberId/name/nickname/head/memberNo/gender/birthday/residence/channelId, 空字段不落
      */
     private String buildSubject(MemberVO member) {
         JSONObject subject = new JSONObject();
         subject.set("memberId", member.getId());
         subject.set("name", member.getName());
+        subject.set("nickname", member.getNickname());
+        subject.set("head", member.getHead());
+        subject.set("memberNo", member.getMemberNo());
         subject.set("gender", member.getGender() == null ? null : member.getGender().name());
         subject.set("birthday", member.getBirthday() == null ? null : member.getBirthday().toString());
         subject.set("residence", member.getResidence());

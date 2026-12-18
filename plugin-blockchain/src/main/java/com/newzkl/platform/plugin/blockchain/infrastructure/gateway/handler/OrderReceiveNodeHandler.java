@@ -6,6 +6,7 @@ import cn.hutool.json.JSONObject;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.order.application.service.QueryService;
 import com.newzkl.platform.base.biz.order.model.req.query.OrderQuery;
+import com.newzkl.platform.base.biz.order.model.vo.DeliverVO;
 import com.newzkl.platform.base.biz.order.model.vo.OrderRes;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
@@ -82,16 +83,27 @@ public class OrderReceiveNodeHandler extends AbstractEvidenceNodeHandler {
     }
 
     /**
-     * 构建展示主体快照 (订单结构化字段, 组装时点定格, 供前端自解析)
+     * 构建展示主体快照 (履约结构化字段, 组装时点定格, 供前端自解析)
      *
      * @param order 交易单
-     * @return 快照 JSON: orderNo; 订单号缺失返回 null
+     * @return 快照 JSON: orderNo/supplierId/expressCompanyName/expressNo; 订单号缺失返回 null
      */
     private String buildSubject(OrderRes order) {
         if (StrUtil.isBlank(order.getOrderNo())) {
             return null;
         }
-        return new JSONObject().set("orderNo", order.getOrderNo()).toString();
+        JSONObject subject = new JSONObject();
+        subject.set("orderNo", order.getOrderNo());
+        subject.set("orderTime", order.getOrderTime() == null ? null : order.getOrderTime().toString());
+        if (order.getSupplierId() != null) {
+            subject.set("supplierId", order.getSupplierId());
+        }
+        DeliverVO deliver = DeliverSubjectSupport.findDeliver(order, null);
+        if (deliver != null) {
+            subject.set("expressCompanyName", deliver.getExpressCompanyName());
+            subject.set("expressNo", deliver.getExpressNo());
+        }
+        return subject.toString();
     }
 
     /**
