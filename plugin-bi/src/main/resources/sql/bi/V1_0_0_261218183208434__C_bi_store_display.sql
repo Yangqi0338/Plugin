@@ -8,7 +8,7 @@ CREATE TABLE `bi_store_display_store` (
   `update_time` datetime NULL COMMENT '更新时间',
   `del_flag` int NULL DEFAULT 0 COMMENT '逻辑删除标记(正常 0, 删除为 NULL(确保唯一索引生效))',
   PRIMARY KEY (`id`),
-  UNIQUE INDEX `uk_store_id`(`store_id`) COMMENT '门店唯一'
+  UNIQUE INDEX `uk_store_id`(`store_id`, `del_flag`) COMMENT '门店唯一(含逻辑删除标记, 删除行 del_flag=NULL 放行允许重选)'
 ) COMMENT = '门店展示配置-选中门店
 一行 = 一个被选中参与指标演示累加的门店';
 
