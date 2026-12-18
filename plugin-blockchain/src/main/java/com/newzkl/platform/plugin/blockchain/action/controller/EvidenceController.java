@@ -98,17 +98,6 @@ public class EvidenceController {
     // ===== 门店数字权益证书 (store/cert/ 前缀) =====
 
     /**
-     * 解析证书类型入参
-     */
-    private CertificateType certType(Integer code) {
-        CertificateType certType = CertificateType.getByCode(code);
-        if (certType == null) {
-            throw new BusinessException(BaseErrorCode.PARAM, "证书类型非法");
-        }
-        return certType;
-    }
-
-    /**
      * 证书办理进度状态 (三步依赖: 开通数字门店 → 数字门店持有权证书 → 数据资源持有权证书)
      *
      * @return 三个布尔状态, 前端按 false 项定位当前步骤
@@ -119,11 +108,14 @@ public class EvidenceController {
     }
 
     /**
-     * 办理证书
+     * 申请证书 1数字门店持有权 2数据资源持有权
      */
     @PostMapping("/store/cert/submit")
-    public PlatformResult<Void> certSubmit(@RequestParam Integer certType) {
-        certificateDomain.submit(certType(certType));
+    public PlatformResult<Void> certSubmit(@RequestParam CertificateType certType) {
+        if (certType == null) {
+            throw new BusinessException(BaseErrorCode.PARAM, "证书类型非法");
+        }
+        certificateDomain.submit(certType);
         return PlatformResult.success();
     }
 
