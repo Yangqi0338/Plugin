@@ -66,31 +66,30 @@ public class StoreStatPushListener {
     }
 
     /**
-     * 推送最新帧: 逐店(重聚合 → 选中门店叠演示, 非选中门店推纯真实帧 → 该店全连接推帧)
+     * 推送最新帧: 逐店(选中判定 → 清缓存 → 重聚合叠演示 → 该店全连接推帧)
      *
-     * <p>无连接的实例整体跳过; 未选中门店不清缓存不叠演示(决策 3「非选中门店纯真实」);
-     * 单店失败不影响其他店</p>
+     * <p>无连接的实例整体跳过; 未选中门店跳过不聚合不推(demo 累加不改变其纯真实静态展示值,
+     * 推帧为无效流量); 单店失败不影响其他店</p>
      */
     void push() {
         Map<Long, Set<Long>> accountsByStore = storeStatSseRegistry.connectedAccountsByStore();
         for (Map.Entry<Long, Set<Long>> entry : accountsByStore.entrySet()) {
             Long storeId = entry.getKey();
             try {
-                Set<Long> accountIds = entry.getValue();
-                // 重聚合直接走领域出站口不经缓存; 上链 2 项按连接账号隔离, 同店多账号任取其一(门店归属单渠道)
-                Long accountId = accountIds.iterator().next();
-                boolean selected = storeDisplayDomain.isSelectedStore(storeId);
-                StoreDataflowRes frame = storeStatDomain.dataflow(accountId, storeId);
-                if (frame == null) {
+                if (!storeDisplayDomain.isSelectedStore(storeId)) {
                     continue;
                 }
-                if (selected) {
-                    BiCache.evict(accountIds.stream()
-                            .map(id -> RedisEnum.Key.BI_STORE_DATAFLOW.getCode(id, storeId))
-                            .toArray(String[]::new));
-                    frame = storeDisplayDomain.overlayDataflow(frame);
+                Set<Long> accountIds = entry.getValue();
+                BiCache.evict(accountIds.stream()
+                        .map(id -> RedisEnum.Key.BI_STORE_DATAFLOW.getCode(id, storeId))
+                        .toArray(String[]::new));
+                // 重聚合直接走领域出站口不经缓存; 上链 2 项按连接账号隔离, 同店多账号任取其一(门店归属单渠道)
+                Long accountId = accountIds.iterator().next();
+                StoreDataflowRes frame = storeDisplayDomain.overlayDataflow(
+                        storeStatDomain.dataflow(accountId, storeId));
+                if (frame != null) {
+                    storeStatSseRegistry.broadcast(storeId, frame);
                 }
-                storeStatSseRegistry.broadcast(storeId, frame);
             } catch (RuntimeException e) {
                 log.warn("门店经营数据推送帧失败, storeId={}", storeId, e);
             }

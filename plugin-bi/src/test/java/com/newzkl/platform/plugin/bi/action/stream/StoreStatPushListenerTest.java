@@ -20,6 +20,7 @@ import java.util.Set;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -111,17 +112,14 @@ class StoreStatPushListenerTest {
     }
 
     @Test
-    @DisplayName("未选中门店推纯真实帧: 不叠 demo 不清缓存, 选中门店照常叠演示推帧")
-    void pushBroadcastsPureRealFrameForUnselectedStore() {
+    @DisplayName("未选中门店跳过: 不清缓存不聚合不推, 选中门店照常叠演示推帧")
+    void pushSkipsUnselectedStore() {
         when(registry.connectedAccountsByStore())
                 .thenReturn(Map.of(STORE_1, Set.of(ACCOUNT_A), STORE_2, Set.of(ACCOUNT_B)));
         when(storeDisplayDomain.isSelectedStore(STORE_1)).thenReturn(false);
         when(storeDisplayDomain.isSelectedStore(STORE_2)).thenReturn(true);
-        StoreDataflowRes real1 = new StoreDataflowRes();
-        real1.setPageExpose(111L);
         StoreDataflowRes real2 = new StoreDataflowRes();
         real2.setPageExpose(222L);
-        when(storeStatDomain.dataflow(ACCOUNT_A, STORE_1)).thenReturn(real1);
         when(storeStatDomain.dataflow(ACCOUNT_B, STORE_2)).thenReturn(real2);
         StoreDataflowRes frame2 = new StoreDataflowRes();
         frame2.setPageExpose(333L);
@@ -130,12 +128,12 @@ class StoreStatPushListenerTest {
         try (MockedStatic<BiCache> cache = mockStatic(BiCache.class)) {
             listener.push();
 
-            // 未选中门店: 推纯真实帧, 不走 overlay 不清缓存
-            verify(registry).broadcast(STORE_1, real1);
-            verify(storeDisplayDomain, never()).overlayDataflow(real1);
+            // 未选中门店: 纯真实静态值, 触发信号不改变其展示值, 整体跳过
+            verify(storeStatDomain, never()).dataflow(ACCOUNT_A, STORE_1);
+            verify(registry, never()).broadcast(eq(STORE_1), any());
             cache.verify(() -> BiCache.evict("bi:store:dataflow:" + ACCOUNT_A + ":" + STORE_1), never());
 
-            // 选中门店: 叠演示后推帧
+            // 选中门店: 清缓存叠演示后推帧
             verify(registry).broadcast(STORE_2, frame2);
         }
     }
