@@ -3,6 +3,8 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.gateway.handler;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONObject;
 import com.newzkl.platform.base.biz.goods.application.goods.service.goods.GoodsQueryService;
+import com.newzkl.platform.base.biz.goods.application.goods.service.spu.SpuCategoryService;
+import com.newzkl.platform.base.biz.goods.model.biz.vo.CategoryLayerVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
 import com.newzkl.platform.base.common.ddd.model.vo.DisplayTagVO;
 import com.newzkl.platform.plugin.blockchain.model.dto.BlockEvidenceDTO;
@@ -14,6 +16,7 @@ import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 商品审核通过上链节点
@@ -27,10 +30,15 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
      * 商品查询服务
      */
     private final GoodsQueryService goodsQueryService;
+    /**
+     * 类目查询服务 (快照类目名翻译)
+     */
+    private final SpuCategoryService spuCategoryService;
 
-    public SpuAuditNodeHandler(GoodsQueryService goodsQueryService) {
+    public SpuAuditNodeHandler(GoodsQueryService goodsQueryService, SpuCategoryService spuCategoryService) {
         super(BizType.GOODS_AUDIT, "spuId");
         this.goodsQueryService = goodsQueryService;
+        this.spuCategoryService = spuCategoryService;
     }
 
     @Override
@@ -66,7 +74,7 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
      * 构建展示主体快照 (商品卡片信息, 组装时点定格)
      *
      * @param spu 商品
-     * @return 快照 JSON: name/spuId/img/title/code/tags(标签编码列表), 空字段不落; name 缺失返回 null
+     * @return 快照 JSON: name/spuId/img/title/code/tags/categoryName/state/salePrice/skuSpecs, 空字段不落; name 缺失返回 null
      */
     private String buildSubject(SpuVO spu) {
         if (StrUtil.isBlank(spu.getName())) {
@@ -83,6 +91,8 @@ public class SpuAuditNodeHandler extends AbstractEvidenceNodeHandler {
         if (!tagCodes.isEmpty()) {
             subject.set("tags", tagCodes);
         }
+        Map<Long, CategoryLayerVO> categoryMap = SubjectCategorySupport.loadMap(spuCategoryService);
+        GoodsSubjectSupport.enrich(subject, spu, categoryMap);
         return subject.toString();
     }
 }

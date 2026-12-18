@@ -6,10 +6,10 @@ import lombok.EqualsAndHashCode;
 import org.dromara.autotable.annotation.TableIndex;
 import org.dromara.autotable.annotation.TableIndexes;
 
-/** ChannelDataset实时宽表 */
+/** StoreDataset实时宽表 */
 @EqualsAndHashCode(callSuper = true)
 @Data
-@TableName("dws_realtime_channel_channel_dataset")
+@TableName("dws_realtime_channel_store_dataset")
 @TableIndexes(@TableIndex(name = "event_time_id", fields = {"eventTime", "id"}))
-public class DwsRealtimeChannelDatasetDO extends ChannelDatasetFieldsDO {
+public class DwsRealtimeStoreDatasetDO extends StoreDatasetFieldsDO {
 }

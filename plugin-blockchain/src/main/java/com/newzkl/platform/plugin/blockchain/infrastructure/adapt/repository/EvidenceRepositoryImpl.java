@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.repository;
 import cn.hutool.core.util.StrUtil;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.mybatis.support.BaseLambdaQueryWrapper;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 存证记录仓储实现
@@ -202,5 +204,12 @@ public class EvidenceRepositoryImpl extends RepositorySupport implements Evidenc
             lw.set(BlockEvidenceDO::getFailReason, null);
         }
         return blockEvidenceDAO.update(lw) > 0;
+    }
+
+    @Override
+    public Long latestBlockHeight() {
+        Map<String, Object> row = blockEvidenceDAO.selectMaps(new QueryWrapper<BlockEvidenceDO>()
+                .select("max(block_height) AS blockHeight")).stream().findFirst().orElse(null);
+        return row == null || row.get("blockHeight") == null ? null : ((Number) row.get("blockHeight")).longValue();
     }
 }

@@ -9,12 +9,12 @@ import org.dromara.autotable.annotation.TableIndexes;
 
 import java.time.LocalDate;
 
-/** ChannelDataset日宽表 */
+/** StoreDataset日宽表 */
 @EqualsAndHashCode(callSuper = true)
 @Data
-@TableName("dws_day_channel_channel_dataset")
+@TableName("dws_day_channel_store_dataset")
 @TableIndexes(@TableIndex(name = "biz_date", fields = {"bizDate"}))
-public class DwsDayChannelDatasetDO extends ChannelDatasetFieldsDO {
+public class DwsDayStoreDatasetDO extends StoreDatasetFieldsDO {
 
     /** 业务日期 */
     @ColumnNotNull

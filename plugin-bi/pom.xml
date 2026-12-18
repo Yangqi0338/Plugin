@@ -93,6 +93,11 @@
             <groupId>com.newzkl.platform</groupId>
             <artifactId>plugin-audit</artifactId>
         </dependency>
+        <!-- 数据资源明细直查 plugin-blockchain 存证域分页 -->
+        <dependency>
+            <groupId>com.newzkl.platform</groupId>
+            <artifactId>plugin-blockchain</artifactId>
+        </dependency>
         <!-- 视频观看时长刷库: 直查课程章节观看记录仓储 -->
         <dependency>
             <groupId>com.newzkl.platform.Base</groupId>

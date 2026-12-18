@@ -8,6 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * 渠道商数据资源数据集类型
@@ -82,5 +83,20 @@ public enum DatasetTypeEnum implements IEnum<Integer> {
             case BEHAVIOR_DATASET -> List.of(BEHAVIOR);
             default -> List.of();
         };
+    }
+
+    /**
+     * 数据集反查上链业务类型列表 (归集映射的逆向, 明细页按存证表直查时圈定 bizType 范围)
+     *
+     * @param datasetType 数据集类型
+     * @return 计入该数据集的业务类型列表 (有序; null 或未收录返回空列表)
+     */
+    public static List<BizType> bizTypesOf(DatasetTypeEnum datasetType) {
+        if (datasetType == null) {
+            return List.of();
+        }
+        return Stream.of(BizType.values())
+                .filter(bizType -> ofBizType(bizType).contains(datasetType))
+                .toList();
     }
 }

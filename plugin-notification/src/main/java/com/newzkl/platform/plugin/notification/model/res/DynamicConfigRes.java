@@ -12,6 +12,9 @@ public class DynamicConfigRes {
 
     /**
      * 动态类型编码
+     *
+     * <p>取值见 {@link com.newzkl.platform.plugin.notification.model.enums.DynamicEnum.Type},
+     * 编码分段: 1xx 上链场景, 2xx 核验场景, 3xx AI 场景</p>
      */
     private Integer typeCode;
 

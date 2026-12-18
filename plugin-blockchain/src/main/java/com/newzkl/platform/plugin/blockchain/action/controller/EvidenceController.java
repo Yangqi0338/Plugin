@@ -16,6 +16,7 @@ import com.newzkl.platform.plugin.blockchain.model.enums.CertificateType;
 import com.newzkl.platform.plugin.blockchain.model.query.CertificateQuery;
 import com.newzkl.platform.plugin.blockchain.model.query.EvidenceQuery;
 import com.newzkl.platform.plugin.blockchain.model.res.CertificateRes;
+import com.newzkl.platform.plugin.blockchain.model.res.CertificateStatusRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -28,7 +29,7 @@ import java.util.List;
 /**
  * 知链存证控制器
  *
- * <p>存证记录查询 + 重试/核验等运营接口 + 证书办理与审核 (cert/ 前缀区分)。
+ * <p>存证记录查询 + 重试/核验等运营接口 + 证书办理与审核 (store/cert/ 前缀区分, 证书为门店侧接口)。
  *
  * @author noah
  */
@@ -50,7 +51,7 @@ public class EvidenceController {
     }
 
     /**
-     * 手动重新上链 (上链失败 → 上链成功, 同步; 扣次与回填同事务, 失败整体回滚留 FAIL)
+     * 手动重新上链
      */
     @PostMapping("/retry")
     public PlatformResult<Void> retry(@RequestParam Long id) {
@@ -59,10 +60,7 @@ public class EvidenceController {
     }
 
     /**
-     * 链上核验 (已上链 → 已核验, 同步; 回查链上 hash 与本地回执比对, 已核验重复核验 = 查询语义直出)
-     *
-     * <p>双口径入参, id 与编号至少传一: 传 id 按记录主键查, 未传 id 按编号查
-     * (存证编号/证书编号单字段自适应); 登录 + 归属校验, 仅可核验自己链账户的记录</p>
+     * 链上核验
      */
     @PostMapping("/verify")
     public PlatformResult<EvidenceVerifyDTO> verify(@RequestParam(required = false) Long id,
@@ -74,7 +72,7 @@ public class EvidenceController {
     }
 
     /**
-     * 最近上链成功记录 (平台查全量, 非平台圈定登录人; 核验页快捷试例, 前端取存证编号)
+     * 最近上链成功记录
      */
     @PostMapping("/recentChained")
     public PlatformResult<List<BlockEvidenceDTO>> recentChained() {
@@ -82,7 +80,7 @@ public class EvidenceController {
     }
 
     /**
-     * 核验历史记录 (平台查全量, 非平台圈定登录人, 一条存证一条; 前端取存证编号)
+     * 核验历史记录
      */
     @PostMapping("/verifyHistory")
     public PlatformResult<List<EvidenceVerifyLogDTO>> verifyHistory() {
@@ -90,20 +88,17 @@ public class EvidenceController {
     }
 
     /**
-     * 按聚合编号查存证节点 (全状态含待上链, 业务发生时间正序; 聚合详情页节点时间线,
-     * 节点名前端按 bizType 字典映射, 核验走 /verify)
-     *
-     * <p>归属先固定供应商口径, 放开其他链账户角色时再补 accountType 入参</p>
+     * 按聚合编号查存证节点
      */
     @PostMapping("/groupEvidence")
     public PlatformResult<List<BlockEvidenceDTO>> groupEvidence(@RequestParam String bizGroupNo) {
         return PlatformResult.success(evidenceDomain.listByGroupNo(bizGroupNo, PurseEnum.User.SUPPLIER.getCode()));
     }
 
-    // ===== 数字权益证书 (cert/ 前缀) =====
+    // ===== 门店数字权益证书 (store/cert/ 前缀) =====
 
     /**
-     * 解析证书类型入参 (码值非法直接拒绝)
+     * 解析证书类型入参
      */
     private CertificateType certType(Integer code) {
         CertificateType certType = CertificateType.getByCode(code);
@@ -114,43 +109,53 @@ public class EvidenceController {
     }
 
     /**
-     * 办理证书 (免填表, 上链信息取门店开通信息快照; 同类型审核中/已签发拒绝重复办理)
+     * 证书办理进度状态 (三步依赖: 开通数字门店 → 数字门店持有权证书 → 数据资源持有权证书)
+     *
+     * @return 三个布尔状态, 前端按 false 项定位当前步骤
      */
-    @PostMapping("/cert/submit")
+    @PostMapping("/store/cert/status")
+    public PlatformResult<CertificateStatusRes> certStatus() {
+        return PlatformResult.success(certificateDomain.status());
+    }
+
+    /**
+     * 办理证书
+     */
+    @PostMapping("/store/cert/submit")
     public PlatformResult<Void> certSubmit(@RequestParam Integer certType) {
         certificateDomain.submit(certType(certType));
         return PlatformResult.success();
     }
 
     /**
-     * 我的证书列表 (按登录渠道商, 两种证书类型各一条共两条; 展示状态后端算好 displayState)
+     * 我的证书列表
      */
-    @PostMapping("/cert/myList")
+    @PostMapping("/store/cert/myList")
     public PlatformResult<List<CertificateRes>> certMyList() {
         return PlatformResult.success(certificateDomain.myList());
     }
 
     /**
-     * 证书分页 (管理后台; 非平台侧圈定登录人数据)
+     * 证书分页
      */
-    @PostMapping("/cert/pageQuery")
+    @PostMapping("/store/cert/pageQuery")
     public PlatformResult<IPage<CertificateDTO>> certPageQuery(@RequestBody CertificateQuery query) {
         return PlatformResult.success(certificateDomain.page(query));
     }
 
     /**
-     * 审核通过 (同事务投递 certificate:issued 事件触发证书类型上链)
+     * 审核通过
      */
-    @PostMapping("/cert/pass")
+    @PostMapping("/store/cert/pass")
     public PlatformResult<Void> certPass(@RequestParam Long id) {
         certificateDomain.pass(id);
         return PlatformResult.success();
     }
 
     /**
-     * 审核驳回 (记驳回原因, 渠道商可重新办理)
+     * 审核驳回
      */
-    @PostMapping("/cert/refuse")
+    @PostMapping("/store/cert/refuse")
     public PlatformResult<Void> certRefuse(@RequestParam Long id, @RequestParam String reason) {
         certificateDomain.refuse(id, reason);
         return PlatformResult.success();

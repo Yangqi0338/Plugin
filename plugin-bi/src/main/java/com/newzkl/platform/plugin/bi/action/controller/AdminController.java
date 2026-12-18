@@ -5,7 +5,9 @@ import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.AdminService;
 import com.newzkl.platform.plugin.bi.application.service.BlockchainStatService;
+import com.newzkl.platform.plugin.bi.application.service.PlatformEvidenceService;
 import com.newzkl.platform.plugin.bi.model.req.learning.LearningVisitTrendReq;
+import com.newzkl.platform.plugin.bi.model.req.platform.WorkbenchStatConfigSaveReq;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
@@ -16,6 +18,9 @@ import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.LearningVisitTrendItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.MonthSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.VerifyQueryStatRes;
+import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
+import com.newzkl.platform.plugin.bi.model.res.platform.WorkbenchStatConfigRes;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,6 +41,8 @@ public class AdminController {
     private final AdminService biAppService;
 
     private final BlockchainStatService blockchainStatService;
+
+    private final PlatformEvidenceService platformEvidenceService;
 
     // ==================== 首页工作台 ====================
 
@@ -67,6 +74,43 @@ public class AdminController {
     @PostMapping("/home/month-summary")
     public PlatformResult<MonthSummaryRes> monthSummary() {
         return PlatformResult.success(biAppService.monthSummary());
+    }
+
+    // ==================== AI 工作台 ====================
+
+    /**
+     * 数字中台 AI 工作台统计卡片
+     *
+     * <p>展示值 = 真实聚合值 + 后台演示配置值, 口径与知链首页展示策略同型</p>
+     *
+     * @return 五卡片指标(已叠加演示值)
+     */
+    @PostMapping("/workbench/stat")
+    public PlatformResult<AiWorkbenchLandingRes> workbenchStat() {
+        return PlatformResult.success(platformEvidenceService.aiWorkbenchStat());
+    }
+
+    /**
+     * AI 工作台统计卡片演示配置查询
+     *
+     * @return 逐卡片配置(真实值/演示值/展示值), 每个卡片类型固定一条
+     */
+    @PostMapping("/workbench/stat/config")
+    public PlatformResult<List<WorkbenchStatConfigRes>> workbenchStatConfig() {
+        return PlatformResult.success(platformEvidenceService.workbenchStatConfig());
+    }
+
+    /**
+     * AI 工作台统计卡片演示配置保存
+     *
+     * <p>逐项 upsert, 保存即生效(读侧无缓存)</p>
+     *
+     * @param req 配置保存请求(逐卡片演示值)
+     */
+    @PostMapping("/workbench/stat/config/save")
+    public PlatformResult<Void> workbenchStatConfigSave(@Valid @RequestBody WorkbenchStatConfigSaveReq req) {
+        platformEvidenceService.saveWorkbenchStatConfig(req);
+        return PlatformResult.success();
     }
 
     // ==================== 存证链 ====================

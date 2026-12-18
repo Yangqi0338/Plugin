@@ -3,6 +3,7 @@ package com.newzkl.platform.plugin.bi.domain.service.impl;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.DatasetEvidenceApi;
 import com.newzkl.platform.plugin.bi.domain.service.AdminStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BlockchainStatDomain;
@@ -57,11 +58,14 @@ class PlatformEvidenceStatDomainImplTest {
     @Mock
     private AdminStatDomain adminStatDomain;
 
+    @Mock
+    private DatasetEvidenceApi datasetEvidenceApi;
+
     private PlatformEvidenceStatDomainImpl domain;
 
     @BeforeEach
     void setUp() {
-        domain = new PlatformEvidenceStatDomainImpl(blockchainStatDomain, biStatSumDomain, adminStatDomain);
+        domain = new PlatformEvidenceStatDomainImpl(blockchainStatDomain, biStatSumDomain, adminStatDomain, datasetEvidenceApi);
     }
 
     @Test
@@ -205,6 +209,7 @@ class PlatformEvidenceStatDomainImplTest {
         AiTodayCallCountRes today = new AiTodayCallCountRes();
         today.setCallCount(66);
         when(adminStatDomain.todayCallCount(any())).thenReturn(today);
+        when(datasetEvidenceApi.latestBlockHeight()).thenReturn(888L);
 
         AiWorkbenchLandingRes res = domain.aiWorkbenchLanding();
 
@@ -214,9 +219,10 @@ class PlatformEvidenceStatDomainImplTest {
         assertEquals(100L, res.getEvidenceCount());
         // 今日 AI 生成 = AI 概览实时宽表当日 call_count
         assertEquals(66L, res.getTodayAiCount());
-        // 数据资产登记口径未定恒 null; 区块高度 BI 侧无数据源恒 null
-        assertNull(res.getDataAssetCount());
-        assertNull(res.getBlockHeight());
+        // 数据资产登记 = 数据集宽表 record_count 累计, 未打桩归 0
+        assertEquals(0L, res.getDataAssetCount());
+        // 区块高度 = 存证域端口直查最新高度
+        assertEquals(888L, res.getBlockHeight());
     }
 
     /**

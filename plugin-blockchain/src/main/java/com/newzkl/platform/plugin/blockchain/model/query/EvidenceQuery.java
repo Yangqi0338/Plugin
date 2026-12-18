@@ -41,6 +41,11 @@ public class EvidenceQuery extends BizPageQuery {
     private List<BizType> bizTypeList;
 
     /**
+     * 门店 id (eq 查询; BI 数据资源中心按门店过滤, 空不拼条件)
+     */
+    private Long storeId;
+
+    /**
      * 关键字 (summary 与 evidenceNo 双列 like or 模糊; 商品名称/订单号命中摘要, 上链编码命中存证编号)
      */
     private String keyword;

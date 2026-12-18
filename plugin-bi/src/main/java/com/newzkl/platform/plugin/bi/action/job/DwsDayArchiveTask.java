@@ -10,7 +10,7 @@ import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.ParticipantTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreDatasetDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelHomeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelTradeTrendDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreFlowDO;
@@ -86,7 +86,7 @@ public class DwsDayArchiveTask {
             SupplierEvidenceTypeDO.class,
             LearningVisitPvDO.class,
             LearningVisitUvDO.class,
-            ChannelDatasetDO.class,
+            StoreDatasetDO.class,
             StoreFlowDO.class
     );
 

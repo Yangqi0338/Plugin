@@ -82,4 +82,11 @@ public interface EvidenceRepository {
      * @return 是否更新成功
      */
     boolean update(EvidenceUpdate update);
+
+    /**
+     * 最新区块高度 (上链成功记录 block_height 最大值, 单次聚合 IO)
+     *
+     * @return 最新区块高度, 无成功存证返回 null
+     */
+    Long latestBlockHeight();
 }

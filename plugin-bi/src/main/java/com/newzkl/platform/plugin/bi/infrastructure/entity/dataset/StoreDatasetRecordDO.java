@@ -52,7 +52,7 @@ public class StoreDatasetRecordDO extends BIBaseDO {
     private String bizNo;
 
     /**
-     * 展示快照 (block_evidence.subject 原文 JSON, 明细页原样吐出)
+     * 展示快照 (block_evidence.subject 原文 JSON, 读侧解析为脱敏字段列表)
      */
     @ColumnType(value = MysqlTypeConstant.TEXT)
     private String snapshot;

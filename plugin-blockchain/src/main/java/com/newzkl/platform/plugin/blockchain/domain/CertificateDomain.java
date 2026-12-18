@@ -5,6 +5,7 @@ import com.newzkl.platform.plugin.blockchain.model.dto.CertificateDTO;
 import com.newzkl.platform.plugin.blockchain.model.enums.CertificateType;
 import com.newzkl.platform.plugin.blockchain.model.query.CertificateQuery;
 import com.newzkl.platform.plugin.blockchain.model.res.CertificateRes;
+import com.newzkl.platform.plugin.blockchain.model.res.CertificateStatusRes;
 
 import java.util.List;
 
@@ -34,6 +35,13 @@ public interface CertificateDomain {
      * @return 列表出参, 每种证书类型固定一条
      */
     List<CertificateRes> myList();
+
+    /**
+     * 证书办理进度状态 (三步依赖: 开通数字门店 → 数字门店持有权证书 → 数据资源持有权证书)
+     *
+     * @return 三个布尔状态, 未登录全 false
+     */
+    CertificateStatusRes status();
 
     /**
      * 证书分页 (管理后台; 非平台侧圈定登录人数据)

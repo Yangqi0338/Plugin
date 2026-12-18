@@ -9,14 +9,19 @@ import com.newzkl.platform.plugin.bi.application.support.BiCache;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.BiStatPushApi;
 import com.newzkl.platform.plugin.bi.domain.service.HomePageStrategyDomain;
 import com.newzkl.platform.plugin.bi.domain.service.PlatformEvidenceStatDomain;
+import com.newzkl.platform.plugin.bi.domain.service.WorkbenchStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.HomePageBlockConfigDTO;
 import com.newzkl.platform.plugin.bi.model.dto.HomePageRateConfigDTO;
 import com.newzkl.platform.plugin.bi.model.dto.HomePageStrategyDTO;
+import com.newzkl.platform.plugin.bi.model.dto.platform.WorkbenchStatConfigDTO;
 import com.newzkl.platform.plugin.bi.model.enums.HomePageTypeEnum;
+import com.newzkl.platform.plugin.bi.model.enums.WorkbenchStatTypeEnum;
 import com.newzkl.platform.plugin.bi.model.req.platform.HomePageConfigSaveReq;
+import com.newzkl.platform.plugin.bi.model.req.platform.WorkbenchStatConfigSaveReq;
 import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.HomePageConfigRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformHomePageRes;
+import com.newzkl.platform.plugin.bi.model.res.platform.WorkbenchStatConfigRes;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -40,6 +45,7 @@ public class PlatformEvidenceServiceImpl implements PlatformEvidenceService {
 
     private final PlatformEvidenceStatDomain platformEvidenceStatDomain;
     private final HomePageStrategyDomain homePageStrategyDomain;
+    private final WorkbenchStatDomain workbenchStatDomain;
     private final BiStatPushApi biStatPushApi;
 
     /** 数字底座首页(数据汇聚中心): 缓存只装真实聚合, 演示值叠加在缓存外层 */
@@ -52,6 +58,44 @@ public class PlatformEvidenceServiceImpl implements PlatformEvidenceService {
     @Override
     public AiWorkbenchLandingRes aiWorkbenchLanding() {
         return platformEvidenceStatDomain.aiWorkbenchLanding();
+    }
+
+    /** AI 工作台统计卡片: 真实聚合 + 演示值叠加, 无缓存(卡片少实时算) */
+    @Override
+    public AiWorkbenchLandingRes aiWorkbenchStat() {
+        return workbenchStatDomain.overlay(platformEvidenceStatDomain.aiWorkbenchLanding());
+    }
+
+    /** AI 工作台统计卡片演示配置查询: 真实值实时算, 展示值 = 真实(null 按 0) + 演示 */
+    @Override
+    public List<WorkbenchStatConfigRes> workbenchStatConfig() {
+        AiWorkbenchLandingRes real = platformEvidenceStatDomain.aiWorkbenchLanding();
+        List<WorkbenchStatConfigRes> result = new ArrayList<>(WorkbenchStatTypeEnum.values().length);
+        for (WorkbenchStatConfigDTO config : workbenchStatDomain.listWithDefault()) {
+            WorkbenchStatConfigRes item = new WorkbenchStatConfigRes();
+            item.setTypeCode(config.getTypeCode());
+            item.setLabel(config.getTypeCode().getLabel());
+            Long realValue = config.getTypeCode().getReader().apply(real);
+            item.setRealValue(realValue == null ? 0L : realValue);
+            item.setDemoValue(config.getDemoValue());
+            item.setDisplayValue(item.getRealValue()
+                    + (config.getDemoValue() == null ? 0L : config.getDemoValue()));
+            result.add(item);
+        }
+        return result;
+    }
+
+    /** AI 工作台统计卡片演示配置保存: 逐项 upsert, 保存即生效(读侧无缓存) */
+    @Override
+    public void saveWorkbenchStatConfig(WorkbenchStatConfigSaveReq req) {
+        List<WorkbenchStatConfigDTO> configs = req.getItems().stream().map(item -> {
+            WorkbenchStatConfigDTO config = new WorkbenchStatConfigDTO();
+            config.setTypeCode(item.getTypeCode());
+            config.setDemoValue(item.getDemoValue());
+            config.setSort(item.getTypeCode().ordinal());
+            return config;
+        }).toList();
+        workbenchStatDomain.saveConfigs(configs);
     }
 
     /** 知链数据展示策略配置查询: 块节奏 + 策略项(展示值实时算) + 确认率区间 */
