@@ -1,6 +1,8 @@
 package com.newzkl.platform.plugin.blockchain.action.aspect;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -42,6 +44,11 @@ public class ChainEvidenceAspect {
      * 出参类标注元数据缓存 (含负缓存)
      */
     private static final Map<Class<?>, Optional<EvidenceMeta>> META_CACHE = new ConcurrentHashMap<>();
+
+    /**
+     * 无标注类内嵌集合字段缓存 (含负缓存, 空列表即无内嵌集合或自身已标注)
+     */
+    private static final Map<Class<?>, List<Field>> NESTED_CACHE = new ConcurrentHashMap<>();
 
     /**
      * 知链存证领域端口
@@ -128,17 +135,46 @@ public class ChainEvidenceAspect {
 
     /**
      * 展开返回体元素, 与 {@link #flattenNodes} 展开顺序严格对齐
+     *
+     * <p>IPage/集合出参平铺; 单对象自身入列, 自身无标注时其内嵌集合元素一层展开追加</p>
      */
     private List<Object> flatten(Object data) {
         return switch (data) {
             case IPage<?> page -> new ArrayList<>(page.getRecords());
             case Collection<?> items -> new ArrayList<>(items);
-            default -> List.of(data);
+            default -> flattenNested(data);
         };
     }
 
     /**
+     * 单对象展开: 自身入列后按 {@link #nestedCollectionFields} 枚举内嵌集合, 逐字段追加非空元素
+     *
+     * <p>只展开一层 (元素不再递归); 与 {@link #flattenNodes} 依赖同一字段枚举保序配对</p>
+     *
+     * @param data 单对象出参
+     * @return 条目列表 (自身 + 内嵌集合元素)
+     */
+    private List<Object> flattenNested(Object data) {
+        List<Object> items = new ArrayList<>();
+        items.add(data);
+        for (Field field : nestedCollectionFields(data.getClass())) {
+            Object value;
+            try {
+                value = field.get(data);
+            } catch (IllegalAccessException e) {
+                throw new IllegalStateException("存证出参内嵌集合读取失败, class : " + data.getClass().getName(), e);
+            }
+            if (value instanceof Collection<?> elements) {
+                elements.stream().filter(Objects::nonNull).forEach(items::add);
+            }
+        }
+        return items;
+    }
+
+    /**
      * 展开 JSON 树节点, 与 {@link #flatten} 展开顺序严格对齐
+     *
+     * <p>单对象分支同样追加内嵌集合字段的序列化数组元素, 字段名与枚举顺序一致保配对</p>
      */
     private List<JsonNode> flattenNodes(JsonNode root, Object data) {
         List<JsonNode> nodes = new ArrayList<>();
@@ -150,9 +186,56 @@ public class ChainEvidenceAspect {
                 }
             }
             case Collection<?> items -> root.forEach(nodes::add);
-            default -> nodes.add(root);
+            default -> {
+                nodes.add(root);
+                for (Field field : nestedCollectionFields(data.getClass())) {
+                    JsonNode array = root.get(field.getName());
+                    if (array != null && array.isArray()) {
+                        array.forEach(node -> {
+                            if (node != null && !node.isNull()) {
+                                nodes.add(node);
+                            }
+                        });
+                    }
+                }
+            }
         }
         return nodes;
+    }
+
+    /**
+     * 枚举类内嵌集合字段 (沿父类链, 仅实例 Collection 类型字段, 反射可读写)
+     *
+     * <p>自身类已标注 {@link ChainBizNoField} 时返回空列表 (顶层条目优先, 防重复展开);
+     * 序列化侧不可见的字段 (@JsonIgnore / @JsonProperty WRITE_ONLY) 跳过, 保证与 JSON 树配对</p>
+     *
+     * @param clazz 出参类
+     * @return 有序字段列表, 无则空列表
+     */
+    private static List<Field> nestedCollectionFields(Class<?> clazz) {
+        return NESTED_CACHE.computeIfAbsent(clazz, key -> {
+            if (resolveMeta(key).isPresent()) {
+                return List.of();
+            }
+            List<Field> fields = new ArrayList<>();
+            for (Class<?> current = key; current != null && current != Object.class; current = current.getSuperclass()) {
+                for (Field field : current.getDeclaredFields()) {
+                    if (!Collection.class.isAssignableFrom(field.getType()) || Modifier.isStatic(field.getModifiers())) {
+                        continue;
+                    }
+                    JsonIgnore ignore = field.getAnnotation(JsonIgnore.class);
+                    JsonProperty property = field.getAnnotation(JsonProperty.class);
+                    boolean hidden = ignore != null
+                            || (property != null && property.access() == JsonProperty.Access.WRITE_ONLY);
+                    if (hidden) {
+                        continue;
+                    }
+                    field.setAccessible(true);
+                    fields.add(field);
+                }
+            }
+            return List.copyOf(fields);
+        });
     }
 
     /**

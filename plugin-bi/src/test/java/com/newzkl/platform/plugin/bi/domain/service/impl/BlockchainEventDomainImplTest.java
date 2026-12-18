@@ -6,10 +6,10 @@ import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
-import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.ChannelDatasetRecordDAO;
+import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.StoreDatasetRecordDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
-import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.ChannelDatasetRecordDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
 import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
@@ -88,7 +88,7 @@ class BlockchainEventDomainImplTest {
     private BiEventWriteDomain eventWriteDomain;
 
     @Mock
-    private ChannelDatasetRecordDAO datasetRecordDAO;
+    private StoreDatasetRecordDAO datasetRecordDAO;
 
     private BlockchainEventDomainImpl blockchainEventDomain;
 
@@ -200,7 +200,7 @@ class BlockchainEventDomainImplTest {
                 eq(EVIDENCE_ID), eq(BiEventType.EVIDENCE_ON_CHAIN), eq(OCCURRED_AT), eq(EVENT_ID + ":" + datasetRows.get(0).getDatasetType().getCode()));
 
         // 明细快照双行
-        verify(datasetRecordDAO, times(2)).insertIgnore(any(ChannelDatasetRecordDO.class));
+        verify(datasetRecordDAO, times(2)).insertIgnore(any(StoreDatasetRecordDO.class));
     }
 
     @Test

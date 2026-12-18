@@ -4,11 +4,11 @@ import cn.hutool.core.date.DateTime;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.ddd.infrastructure.mybatis.model.BizCountMap;
 import com.newzkl.platform.base.common.ddd.model.query.QuerySupport;
-import com.newzkl.platform.plugin.bi.domain.adapt.repository.ChannelDatasetRecordRepository;
+import com.newzkl.platform.plugin.bi.domain.adapt.repository.StoreDatasetRecordRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.TradeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.UvDO;
-import com.newzkl.platform.plugin.bi.model.dto.ChannelDatasetStatsDTO;
+import com.newzkl.platform.plugin.bi.model.dto.StoreDatasetStatsDTO;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeTrendRes;
@@ -52,7 +52,7 @@ class StoreStatDomainImplTest {
     private BiStatSumDomain statSumDomain;
 
     @Mock
-    private ChannelDatasetRecordRepository datasetRecordRepository;
+    private StoreDatasetRecordRepository datasetRecordRepository;
 
     private StoreStatDomainImpl domain;
 
@@ -167,7 +167,7 @@ class StoreStatDomainImplTest {
     @Test
     @DisplayName("门店上链统计: 透传数据集聚合口径, 核验通过率固定 100")
     void onchainSummary_mapsStatsAndFixedPassRate() {
-        ChannelDatasetStatsDTO stats = new ChannelDatasetStatsDTO();
+        StoreDatasetStatsDTO stats = new StoreDatasetStatsDTO();
         stats.setTradeNodes(3L);
         stats.setTrustedEvidence(5L);
         when(datasetRecordRepository.stats(USER_ID, STORE_ID)).thenReturn(stats);
@@ -182,7 +182,7 @@ class StoreStatDomainImplTest {
     @Test
     @DisplayName("门店上链统计: storeId 不传透传 null (全部门店汇总)")
     void onchainSummary_nullStoreId_passesThrough() {
-        ChannelDatasetStatsDTO stats = new ChannelDatasetStatsDTO();
+        StoreDatasetStatsDTO stats = new StoreDatasetStatsDTO();
         stats.setTradeNodes(7L);
         stats.setTrustedEvidence(9L);
         when(datasetRecordRepository.stats(USER_ID, null)).thenReturn(stats);
@@ -231,7 +231,7 @@ class StoreStatDomainImplTest {
             }
             return flowSumRows((String) filters.get("flow_type"));
         });
-        ChannelDatasetStatsDTO onchain = new ChannelDatasetStatsDTO();
+        StoreDatasetStatsDTO onchain = new StoreDatasetStatsDTO();
         onchain.setTradeNodes(30L);
         onchain.setTrustedEvidence(50L);
         when(datasetRecordRepository.stats(USER_ID, STORE_ID)).thenReturn(onchain);
