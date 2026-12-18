@@ -9,7 +9,10 @@ import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
 import com.newzkl.platform.plugin.bi.domain.service.DatasetStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
-import com.newzkl.platform.plugin.bi.model.query.StoreDatasetQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetOverviewQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetRecordPageQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetStoreQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetTrendQuery;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetDynamicRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetRecordRes;
@@ -28,34 +31,32 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class StoreDatasetServiceImpl implements StoreDatasetService {
-
     private final DatasetStatDomain datasetStatDomain;
-
     /**
      * 门店上下文出站端口: storeId 传值时校验名下归属
      */
     private final StoreContextApi storeContextApi;
 
     @Override
-    public List<DatasetSummaryRes> summary(StoreDatasetQuery query) {
+    public List<DatasetSummaryRes> summary(DatasetStoreQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         return datasetStatDomain.summary(accountId, validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
-    public List<DatasetTrendRes> trend(StoreDatasetQuery query) {
+    public List<DatasetTrendRes> trend(DatasetTrendQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         return datasetStatDomain.trend(accountId, query.getDays(), validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
-    public DatasetOverviewRes detailOverview(StoreDatasetQuery query) {
+    public DatasetOverviewRes detailOverview(DatasetOverviewQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         return datasetStatDomain.overview(accountId, query.getDatasetType(), validatedStoreId(accountId, query.getStoreId()));
     }
 
     @Override
-    public Page<DatasetRecordRes> detailPage(StoreDatasetQuery query) {
+    public Page<DatasetRecordRes> detailPage(DatasetRecordPageQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         long pageNum = query.getPageNum() == null || query.getPageNum() < 1 ? 1 : query.getPageNum();
         long pageSize = query.getPageSize() == null || query.getPageSize() < 1 ? 10 : query.getPageSize();
@@ -63,7 +64,7 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
     }
 
     @Override
-    public List<DatasetDynamicRes> dynamic(StoreDatasetQuery query) {
+    public List<DatasetDynamicRes> dynamic(DatasetStoreQuery query) {
         Long accountId = SecurityUtils.getAccountId();
         return datasetStatDomain.dynamic(accountId, validatedStoreId(accountId, query.getStoreId()));
     }

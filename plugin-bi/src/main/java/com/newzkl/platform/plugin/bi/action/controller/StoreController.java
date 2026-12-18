@@ -6,7 +6,10 @@ import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
 import com.newzkl.platform.plugin.bi.application.service.StoreService;
-import com.newzkl.platform.plugin.bi.model.query.StoreDatasetQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetOverviewQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetRecordPageQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetStoreQuery;
+import com.newzkl.platform.plugin.bi.model.query.DatasetTrendQuery;
 import com.newzkl.platform.plugin.bi.model.req.store.StoreHomeReq;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetDynamicRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetOverviewRes;
@@ -82,8 +85,8 @@ public class StoreController {
      * 数据资源中心概要
      */
     @PostMapping("/dataset/summary")
-    public PlatformResult<List<DatasetSummaryRes>> datasetSummary(@RequestBody(required = false) StoreDatasetQuery query) {
-        return PlatformResult.success(storeDatasetService.summary(orEmptyDatasetQuery(query)));
+    public PlatformResult<List<DatasetSummaryRes>> datasetSummary(@RequestBody(required = false) DatasetStoreQuery query) {
+        return PlatformResult.success(storeDatasetService.summary(orEmptyDatasetStoreQuery(query)));
     }
 
     /**
@@ -91,7 +94,7 @@ public class StoreController {
      *
      */
     @PostMapping("/dataset/trend")
-    public PlatformResult<List<DatasetTrendRes>> datasetTrend(@RequestBody StoreDatasetQuery query) {
+    public PlatformResult<List<DatasetTrendRes>> datasetTrend(@RequestBody DatasetTrendQuery query) {
         return PlatformResult.success(storeDatasetService.trend(query));
     }
 
@@ -99,15 +102,15 @@ public class StoreController {
      * 最新数据动态 (最新批次增量最多的前 3 个数据集)
      */
     @PostMapping("/dataset/dynamic")
-    public PlatformResult<List<DatasetDynamicRes>> datasetDynamic(@RequestBody(required = false) StoreDatasetQuery query) {
-        return PlatformResult.success(storeDatasetService.dynamic(orEmptyDatasetQuery(query)));
+    public PlatformResult<List<DatasetDynamicRes>> datasetDynamic(@RequestBody(required = false) DatasetStoreQuery query) {
+        return PlatformResult.success(storeDatasetService.dynamic(orEmptyDatasetStoreQuery(query)));
     }
 
     /**
      * 数据集明细页概览
      */
     @PostMapping("/dataset/detail/overview")
-    public PlatformResult<DatasetOverviewRes> datasetDetailOverview(@RequestBody StoreDatasetQuery query) {
+    public PlatformResult<DatasetOverviewRes> datasetDetailOverview(@RequestBody DatasetOverviewQuery query) {
         return PlatformResult.success(storeDatasetService.detailOverview(query));
     }
 
@@ -115,14 +118,14 @@ public class StoreController {
      * 数据集行级明细分页
      */
     @PostMapping("/dataset/detail/page")
-    public PlatformResult<Page<DatasetRecordRes>> datasetDetailPage(@RequestBody StoreDatasetQuery query) {
+    public PlatformResult<Page<DatasetRecordRes>> datasetDetailPage(@RequestBody DatasetRecordPageQuery query) {
         return PlatformResult.success(storeDatasetService.detailPage(query));
     }
 
     /**
-     * dataset summary 入参可空兜底 (前端不传筛选时按渠道商全量口径)
+     * dataset summary/dynamic 入参可空兜底 (前端不传筛选时按渠道商全量口径)
      */
-    private StoreDatasetQuery orEmptyDatasetQuery(StoreDatasetQuery query) {
-        return query == null ? new StoreDatasetQuery() : query;
+    private DatasetStoreQuery orEmptyDatasetStoreQuery(DatasetStoreQuery query) {
+        return query == null ? new DatasetStoreQuery() : query;
     }
 }
