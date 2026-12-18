@@ -9,6 +9,7 @@ import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
 import com.newzkl.platform.plugin.bi.domain.adapt.repository.DatasetDynamicRepository;
 import com.newzkl.platform.plugin.bi.domain.service.BiStatSumDomain;
 import com.newzkl.platform.plugin.bi.domain.service.DatasetStatDomain;
+import com.newzkl.platform.plugin.bi.domain.support.DatasetEvidenceCardAssembler;
 import com.newzkl.platform.plugin.bi.domain.support.DatasetFieldAssembler;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.StoreDatasetDO;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
@@ -137,6 +138,11 @@ public class DatasetStatDomainImpl implements DatasetStatDomain {
         res.setTotal(sumRecordCount(accountId, datasetType, storeId, null, null));
         res.setMonthNew(sumRecordCount(accountId, datasetType, storeId,
                 today.withDayOfMonth(1).atStartOfDay(), today.atTime(23, 59, 59)));
+        // 可信存证记录卡片为门店级口径, 未确定门店(渠道商全量视角)出 null 前端隐藏
+        if (storeId != null) {
+            res.setEvidence(DatasetEvidenceCardAssembler.assemble(datasetType, storeId,
+                    storeNameMap(accountId).get(storeId), today));
+        }
         return res;
     }
 
