@@ -10,6 +10,7 @@ import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.action.stream.StoreStatSseRegistry;
 import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
 import com.newzkl.platform.plugin.bi.application.service.StoreService;
+import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
 import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.DatasetOverviewQuery;
@@ -108,20 +109,23 @@ public class StoreController {
      * 订阅门店经营数据流推送 (SSE)
      *
      * <p>数字门店端「经营数据流」主标块实时订阅: 管理端累加任务抽中 dataflow 类指标后广播触发信号,
-     * 各实例对本实例有连接的门店重聚合(真实+演示)按店推全量帧; 连上先推首帧当前快照</p>
+     * 各实例对本实例有连接的门店重聚合(真实+演示)按店推全量帧; 连上先推首帧当前快照;
+     * 门店归属 fail-closed 校验与 HTTP 路径同源(StoreService#resolveStore), 非名下门店拒绝订阅</p>
      *
-     * @param storeId 门店ID
+     * @param storeId 门店ID, 可空(单店账号默认直取唯一门店, 多店账号必传)
      * @return SSE 连接
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter stream(@RequestParam Long storeId) {
+    public SseEmitter stream(@RequestParam(required = false) Long storeId) {
         Long accountId = SecurityUtils.getAccountId();
         ThrowsException.isNull(accountId, BaseErrorCode.USER_NOT_LOGIN, "请先登录");
-        SseEmitter emitter = storeStatSseRegistry.register(storeId, accountId);
+        StoreBrief store = biAppService.resolveStore(accountId, storeId);
+        ThrowsException.isNull(store, BaseErrorCode.NODATA, "门店不存在或无权限订阅");
+        SseEmitter emitter = storeStatSseRegistry.register(store.getStoreId(), accountId);
         // 连接建立先推一帧当前快照(直连领域出站口不经缓存, 保证首帧含最新演示累加); 首帧失败不断连
         // 口径对齐决策 3: 选中门店叠演示值, 非选中门店推纯真实帧
-        StoreDataflowRes frame = storeStatDomain.dataflow(accountId, storeId);
-        if (frame != null && storeDisplayDomain.isSelectedStore(storeId)) {
+        StoreDataflowRes frame = storeStatDomain.dataflow(accountId, store.getStoreId());
+        if (frame != null && storeDisplayDomain.isSelectedStore(store.getStoreId())) {
             frame = storeDisplayDomain.overlayDataflow(frame);
         }
         if (frame != null) {

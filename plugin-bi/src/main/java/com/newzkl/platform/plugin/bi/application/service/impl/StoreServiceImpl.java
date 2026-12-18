@@ -93,27 +93,41 @@ public class StoreServiceImpl implements StoreService {
                 () -> storeStatDomain.dataflow(accountId, store.getStoreId()));
     }
 
+    /**
+     * 门店上下文解析(fail-closed), HTTP 查询与 SSE 订阅共用的同一解析权威
+     */
+    @Override
+    public StoreBrief resolveStore(Long accountId, Long storeId) {
+        return resolveStoreContext(accountId, storeId);
+    }
+
     // ==================== 私有 ====================
 
-    /**
-     * 门店上下文解析(fail-closed)
-     *
-     * <p>账号缺失/名下无门店/多店未传 storeId/storeId 非名下门店均返回 null, 上层返回空壳不出数字</p>
-     *
-     * @return 解析成功的门店概要, 解析失败返回 null
-     */
     private StoreBrief resolveStore(StoreHomeReq req) {
         Long accountId = SecurityUtils.getAccountId();
         if (accountId == null) {
             log.warn("[BI][store] 缺少登录账号, fail-closed");
             return null;
         }
+        return resolveStoreContext(accountId, req == null ? null : req.getStoreId());
+    }
+
+    /**
+     * 门店上下文解析(fail-closed)
+     *
+     * <p>账号缺失由调用方兜底/名下无门店/多店未传 storeId/storeId 非名下门店均返回 null,
+     * 上层返回空壳不出数字或拒绝订阅</p>
+     *
+     * @param accountId 渠道商账号ID
+     * @param reqStoreId 门店ID, 可空
+     * @return 解析成功的门店概要, 解析失败返回 null
+     */
+    private StoreBrief resolveStoreContext(Long accountId, Long reqStoreId) {
         List<StoreBrief> stores = storeContextApi.listByChannel(accountId);
         if (CollUtil.isEmpty(stores)) {
             log.warn("[BI][store] 渠道商名下无门店, fail-closed: accountId={}", accountId);
             return null;
         }
-        Long reqStoreId = req == null ? null : req.getStoreId();
         if (reqStoreId == null) {
             if (stores.size() == 1) {
                 // 单店默认直取

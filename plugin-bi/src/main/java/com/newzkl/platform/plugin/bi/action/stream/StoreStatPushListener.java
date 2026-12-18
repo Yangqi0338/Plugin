@@ -83,7 +83,9 @@ public class StoreStatPushListener {
                 BiCache.evict(accountIds.stream()
                         .map(id -> RedisEnum.Key.BI_STORE_DATAFLOW.getCode(id, storeId))
                         .toArray(String[]::new));
-                // 重聚合直接走领域出站口不经缓存; 上链 2 项按连接账号隔离, 同店多账号任取其一(门店归属单渠道)
+                // 重聚合直接走领域出站口不经缓存; 上链 2 项按连接账号隔离, 同店多账号任取其一:
+                // 连接注册前已经 /bi/store/stream 的门店归属 fail-closed 校验(StoreService#resolveStore),
+                // 同店连接账号必然同渠道, 任取其一聚合即为该店口径
                 Long accountId = accountIds.iterator().next();
                 StoreDataflowRes frame = storeDisplayDomain.overlayDataflow(
                         storeStatDomain.dataflow(accountId, storeId));
