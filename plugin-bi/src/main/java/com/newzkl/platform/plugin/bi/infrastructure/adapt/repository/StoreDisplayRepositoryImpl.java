@@ -53,7 +53,9 @@ public class StoreDisplayRepositoryImpl implements StoreDisplayRepository {
 
     @Override
     public List<StoreDisplayStrategyDTO> listStrategies() {
-        List<BiStoreDisplayStrategyDO> list = strategyDAO.selectList(strategyDAO.getLw());
+        // 排序在实现侧显式声明(接口契约), 与 DAO getLw 内置排序一致, 重复 ORDER BY 同列语义无害
+        List<BiStoreDisplayStrategyDO> list = strategyDAO.selectList(
+                strategyDAO.getLw().orderByAsc(BiStoreDisplayStrategyDO::getSort));
         return TransferUtils.transfers(list, this::toStrategyDTO);
     }
 
