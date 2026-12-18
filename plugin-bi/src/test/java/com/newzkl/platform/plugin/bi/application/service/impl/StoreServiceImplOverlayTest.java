@@ -7,6 +7,7 @@ import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
 import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
+import com.newzkl.platform.plugin.bi.model.dto.StoreDisplayStoreDTO;
 import com.newzkl.platform.plugin.bi.model.req.store.StoreHomeReq;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
@@ -48,6 +49,7 @@ class StoreServiceImplOverlayTest {
 
     private static final Long ACCOUNT_ID = 7L;
     private static final Long STORE_A = 66L;
+    private static final Long STORE_B = 67L;
 
     @Mock
     private StoreStatDomain storeStatDomain;
@@ -67,6 +69,10 @@ class StoreServiceImplOverlayTest {
 
     private static StoreBrief brief(Long storeId) {
         return StoreBrief.builder().storeId(storeId).storeName("门店" + storeId).build();
+    }
+
+    private static StoreDisplayStoreDTO selectedStore(Long storeId) {
+        return StoreDisplayStoreDTO.builder().storeId(storeId).storeName("选中门店" + storeId).build();
     }
 
     @SuppressWarnings("unchecked")
@@ -209,24 +215,50 @@ class StoreServiceImplOverlayTest {
             StoreOnchainSummaryRes res = storeService.onchainSummary(req);
 
             assertSame(real, res);
+            // 传了 storeId 维持选中门店判定现状(裁定 B)
+            verify(storeDisplayDomain).isSelectedStore(STORE_A);
             verify(storeDisplayDomain, never()).overlayOnchain(any());
         }
     }
 
     @Test
-    @DisplayName("上链统计未传门店(渠道商全量汇总): 不叠加")
-    void shouldNotOverlayOnchainWhenStoreIdAbsent() {
-        StoreHomeReq req = new StoreHomeReq();
+    @DisplayName("上链统计未传门店(全量口径)名下含选中门店: 叠加同一份演示值")
+    void shouldOverlayOnchainWhenChannelOwnsSelectedStore() {
+        when(storeContextApi.listByChannel(ACCOUNT_ID)).thenReturn(List.of(brief(STORE_A), brief(STORE_B)));
+        when(storeDisplayDomain.listSelectedStores()).thenReturn(List.of(selectedStore(STORE_B)));
+        StoreOnchainSummaryRes real = new StoreOnchainSummaryRes();
+        when(storeStatDomain.onchainSummary(ACCOUNT_ID, null)).thenReturn(real);
+        StoreOnchainSummaryRes overlaid = StoreOnchainSummaryRes.empty();
+        when(storeDisplayDomain.overlayOnchain(real)).thenReturn(overlaid);
+
+        try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
+            security.when(SecurityUtils::getAccountId).thenReturn(ACCOUNT_ID);
+
+            StoreOnchainSummaryRes res = storeService.onchainSummary(new StoreHomeReq());
+
+            assertNotSame(real, res);
+            verify(storeDisplayDomain).overlayOnchain(real);
+            // 全量分支不经过选中门店单店判定
+            verify(storeDisplayDomain, never()).isSelectedStore(any());
+        }
+    }
+
+    @Test
+    @DisplayName("上链统计未传门店(全量口径)名下不含选中门店: 原值返回, 不触发叠加")
+    void shouldNotOverlayOnchainWhenChannelOwnsNoSelectedStore() {
+        when(storeContextApi.listByChannel(ACCOUNT_ID)).thenReturn(List.of(brief(STORE_A)));
+        when(storeDisplayDomain.listSelectedStores()).thenReturn(List.of(selectedStore(99L)));
         StoreOnchainSummaryRes real = new StoreOnchainSummaryRes();
         when(storeStatDomain.onchainSummary(ACCOUNT_ID, null)).thenReturn(real);
 
         try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getAccountId).thenReturn(ACCOUNT_ID);
 
-            StoreOnchainSummaryRes res = storeService.onchainSummary(req);
+            StoreOnchainSummaryRes res = storeService.onchainSummary(new StoreHomeReq());
 
             assertSame(real, res);
             verify(storeDisplayDomain, never()).overlayOnchain(any());
+            verify(storeDisplayDomain, never()).isSelectedStore(any());
         }
     }
 }

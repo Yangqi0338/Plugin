@@ -10,7 +10,6 @@ import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
 import com.newzkl.platform.plugin.bi.domain.service.DatasetStatDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
-import com.newzkl.platform.plugin.bi.model.dto.StoreDisplayStoreDTO;
 import com.newzkl.platform.plugin.bi.model.query.DatasetOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetRecordPageQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetStoreQuery;
@@ -25,9 +24,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * 门店数据集应用服务实现: 登录渠道商注入 + 门店归属校验(fail-closed)
@@ -118,17 +114,7 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
         if (storeId != null) {
             return storeDisplayDomain.isSelectedStore(storeId);
         }
-        List<StoreBrief> owned = storeContextApi.listByChannel(accountId);
-        if (CollUtil.isEmpty(owned)) {
-            return false;
-        }
-        Set<Long> ownedIds = owned.stream()
-                .map(StoreBrief::getStoreId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        return storeDisplayDomain.listSelectedStores().stream()
-                .map(StoreDisplayStoreDTO::getStoreId)
-                .filter(Objects::nonNull)
-                .anyMatch(ownedIds::contains);
+        return StoreOverlaySupport.ownedIntersectsSelected(
+                storeContextApi.listByChannel(accountId), storeDisplayDomain.listSelectedStores());
     }
 }

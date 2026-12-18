@@ -84,7 +84,7 @@ public class StoreServiceImpl implements StoreService {
             log.warn("[BI][store] 门店ID不属于当前渠道商, fail-closed: accountId={}, storeId={}", accountId, storeId);
             return StoreOnchainSummaryRes.empty();
         }
-        return overlayOnchainIfSelected(storeId, storeStatDomain.onchainSummary(accountId, storeId));
+        return overlayOnchainIfSelected(accountId, storeId, storeStatDomain.onchainSummary(accountId, storeId));
     }
 
     /**
@@ -163,19 +163,25 @@ public class StoreServiceImpl implements StoreService {
     }
 
     /**
-     * 上链统计按选中门店叠加演示值
+     * 上链统计按口径叠加演示值
      *
-     * <p>交易节点/可信存证与数据流卡片同源叠加(同一份演示配置); 未传门店(渠道商全量汇总口径)不叠加,
+     * <p>交易节点/可信存证与数据流卡片同源叠加(同一份演示配置); 指定门店按选中门店判定,
+     * 全量口径(未传门店)按名下门店与选中门店交集非空判定, 与 dataset summary 全量分支同款(裁定 B);
      * 选中判定与 SSE 首帧同源(决策 1/3)</p>
      *
-     * @param storeId 门店ID, 可空
-     * @param real    真实上链统计出参
+     * @param accountId 渠道商账号ID
+     * @param storeId   门店ID, 可空
+     * @param real      真实上链统计出参
      * @return 展示出参
      */
-    private StoreOnchainSummaryRes overlayOnchainIfSelected(Long storeId, StoreOnchainSummaryRes real) {
-        if (real != null && storeDisplayDomain.isSelectedStore(storeId)) {
-            return storeDisplayDomain.overlayOnchain(real);
+    private StoreOnchainSummaryRes overlayOnchainIfSelected(Long accountId, Long storeId, StoreOnchainSummaryRes real) {
+        if (real == null) {
+            return null;
         }
-        return real;
+        boolean overlay = storeId != null
+                ? storeDisplayDomain.isSelectedStore(storeId)
+                : StoreOverlaySupport.ownedIntersectsSelected(
+                        storeContextApi.listByChannel(accountId), storeDisplayDomain.listSelectedStores());
+        return overlay ? storeDisplayDomain.overlayOnchain(real) : real;
     }
 }
