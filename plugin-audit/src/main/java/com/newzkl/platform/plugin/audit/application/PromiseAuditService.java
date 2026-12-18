@@ -7,7 +7,7 @@ import com.newzkl.platform.plugin.audit.model.res.PromisePendingRes;
  * 保证金审核应用服务
  *
  * <p>保证金审核写端点的编排入口: 串联本域 {@code PromiseFlowDomain} (流水单 + finance 充值)
- * 与 biz-account {@code SupplierClientDomain} (供应商主数据回写), 全链在应用服务层编排。
+ * 与 biz-account {@code IdentityService} (供应商主数据回写), 全链在应用服务层编排。
  * 建单/审核态守卫在 {@code PromiseFlowDomain} 内 (仅待审核单可通过/拒绝), 越态抛错即不会
  * 触达供应商主数据回写</p>
  *

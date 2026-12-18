@@ -14,10 +14,12 @@ import com.newzkl.platform.plugin.bi.model.enums.BiStatRange;
 import com.newzkl.platform.plugin.bi.model.enums.BiParticipantType;
 import com.newzkl.platform.plugin.bi.model.query.AiOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.res.admin.AiOverviewRes;
+import com.newzkl.platform.plugin.bi.model.res.admin.AiTodayCallCountRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.BlockchainOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceDataStatRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.EvidenceTypeItemRes;
 import com.newzkl.platform.plugin.bi.model.res.admin.VerifyQueryStatRes;
+import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformEvidenceRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformHomePageRes;
 import lombok.RequiredArgsConstructor;
@@ -118,6 +120,20 @@ public class PlatformEvidenceStatDomainImpl implements PlatformEvidenceStatDomai
         return res;
     }
 
+    /** AI 工作台落地页统计: 三卡片指标直取宽表/存证总览, 非登录开放, 不按主体过滤 */
+    @Override
+    public AiWorkbenchLandingRes aiWorkbenchLanding() {
+        AiWorkbenchLandingRes res = new AiWorkbenchLandingRes();
+        res.setSupplierCount(supplierCount());
+        res.setEvidenceCount(evidenceCount());
+        res.setTodayAiCount(todayAiCount());
+        // TODO 数据资产登记: 口径未标注, 数据源待业务口径定稿后接入, 先恒为 null
+        res.setDataAssetCount(null);
+        // TODO 区块高度: BI 侧无数据源 (block_height 在 plugin-blockchain block_evidence), 接源前恒为 null
+        res.setBlockHeight(null);
+        return res;
+    }
+
     /**
      * 两值可空求和
      *
@@ -160,6 +176,41 @@ public class PlatformEvidenceStatDomainImpl implements PlatformEvidenceStatDomai
         ParticipantTypeDO participant = countMap == null ? null : CollUtil.getFirst(countMap.toList(ParticipantTypeDO.class));
         return participant == null || participant.getParticipantCount() == null ? 0L : participant.getParticipantCount();
     }
+
+    /**
+     * 入驻供应商数(BI 主体宽表供应商主体累计)
+     *
+     * @return 供应商主体数, 无数据返回 0
+     */
+    private long supplierCount() {
+        QuerySupport query = new QuerySupport();
+        query.addSumField("participant_count");
+        Map<String, Object> dimFilters = Map.of("participant_type", BiParticipantType.SUPPLIER.getCode());
+        BizCountMap countMap = biStatSumDomain.sum(ParticipantTypeDO.class, dimFilters, BiStatRange.TOTAL, query);
+        ParticipantTypeDO participant = countMap == null ? null : CollUtil.getFirst(countMap.toList(ParticipantTypeDO.class));
+        return participant == null || participant.getParticipantCount() == null ? 0L : participant.getParticipantCount();
+    }
+
+    /**
+     * 链上存证数(成功存证事件条数, 存证总览累计)
+     *
+     * @return 存证条数, 无数据返回 0
+     */
+    private long evidenceCount() {
+        BlockchainOverviewRes overview = blockchainStatDomain.overview();
+        return overview == null || overview.getTotalEvidenceCount() == null ? 0L : overview.getTotalEvidenceCount();
+    }
+
+    /**
+     * 今日 AI 生成次数(BI AI 概览宽表当日调用合计)
+     *
+     * @return 当日调用次数, 无数据返回 0
+     */
+    private long todayAiCount() {
+        AiTodayCallCountRes today = adminStatDomain.todayCallCount(new AiOverviewQuery());
+        return today == null || today.getCallCount() == null ? 0L : today.getCallCount();
+    }
+
 
     /**
      * 会员与消费数(BI 概览宽表累计)

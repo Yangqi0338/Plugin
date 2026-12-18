@@ -46,6 +46,7 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
             return List.of();
         }
         String summary = StrUtil.format("交易单 {} 已发货", order.getOrderNo());
+        String subject = buildSubject(order);
         // 业务发生时间: 负载 occurredAt 优先, 缺失回查单据发货时间
         LocalDateTime bizTime = payload.getLocalDateTime("occurredAt", null) != null
                 ? payload.getLocalDateTime("occurredAt", null) : order.getDeliveredTime();
@@ -59,11 +60,27 @@ public class OrderDeliverNodeHandler extends AbstractEvidenceNodeHandler {
 
             BlockEvidenceDTO record = newRecord(role, accountId, summary);
             record.setBizGroupNo(order.getOrderNo());
+            // 门店维度进存证, 上链成功事件透传 BI 做门店级统计
+            record.setStoreId(order.getStoreId());
+            record.setSubject(subject);
             record.setBizTime(bizTime);
             records.add(record);
         }
 
         return records;
+    }
+
+    /**
+     * 构建展示主体快照 (订单结构化字段, 组装时点定格, 供前端自解析)
+     *
+     * @param order 交易单
+     * @return 快照 JSON: orderNo; 订单号缺失返回 null
+     */
+    private String buildSubject(OrderRes order) {
+        if (StrUtil.isBlank(order.getOrderNo())) {
+            return null;
+        }
+        return new JSONObject().set("orderNo", order.getOrderNo()).toString();
     }
 
     /**

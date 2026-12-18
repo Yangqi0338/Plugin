@@ -21,7 +21,16 @@ public enum BiClientEventType {
     VIDEO_PAUSE(CacheStrategy.REDIS),
 
     /** 视频退出/结束: Redis 缓冲 */
-    VIDEO_EXIT(CacheStrategy.REDIS);
+    VIDEO_EXIT(CacheStrategy.REDIS),
+
+    /** 页面曝光(来源页 pv): 直写 DWS 宽表 */
+    PAGE_EXPOSE(CacheStrategy.DWS),
+
+    /** 页面浏览(落地页 pv): 直写 DWS 宽表 */
+    PAGE_VIEW(CacheStrategy.DWS),
+
+    /** 访客进入门店(去重 uv): 直写 DWS 宽表 */
+    STORE_VISIT(CacheStrategy.DWS);
 
     /**
      * 中间层缓存策略

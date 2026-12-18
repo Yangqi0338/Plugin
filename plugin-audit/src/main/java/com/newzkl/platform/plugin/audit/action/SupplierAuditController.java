@@ -2,7 +2,7 @@ package com.newzkl.platform.plugin.audit.action;
 
 import cn.hutool.core.collection.CollUtil;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.newzkl.platform.base.biz.account.domain.service.SupplierClientDomain;
+import com.newzkl.platform.base.biz.account.domain.policy.AbsIdentityPolicySupport;
 import com.newzkl.platform.base.biz.account.model.req.SupplierQuery;
 import com.newzkl.platform.base.biz.account.model.res.SupplierAuditRes;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
@@ -24,10 +24,7 @@ import java.util.List;
 /**
  * 供应商审核控制器
  *
- * <p>供应商审核内联模式: 审核状态直接落 supplier 主数据, 无审批流引擎、无快照、无 MQ 回调。
- * 提交/列表/详情/通过/拒绝五端点统一在 plugin-audit, 直接调用 biz-account 的
- * {@link SupplierClientDomain} 读写主数据; 审核通过的后置动作 (保证金待缴单) 属跨域编排,
- * 委托 {@link PromiseAuditService} 统一执行。</p>
+ * <p>审核入口通过供应商身份策略读写供应商主数据，审核通过后由 {@link PromiseAuditService} 预建保证金待缴单</p>
  *
  * @author KC
  */
@@ -37,7 +34,6 @@ import java.util.List;
 @RequiredArgsConstructor
 public class SupplierAuditController {
 
-    private final SupplierClientDomain supplierClientDomain;
     private final PromiseAuditService promiseAuditService;
 
     /**
@@ -50,7 +46,8 @@ public class SupplierAuditController {
     @PostMapping("/submit")
     public PlatformResult<Long> submit(@Validated @RequestBody SupplierAuditSubmitCommand command) {
         Long accountId = SecurityUtils.getAccountId();
-        supplierClientDomain.supplierSubmitAudit(accountId, command.companyInfo());
+        AbsIdentityPolicySupport.getPolicy(AccountEnum.Identity.SUPPLIER)
+                .submitAudit(accountId, command.companyInfo());
         return PlatformResult.success(accountId);
     }
 
@@ -80,7 +77,8 @@ public class SupplierAuditController {
      */
     @PostMapping("/refuse")
     public PlatformResult<String> refuse(@Validated @RequestBody SupplierAuditRefuseCommand command) {
-        supplierClientDomain.auditFail(command.accountId(), command.reason());
+        AbsIdentityPolicySupport.getPolicy(AccountEnum.Identity.SUPPLIER)
+                .auditFail(command.accountId(), command.reason());
         return PlatformResult.success();
     }
 
@@ -107,7 +105,8 @@ public class SupplierAuditController {
             }
             supplierQuery.setStateList(stateList);
         }
-        return PlatformResult.success(supplierClientDomain.supplierAuditPage(supplierQuery));
+        return PlatformResult.success(AbsIdentityPolicySupport.getPolicy(AccountEnum.Identity.SUPPLIER)
+                .auditPage(supplierQuery));
     }
 
     /**
@@ -120,6 +119,7 @@ public class SupplierAuditController {
      */
     @GetMapping("/detail")
     public PlatformResult<SupplierAuditRes> detail(@RequestParam("supplierId") Long supplierId) {
-        return PlatformResult.success(supplierClientDomain.supplierAuditDetail(supplierId));
+        return PlatformResult.success(AbsIdentityPolicySupport.getPolicy(AccountEnum.Identity.SUPPLIER)
+                .auditDetail(supplierId));
     }
 }

@@ -249,6 +249,9 @@ public class ChainEvidenceAspect {
                 .chainTxHash(record.getChainTxHash())
                 .evidenceNo(record.getEvidenceNo())
                 .evidenceState(record.getEvidenceState())
+                .evidenceTime(record.getEvidenceTime())
+                .blockHeight(record.getBlockHeight())
+                .chainName(record.getChainName())
                 .bizTypeDesc(record.getBizTypeDesc())
                 .build();
         node.set("chain", objectMapper.valueToTree(chain));

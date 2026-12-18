@@ -44,17 +44,24 @@ class ConfigSupplierRepositoryImplTest {
     }
 
     @Test
-    @DisplayName("六场景全开的存量 JSON 解析回拷后六场景全开")
-    void querySupplierConfigParseAllSixScenes() {
+    @DisplayName("全场景全开的存量 JSON 解析回拷后全场景全开")
+    void querySupplierConfigParseAllScenes() {
         when(configSupplierDAO.getLw(any())).thenReturn(null);
         when(configSupplierDAO.selectOne(any())).thenReturn(doOf(
                 "{\"spuAudit\":true,\"orderPay\":true,\"logisticsDelivery\":true,"
-                        + "\"logisticsSigned\":true,\"orderReceive\":true,\"orderSettle\":true}"));
+                        + "\"logisticsSigned\":true,\"orderReceive\":true,\"orderSettle\":true,"
+                        + "\"certIssue\":true,\"goodsDistribution\":true,\"goodsModify\":true,"
+                        + "\"channelSettle\":true}"));
 
         BlockchainConfigVO configVO = configSupplierRepository.querySupplierConfig(1L);
 
         for (BizType type : BizType.values()) {
-            assertTrue(configVO.sceneOn(type), type + " 应为开");
+            if (configVO.controlled(type)) {
+                assertTrue(configVO.sceneOn(type), type + " 应为开");
+            } else {
+                // 数据集免费存证场景不受配置管控, 恒放行不扣费
+                assertFalse(configVO.sceneOn(type), type + " 不受管控应为关");
+            }
         }
     }
 
@@ -71,5 +78,9 @@ class ConfigSupplierRepositoryImplTest {
         assertFalse(configVO.sceneOn(BizType.LOGISTICS_SIGNED));
         assertFalse(configVO.sceneOn(BizType.ORDER_RECEIVE));
         assertFalse(configVO.sceneOn(BizType.ORDER_SETTLE));
+        assertFalse(configVO.sceneOn(BizType.CERTIFICATE_ISSUE));
+        assertFalse(configVO.sceneOn(BizType.GOODS_DISTRIBUTION));
+        assertFalse(configVO.sceneOn(BizType.GOODS_MODIFY));
+        assertFalse(configVO.sceneOn(BizType.CHANNEL_SETTLE));
     }
 }

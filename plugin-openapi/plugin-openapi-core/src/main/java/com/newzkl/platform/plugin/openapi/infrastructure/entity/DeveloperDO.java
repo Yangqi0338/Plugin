@@ -26,4 +26,7 @@ public class DeveloperDO extends BaseDO {
     private Long accountId;
     private String remark;
     private String notifyAddress;
+    private String goodsNotifyAddress;
+    private String orderNotifyAddress;
+    private String refundNotifyAddress;
 }

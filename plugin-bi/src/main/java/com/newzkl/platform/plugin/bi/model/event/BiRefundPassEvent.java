@@ -38,6 +38,9 @@ public class BiRefundPassEvent implements Serializable {
     /** 供应商ID */
     private Long supplierId;
 
+    /** 订单归属门店 */
+    private Long storeId;
+
     /** 退款金额 */
     private Money refundAmount;
 

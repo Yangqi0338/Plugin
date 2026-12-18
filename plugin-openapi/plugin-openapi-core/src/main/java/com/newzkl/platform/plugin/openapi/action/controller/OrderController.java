@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.openapi.action.controller;
 
+import com.newzkl.platform.plugin.openapi.model.paths.OpenApiPaths;
+
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.openapi.action.cmd.OrderCmd;
 import com.newzkl.platform.base.biz.order.facade.model.api.order.ApiOrderAggVO;
@@ -29,7 +31,7 @@ import java.util.List;
  * @author muc_fang
  */
 @RestController("openApiOrderController")
-@RequestMapping("/api/order")
+@RequestMapping(OpenApiPaths.Order.BASE)
 @Setter(onMethod_ = @Autowired)
 @Validated
 public class OrderController {

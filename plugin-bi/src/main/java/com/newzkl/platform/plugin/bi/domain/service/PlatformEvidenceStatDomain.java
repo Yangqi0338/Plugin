@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.service;
 
+import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformHomePageRes;
 
 /**
@@ -17,4 +18,11 @@ public interface PlatformEvidenceStatDomain {
      * @return 页面全量指标
      */
     PlatformHomePageRes homePage();
+
+    /**
+     * 数字中台 AI 工作台落地页统计
+     *
+     * @return 落地页指标 (入驻供应商/链上存证/今日 AI 生成; 数据资产登记口径未定保持 null)
+     */
+    AiWorkbenchLandingRes aiWorkbenchLanding();
 }

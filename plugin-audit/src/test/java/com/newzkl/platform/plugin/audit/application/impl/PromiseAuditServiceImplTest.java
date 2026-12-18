@@ -1,7 +1,9 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
-import com.newzkl.platform.base.biz.account.domain.service.SupplierClientDomain;
-import com.newzkl.platform.base.biz.account.model.dto.SupplierDTO;
+import com.newzkl.platform.base.biz.account.domain.policy.AbsIdentityPolicySupport;
+import com.newzkl.platform.base.biz.account.domain.policy.IdentityService;
+import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
+import com.newzkl.platform.base.biz.account.model.vo.SupplierVO;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.plugin.audit.domain.PromiseFlowDomain;
 import org.junit.jupiter.api.BeforeEach;
@@ -14,6 +16,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.lang.reflect.Field;
+import java.util.Map;
+
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
@@ -37,13 +42,30 @@ class PromiseAuditServiceImplTest {
     private PromiseFlowDomain promiseFlowDomain;
 
     @Mock
-    private SupplierClientDomain supplierClientDomain;
+    private IdentityService identityService;
 
+    /**
+     * 将 supplier 策略注册到静态策略表，模拟 Spring 启动后的状态
+     *
+     * @param policy 供应商策略
+     */
+    @SuppressWarnings("unchecked")
+    private static void installSupplierPolicy(IdentityService policy) {
+        try {
+            Field field = AbsIdentityPolicySupport.class.getDeclaredField("POLICY_MAP");
+            field.setAccessible(true);
+            ((Map<AccountEnum.Identity, IdentityService>) field.get(null))
+                    .put(AccountEnum.Identity.SUPPLIER, policy);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+    }
     private PromiseAuditServiceImpl promiseAuditService;
 
     @BeforeEach
     void setUp() {
-        promiseAuditService = new PromiseAuditServiceImpl(promiseFlowDomain, supplierClientDomain);
+        installSupplierPolicy(identityService);
+        promiseAuditService = new PromiseAuditServiceImpl(promiseFlowDomain);
     }
 
     /**
@@ -53,15 +75,15 @@ class PromiseAuditServiceImplTest {
     @DisplayName("审核通过: 先 supplierAuditPass 再按应付额建待缴单")
     void supplierAuditPassCreatesPending() {
         Money shouldPay = Money.of("5000");
-        SupplierDTO supplier = new SupplierDTO();
+        SupplierVO supplier = new SupplierVO();
         supplier.setShouldPromisePayAmount(shouldPay);
-        when(supplierClientDomain.supplierBase(ACCOUNT_ID)).thenReturn(supplier);
+        when(identityService.supplierBase(ACCOUNT_ID)).thenReturn(supplier);
 
         promiseAuditService.supplierAuditPass(ACCOUNT_ID);
 
-        InOrder inOrder = inOrder(supplierClientDomain, promiseFlowDomain);
-        inOrder.verify(supplierClientDomain).supplierAuditPass(ACCOUNT_ID);
-        inOrder.verify(supplierClientDomain).supplierBase(ACCOUNT_ID);
+        InOrder inOrder = inOrder(identityService, promiseFlowDomain);
+        inOrder.verify(identityService).supplierAuditPass(ACCOUNT_ID);
+        inOrder.verify(identityService).supplierBase(ACCOUNT_ID);
         ArgumentCaptor<Money> captor = ArgumentCaptor.forClass(Money.class);
         inOrder.verify(promiseFlowDomain).createPendingFlow(eq(ACCOUNT_ID), captor.capture());
         assertEquals(shouldPay, captor.getValue());
@@ -73,13 +95,13 @@ class PromiseAuditServiceImplTest {
     @Test
     @DisplayName("审核通过: 应付额为空时仍委托建单, 由 domain 跳过")
     void supplierAuditPassWithoutAmount() {
-        SupplierDTO supplier = new SupplierDTO();
+        SupplierVO supplier = new SupplierVO();
         supplier.setShouldPromisePayAmount(null);
-        when(supplierClientDomain.supplierBase(ACCOUNT_ID)).thenReturn(supplier);
+        when(identityService.supplierBase(ACCOUNT_ID)).thenReturn(supplier);
 
         promiseAuditService.supplierAuditPass(ACCOUNT_ID);
 
-        verify(supplierClientDomain).supplierAuditPass(ACCOUNT_ID);
+        verify(identityService).supplierAuditPass(ACCOUNT_ID);
         verify(promiseFlowDomain).createPendingFlow(ACCOUNT_ID, null);
     }
 
@@ -98,7 +120,7 @@ class PromiseAuditServiceImplTest {
         promiseAuditService.pass(70001L);
 
         verify(promiseFlowDomain).promisePass(70001L);
-        verify(supplierClientDomain).promisePayAuditSuccess(ACCOUNT_ID, Money.of("5000"));
+        verify(identityService).promisePayAuditSuccess(ACCOUNT_ID, Money.of("5000"));
     }
 
     /**
@@ -116,7 +138,7 @@ class PromiseAuditServiceImplTest {
 
         verify(promiseFlowDomain).promiseRefuse(70001L, "凭证不清晰");
         // 不再把保证金拒绝原因透传给 supplier 主数据
-        verify(supplierClientDomain).promisePayAuditFail(ACCOUNT_ID);
+        verify(identityService).promisePayAuditFail(ACCOUNT_ID);
     }
 
     /**
@@ -126,7 +148,7 @@ class PromiseAuditServiceImplTest {
     @DisplayName("待缴信息: 应付额取主数据, 待缴单/最新流水取流水域")
     void pendingAssemblesSupplierAndFlows() {
         Money shouldPay = Money.of("5000");
-        SupplierDTO supplier = new SupplierDTO();
+        SupplierVO supplier = new SupplierVO();
         supplier.setShouldPromisePayAmount(shouldPay);
         com.newzkl.platform.plugin.audit.model.dto.PromiseFlow pending =
                 new com.newzkl.platform.plugin.audit.model.dto.PromiseFlow();
@@ -134,7 +156,7 @@ class PromiseAuditServiceImplTest {
         com.newzkl.platform.plugin.audit.model.dto.PromiseFlow latest =
                 new com.newzkl.platform.plugin.audit.model.dto.PromiseFlow();
         latest.setId(70001L);
-        when(supplierClientDomain.supplierBase(ACCOUNT_ID)).thenReturn(supplier);
+        when(identityService.supplierBase(ACCOUNT_ID)).thenReturn(supplier);
         when(promiseFlowDomain.pendingFlow(ACCOUNT_ID)).thenReturn(pending);
         when(promiseFlowDomain.latestFlow(ACCOUNT_ID)).thenReturn(latest);
 

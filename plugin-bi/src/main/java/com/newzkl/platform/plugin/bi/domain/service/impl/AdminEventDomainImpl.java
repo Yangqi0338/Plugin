@@ -9,6 +9,7 @@ import com.newzkl.platform.plugin.bi.domain.service.AdminEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.*;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
+import com.newzkl.platform.plugin.bi.model.enums.BiParticipantType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -135,6 +136,26 @@ public class AdminEventDomainImpl implements AdminEventDomain {
         month.setNewEnterCount(1);
         eventWriteDomain.write(month, client, accountId, accountId, BiEventType.MERCHANT_REGISTER, occurredAt, eventId);
         log.info("[BI] 商户入驻: accountId={}", accountId);
+    }
+
+    /** 主体接入: ParticipantTypeDO.participantCount+1, 事件类型按主体映射(供应商/门店/中台与 MMT 账号) */
+    @Override
+    public void onParticipantEnter(BiParticipantType participantType, Long participantId,
+                               LocalDateTime occurredAt, String eventId) {
+        if (participantType == null || participantId == null) {
+            log.warn("[BI] 主体接入缺少类型或主体主键, 跳过: participantType={}, participantId={}", participantType, participantId);
+            return;
+        }
+        ParticipantTypeDO participant = new ParticipantTypeDO();
+        participant.setParticipantType(participantType.getCode());
+        participant.setParticipantCount(1);
+        BiEventType eventType = switch (participantType) {
+            case SUPPLIER -> BiEventType.SUPPLIER_ENTER;
+            case STORE -> BiEventType.STORE_ENTER;
+            default -> BiEventType.PARTICIPANT_ENTER;
+        };
+        eventWriteDomain.write(participant, AccountEnum.Client.ADMIN, participantId, participantId, eventType, occurredAt, eventId);
+        log.info("[BI] 主体接入: participantType={}, participantId={}", participantType, participantId);
     }
 
     /** AI 生成任务创建: AiOverviewDO.callCount+1, 任务号作幂等键 */

@@ -1,18 +1,23 @@
 package com.newzkl.platform.plugin.bi.domain.service.impl;
 
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.core.toolkit.IdWorker;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.finance.PurseEnum;
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.BlockchainEventDomain;
+import com.newzkl.platform.plugin.bi.infrastructure.dao.dataset.StoreDatasetRecordDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.BlockchainOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.EvidenceVerifyDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.OverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.admin.TradeDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.channel.ChannelDatasetDO;
+import com.newzkl.platform.plugin.bi.infrastructure.entity.dataset.StoreDatasetRecordDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceOverviewDO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.supplier.SupplierEvidenceTypeDO;
 import com.newzkl.platform.plugin.bi.model.enums.BiEventType;
+import com.newzkl.platform.plugin.bi.model.enums.DatasetTypeEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyChannel;
 import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.VerifyResult;
@@ -21,6 +26,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 存证链事件写入领域服务实现
@@ -34,10 +40,12 @@ import java.time.LocalDateTime;
 public class BlockchainEventDomainImpl implements BlockchainEventDomain {
 
     private final BiEventWriteDomain eventWriteDomain;
+    private final StoreDatasetRecordDAO datasetRecordDAO;
 
     @Override
     public void onEvidenceOnChain(Integer accountType, Long accountId, Long evidenceId,
-                                  BizType bizType, LocalDateTime occurredAt, String eventId) {
+                                  BizType bizType, LocalDateTime occurredAt, String eventId,
+                                  Long storeId, String bizNo, String subject) {
         if (!validateCommon(accountId, eventId, "存证", evidenceId)) {
             return;
         }
@@ -91,6 +99,53 @@ public class BlockchainEventDomainImpl implements BlockchainEventDomain {
             }
             default -> log.info("[BI][blockchain] 存证端侧写入跳过: 角色宽表未建, role : {}, evidenceId : {}",
                     role, evidenceId);
+        }
+
+        // 渠道商数据资源: 按 bizType 归集写数据集宽表(一次上链可双计多数据集) + 行级明细快照
+        if (role == PurseEnum.User.CHANNEL) {
+            writeChannelDataset(accountId, evidenceId, bizType, effectiveOccurredAt, eventId, storeId, bizNo, subject);
+        }
+    }
+
+    /**
+     * 渠道商数据集写入: 每个归集数据集各写一条宽表事实(+1)与一条明细快照
+     *
+     * <p>eventId 按数据集追加分片 (原 eventId + ":" + datasetType), 同一上链事件双计两个数据集时
+     * 两行幂等键互不冲突; 未收录 bizType 返回空列表天然跳过</p>
+     */
+    private void writeChannelDataset(Long accountId, Long evidenceId, BizType bizType, LocalDateTime occurredAt,
+                                     String eventId, Long storeId, String bizNo, String subject) {
+        List<DatasetTypeEnum> datasets = DatasetTypeEnum.ofBizType(bizType);
+        for (DatasetTypeEnum dataset : datasets) {
+            String datasetEventId = eventId + ":" + dataset.getCode();
+
+            ChannelDatasetDO row = new ChannelDatasetDO();
+            row.setDatasetType(dataset);
+            row.setStoreId(storeId);
+            row.setRecordCount(1);
+            row.setTrendDate(occurredAt.toLocalDate().toString());
+            eventWriteDomain.write(row, AccountEnum.Client.CHANNEL, accountId, evidenceId,
+                    BiEventType.EVIDENCE_ON_CHAIN, occurredAt, datasetEventId);
+
+            StoreDatasetRecordDO record = new StoreDatasetRecordDO();
+            record.setDatasetType(dataset);
+            record.setStoreId(storeId);
+            record.setBizType(bizType.getCode());
+            record.setBizNo(bizNo);
+            record.setSnapshot(subject);
+            record.setId(IdWorker.getId());
+            record.setClient(AccountEnum.Client.CHANNEL);
+            record.setUserId(accountId);
+            record.setFactId(evidenceId);
+            record.setEventType(BiEventType.EVIDENCE_ON_CHAIN);
+            record.setEventTime(occurredAt);
+            record.setEventId(datasetEventId);
+            try {
+                datasetRecordDAO.insertIgnore(record);
+            } catch (Exception e) {
+                // 快照行失败不阻断宽表口径, 告警留痕
+                log.error("[BI][blockchain] 数据集明细快照写入失败, evidenceId={}, dataset={}", evidenceId, dataset, e);
+            }
         }
     }
 

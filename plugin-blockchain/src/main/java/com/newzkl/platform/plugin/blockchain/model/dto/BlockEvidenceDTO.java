@@ -106,9 +106,23 @@ public class BlockEvidenceDTO implements Serializable {
     private String contentHash;
 
     /**
+     * 证书编号 (证书类型存证专用)
+     *
+     * @ext 与 contentHash 同源 (签发时取摘要哈希落值), 通用业务节点存证为 null
+     */
+    private String certNo;
+
+    /**
      * 存证摘要 (人可读)
      */
     private String summary;
+
+    /**
+     * 门店 id (门店级统计维度, handler 按业务来源解析回填; 渠道商级/无门店语义的节点为 null)
+     *
+     * @ext 上链成功事件随 {@code BlockchainOnChainEvent.storeId} 透传 BI, 门店级数据集统计过滤键
+     */
+    private Long storeId;
 
     /**
      * 存证编号 CKC-{yyyyMMdd}-{雪花ID36进制} (生成后唯一可反解)
@@ -129,4 +143,9 @@ public class BlockEvidenceDTO implements Serializable {
      * 存证时间
      */
     private LocalDateTime evidenceTime;
+
+    /**
+     * 链名称 (按存证介质静态映射)
+     */
+    private String chainName;
 }

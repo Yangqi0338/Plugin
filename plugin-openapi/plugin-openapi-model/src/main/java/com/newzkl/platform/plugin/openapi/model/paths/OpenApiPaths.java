@@ -9,6 +9,8 @@ package com.newzkl.platform.plugin.openapi.model.paths;
  */
 public final class OpenApiPaths {
 
+    public static final String API_BASE_PATH = "/api/v1";
+
     private OpenApiPaths() {
     }
 
@@ -16,7 +18,7 @@ public final class OpenApiPaths {
      * 商品接口路径
      */
     public static final class Goods {
-        public static final String BASE               = "/api/goods";
+        public static final String BASE               = API_BASE_PATH + "/goods";
         public static final String SELECT_LIST        = "/selectList";
         public static final String SELECT_DETAIL      = "/selectDetail";
         public static final String SPU_LIST           = "/spuList";
@@ -39,7 +41,7 @@ public final class OpenApiPaths {
      * 订单接口路径
      */
     public static final class Order {
-        public static final String BASE       = "/api/order";
+        public static final String BASE       = API_BASE_PATH + "/order";
         public static final String SUBMIT    = "/submit";
         public static final String FREIGHT   = "/freight";
         public static final String LIST      = "/list";
@@ -56,7 +58,7 @@ public final class OpenApiPaths {
      * 账户接口路径
      */
     public static final class Account {
-        public static final String BASE = "/api/account";
+        public static final String BASE = API_BASE_PATH + "/account";
         public static final String INFO = "/info";
 
         private Account() {
@@ -67,7 +69,7 @@ public final class OpenApiPaths {
      * 渠道商接口路径
      */
     public static final class Channel {
-        public static final String BASE      = "/api/channel";
+        public static final String BASE      = API_BASE_PATH + "/channel";
         public static final String SYNC_BASE = "/syncBase";
 
         private Channel() {
@@ -78,7 +80,7 @@ public final class OpenApiPaths {
      * 财务接口路径
      */
     public static final class Finance {
-        public static final String BASE                       = "/api/finance";
+        public static final String BASE                       = API_BASE_PATH + "/finance";
         public static final String CHARGE_SYNC_AMOUNT_RECORD  = "/chargeSyncAmountRecord";
 
         private Finance() {
@@ -89,7 +91,7 @@ public final class OpenApiPaths {
      * 退款接口路径
      */
     public static final class Refund {
-        public static final String BASE             = "/api/refund";
+        public static final String BASE             = API_BASE_PATH + "/refund";
         public static final String SUBMIT          = "/submit";
         public static final String STOP            = "/stop";
         public static final String SUBMIT_FREIGHT = "/submitFreight";
@@ -99,6 +101,18 @@ public final class OpenApiPaths {
         public static final String DETAIL          = "/detail";
 
         private Refund() {
+        }
+    }
+
+    /** SCM 开发者通知。P 侧地址生成、A 侧验签和接收入口共用。 */
+    public static final class ScmNotify {
+        public static final String BASE = "/scm/notify";
+        public static final String GOODS = "/goods";
+        public static final String GOODS_METADATA_REFRESH = "GOODS_METADATA_REFRESH";
+        public static final String ORDER = "/order";
+        public static final String REFUND = "/refund";
+
+        private ScmNotify() {
         }
     }
 }

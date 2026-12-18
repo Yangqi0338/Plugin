@@ -43,6 +43,26 @@ public class BlockchainConfigVO {
     private Boolean orderSettle;
 
     /**
+     * 数字权益证书签发上链开关 (配置缺键视为关)
+     */
+    private Boolean certIssue;
+
+    /**
+     * 渠道商选品上链开关 (配置缺键视为关)
+     */
+    private Boolean goodsDistribution;
+
+    /**
+     * 商品信息修改审核通过上链开关 (配置缺键视为关)
+     */
+    private Boolean goodsModify;
+
+    /**
+     * 渠道商结算分润入账上链开关 (配置缺键视为关)
+     */
+    private Boolean channelSettle;
+
+    /**
      * 查询上链场景开关 (配置缺键视为关)
      */
     public boolean sceneOn(BizType type) {
@@ -81,6 +101,12 @@ public class BlockchainConfigVO {
             case LOGISTICS_SIGNED -> "logisticsSigned";
             case ORDER_RECEIVE -> "orderReceive";
             case ORDER_SETTLE -> "orderSettle";
+            case CERTIFICATE_ISSUE -> "certIssue";
+            case GOODS_DISTRIBUTION -> "goodsDistribution";
+            case GOODS_MODIFY -> "goodsModify";
+            case CHANNEL_SETTLE -> "channelSettle";
+            // 数据集免费存证场景 (会员/行为) 不受配置管控, sceneField=null → controlled=false 恒放行不扣费
+            case MEMBER_REGISTER, MEMBER_UPDATE, BEHAVIOR_DATASET -> null;
         };
     }
 
@@ -96,7 +122,8 @@ public class BlockchainConfigVO {
      */
     public void defaultNullSwitches() {
         for (BizType type : BizType.values()) {
-            if (switchOf(type) == null) {
+            // 仅受控场景补缺省开关, 免费存证场景 (sceneField=null) 不进配置 JSON
+            if (controlled(type) && switchOf(type) == null) {
                 setSwitch(type, Boolean.FALSE);
             }
         }

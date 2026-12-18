@@ -16,6 +16,9 @@ public abstract class TradeFieldsDO extends BIBaseDO {
     /** 渠道商ID(支付成功订单的分销来源) */
     protected Long channelId;
 
+    /** 归属门店(支付/退款/发货明细的门店归属, 门店级查询按此过滤, 供应商级汇总不过滤) */
+    protected Long storeId;
+
     /** 本次成交金额增量(供应商归属分摊金额) */
     protected Money payAmount;
 

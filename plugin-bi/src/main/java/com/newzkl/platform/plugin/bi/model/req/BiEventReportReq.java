@@ -63,4 +63,14 @@ public class BiEventReportReq implements Serializable {
      * 播放器是否自然结束; VIDEO_EXIT 时用于判断完播
      */
     private Boolean ended;
+
+    /**
+     * 门店主键, STORE_FLOW 组事件必填; GOODS + GOODS_VISIT 类型携带时双落门店维度
+     */
+    private Long storeId;
+
+    /**
+     * 页面/来源标识, PAGE_EXPOSE 口径的来源区分(集市门店商品/短视频曝光/商品推荐/门店曝光等, 后端宽松接收前端枚举)
+     */
+    private String page;
 }

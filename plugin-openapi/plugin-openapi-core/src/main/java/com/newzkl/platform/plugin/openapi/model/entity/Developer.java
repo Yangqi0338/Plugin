@@ -37,6 +37,9 @@ public class Developer{
 	 * 通知地址
 	 */
 	private String notifyAddress;
+	private String goodsNotifyAddress;
+	private String orderNotifyAddress;
+	private String refundNotifyAddress;
 
 	public void init() {
 		this.id = SnowflakeGenerator.getSnowflakeId();

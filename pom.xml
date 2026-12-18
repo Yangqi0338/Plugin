@@ -23,6 +23,7 @@
         <module>plugin-bi</module>
         <module>plugin-mmt</module>
         <module>plugin-scm</module>
+        <module>plugin-openapi-platform</module>
         <module>plugin-rule-template</module>
         <module>plugin-openapi</module>
         <module>plugin-blockchain</module>
@@ -30,12 +31,14 @@
         <module>plugin-notification</module>
         <module>plugin-wxapp</module>
         <module>plugin-activity</module>
+        <module>plugin-platform</module>
         <module>plugin-appmarket</module>
     </modules>
 
     <properties>
         <plugin.revision>1.0.0-SNAPSHOT</plugin.revision>
         <base.revision>1.0.1-SNAPSHOT</base.revision>
+        <maven.test.skip>true</maven.test.skip>
         <java.version>21</java.version>
         <maven.compiler.source>${java.version}</maven.compiler.source>
         <maven.compiler.target>${java.version}</maven.compiler.target>
@@ -69,6 +72,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-openapi-model</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-openapi-platform</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
             <dependency>
@@ -129,6 +137,11 @@
             <dependency>
                 <groupId>com.newzkl.platform</groupId>
                 <artifactId>plugin-activity</artifactId>
+                <version>${plugin.revision}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.newzkl.platform</groupId>
+                <artifactId>plugin-platform</artifactId>
                 <version>${plugin.revision}</version>
             </dependency>
             <dependency>

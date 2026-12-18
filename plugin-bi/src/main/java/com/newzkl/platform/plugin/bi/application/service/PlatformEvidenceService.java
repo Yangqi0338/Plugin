@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.bi.application.service;
 
 import com.newzkl.platform.plugin.bi.model.req.platform.HomePageConfigSaveReq;
+import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.HomePageConfigRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformHomePageRes;
 
@@ -15,6 +16,13 @@ public interface PlatformEvidenceService {
      * @return 页面全量指标
      */
     PlatformHomePageRes homePage();
+
+    /**
+     * 数字中台 AI 工作台落地页统计 (非登录开放)
+     *
+     * @return 落地页三卡片指标
+     */
+    AiWorkbenchLandingRes aiWorkbenchLanding();
 
     /**
      * 触发数字底座首页统计推送(管理后台调用)

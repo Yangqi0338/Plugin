@@ -1,30 +1,52 @@
 package com.newzkl.platform.plugin.hdh;
 
+import cn.hutool.core.collection.CollUtil;
 import cn.hutool.json.JSONUtil;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.biz.goods.domain.service.ThirdPartyGoodsDomain;
 import com.newzkl.platform.base.biz.goods.domain.spi.ThirdPartyGoodsStrategy;
 import com.newzkl.platform.base.biz.goods.domain.spu.service.SpuDomain;
+import com.newzkl.platform.base.biz.goods.model.biz.vo.CategoryLayerVO;
 import com.newzkl.platform.base.biz.goods.model.goods.dto.thirdparty.ThirdPartyGoodsSnapshotDTO;
+import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuVO;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletAreaAddress;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletBrand;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletCategory;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletCategoryQuery;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletChannelType;
+import com.newzkl.platform.base.biz.goods.model.pallet.PalletSpuQuery;
+import com.newzkl.platform.base.common.core.utils.common.TransferUtils;
 import com.newzkl.platform.base.common.ddd.facade.ThirdPartyGoodsResult;
 import com.newzkl.platform.base.common.ddd.model.enums.goods.PalletGoodsEnum;
 import com.newzkl.platform.base.common.ddd.model.enums.order.ThirdPartyOrderEnum;
 import com.newzkl.platform.plugin.hdh.model.Item;
+import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoAreaAddressListReq;
+import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoGetBrandListReq;
+import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoGetBrandsReq;
+import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoGetCategoryListReq;
+import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoGetChannelTypeListReq;
+import com.newzkl.platform.plugin.hdh.model.req.HuiDingHuoProductGetReq;
+import com.newzkl.platform.plugin.hdh.model.res.HuiDingHuoAreaAddressListRes;
+import com.newzkl.platform.plugin.hdh.model.res.HuiDingHuoGetBrandListRes;
+import com.newzkl.platform.plugin.hdh.model.res.HuiDingHuoGetBrandsRes;
+import com.newzkl.platform.plugin.hdh.model.res.HuiDingHuoGetCategoryListRes;
+import com.newzkl.platform.plugin.hdh.model.res.HuiDingHuoGetChannelTypeListRes;
+import com.newzkl.platform.plugin.hdh.model.res.HuiDingHuoProductDetailRes;
 import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsSnapshotConverter;
+import com.newzkl.platform.plugin.hdh.utils.HuiDingHuoGoodsUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * 惠订货第三方商品同步策略实现
+ * 会订货商品查询与回调同步策略
  *
- * <p>会订货平台 push 商品数据(Item) 本策略反序列化 + 状态回写 + 落库记录。
- * 按 outSpuId 查本系统 SPU → 状态映射 → 回写。
- * 映射: shelfStatus 0(下架)→outState 1(已下架); 1(上架)→outState 0(已上架);
- * 平台 state 恒置 PLATFORM_DOWN。
- * 名称/价格/库存全量重同步不在本策略范围 (NEEDS-HUMAN-DECISION)</p>
+ * <p>按外部商品 ID 回写状态，回调包含 SKU 且商品未删除时同步商品快照</p>
  *
  * @author KC
  */
@@ -36,6 +58,130 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
     private final ThirdPartyGoodsDomain thirdPartyGoodsDomain;
 
     private final SpuDomain spuDomain;
+
+    private final PalletGoodsService palletGoodsService;
+
+    @Override
+    public Page<SpuVO> palletSpuPage(PalletSpuQuery query) {
+        return palletGoodsService.palletSpuPage(query);
+    }
+
+    @Override
+    public SpuVO palletSpu(PalletSpuQuery query) {
+        return palletGoodsService.palletSpuDetail(query);
+    }
+
+    @Override
+    public List<CategoryLayerVO> palletCategoryList(PalletCategoryQuery query) {
+        return palletGoodsService.palletCategoryList(query);
+    }
+
+    @Override
+    public ThirdPartyGoodsSnapshotDTO getProductById(String productId) {
+        try {
+            HuiDingHuoProductGetReq request = new HuiDingHuoProductGetReq();
+            request.setIds(CollUtil.newArrayList(productId));
+            HuiDingHuoProductDetailRes response = HuiDingHuoGoodsUtils.getProductById(request);
+
+            if (response == null || CollUtil.isEmpty(response.getData())) {
+                return null;
+            }
+
+            Item item = JSONUtil.toBean(JSONUtil.toJsonStr(CollUtil.getFirst(response.getData())), Item.class);
+            return HuiDingHuoGoodsSnapshotConverter.toSnapshot(item);
+        } catch (Exception e) {
+            log.error("获取商品信息失败，productId={}", productId, e);
+            return null;
+        }
+    }
+
+    @Override
+    public List<PalletCategory> getCategoryList() {
+        try {
+            HuiDingHuoGetCategoryListReq request = new HuiDingHuoGetCategoryListReq();
+            HuiDingHuoGetCategoryListRes response = HuiDingHuoGoodsUtils.getCategoryList(request);
+
+            if (response == null || response.getData() == null) {
+                return new ArrayList<>();
+            }
+
+            return TransferUtils.transfers(response.getData(), PalletCategory.class);
+        } catch (Exception e) {
+            log.error("获取类目列表失败", e);
+            return new ArrayList<>();
+        }
+    }
+
+    @Override
+    public List<PalletBrand> getBrandList(int page, int limit) {
+        try {
+            HuiDingHuoGetBrandListReq request = new HuiDingHuoGetBrandListReq();
+            request.setPage(page);
+            request.setLimit(limit);
+            HuiDingHuoGetBrandListRes response = HuiDingHuoGoodsUtils.getBrandList(request);
+
+            if (response == null || response.getData() == null) {
+                return new ArrayList<>();
+            }
+
+            return TransferUtils.transfers(response.getData().getDataList(), PalletBrand.class);
+        } catch (Exception e) {
+            log.error("获取品牌列表失败，page={}, limit={}", page, limit, e);
+            return new ArrayList<>();
+        }
+    }
+
+    @Override
+    public List<PalletBrand> getBrands(List<String> brandIds) {
+        try {
+            HuiDingHuoGetBrandsReq request = new HuiDingHuoGetBrandsReq();
+            request.setIds(brandIds);
+            HuiDingHuoGetBrandsRes response = HuiDingHuoGoodsUtils.getBrands(request);
+
+            if (response == null || response.getData() == null) {
+                return new ArrayList<>();
+            }
+
+            return TransferUtils.transfers(response.getData(), PalletBrand.class);
+        } catch (Exception e) {
+            log.error("获取品牌信息失败，brandIds={}", brandIds, e);
+            return new ArrayList<>();
+        }
+    }
+
+    @Override
+    public List<PalletChannelType> getChannelTypeList() {
+        try {
+            HuiDingHuoGetChannelTypeListReq request = new HuiDingHuoGetChannelTypeListReq();
+            HuiDingHuoGetChannelTypeListRes response = HuiDingHuoGoodsUtils.getChannelTypeList(request);
+
+            if (response == null || response.getData() == null) {
+                return new ArrayList<>();
+            }
+
+            return TransferUtils.transfers(response.getData(), PalletChannelType.class);
+        } catch (Exception e) {
+            log.error("获取渠道类型列表失败", e);
+            return new ArrayList<>();
+        }
+    }
+
+    @Override
+    public List<PalletAreaAddress> getAreaAddressList() {
+        try {
+            HuiDingHuoAreaAddressListReq request = new HuiDingHuoAreaAddressListReq();
+            HuiDingHuoAreaAddressListRes response = HuiDingHuoGoodsUtils.getAreaAddressList(request);
+
+            if (response == null || response.getData() == null) {
+                return new ArrayList<>();
+            }
+
+            return TransferUtils.transfers(response.getData().getAddressList(), PalletAreaAddress.class);
+        } catch (Exception e) {
+            log.error("获取地区列表失败", e);
+            return new ArrayList<>();
+        }
+    }
 
     @Override
     public ThirdPartyGoodsResult sync(ThirdPartyOrderEnum.PlatformTypeEnum platformType, String outSpuId, String itemJson) {
@@ -49,9 +195,9 @@ public class HuiDingHuoGoodsStrategy implements ThirdPartyGoodsStrategy {
         log.info("会订货商品同步 outSpuId={} name={} shelfStatus={}",
                 item.getId(), item.getName(), item.getShelfStatus());
 
-        // 状态映射: shelfStatus 0下架→outState 1已下架; 其余→0已上架
         PalletGoodsEnum.OutState outState = PalletGoodsEnum.OutState.getByCode(item.getShelfStatus());
-        Long spuId = thirdPartyGoodsDomain.syncSpuOutState(item.getId(), outState);
+        Long spuId = thirdPartyGoodsDomain.syncSpuOutState(item.getId(), outState,
+                ThirdPartyOrderEnum.PlatformTypeEnum.HUI_DING_HUO);
         if (spuId == null) {
             // 查无 SPU: 落同步记录 + 返回失败原因, 不抛异常栈
             log.warn("会订货商品同步查无 SPU outSpuId={}", item.getId());

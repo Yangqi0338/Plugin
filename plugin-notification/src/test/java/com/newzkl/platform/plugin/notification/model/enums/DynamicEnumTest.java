@@ -63,6 +63,17 @@ class DynamicEnumTest {
     }
 
     @Test
+    @DisplayName("新场景 (证书/选品/信息修改/渠道结算) 暂不产生任何动态行, 跑马灯不纳入")
+    void newScenes_produceNoDynamic() {
+        assertTrue(DynamicEnum.Type.fromOnChain(BlockchainEnum.BizType.CERTIFICATE_ISSUE).isEmpty());
+        assertTrue(DynamicEnum.Type.fromOnChain(BlockchainEnum.BizType.GOODS_DISTRIBUTION).isEmpty());
+        assertTrue(DynamicEnum.Type.fromOnChain(BlockchainEnum.BizType.GOODS_MODIFY).isEmpty());
+        assertTrue(DynamicEnum.Type.fromOnChain(BlockchainEnum.BizType.CHANNEL_SETTLE).isEmpty());
+        assertTrue(DynamicEnum.Type.fromVerify(BlockchainEnum.VerifyResult.PASS, BlockchainEnum.BizType.CERTIFICATE_ISSUE).isEmpty());
+        assertTrue(DynamicEnum.Type.fromVerify(BlockchainEnum.VerifyResult.PASS, BlockchainEnum.BizType.CHANNEL_SETTLE).isEmpty());
+    }
+
+    @Test
     @DisplayName("编码反查枚举命中各场景值")
     void of() {
         assertEquals(DynamicEnum.Type.GOODS_CHAIN_DETAIL, DynamicEnum.Type.of(101));

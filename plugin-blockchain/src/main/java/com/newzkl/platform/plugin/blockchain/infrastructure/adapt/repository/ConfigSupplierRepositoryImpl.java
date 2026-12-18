@@ -2,6 +2,7 @@ package com.newzkl.platform.plugin.blockchain.infrastructure.adapt.repository;
 
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
+import com.newzkl.platform.base.common.ddd.model.enums.blockchain.BlockchainEnum.BizType;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
 import com.newzkl.platform.plugin.blockchain.domain.adapt.repository.ConfigSupplierRepository;
 import com.newzkl.platform.plugin.blockchain.facade.model.BlockchainConfigVO;
@@ -36,12 +37,10 @@ public class ConfigSupplierRepositoryImpl extends RepositorySupport implements C
         try {
             BlockchainConfigVO parsed = JSONUtil.toBean(configSupplierDO.getBlockchainConfig(), BlockchainConfigVO.class);
             if (parsed != null) {
-                configVO.setSpuAudit(Boolean.TRUE.equals(parsed.getSpuAudit()));
-                configVO.setOrderPay(Boolean.TRUE.equals(parsed.getOrderPay()));
-                configVO.setLogisticsDelivery(Boolean.TRUE.equals(parsed.getLogisticsDelivery()));
-                configVO.setLogisticsSigned(Boolean.TRUE.equals(parsed.getLogisticsSigned()));
-                configVO.setOrderReceive(Boolean.TRUE.equals(parsed.getOrderReceive()));
-                configVO.setOrderSettle(Boolean.TRUE.equals(parsed.getOrderSettle()));
+                // 场景清单以 BlockchainConfigVO.sceneField 穷举为单一权威, 新增场景无需改本方法
+                for (BizType type : BizType.values()) {
+                    configVO.setSwitch(type, Boolean.TRUE.equals(parsed.switchOf(type)));
+                }
             }
         } catch (Exception e) {
             // 供应商行 JSON 损坏按默认关继续, 不把读入口打挂
@@ -81,12 +80,7 @@ public class ConfigSupplierRepositoryImpl extends RepositorySupport implements C
 
     private BlockchainConfigVO defaultOffConfig() {
         BlockchainConfigVO configVO = new BlockchainConfigVO();
-        configVO.setSpuAudit(false);
-        configVO.setOrderPay(false);
-        configVO.setLogisticsDelivery(false);
-        configVO.setLogisticsSigned(false);
-        configVO.setOrderReceive(false);
-        configVO.setOrderSettle(false);
+        configVO.defaultNullSwitches();
         return configVO;
     }
 

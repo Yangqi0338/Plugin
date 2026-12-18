@@ -9,6 +9,7 @@ import com.newzkl.platform.plugin.bi.domain.adapt.repository.StatRealtimeReposit
 import com.newzkl.platform.plugin.bi.domain.service.BiEventWriteDomain;
 import com.newzkl.platform.plugin.bi.domain.service.GoodsSalesEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SpuTagMetricEventDomain;
+import com.newzkl.platform.plugin.bi.domain.service.StoreFlowEventDomain;
 import com.newzkl.platform.plugin.bi.domain.service.SupplierEventDomain;
 import com.newzkl.platform.plugin.bi.infrastructure.dao.UnionWideTableDAO;
 import com.newzkl.platform.plugin.bi.infrastructure.entity.BIBaseDO;
@@ -82,8 +83,9 @@ class MmtStoreSalesAmountTest {
         SupplierEventDomain supplierEventDomain = org.mockito.Mockito.mock(SupplierEventDomain.class);
         SpuTagMetricEventDomain spuTagMetricEventDomain = org.mockito.Mockito.mock(SpuTagMetricEventDomain.class);
         GoodsSalesEventDomain goodsSalesEventDomain = org.mockito.Mockito.mock(GoodsSalesEventDomain.class);
+        StoreFlowEventDomain storeFlowEventDomain = org.mockito.Mockito.mock(StoreFlowEventDomain.class);
         OrderPaySuccessBiConsumer consumer = new OrderPaySuccessBiConsumer(supplierEventDomain,
-                spuTagMetricEventDomain, goodsSalesEventDomain);
+                spuTagMetricEventDomain, goodsSalesEventDomain, storeFlowEventDomain);
         BiOrderGoodsSoldEvent event = new BiOrderGoodsSoldEvent();
         event.setOrderId(100L);
 

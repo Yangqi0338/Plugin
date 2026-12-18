@@ -40,4 +40,7 @@ public class DeveloperRes extends BaseRes {
      * 通知地址
      */
     private String notifyAddress;
+    private String goodsNotifyAddress;
+    private String orderNotifyAddress;
+    private String refundNotifyAddress;
 }

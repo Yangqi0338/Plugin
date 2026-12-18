@@ -62,6 +62,10 @@ public abstract class AbstractEvidenceNodeHandler implements EvidenceNodeHandler
         records.forEach(r -> {
             r.setBizNo(bizNo);
             r.setEvidenceState(BlockchainEnum.State.WAIT);
+            // 负载自包含门店维度优先 (数据集类事件自带 storeId), 子类 assemble 已落的值不覆盖
+            if (r.getStoreId() == null) {
+                r.setStoreId(payload.getLong("storeId"));
+            }
         });
         return records;
     }

@@ -4,12 +4,12 @@
 
 | 入口 | 标签路径 |
 |---|---|
-| POST /api/goods/selectList | records[].tags |
-| POST /api/goods/spuList | 商品 tags |
-| POST /api/goods/spuDetail | spu.tags |
-| POST /api/goods/storeGoodsList | records[].spu.tags |
-| POST /api/order/list | records[].spuTags |
-| POST /api/order/detail | order.spuTags、orderItem[].tags |
+| POST /api/v1/goods/selectList | records[].tags |
+| POST /api/v1/goods/spuList | 商品 tags |
+| POST /api/v1/goods/spuDetail | spu.tags |
+| POST /api/v1/goods/storeGoodsList | records[].spu.tags |
+| POST /api/v1/order/list | records[].spuTags |
+| POST /api/v1/order/detail | order.spuTags、orderItem[].tags |
 
 GoodsServiceImpl → OpenApiGoodsTagService → 本域 GoodsTagApi → GoodsTagApiImpl @RpcReference GoodsTagFacade；按去重 SPU 批量补充，标签异常仅影响 tags。所有商品入口共用同一身份过滤，不再传选品/铺货场景。selectList 原 spuId 为选品记录 ID，保持其契约，新增 @JsonIgnore platformSpuId 只供内部原始 SPU 标签查询。
 

@@ -22,6 +22,11 @@ import java.util.Set;
  */
 public class SignatureUtil {
 
+    /** 日志关联使用截断摘要，禁止传入密钥、签名或含密钥的待签串。 */
+    public static String logHash(String value) {
+        return value == null || value.isBlank() ? "-" : DigestUtils.sha256Hex(value).substring(0, 16);
+    }
+
     /**
      * 生成签名 若含 sign_type 字段须与 signType 参数一致
      *

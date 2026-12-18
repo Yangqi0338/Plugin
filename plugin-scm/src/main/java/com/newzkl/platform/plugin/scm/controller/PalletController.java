@@ -3,11 +3,10 @@ package com.newzkl.platform.plugin.scm.controller;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.base.common.ddd.action.auth.RoleLimit;
-import com.newzkl.platform.base.common.ddd.facade.ApiCategoryVO;
 import com.newzkl.platform.base.common.ddd.facade.ApiSpuDetailVO;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
-import com.newzkl.platform.plugin.scm.model.PalletCategoryQuery;
-import com.newzkl.platform.plugin.scm.model.PalletSpuQuery;
+import com.newzkl.platform.plugin.openapi.platform.model.SpuPageReq;
+import com.newzkl.platform.plugin.openapi.platform.model.SpuSelectReq;
 import com.newzkl.platform.plugin.scm.service.PalletGoodsService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.validation.annotation.Validated;
@@ -16,12 +15,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 /**
- * 货盘商品控制器（platform 渠道）
- *
- * <p>对接 platform openapi，提供与 plugin-hdh 一致的货盘商品接口</p>
+ * 渠道供应商审核与选品
  *
  * @author KC
  */
@@ -33,38 +28,39 @@ public class PalletController {
     private final PalletGoodsService palletGoodsService;
 
     /**
-     * 货盘 SPU 分页查询 (仅平台角色)
+     * 查询当前渠道租户供应商待审核商品
      *
-     * @param spuQuery 查询条件
-     * @return SPU 分页（含完整 SPU + SKU 信息）
+     * @param request 分页筛选条件
+     * @return 待审核商品分页
      */
     @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
-    @PostMapping("/spu/palletSpuPage")
-    public PlatformResult<Page<ApiSpuDetailVO>> palletSpuPage(@RequestBody @Validated PalletSpuQuery spuQuery) {
-        return PlatformResult.success(palletGoodsService.palletSpuPage(spuQuery));
+    @PostMapping("/spu/supplierPendingPage")
+    public PlatformResult<Page<ApiSpuDetailVO>> supplierPendingSpuPage(
+            @RequestBody @Validated SpuPageReq request) {
+        return PlatformResult.success(palletGoodsService.supplierPendingSpuPage(request));
     }
 
     /**
-     * 货盘 SPU 详情 (仅平台角色)
+     * 查询当前渠道租户自有供应商及授权商品
      *
-     * @param spuQuery 查询条件 (需 outSpuId)
-     * @return SPU 详情
+     * @param request 分页筛选条件
+     * @return 可选商品分页
      */
     @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
-    @PostMapping("/spu/palletSpu")
-    public PlatformResult<ApiSpuDetailVO> palletSpu(@RequestBody PalletSpuQuery spuQuery) {
-        return PlatformResult.success(palletGoodsService.palletSpu(spuQuery));
+    @PostMapping("/spu/supplierSpuPage")
+    public PlatformResult<Page<ApiSpuDetailVO>> supplierSpuPage(@RequestBody @Validated SpuPageReq request) {
+        return PlatformResult.success(palletGoodsService.supplierSpuPage(request));
     }
 
     /**
-     * 货盘分类列表
+     * 将商品加入当前渠道选品
      *
-     * @param categoryQuery 查询条件
-     * @return 分类列表
+     * @param request 商品 SPU ID 集合
+     * @return 操作成功标记
      */
     @RoleLimit(client = {AccountEnum.Client.ADMIN, AccountEnum.Client.MMT_CHANNEL})
-    @PostMapping("/category/palletCategoryList")
-    public PlatformResult<List<ApiCategoryVO>> palletCategoryList(@RequestBody @Validated PalletCategoryQuery categoryQuery) {
-        return PlatformResult.success(palletGoodsService.palletCategoryList(categoryQuery));
+    @PostMapping("/spu/select")
+    public PlatformResult<Boolean> selectSupplierSpus(@RequestBody @Validated SpuSelectReq request) {
+        return PlatformResult.success(palletGoodsService.selectSupplierSpus(request));
     }
 }

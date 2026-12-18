@@ -27,6 +27,16 @@ public interface EvidenceRepository {
     BlockEvidenceDTO find(Long id, BizType bizType, String bizNo, Integer accountType);
 
     /**
+     * 按存证编号查单条存证记录 (编号全局唯一; 不存在返回 null)
+     */
+    BlockEvidenceDTO findByEvidenceNo(String evidenceNo);
+
+    /**
+     * 按证书编号查单条存证记录 (仅证书类型存证有值, 走 idx_cert_no; 不存在返回 null)
+     */
+    BlockEvidenceDTO findByCertNo(String certNo);
+
+    /**
      * 最近上链成功记录 (含已核验, 倒序取前 N 条; 圈定参数 null 不圈定)
      */
     List<BlockEvidenceDTO> listRecentChained(int limit, Long accountId, Integer accountType);
@@ -36,6 +46,12 @@ public interface EvidenceRepository {
      * 命中唯一键; 一次 IN 查询, 编号集合空时不触发 IO)
      */
     List<BlockEvidenceDTO> listByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType);
+
+    /**
+     * 按业务类型/编号集合/账户口径批量反查存证记录, 不过滤状态 (与 {@link #listByBizNos} 同圈定,
+     * 全状态返回, 证书列表回填存证中间态用; 一次 IN 查询, 编号集合空时不触发 IO)
+     */
+    List<BlockEvidenceDTO> listAllByBizNos(BizType bizType, Collection<String> bizNos, Integer accountType);
 
     /**
      * 按聚合编号/账户口径反查存证记录, 不过滤状态 (跨业务类型聚合, 按业务发生时间正序,

@@ -1,5 +1,7 @@
 package com.newzkl.platform.plugin.audit.application.impl;
 
+import com.newzkl.platform.base.biz.goods.model.goods.event.SpuSaleChangedByWorkTable;
+import org.springframework.context.ApplicationEventPublisher;
 import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import cn.hutool.core.collection.CollUtil;
@@ -12,6 +14,8 @@ import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SkuVO;
 import com.newzkl.platform.base.biz.goods.model.goods.vo.spu.SpuAttributeVO;
 import com.newzkl.platform.base.biz.goods.rpc.model.spu.SkuQuery;
 import com.newzkl.platform.base.biz.store.domain.storeGoods.StoreGoodsDomain;
+import com.newzkl.platform.base.common.core.mq.infrastructure.utils.MQUtil;
+import com.newzkl.platform.base.common.core.mq.model.constant.MQ;
 import com.newzkl.platform.base.common.core.model.enums.CommonEnum;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.money.Money;
@@ -24,10 +28,15 @@ import com.newzkl.platform.plugin.audit.domain.SpuWorkTableDomain;
 import com.newzkl.platform.plugin.audit.model.dto.SkuAuditDTO;
 import com.newzkl.platform.plugin.audit.model.dto.SpuAuditDTO;
 import com.newzkl.platform.plugin.audit.model.dto.SpuWorkTableDTO;
+import com.newzkl.platform.plugin.audit.model.event.SpuModifyAuditPassEvent;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,6 +49,7 @@ import java.util.stream.Collectors;
  *
  * @author KC
  */
+@Slf4j
 @Service("auditPluginSpuWorkTableService")
 @RequiredArgsConstructor
 public class SpuWorkTableServiceImpl implements SpuWorkTableService {
@@ -47,6 +57,7 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
     private final SpuWorkTableDomain spuWorkTableDomain;
     private final SpuDomain spuDomain;
     private final StoreGoodsDomain storeGoodsDomain;
+    private final ApplicationEventPublisher events;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -59,6 +70,57 @@ public class SpuWorkTableServiceImpl implements SpuWorkTableService {
         execute(current, skuSalePrice);
         // 变更成功后更新工单状态并落审核价快照
         spuWorkTableDomain.markPass(workTableId, skuSalePrice);
+        // 复审覆盖 SKU 和销售规格的增删改，下架仍沿用原有涨价判断。
+        if (current.getOperateTarget() == SpuEnum.OperateTarget.SKU_BASE
+                || current.getOperateTarget() == SpuEnum.OperateTarget.SALE_ATTRIBUTE) {
+            events.publishEvent(new SpuSaleChangedByWorkTable(current.getSpuEditInfo().getId()));
+        }
+        publishModifyEvent(workTableId, current);
+    }
+
+    /**
+     * 主体信息修改工单发布修改审核通过事件 (上链存证节点 GOODS_MODIFY 数据来源)
+     *
+     * <p>仅 SPU_BASE 触发 (D5 口径: 只有信息修改上链, SKU/上下架/属性工单不上链);
+     * 事务内注册提交后投递, 回滚不投递; 投递异常不阻断已提交审批</p>
+     *
+     * @param workTableId 工单主键 (即上链 bizNo, 每次修改唯一)
+     * @param workTable   工单审批数据 (取 operateTarget 与 spuId)
+     */
+    private void publishModifyEvent(Long workTableId, SpuWorkTableDTO workTable) {
+        if (SpuEnum.OperateTarget.SPU_BASE != workTable.getOperateTarget()) {
+            return;
+        }
+        Long spuId = workTable.getSpuEditInfo() == null ? null : workTable.getSpuEditInfo().getId();
+        if (spuId == null) {
+            log.warn("主体信息修改工单缺商品归属, 跳过修改上链事件, workTableId : {}", workTableId);
+            return;
+        }
+        SpuModifyAuditPassEvent event = new SpuModifyAuditPassEvent(workTableId, spuId, LocalDateTime.now());
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sendModifyEvent(event);
+                }
+            });
+            return;
+        }
+        sendModifyEvent(event);
+    }
+
+    /**
+     * 投递商品信息修改审核通过事件
+     */
+    private void sendModifyEvent(SpuModifyAuditPassEvent event) {
+        try {
+            MQUtil.send(MQ.Tag.GOODS_SPU_MODIFY_AUDIT_PASS, event);
+            log.info("商品信息修改审核通过事件已投递 tag={} workTableId={} spuId={}",
+                    MQ.Tag.GOODS_SPU_MODIFY_AUDIT_PASS, event.getWorkTableId(), event.getSpuId());
+        } catch (Exception e) {
+            log.error("商品信息修改审核通过事件投递失败, workTableId : {}, spuId : {}",
+                    event.getWorkTableId(), event.getSpuId(), e);
+        }
     }
 
     @Override

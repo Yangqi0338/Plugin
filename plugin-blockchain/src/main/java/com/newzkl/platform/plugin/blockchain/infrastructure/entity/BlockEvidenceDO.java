@@ -27,6 +27,7 @@ import java.time.LocalDateTime;
 @TableName("block_evidence")
 @TableIndexes({
         @TableIndex(name = "idx_group_account", type = IndexTypeEnum.NORMAL, fields = {"bizGroupNo", "accountType"}),
+        @TableIndex(name = "idx_cert_no", type = IndexTypeEnum.NORMAL, fields = {"certNo"}),
 })
 public class BlockEvidenceDO extends BaseIdDO {
 
@@ -100,9 +101,25 @@ public class BlockEvidenceDO extends BaseIdDO {
     private String contentHash;
 
     /**
+     * 证书编号 (证书类型存证专用)
+     *
+     * @ext 与 contentHash 同源 (签发时取摘要哈希落值), 通用业务节点存证为 null; 按证书编号
+     * 核验走 idx_cert_no 定位记录
+     */
+    @ColumnType(value = MysqlTypeConstant.VARCHAR, length = 64)
+    private String certNo;
+
+    /**
      * 存证摘要 (人可读)
      */
     private String summary;
+
+    /**
+     * 门店 id (门店级统计维度, handler 按业务来源解析回填; 渠道商级/无门店语义的节点为 null)
+     *
+     * @ext 上链成功事件随 {@code BlockchainOnChainEvent.storeId} 透传 BI, 门店级数据集统计过滤键
+     */
+    private Long storeId;
 
     /**
      * 存证编号 CKC-{yyyyMMdd}-{雪花ID36进制} (落库时即生成, 双射唯一可反解)

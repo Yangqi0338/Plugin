@@ -10,7 +10,6 @@ import com.newzkl.platform.base.common.core.model.constants.TokenConstants;
 import com.newzkl.platform.base.common.core.model.exception.BaseErrorCode;
 import com.newzkl.platform.base.common.core.model.exception.ThrowsException;
 import com.newzkl.platform.base.common.core.utils.spring.SecurityContextHolder;
-import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.base.common.core.model.res.PlatformResult;
 import com.newzkl.platform.plugin.openapi.model.constants.Constants;
@@ -25,6 +24,7 @@ import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.IOUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +34,8 @@ import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -65,6 +67,7 @@ public class SignatureFilter implements Filter {
         HttpServletRequest request = (HttpServletRequest) servletRequest;
         if (request.getMethod().equals(HttpMethod.POST.name())) {
             String bodyInfo = "";
+            String stage = "HEADERS";
             //开发者id
             String appId = request.getHeader(Constants.APP_ID);
             //开发者的sign
@@ -73,10 +76,12 @@ public class SignatureFilter implements Filter {
             // String timestamp = request.getHeader(Constants.TIME_STAMP);
             try {
                 if (StrUtil.isBlank(appId)) {
+                    logFailure(request, "MISSING_APP_ID", bodyInfo, null);
                     failResponse(servletResponse,"appId不能为空");
                     return;
                 }
                 if (StrUtil.isBlank(developerSign)) {
+                    logFailure(request, "MISSING_SIGN", bodyInfo, null);
                     failResponse(servletResponse,"sign不能为空");
                     return;
                 }
@@ -86,21 +91,26 @@ public class SignatureFilter implements Filter {
                 //     return;
                 // }
                 //开发者的密钥
-                String secret = loadingCache.get(appId).secret();
+                stage = "DEVELOPER_LOOKUP";
+                DeveloperAuthVO developer = loadingCache.get(appId);
+                String secret = developer.secret();
                 //获取参数Map
-                InputStream is= request.getInputStream();
+                stage = "READ_BODY";
+                InputStream is = request.getInputStream();
                 bodyInfo = IOUtils.toString(is, "utf-8");
 
+                stage = "PARSE_BODY";
                 Map<String, Object> params = buildParam(bodyInfo, request);
                 //根据不同的请求参数进行验签
+                stage = "VERIFY";
                 String sign = SignatureUtil.sign(params, secret, "sign");
                 if (!sign.equals(developerSign)) {
                     //把返回值输出到客户端
                     failResponse(servletResponse,"sign签名失败");
-                    log.error("签名验证失败-appId:{},sign:{},参数：{}", appId, sign, bodyInfo);
+                    logFailure(request, "SIGN_MISMATCH", bodyInfo, null);
                     return;
                 } else {
-                    DeveloperAuthVO developer = loadingCache.get(appId);
+                    stage = "SET_CONTEXT";
                     Long accountId = developer.accountId();
                     //存储账号ID
                     DeveloperContextUtil.set(Constants.ACCOUNT_ID, accountId);
@@ -108,18 +118,52 @@ public class SignatureFilter implements Filter {
                     SecurityContextHolder.set(TokenConstants.DETAILS_COMPANY_ROLE, AccountEnum.Identity.CHANNEL.getCode());
                 }
             } catch (Exception e) {
-                log.error("签名验证失败-appId:{},参数：{}", appId, bodyInfo, e);
+                logFailure(request, stage, bodyInfo, e);
                 failResponse(servletResponse,"sign签名失败");
                 return;
             }
-            try{
-                filterChain.doFilter(servletRequest, servletResponse);
-            }finally {
+            try {
+                // 通用过滤器已读取原始 client，验签通过后同步更新上下文和下游请求头。
+                String client = AccountEnum.Client.CHANNEL.getCode();
+                SecurityContextHolder.set(TokenConstants.REQUEST_CLIENT, client);
+                filterChain.doFilter(withChannelClient(request, client), servletResponse);
+            } finally {
                 DeveloperContextUtil.remove();
             }
         } else {
             ThrowsException.exception(BaseErrorCode.REMOTE, "仅支持POST请求");
         }
+    }
+
+    private HttpServletRequest withChannelClient(HttpServletRequest request, String client) {
+        return new HttpServletRequestWrapper(request) {
+            @Override
+            public String getHeader(String name) {
+                return TokenConstants.REQUEST_CLIENT.equalsIgnoreCase(name) ? client : super.getHeader(name);
+            }
+
+            @Override
+            public Enumeration<String> getHeaders(String name) {
+                return TokenConstants.REQUEST_CLIENT.equalsIgnoreCase(name)
+                        ? Collections.enumeration(Collections.singleton(client)) : super.getHeaders(name);
+            }
+
+            @Override
+            public Enumeration<String> getHeaderNames() {
+                var names = Collections.list(super.getHeaderNames());
+                names.removeIf(TokenConstants.REQUEST_CLIENT::equalsIgnoreCase);
+                names.add(TokenConstants.REQUEST_CLIENT);
+                return Collections.enumeration(names);
+            }
+        };
+    }
+
+    private void logFailure(HttpServletRequest request, String reason, String body, Exception error) {
+        Throwable cause = error != null && error.getCause() != null ? error.getCause() : error;
+        log.warn("[openapi] reason={} uri={} requestId={} appIdHash={} bodyHash={} timestampPresent={} errorType={}",
+                reason, request.getRequestURI(), SignatureUtil.logHash(request.getHeader(Constants.RANDOM_NUMBER)),
+                SignatureUtil.logHash(request.getHeader(Constants.APP_ID)), SignatureUtil.logHash(body),
+                StrUtil.isNotBlank(request.getHeader(Constants.TIME_STAMP)), cause == null ? "-" : cause.getClass().getSimpleName());
     }
 
     private Map<String,Object> buildParam(String bodyInfo,HttpServletRequest request){

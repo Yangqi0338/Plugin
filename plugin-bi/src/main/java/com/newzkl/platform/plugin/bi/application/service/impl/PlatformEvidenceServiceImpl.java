@@ -14,6 +14,7 @@ import com.newzkl.platform.plugin.bi.model.dto.HomePageRateConfigDTO;
 import com.newzkl.platform.plugin.bi.model.dto.HomePageStrategyDTO;
 import com.newzkl.platform.plugin.bi.model.enums.HomePageTypeEnum;
 import com.newzkl.platform.plugin.bi.model.req.platform.HomePageConfigSaveReq;
+import com.newzkl.platform.plugin.bi.model.res.platform.AiWorkbenchLandingRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.HomePageConfigRes;
 import com.newzkl.platform.plugin.bi.model.res.platform.PlatformHomePageRes;
 import lombok.RequiredArgsConstructor;
@@ -45,6 +46,12 @@ public class PlatformEvidenceServiceImpl implements PlatformEvidenceService {
     @Override
     public PlatformHomePageRes homePage() {
         return homePageStrategyDomain.overlay(realHomePage());
+    }
+
+    /** AI 工作台落地页统计: 直通领域聚合, 无演示叠加无缓存 (非登录开放, 口径即真实值) */
+    @Override
+    public AiWorkbenchLandingRes aiWorkbenchLanding() {
+        return platformEvidenceStatDomain.aiWorkbenchLanding();
     }
 
     /** 知链数据展示策略配置查询: 块节奏 + 策略项(展示值实时算) + 确认率区间 */
