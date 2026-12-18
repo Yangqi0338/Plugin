@@ -119,7 +119,11 @@ public class StoreController {
         ThrowsException.isNull(accountId, BaseErrorCode.USER_NOT_LOGIN, "请先登录");
         SseEmitter emitter = storeStatSseRegistry.register(storeId, accountId);
         // 连接建立先推一帧当前快照(直连领域出站口不经缓存, 保证首帧含最新演示累加); 首帧失败不断连
-        StoreDataflowRes frame = storeDisplayDomain.overlayDataflow(storeStatDomain.dataflow(accountId, storeId));
+        // 口径对齐决策 3: 选中门店叠演示值, 非选中门店推纯真实帧
+        StoreDataflowRes frame = storeStatDomain.dataflow(accountId, storeId);
+        if (frame != null && storeDisplayDomain.isSelectedStore(storeId)) {
+            frame = storeDisplayDomain.overlayDataflow(frame);
+        }
         if (frame != null) {
             storeStatSseRegistry.sendTo(emitter, frame);
         }

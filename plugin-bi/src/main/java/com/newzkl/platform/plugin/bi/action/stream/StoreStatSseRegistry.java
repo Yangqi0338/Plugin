@@ -157,7 +157,7 @@ public class StoreStatSseRegistry {
     private void send(StoreConnection connection, StoreDataflowRes frame) {
         try {
             connection.emitter()
-                    .send(SseEmitter.event().name("dataflow").data(frame, MediaType.APPLICATION_JSON));
+                    .send(SseEmitter.event().name("stat").data(frame, MediaType.APPLICATION_JSON));
         } catch (IOException | IllegalStateException e) {
             log.debug("门店经营数据 SSE 连接发送失败, 移出连接表, storeId={}", connection.storeId());
             remove(connection.emitter());
