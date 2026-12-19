@@ -17,6 +17,15 @@ public final class BiStatConstant {
     public static final String STAT_PUSH_TOPIC = "bi:stat:push";
 
     /**
+     * 门店经营数据推送广播主题
+     *
+     * @ext Redisson RTopic 名, 消息体为布尔信号(仅信号无数据);
+     * 门店累加任务抽中 dataflow 类指标时发布, 各实例对本实例有 SSE 连接的门店
+     * 清缓存重聚合后按店推帧, 与 MQ 数据变动无关
+     */
+    public static final String STORE_STAT_PUSH_TOPIC = "bi:store:stat:push";
+
+    /**
      * SSE 连接超时毫秒数
      *
      * @ext 30 分钟, 超时后客户端自行重连

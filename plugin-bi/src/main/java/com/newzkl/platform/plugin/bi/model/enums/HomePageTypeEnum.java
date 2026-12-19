@@ -87,7 +87,7 @@ public enum HomePageTypeEnum {
     /**
      * 知链数据展示策略块枚举
      *
-     * <p>页面区域从上到下三块, code 即落库存储码(bi_blockchain_home_page_strategy / bi_blockchain_home_page_block_config 的 block 列)</p>
+     * <p>页面区域从上到下三块, code 即落库存储码(bi_growth_pace_config 的 scope 列); 策略项所属块由本枚举推导不落库</p>
      */
     @Getter
     @AllArgsConstructor

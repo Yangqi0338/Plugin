@@ -1,5 +1,6 @@
 package com.newzkl.platform.plugin.bi.domain.adapt.api;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
 
 import java.util.List;
@@ -39,4 +40,17 @@ public interface StoreContextApi {
      * @return 归属渠道商账号ID, 门店不存在返回 null
      */
     Long channelId(Long storeId);
+
+    /**
+     * 分页查询门店 (管理端门店分页)
+     *
+     * <p>按门店名称关键字模糊过滤, 供门店展示配置页选择门店出站;
+     * 复用门店域管理端分页既有出站口, 不新建平行查询链路</p>
+     *
+     * @param nameKeyword 门店名称关键字, 可为 null (查全部)
+     * @param pageNum     页码 (从 1 开始)
+     * @param pageSize    页大小
+     * @return 门店分页
+     */
+    Page<StoreBrief> pageStores(String nameKeyword, long pageNum, long pageSize);
 }

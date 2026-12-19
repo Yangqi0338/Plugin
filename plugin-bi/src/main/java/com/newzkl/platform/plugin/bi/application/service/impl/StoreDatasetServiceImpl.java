@@ -8,6 +8,7 @@ import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
 import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreContextApi;
 import com.newzkl.platform.plugin.bi.domain.service.DatasetStatDomain;
+import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
 import com.newzkl.platform.plugin.bi.model.query.DatasetOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetRecordPageQuery;
@@ -37,10 +38,21 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
      */
     private final StoreContextApi storeContextApi;
 
+    /**
+     * 门店展示配置领域服务: 选中门店判定与数据集概要演示值叠加
+     */
+    private final StoreDisplayDomain storeDisplayDomain;
+
     @Override
     public List<DatasetSummaryRes> summary(DatasetStoreQuery query) {
         Long accountId = SecurityUtils.getAccountId();
-        return datasetStatDomain.summary(accountId, validatedStoreId(accountId, query.getStoreId()));
+        List<DatasetSummaryRes> res =
+                datasetStatDomain.summary(accountId, validatedStoreId(accountId, query.getStoreId()));
+        // 决策 2: 选中门店(或名下含选中门店的全量口径)叠加同一份演示值, 其余口径纯真实
+        if (shouldOverlaySummary(accountId, query.getStoreId())) {
+            res = storeDisplayDomain.overlayDatasetSummary(res);
+        }
+        return res;
     }
 
     @Override
@@ -81,9 +93,28 @@ public class StoreDatasetServiceImpl implements StoreDatasetService {
             return null;
         }
         List<StoreBrief> stores = storeContextApi.listByChannel(accountId);
-        ThrowsException.isTrue(CollUtil.isNotEmpty(stores) && stores.stream().anyMatch(store -> storeId.equals(store.getStoreId())),
+        // 不在名下(含名下无门店)即拒绝; 原 isTrue 条件反相, 会让名下门店被拒、越权门店放行(fail-open)
+        ThrowsException.isFalse(CollUtil.isNotEmpty(stores) && stores.stream().anyMatch(store -> storeId.equals(store.getStoreId())),
                 BaseErrorCode.PARAM,
                 "门店不属于当前渠道商");
         return storeId;
+    }
+
+    /**
+     * 数据集概要是否叠加演示值
+     *
+     * <p>指定门店按选中门店判定; 全量口径(storeId 空)按渠道商名下门店与选中门店交集非空判定,
+     * 交集非空时全量汇总叠加同一份演示值(决策 2)</p>
+     *
+     * @param accountId 当前登录渠道商
+     * @param storeId   请求门店 id, 可空
+     * @return 是否叠加
+     */
+    private boolean shouldOverlaySummary(Long accountId, Long storeId) {
+        if (storeId != null) {
+            return storeDisplayDomain.isSelectedStore(storeId);
+        }
+        return StoreOverlaySupport.ownedIntersectsSelected(
+                storeContextApi.listByChannel(accountId), storeDisplayDomain.listSelectedStores());
     }
 }

@@ -21,7 +21,7 @@ public interface StoreDisplayRepository {
      *
      * @return 策略列表(按排序号升序), 无数据返回空列表
      */
-    List<StoreDisplayStrategyDTO> listStrategies();
+    List<StoreDisplayStrategyDTO> listStoreStrategies();
 
     /**
      * 插入或更新单个指标策略
@@ -38,17 +38,17 @@ public interface StoreDisplayRepository {
      * @param typeCode     指标编码
      * @param newDemoValue 新的累计演示值
      */
-    void updateDemoValue(String typeCode, long newDemoValue);
+    void updateStoreDemoValue(String typeCode, long newDemoValue);
 
     /**
-     * 查累加节奏配置(单行 id=1)
+     * 查累加节奏配置(scene=STORE_DISPLAY + scope=GLOBAL 定位行)
      *
      * @return 节奏配置, 无行返回默认节奏(3 秒/3 个)
      */
     StoreDisplayPaceDTO getPace();
 
     /**
-     * 保存累加节奏配置(单行 id=1, 防多行)
+     * 保存累加节奏配置(scene=STORE_DISPLAY + scope=GLOBAL 定位行)
      *
      * @param pace 节奏配置
      */

@@ -69,7 +69,6 @@ class StoreDisplayDomainImplTest {
     private StoreDisplayStrategyDTO strategy(StoreDisplayTypeEnum type, Boolean enabled, Long demoValue, Integer growthValue) {
         return StoreDisplayStrategyDTO.builder()
                 .typeCode(type)
-                .typeName(type.getDesc())
                 .enabled(enabled)
                 .demoValue(demoValue)
                 .growthValue(growthValue)
@@ -97,7 +96,7 @@ class StoreDisplayDomainImplTest {
                 strategy(StoreDisplayTypeEnum.GOODS_VISIT, true, 40L, 4),
                 strategy(StoreDisplayTypeEnum.GOODS_COLLECT, true, 50L, 5));
         when(repository.getPace()).thenReturn(pace(5, 2));
-        when(repository.listStrategies()).thenReturn(rows);
+        when(repository.listStoreStrategies()).thenReturn(rows);
 
         boolean hit = domain.growTick();
 
@@ -110,7 +109,7 @@ class StoreDisplayDomainImplTest {
 
         ArgumentCaptor<String> codeCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Long> valueCaptor = ArgumentCaptor.forClass(Long.class);
-        verify(repository, times(2)).updateDemoValue(codeCaptor.capture(), valueCaptor.capture());
+        verify(repository, times(2)).updateStoreDemoValue(codeCaptor.capture(), valueCaptor.capture());
         assertEquals(expectedCodes, Set.copyOf(codeCaptor.getAllValues()));
         for (int i = 0; i < codeCaptor.getAllValues().size(); i++) {
             // 值语义: 累计演示值 = 原值 + 单次增长值
@@ -132,18 +131,18 @@ class StoreDisplayDomainImplTest {
                 strategy(StoreDisplayTypeEnum.SETTLE, true, 70L, 0),
                 strategy(StoreDisplayTypeEnum.BUYER_COUNT, true, 80L, null));
         when(repository.getPace()).thenReturn(pace(5, 10));
-        when(repository.listStrategies()).thenReturn(rows);
+        when(repository.listStoreStrategies()).thenReturn(rows);
 
         boolean hit = domain.growTick();
 
         // randomCount(10) > 候选数(3) 时全部候选抽中, 恰好 3 次
         ArgumentCaptor<String> codeCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<Long> valueCaptor = ArgumentCaptor.forClass(Long.class);
-        verify(repository, times(3)).updateDemoValue(codeCaptor.capture(), valueCaptor.capture());
+        verify(repository, times(3)).updateStoreDemoValue(codeCaptor.capture(), valueCaptor.capture());
         assertEquals(Set.of("PAGE_EXPOSE", "PAGE_VIEW", "VISITOR_UV"), Set.copyOf(codeCaptor.getAllValues()));
-        verify(repository, never()).updateDemoValue(eqCode("ADD_CART"), anyLong());
-        verify(repository, never()).updateDemoValue(eqCode("SETTLE"), anyLong());
-        verify(repository, never()).updateDemoValue(eqCode("BUYER_COUNT"), anyLong());
+        verify(repository, never()).updateStoreDemoValue(eqCode("ADD_CART"), anyLong());
+        verify(repository, never()).updateStoreDemoValue(eqCode("SETTLE"), anyLong());
+        verify(repository, never()).updateStoreDemoValue(eqCode("BUYER_COUNT"), anyLong());
         assertTrue(hit);
     }
 
@@ -156,17 +155,17 @@ class StoreDisplayDomainImplTest {
                 strategy(StoreDisplayTypeEnum.NEW_BUYER_COUNT, true, 0L, 3),
                 strategy(StoreDisplayTypeEnum.DATASET_MEMBER, true, 0L, 1));
         when(repository.getPace()).thenReturn(pace(5, 2));
-        when(repository.listStrategies()).thenReturn(rows);
+        when(repository.listStoreStrategies()).thenReturn(rows);
 
         boolean miss = domain.growTick();
         assertFalse(miss);
-        verify(repository, times(2)).updateDemoValue(anyString(), anyLong());
+        verify(repository, times(2)).updateStoreDemoValue(anyString(), anyLong());
 
         // 含 dataflow 类指标(直接 target=DATAFLOW)
         List<StoreDisplayStrategyDTO> dataflowRows = List.of(
                 strategy(StoreDisplayTypeEnum.PAGE_EXPOSE, true, 0L, 2),
                 strategy(StoreDisplayTypeEnum.BUYER_COUNT, true, 0L, 3));
-        when(repository.listStrategies()).thenReturn(dataflowRows);
+        when(repository.listStoreStrategies()).thenReturn(dataflowRows);
         boolean hit = domain.growTick();
         assertTrue(hit);
     }
@@ -177,10 +176,10 @@ class StoreDisplayDomainImplTest {
         List<StoreDisplayStrategyDTO> rows = List.of(
                 strategy(StoreDisplayTypeEnum.TRADE_NODES, true, 0L, 2));
         when(repository.getPace()).thenReturn(pace(5, 1));
-        when(repository.listStrategies()).thenReturn(rows);
+        when(repository.listStoreStrategies()).thenReturn(rows);
 
         assertTrue(domain.growTick());
-        verify(repository, times(1)).updateDemoValue("TRADE_NODES", 2L);
+        verify(repository, times(1)).updateStoreDemoValue("TRADE_NODES", 2L);
     }
 
     @Test
@@ -190,10 +189,10 @@ class StoreDisplayDomainImplTest {
                 strategy(StoreDisplayTypeEnum.PAGE_EXPOSE, false, 10L, 1),
                 strategy(StoreDisplayTypeEnum.PAGE_VIEW, true, 20L, 0));
         when(repository.getPace()).thenReturn(pace(5, 3));
-        when(repository.listStrategies()).thenReturn(rows);
+        when(repository.listStoreStrategies()).thenReturn(rows);
 
         assertFalse(domain.growTick());
-        verify(repository, never()).updateDemoValue(anyString(), anyLong());
+        verify(repository, never()).updateStoreDemoValue(anyString(), anyLong());
     }
 
     @Test
@@ -208,8 +207,8 @@ class StoreDisplayDomainImplTest {
         when(repository.getPace()).thenReturn(null);
         assertFalse(domain.growTick());
 
-        verify(repository, never()).listStrategies();
-        verify(repository, never()).updateDemoValue(anyString(), anyLong());
+        verify(repository, never()).listStoreStrategies();
+        verify(repository, never()).updateStoreDemoValue(anyString(), anyLong());
     }
 
     // ==================== isSelectedStore / 选中门店 ====================
@@ -276,13 +275,12 @@ class StoreDisplayDomainImplTest {
     void listStrategiesWithDefaultFillsMissingRowsByEnumOrder() {
         StoreDisplayStrategyDTO configured = StoreDisplayStrategyDTO.builder()
                 .typeCode(StoreDisplayTypeEnum.PAGE_EXPOSE)
-                .typeName("页面曝光自定义")
                 .enabled(true)
                 .demoValue(100L)
                 .growthValue(5)
                 .sort(3)
                 .build();
-        when(repository.listStrategies()).thenReturn(List.of(configured));
+        when(repository.listStoreStrategies()).thenReturn(List.of(configured));
 
         List<StoreDisplayStrategyDTO> result = domain.listStrategiesWithDefault();
 
@@ -292,19 +290,17 @@ class StoreDisplayDomainImplTest {
         }
         // 已配置行原样保留
         StoreDisplayStrategyDTO first = result.get(0);
-        assertEquals("页面曝光自定义", first.getTypeName());
         assertTrue(first.getEnabled());
         assertEquals(100L, first.getDemoValue());
         assertEquals(5, first.getGrowthValue());
         assertEquals(3, first.getSort());
-        // 缺行补默认(停用/演示 0/增长 0/排序 ordinal/名称取枚举描述)
+        // 缺行补默认(停用/演示 0/增长 0/排序 ordinal)
         StoreDisplayStrategyDTO second = result.get(1);
         assertEquals(StoreDisplayTypeEnum.PAGE_VIEW, second.getTypeCode());
         assertFalse(second.getEnabled());
         assertEquals(0L, second.getDemoValue());
         assertEquals(0, second.getGrowthValue());
         assertEquals(StoreDisplayTypeEnum.PAGE_VIEW.ordinal(), second.getSort());
-        assertEquals(StoreDisplayTypeEnum.PAGE_VIEW.getDesc(), second.getTypeName());
     }
 
     @Test
@@ -346,7 +342,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("displayValue 取指标演示累计值, 缺行 0 兜底")
     void displayValueReadsDemoValueWithZeroFallback() {
-        when(repository.listStrategies()).thenReturn(List.of(
+        when(repository.listStoreStrategies()).thenReturn(List.of(
                 strategy(StoreDisplayTypeEnum.PAGE_EXPOSE, true, 100L, 5)));
 
         assertEquals(100L, domain.displayValue("PAGE_EXPOSE"));
@@ -360,7 +356,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("overlayDataflow 真实值(null 按 0) + 演示值, 双落点上链指标也叠加")
     void overlayDataflowAddsDemoOverRealWithZeroFallback() {
-        when(repository.listStrategies()).thenReturn(List.of(
+        when(repository.listStoreStrategies()).thenReturn(List.of(
                 strategy(StoreDisplayTypeEnum.PAGE_EXPOSE, true, 5L, 1),
                 strategy(StoreDisplayTypeEnum.ADD_CART, true, 7L, 1),
                 strategy(StoreDisplayTypeEnum.TRADE_NODES, true, 100L, 1),
@@ -387,7 +383,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("overlayDataflow 不修改传入 real 对象的任何字段")
     void overlayDataflowNeverMutatesInput() {
-        when(repository.listStrategies()).thenReturn(List.of(
+        when(repository.listStoreStrategies()).thenReturn(List.of(
                 strategy(StoreDisplayTypeEnum.PAGE_EXPOSE, true, 999L, 1)));
         StoreDataflowRes real = new StoreDataflowRes();
         real.setPageExpose(10L);
@@ -402,7 +398,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("overlayOnchain 两字段同值叠加(与数据流同一份演示值), 核验通过率不动")
     void overlayOnchainAddsSameDemoToBothFields() {
-        when(repository.listStrategies()).thenReturn(List.of(
+        when(repository.listStoreStrategies()).thenReturn(List.of(
                 strategy(StoreDisplayTypeEnum.TRADE_NODES, true, 100L, 1),
                 strategy(StoreDisplayTypeEnum.TRUSTED_EVIDENCE, true, 50L, 1)));
         StoreOnchainSummaryRes real = new StoreOnchainSummaryRes();
@@ -424,7 +420,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("overlayOverview 只叠 current, previous 保持上期真实不动")
     void overlayOverviewOverlaysCurrentOnlyAndKeepsPrevious() {
-        when(repository.listStrategies()).thenReturn(List.of(
+        when(repository.listStoreStrategies()).thenReturn(List.of(
                 strategy(StoreDisplayTypeEnum.BUYER_COUNT, true, 5L, 1),
                 strategy(StoreDisplayTypeEnum.PAY_AMOUNT, true, 2000L, 1)));
         StoreHomeOverviewRes real = new StoreHomeOverviewRes();
@@ -451,7 +447,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("overlayOverview 不修改传入 real 对象的任何字段(含嵌套两期指标)")
     void overlayOverviewNeverMutatesInput() {
-        when(repository.listStrategies()).thenReturn(List.of(
+        when(repository.listStoreStrategies()).thenReturn(List.of(
                 strategy(StoreDisplayTypeEnum.BUYER_COUNT, true, 5L, 1),
                 strategy(StoreDisplayTypeEnum.REFUND_AMOUNT, true, 500L, 1),
                 strategy(StoreDisplayTypeEnum.REPURCHASE_RATE, true, 10L, 1)));
@@ -473,7 +469,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("overlayDatasetSummary 按 datasetType 匹配 DATASET_* 指标叠 total, 无匹配行保持不变")
     void overlayDatasetSummaryMatchesByDatasetType() {
-        when(repository.listStrategies()).thenReturn(List.of(
+        when(repository.listStoreStrategies()).thenReturn(List.of(
                 strategy(StoreDisplayTypeEnum.DATASET_MEMBER, true, 11L, 1),
                 strategy(StoreDisplayTypeEnum.DATASET_ORDER, true, 22L, 1)));
         DatasetSummaryRes member = new DatasetSummaryRes();
@@ -514,7 +510,7 @@ class StoreDisplayDomainImplTest {
     @Test
     @DisplayName("overlayOnchain 未配置演示值时输出与真实一致")
     void overlayOnchainKeepsRealWithoutDemoConfig() {
-        when(repository.listStrategies()).thenReturn(List.of());
+        when(repository.listStoreStrategies()).thenReturn(List.of());
         StoreOnchainSummaryRes real = StoreOnchainSummaryRes.empty();
 
         StoreOnchainSummaryRes res = domain.overlayOnchain(real);
