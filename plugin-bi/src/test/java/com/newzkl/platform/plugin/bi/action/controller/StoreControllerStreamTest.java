@@ -4,7 +4,9 @@ import com.newzkl.platform.base.common.core.model.exception.BusinessException;
 import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.plugin.bi.action.stream.StoreStatSseRegistry;
 import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
+import com.newzkl.platform.plugin.bi.application.service.StoreDisplayConfigService;
 import com.newzkl.platform.plugin.bi.application.service.StoreService;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreStatPushApi;
 import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
@@ -63,7 +65,8 @@ class StoreControllerStreamTest {
     @BeforeEach
     void setUp() {
         controller = new StoreController(storeService, mock(StoreDatasetService.class),
-                registry, storeStatDomain, storeDisplayDomain);
+                registry, storeStatDomain, storeDisplayDomain, mock(StoreDisplayConfigService.class),
+                mock(StoreStatPushApi.class));
         try (MockedStatic<SecurityUtils> security = mockStatic(SecurityUtils.class)) {
             security.when(SecurityUtils::getAccountId).thenReturn(ACCOUNT_ID);
         }

@@ -45,7 +45,7 @@ public interface StoreDisplayDomain {
     void saveStrategies(List<StoreDisplayStrategyDTO> strategies);
 
     /**
-     * 保存累加节奏配置(单行 id=1)
+     * 保存累加节奏配置(scene=STORE_DISPLAY + scope=GLOBAL 定位行)
      *
      * @param pace 节奏配置
      */

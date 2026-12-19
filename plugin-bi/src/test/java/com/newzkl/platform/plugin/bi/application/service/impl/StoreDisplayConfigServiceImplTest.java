@@ -84,7 +84,6 @@ class StoreDisplayConfigServiceImplTest {
     private static StoreDisplayStrategyDTO strategy(StoreDisplayTypeEnum type, Long demoValue, Integer growthValue) {
         return StoreDisplayStrategyDTO.builder()
                 .typeCode(type)
-                .typeName(type.getDesc())
                 .enabled(true)
                 .demoValue(demoValue)
                 .growthValue(growthValue)
@@ -254,7 +253,6 @@ class StoreDisplayConfigServiceImplTest {
         verify(storeDisplayDomain).saveStrategies(strategiesCaptor.capture());
         StoreDisplayStrategyDTO saved = strategiesCaptor.getValue().getFirst();
         assertEquals(StoreDisplayTypeEnum.PAGE_EXPOSE, saved.getTypeCode());
-        assertEquals(StoreDisplayTypeEnum.PAGE_EXPOSE.getDesc(), saved.getTypeName());
         assertEquals(Boolean.TRUE, saved.getEnabled());
         assertEquals(100L, saved.getDemoValue());
         assertEquals(2, saved.getGrowthValue());

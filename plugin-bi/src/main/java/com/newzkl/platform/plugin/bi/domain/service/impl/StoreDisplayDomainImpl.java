@@ -80,7 +80,7 @@ public class StoreDisplayDomainImpl implements StoreDisplayDomain {
 
     @Override
     public List<StoreDisplayStrategyDTO> listStrategiesWithDefault() {
-        Map<String, StoreDisplayStrategyDTO> existing = storeDisplayRepository.listStrategies().stream()
+        Map<String, StoreDisplayStrategyDTO> existing = storeDisplayRepository.listStoreStrategies().stream()
                 .filter(item -> item.getTypeCode() != null)
                 .collect(Collectors.toMap(item -> item.getTypeCode().name(), Function.identity()));
         List<StoreDisplayStrategyDTO> result = new ArrayList<>(StoreDisplayTypeEnum.values().length);
@@ -89,7 +89,6 @@ public class StoreDisplayDomainImpl implements StoreDisplayDomain {
             if (row == null) {
                 row = StoreDisplayStrategyDTO.builder()
                         .typeCode(type)
-                        .typeName(type.getDesc())
                         .enabled(false)
                         .demoValue(0L)
                         .growthValue(0)
@@ -166,7 +165,7 @@ public class StoreDisplayDomainImpl implements StoreDisplayDomain {
             return false;
         }
         // 参与抽样: 启用且单次增长值为正(增长值非正的项选中无变化, 不触发空推送)
-        List<StoreDisplayStrategyDTO> candidates = storeDisplayRepository.listStrategies().stream()
+        List<StoreDisplayStrategyDTO> candidates = storeDisplayRepository.listStoreStrategies().stream()
                 .filter(item -> item.getTypeCode() != null)
                 .filter(item -> Boolean.TRUE.equals(item.getEnabled()))
                 .filter(item -> item.getGrowthValue() != null && item.getGrowthValue() > 0)
@@ -180,7 +179,7 @@ public class StoreDisplayDomainImpl implements StoreDisplayDomain {
         boolean hitDataflow = false;
         for (StoreDisplayStrategyDTO item : sampled.subList(0, sampleCount)) {
             long demoValue = item.getDemoValue() == null ? 0L : item.getDemoValue();
-            storeDisplayRepository.updateDemoValue(item.getTypeCode().name(), demoValue + item.getGrowthValue());
+            storeDisplayRepository.updateStoreDemoValue(item.getTypeCode().name(), demoValue + item.getGrowthValue());
             StoreDisplayTypeEnum type = item.getTypeCode();
             if (type.getTarget() == StoreDisplayTarget.DATAFLOW || type.isApplyToDataflowToo()) {
                 hitDataflow = true;

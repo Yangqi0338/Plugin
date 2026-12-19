@@ -9,14 +9,21 @@ import com.newzkl.platform.base.common.ddd.model.auth.SecurityUtils;
 import com.newzkl.platform.base.common.ddd.model.enums.account.AccountEnum;
 import com.newzkl.platform.plugin.bi.action.stream.StoreStatSseRegistry;
 import com.newzkl.platform.plugin.bi.application.service.StoreDatasetService;
+import com.newzkl.platform.plugin.bi.application.service.StoreDisplayConfigService;
 import com.newzkl.platform.plugin.bi.application.service.StoreService;
 import com.newzkl.platform.plugin.bi.model.dto.StoreBrief;
+import com.newzkl.platform.plugin.bi.model.dto.StoreDisplayStoreDTO;
+import com.newzkl.platform.plugin.bi.domain.adapt.api.StoreStatPushApi;
 import com.newzkl.platform.plugin.bi.domain.service.StoreDisplayDomain;
 import com.newzkl.platform.plugin.bi.domain.service.StoreStatDomain;
 import com.newzkl.platform.plugin.bi.model.query.DatasetOverviewQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetRecordPageQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetStoreQuery;
 import com.newzkl.platform.plugin.bi.model.query.DatasetTrendQuery;
+import com.newzkl.platform.plugin.bi.model.query.StoreSelectableQuery;
+import com.newzkl.platform.plugin.bi.model.req.store.StoreDisplayConfigSaveReq;
+import com.newzkl.platform.plugin.bi.model.req.store.StoreDisplayStoreAddReq;
+import com.newzkl.platform.plugin.bi.model.req.store.StoreDisplayStoreRemoveReq;
 import com.newzkl.platform.plugin.bi.model.req.store.StoreHomeReq;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetDynamicRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetOverviewRes;
@@ -24,9 +31,11 @@ import com.newzkl.platform.plugin.bi.model.res.channel.DatasetRecordRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetSummaryRes;
 import com.newzkl.platform.plugin.bi.model.res.channel.DatasetTrendRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes;
+import com.newzkl.platform.plugin.bi.model.res.store.StoreDisplayConfigRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreHomeTrendRes;
 import com.newzkl.platform.plugin.bi.model.res.store.StoreOnchainSummaryRes;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -71,6 +80,16 @@ public class StoreController {
     private final StoreDisplayDomain storeDisplayDomain;
 
     /**
+     * 门店数据累加配置应用服务(管理后台配置页)
+     */
+    private final StoreDisplayConfigService storeDisplayConfigService;
+
+    /**
+     * 门店经营数据推送触发出站端口(手动触发调试)
+     */
+    private final StoreStatPushApi storeStatPushApi;
+
+    /**
      * 门店经营数据总览
      */
     @PostMapping("/home/overview")
@@ -108,12 +127,6 @@ public class StoreController {
     /**
      * 订阅门店经营数据流推送 (SSE)
      *
-     * <p>数字门店端「经营数据流」主标块实时订阅: 管理端累加任务抽中 dataflow 类指标后广播触发信号,
-     * 各实例对本实例有连接的门店重聚合(真实+演示)按店推全量帧; 连上先推首帧当前快照;
-     * 门店归属 fail-closed 校验与 HTTP 路径同源(StoreService#resolveStore), 非名下门店拒绝订阅</p>
-     *
-     * @param storeId 门店ID, 可空(单店账号默认直取唯一门店, 多店账号必传)
-     * @return SSE 连接
      */
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream(@RequestParam(required = false) Long storeId) {
@@ -132,6 +145,115 @@ public class StoreController {
             storeStatSseRegistry.sendTo(emitter, frame);
         }
         return emitter;
+    }
+
+    // ==================== 门店数据累加配置(管理后台, 方法级 ADMIN) ====================
+
+    /**
+     * 门店展示配置查询
+     *
+     * <p>26 项指标策略(展示数据值 = 真实 + 演示, 只读) + 累加节奏</p>
+     *
+     * @return 配置出参
+     */
+    @RoleLimit(client = {AccountEnum.Client.ADMIN})
+    @PostMapping("/display/config")
+    public PlatformResult<StoreDisplayConfigRes> config() {
+        return PlatformResult.success(storeDisplayConfigService.config());
+    }
+
+    /**
+     * 门店展示配置整包保存
+     *
+     * <p>校验触发间隔秒数≥1、随机累加个数≥1、增长数据值≥0; 展示数据值只读不落库</p>
+     *
+     * @param req 整包保存请求
+     * @return 空
+     */
+    @RoleLimit(client = {AccountEnum.Client.ADMIN})
+    @PostMapping("/display/config/save")
+    public PlatformResult<Void> saveConfig(@Valid @RequestBody StoreDisplayConfigSaveReq req) {
+        storeDisplayConfigService.saveConfig(req);
+        return PlatformResult.success();
+    }
+
+    /**
+     * 已选门店列表
+     *
+     * @return 选中门店列表
+     */
+    @RoleLimit(client = {AccountEnum.Client.ADMIN})
+    @PostMapping("/display/store/list")
+    public PlatformResult<List<StoreDisplayStoreDTO>> listStores() {
+        return PlatformResult.success(storeDisplayConfigService.listSelectedStores());
+    }
+
+    /**
+     * 添加选中门店
+     *
+     * <p>重复添加幂等返回成功</p>
+     *
+     * @param req 添加请求(门店ID + 名称快照)
+     * @return 空
+     */
+    @RoleLimit(client = {AccountEnum.Client.ADMIN})
+    @PostMapping("/display/store/add")
+    public PlatformResult<Void> addStore(@Valid @RequestBody StoreDisplayStoreAddReq req) {
+        storeDisplayConfigService.addStore(req);
+        return PlatformResult.success();
+    }
+
+    /**
+     * 移除选中门店
+     *
+     * @param req 移除请求(门店ID)
+     * @return 空
+     */
+    @RoleLimit(client = {AccountEnum.Client.ADMIN})
+    @PostMapping("/display/store/remove")
+    public PlatformResult<Void> removeStore(@Valid @RequestBody StoreDisplayStoreRemoveReq req) {
+        storeDisplayConfigService.removeStore(req);
+        return PlatformResult.success();
+    }
+
+    /**
+     * 可选门店分页
+     *
+     * <p>管理端门店分页, 排除已选门店</p>
+     *
+     * @param query 分页查询(名称关键字/页码/页大小)
+     * @return 门店分页
+     */
+    @RoleLimit(client = {AccountEnum.Client.ADMIN})
+    @PostMapping("/display/store/selectable")
+    public PlatformResult<Page<StoreDisplayStoreDTO>> selectableStores(
+            @RequestBody(required = false) StoreSelectableQuery query) {
+        return PlatformResult.success(storeDisplayConfigService.selectableStores(orEmptySelectableQuery(query)));
+    }
+
+    /**
+     * 可选门店分页入参可空兜底 (前端不传筛选时查全部门店首页)
+     *
+     * @param query 分页查询, 可为 null
+     * @return 非空分页查询
+     */
+    private StoreSelectableQuery orEmptySelectableQuery(StoreSelectableQuery query) {
+        return query == null ? new StoreSelectableQuery() : query;
+    }
+
+    /**
+     * 手动触发门店经营数据推送 (调试)
+     *
+     * <p>广播推送触发信号, 各实例对本实例有 SSE 连接的选中门店重聚合(真实+演示)按店推帧;
+     * 供验收联调用, 常规推送由累加任务抽中 dataflow 类指标时自动触发</p>
+     *
+     * @return 空
+     */
+    @RoleLimit(client = {AccountEnum.Client.ADMIN})
+    @PostMapping("/display/push")
+    public PlatformResult<Void> push() {
+        storeStatPushApi.publishPush();
+        return PlatformResult.success();
     }
 
     // ==================== 数据资源中心数据集 ====================

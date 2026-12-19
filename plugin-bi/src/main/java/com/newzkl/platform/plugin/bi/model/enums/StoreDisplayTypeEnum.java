@@ -9,14 +9,6 @@ import java.util.List;
 /**
  * 门店展示指标枚举
  *
- * <p>门店数据累加配置页可勾选的 26 项指标, 字段映射权威见同包 Res; target 决定指标叠加进哪个 Res
- * (DATAFLOW={@link com.newzkl.platform.plugin.bi.model.res.store.StoreDataflowRes},
- * ONCHAIN={@link com.newzkl.platform.plugin.bi.model.res.store.StoreOnchainSummaryRes},
- * OVERVIEW={@link com.newzkl.platform.plugin.bi.model.res.store.StoreHomeOverviewRes} 的 current,
- * DATASET={@link com.newzkl.platform.plugin.bi.model.res.channel.DatasetSummaryRes} 按 datasetType 取 total);
- * 交易节点/可信存证两项同值叠加进数据流与上链两块, 以 target=ONCHAIN + applyToDataflowToo 表达双落点;
- * 常量顺序即配置页展示顺序</p>
- *
  * @author noah
  */
 @Getter

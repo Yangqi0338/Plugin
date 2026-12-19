@@ -24,11 +24,6 @@ public class StoreDisplayStrategyDTO implements Serializable {
     private StoreDisplayTypeEnum typeCode;
 
     /**
-     * 数据指标名称
-     */
-    private String typeName;
-
-    /**
      * 启用状态
      *
      * @ext true 参与随机累加, false 仅展示不累加

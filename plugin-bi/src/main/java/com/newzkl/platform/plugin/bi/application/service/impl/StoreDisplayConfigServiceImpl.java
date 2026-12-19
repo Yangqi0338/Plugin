@@ -101,7 +101,6 @@ public class StoreDisplayConfigServiceImpl implements StoreDisplayConfigService 
         List<StoreDisplayStrategyDTO> strategies = req.getStrategies().stream()
                 .map(item -> StoreDisplayStrategyDTO.builder()
                         .typeCode(item.getTypeCode())
-                        .typeName(item.getTypeCode().getDesc())
                         .enabled(item.getEnabled())
                         .demoValue(item.getDemoValue())
                         .growthValue(item.getGrowthValue())
