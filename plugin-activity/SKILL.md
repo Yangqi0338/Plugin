@@ -34,7 +34,6 @@
 | Job | CciActivityStateTask | cciActivityStateAdvance（XXL-Job + @DistributedLock） | 活动状态推算 | CciActivityDomain |
 | RPC | CciActivityProvider.selfAward | CciActivityFacade.selfAward | activityId/spuId/sellPrice | biz-store 铺货详情展示奖励 |
 | RPC | CciActivityProvider.checkAndSnapshot | CciActivityFacade.checkAndSnapshot | activityId/goodsIds | biz-order 预下单校验活动与快照（严格按铺货行匹配不兜底，slug 41） |
-| RPC | CciCommissionProvider.listEnteredCommission | CciCommissionFacade.listEnteredCommission | purseType/accountIdList | biz-finance 钱包「累计结算金额」（余额/CCI 两科目白名单） |
 
 ## 插拔语义
 

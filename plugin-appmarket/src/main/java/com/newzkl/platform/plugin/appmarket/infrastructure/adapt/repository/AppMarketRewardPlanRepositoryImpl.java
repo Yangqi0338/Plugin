@@ -1,6 +1,7 @@
 package com.newzkl.platform.plugin.appmarket.infrastructure.adapt.repository;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
@@ -15,7 +16,9 @@ import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 应用市场奖励发放计划仓储实现
@@ -144,5 +147,62 @@ public class AppMarketRewardPlanRepositoryImpl extends RepositorySupport impleme
         return appMarketRewardPlanDAO.update(null, new LambdaUpdateWrapper<AppMarketRewardPlanDO>()
                 .eq(AppMarketRewardPlanDO::getId, id)
                 .set(AppMarketRewardPlanDO::getDueTime, dueTime));
+    }
+
+    @Override
+    public Money sumPendingInstallment(AppMarketEnum.RewardKind rewardKind) {
+        QueryWrapper<AppMarketRewardPlanDO> wrapper = new QueryWrapper<AppMarketRewardPlanDO>()
+                .select("CAST(COALESCE(SUM(installment_amount), 0) AS SIGNED) AS amount")
+                .eq("reward_kind", rewardKind.getCode())
+                .eq("status", AppMarketEnum.PlanStatus.PENDING_ISSUE.getCode())
+                .eq("del_flag", 0);
+        List<Map<String, Object>> rows = appMarketRewardPlanDAO.selectMaps(wrapper);
+        if (rows == null || rows.isEmpty()) {
+            return Money.ZERO;
+        }
+        return Money.of(cents(rows.get(0).get("amount")));
+    }
+
+    @Override
+    public Map<Long, Money> sumPendingInstallmentByAccounts(AppMarketEnum.RewardKind rewardKind,
+                                                            List<Long> accountIds) {
+        return sumInstallmentByAccounts(rewardKind, AppMarketEnum.PlanStatus.PENDING_ISSUE, accountIds);
+    }
+
+    @Override
+    public Map<Long, Money> sumIssuedInstallmentByAccounts(AppMarketEnum.RewardKind rewardKind,
+                                                           List<Long> accountIds) {
+        return sumInstallmentByAccounts(rewardKind, AppMarketEnum.PlanStatus.ISSUED, accountIds);
+    }
+
+    private Map<Long, Money> sumInstallmentByAccounts(AppMarketEnum.RewardKind rewardKind,
+                                                      AppMarketEnum.PlanStatus status, List<Long> accountIds) {
+        if (accountIds == null || accountIds.isEmpty()) {
+            return Map.of();
+        }
+        QueryWrapper<AppMarketRewardPlanDO> wrapper = new QueryWrapper<AppMarketRewardPlanDO>()
+                .select("benefit_account_id", "CAST(COALESCE(SUM(installment_amount), 0) AS SIGNED) AS amount")
+                .eq("reward_kind", rewardKind.getCode())
+                .eq("status", status.getCode())
+                .eq("del_flag", 0)
+                .in("benefit_account_id", accountIds)
+                .groupBy("benefit_account_id");
+        List<Map<String, Object>> rows = appMarketRewardPlanDAO.selectMaps(wrapper);
+        Map<Long, Money> result = new LinkedHashMap<>();
+        if (rows == null) {
+            return result;
+        }
+        for (Map<String, Object> row : rows) {
+            Object accountId = row.get("benefit_account_id");
+            if (accountId == null) {
+                continue;
+            }
+            result.put(Long.valueOf(accountId.toString()), Money.of(cents(row.get("amount"))));
+        }
+        return result;
+    }
+
+    private long cents(Object value) {
+        return value == null ? 0L : new BigDecimal(value.toString()).longValue();
     }
 }

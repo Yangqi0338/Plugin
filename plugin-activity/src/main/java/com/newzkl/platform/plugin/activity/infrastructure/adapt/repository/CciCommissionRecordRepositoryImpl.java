@@ -5,7 +5,6 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.newzkl.platform.plugin.activity.domain.adapt.repository.CciCommissionRecordRepository;
 import com.newzkl.platform.plugin.activity.infrastructure.dao.CciCommissionRecordDAO;
 import com.newzkl.platform.plugin.activity.infrastructure.entity.CciCommissionRecordDO;
-import com.newzkl.platform.plugin.activity.model.dto.CciCommissionEnteredSumDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionRecordDTO;
 import com.newzkl.platform.base.common.core.model.money.Money;
 import com.newzkl.platform.base.common.core.mybatis.support.RepositorySupport;
@@ -14,7 +13,6 @@ import com.newzkl.platform.base.common.ddd.model.enums.market.CciActivityEnum;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
-import java.util.Collections;
 import java.util.List;
 
 /**
@@ -68,21 +66,5 @@ public class CciCommissionRecordRepositoryImpl extends RepositorySupport impleme
     @Override
     public Money sumPendingCommissionCci(Long accountId) {
         return cciCommissionRecordDAO.sumPendingCommissionCci(accountId);
-    }
-
-    @Override
-    public List<CciCommissionEnteredSumDTO> listEnteredCommissionBalance(List<Long> accountIds) {
-        if (accountIds == null || accountIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return cciCommissionRecordDAO.listEnteredCommissionBalance(accountIds);
-    }
-
-    @Override
-    public List<CciCommissionEnteredSumDTO> listEnteredCommissionCci(List<Long> accountIds) {
-        if (accountIds == null || accountIds.isEmpty()) {
-            return Collections.emptyList();
-        }
-        return cciCommissionRecordDAO.listEnteredCommissionCci(accountIds);
     }
 }

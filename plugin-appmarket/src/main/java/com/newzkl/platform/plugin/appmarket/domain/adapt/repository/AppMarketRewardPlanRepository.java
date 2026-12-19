@@ -77,4 +77,32 @@ public interface AppMarketRewardPlanRepository {
      * @return 影响行数
      */
     int updateDueTime(Long id, LocalDateTime dueTime);
+
+    /**
+     * 汇总待发放奖励计划金额 (全平台)
+     *
+     * @param rewardKind 奖励类型
+     * @return 待发放 installment_amount 合计, 无记录返回 0
+     */
+    Money sumPendingInstallment(AppMarketEnum.RewardKind rewardKind);
+
+    /**
+     * 按受益人账号汇总待发放奖励计划金额
+     *
+     * @param rewardKind 奖励类型
+     * @param accountIds 受益人账号ID集合
+     * @return 账号ID → 待发放金额合计, 无记录返回空映射
+     */
+    java.util.Map<Long, Money> sumPendingInstallmentByAccounts(
+            AppMarketEnum.RewardKind rewardKind, List<Long> accountIds);
+
+    /**
+     * 按受益人账号汇总已发放奖励计划金额
+     *
+     * @param rewardKind 奖励类型
+     * @param accountIds 受益人账号ID集合
+     * @return 账号ID → 已发放金额合计, 无记录返回空映射
+     */
+    java.util.Map<Long, Money> sumIssuedInstallmentByAccounts(
+            AppMarketEnum.RewardKind rewardKind, List<Long> accountIds);
 }

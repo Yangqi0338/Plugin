@@ -13,7 +13,6 @@ import com.newzkl.platform.plugin.activity.domain.service.CciActivityOrderRelati
 import com.newzkl.platform.plugin.activity.domain.service.CciCommissionDomain;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAggregateDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityAwardDTO;
-import com.newzkl.platform.plugin.activity.model.dto.CciCommissionEnteredSumDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionOrderDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciCommissionRecordDTO;
 import com.newzkl.platform.plugin.activity.model.dto.CciActivityOrderRelationDTO;
@@ -421,17 +420,5 @@ public class CciCommissionDomainImpl implements CciCommissionDomain {
         return purseType == PurseEnum.Type.BALANCE
                 ? cciCommissionRecordRepository.sumPendingCommissionBalance(accountId)
                 : cciCommissionRecordRepository.sumPendingCommissionCci(accountId);
-    }
-
-    @Override
-    public List<CciCommissionEnteredSumDTO> listEnteredCommission(PurseEnum.Type purseType, List<Long> accountIds) {
-        ThrowsException.isTrue(purseType != PurseEnum.Type.BALANCE && purseType != PurseEnum.Type.CCI,
-                BaseErrorCode.PARAM, "钱包分佣分组汇总仅支持余额与CCI科目");
-        if (accountIds == null || accountIds.isEmpty()) {
-            return List.of();
-        }
-        return purseType == PurseEnum.Type.BALANCE
-                ? cciCommissionRecordRepository.listEnteredCommissionBalance(accountIds)
-                : cciCommissionRecordRepository.listEnteredCommissionCci(accountIds);
     }
 }

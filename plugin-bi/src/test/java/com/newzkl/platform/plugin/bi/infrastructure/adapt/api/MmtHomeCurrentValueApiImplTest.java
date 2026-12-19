@@ -41,6 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -101,6 +102,18 @@ class MmtHomeCurrentValueApiImplTest {
     void emptyStoreIdsReturnEmptyBriefs() {
         assertTrue(api.storeBriefs(List.of(), 100L).isEmpty());
         verifyNoInteractions(storeRepository);
+    }
+
+    @Test
+    @DisplayName("门店会员数按门店客户关系统计口径取数")
+    void memberCountUsesStoreAccountCount() {
+        when(storeAccountRepository.storeAccountCount(anyList()))
+                .thenReturn(Map.of(1L, 4))
+                .thenReturn(null);
+
+        assertEquals(Map.of(1L, 4), api.memberCount(List.of(1L, 1L, 2L)));
+        assertTrue(api.memberCount(List.of(1L)).isEmpty());
+        verify(storeAccountRepository, times(2)).storeAccountCount(anyList());
     }
 
     @Test

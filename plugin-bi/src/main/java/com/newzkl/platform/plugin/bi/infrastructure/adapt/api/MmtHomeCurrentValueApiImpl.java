@@ -155,7 +155,7 @@ public class MmtHomeCurrentValueApiImpl implements MmtHomeCurrentValueApi {
         if (CollUtil.isEmpty(storeIds)) {
             return new HashMap<>();
         }
-        Map<Long, Integer> counts = storeAccountRepository.storeMemberCount(new ArrayList<>(new HashSet<>(storeIds)));
+        Map<Long, Integer> counts = storeAccountRepository.storeAccountCount(new ArrayList<>(new HashSet<>(storeIds)));
         return counts == null ? new HashMap<>() : counts;
     }
 
